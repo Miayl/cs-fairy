@@ -14,8 +14,10 @@ import {
   type ImageGrid,
   isDefaultWarpPoints,
   isMovableWarpPointIndex,
+  MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT,
   type NormalizedPoint,
   normalizeGridSize,
+  normalizeMajorCurves,
 } from '../gridding/model';
 import {
   type Floss,
@@ -30,29 +32,6 @@ import {
 } from './model';
 
 enablePatches();
-
-function normalizeMajorCurves(
-  curves: readonly number[][] | undefined,
-  lineCount: number,
-  segmentCount: number,
-): number[][] {
-  if (
-    Array.isArray(curves) &&
-    curves.length === lineCount &&
-    curves.every((curve) => Array.isArray(curve) && curve.length === segmentCount)
-  ) {
-    return curves as number[][];
-  }
-
-  if (lineCount === 0) return [];
-  return Array.from({ length: lineCount }, (_, index) => {
-    const existing = Array.isArray(curves) ? curves[index] : undefined;
-    return Array.from({ length: segmentCount }, (_, segmentIndex) => {
-      const value = Array.isArray(existing) ? existing[segmentIndex] : undefined;
-      return typeof value === 'number' && Number.isFinite(value) ? value : 0;
-    });
-  });
-}
 
 function resetAllMajorCurves(grid: Draft<ImageGrid>): void {
   grid.verticalMajorCurves = createDefaultMajorCurves(
@@ -130,6 +109,7 @@ export type ProjectAction =
       axis: GridAxis;
       lineIndex: number;
       segmentIndex: number;
+      handleIndex: number;
       offset: number;
     }
   | {
@@ -372,6 +352,9 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         action.lineIndex >= positions.length ||
         !Number.isInteger(action.segmentIndex) ||
         action.segmentIndex < 0 ||
+        !Number.isInteger(action.handleIndex) ||
+        action.handleIndex < 0 ||
+        action.handleIndex >= MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT ||
         !Number.isFinite(action.offset)
       ) {
         return;
@@ -379,11 +362,13 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
 
       const position = positions[action.lineIndex];
       const curve = curves[action.lineIndex];
-      if (position === undefined || !curve || action.segmentIndex >= curve.length) return;
+      const curveIndex =
+        action.segmentIndex * MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT + action.handleIndex;
+      if (position === undefined || !curve || curveIndex >= curve.length) return;
 
       const offset = Math.min(1 - position, Math.max(-position, action.offset));
-      if (curve[action.segmentIndex] === offset) return;
-      curve[action.segmentIndex] = offset;
+      if (curve[curveIndex] === offset) return;
+      curve[curveIndex] = offset;
       break;
     }
     case 'setGridWarpPoint': {

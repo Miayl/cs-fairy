@@ -1,12 +1,12 @@
 import type { IDBPDatabase } from 'idb';
 import {
-  createDefaultMajorCurves,
   createDefaultWarpPoints,
   GRID_WARP_POINT_COUNT,
   type GridCorners,
   type GridWarpPoints,
   getDefaultMajorPositions,
   type ImageGrid,
+  normalizeMajorCurves,
 } from '../../domain/gridding/model';
 import type { Floss, Project } from '../../domain/project/model';
 import type { ProjectHistory } from '../history/project-history';
@@ -27,29 +27,6 @@ type StoredGrid = {
   horizontalMajorCurves?: number[][];
   warpPoints?: GridWarpPoints;
 };
-
-function normalizeMajorCurves(
-  curves: number[][] | undefined,
-  lineCount: number,
-  segmentCount: number,
-): number[][] {
-  if (
-    Array.isArray(curves) &&
-    curves.length === lineCount &&
-    curves.every((curve) => Array.isArray(curve) && curve.length === segmentCount)
-  ) {
-    return curves;
-  }
-  if (lineCount === 0) return [];
-  if (!Array.isArray(curves)) return createDefaultMajorCurves(lineCount, segmentCount);
-  return Array.from({ length: lineCount }, (_, index) => {
-    const curve = curves[index];
-    return Array.from({ length: segmentCount }, (__, segmentIndex) => {
-      const value = Array.isArray(curve) ? curve[segmentIndex] : undefined;
-      return typeof value === 'number' && Number.isFinite(value) ? value : 0;
-    });
-  });
-}
 
 // Older versions stored integer cell indices; current versions store normalized
 // positions between 0 and 1.

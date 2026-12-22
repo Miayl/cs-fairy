@@ -19,6 +19,7 @@ import {
   MIN_MAJOR_LINE_GAP,
   mapGridPoint,
   normalizeGridSize,
+  normalizeMajorCurve,
   sampleGridLine,
   sampleMajorLine,
   unmapGridPoint,
@@ -104,19 +105,22 @@ describe('major grid lines', () => {
     expect(getInsertableMajorLinePosition(positions, Number.NaN)).toBeNull();
   });
 
-  it('curves each thick side between perpendicular thick lines independently', () => {
+  it('curves each thick side with two independently draggable handles', () => {
     const stations = [0, 0.4, 1];
-    const curve = [0.1, -0.2];
+    const curve = [0.1, 0.2, -0.2, -0.05];
     expect(evaluateMajorLineCurve(curve, stations, 0)).toBe(0);
-    expect(evaluateMajorLineCurve(curve, stations, 0.2)).toBeCloseTo(0.1);
+    expect(evaluateMajorLineCurve(curve, stations, 0.4 / 3)).toBeCloseTo(0.1);
+    expect(evaluateMajorLineCurve(curve, stations, (0.4 * 2) / 3)).toBeCloseTo(0.2);
     expect(evaluateMajorLineCurve(curve, stations, 0.4)).toBe(0);
-    expect(evaluateMajorLineCurve(curve, stations, 0.7)).toBeCloseTo(-0.2);
+    expect(evaluateMajorLineCurve(curve, stations, 0.4 + 0.6 / 3)).toBeCloseTo(-0.2);
+    expect(evaluateMajorLineCurve(curve, stations, 0.4 + (0.6 * 2) / 3)).toBeCloseTo(-0.05);
     expect(evaluateMajorLineCurve(curve, stations, 1)).toBe(0);
-    expect(evaluateMajorLineCurve([0], [0, 1], 0.5)).toBe(0);
+    expect(evaluateMajorLineCurve([0, 0, 0, 0], stations, 0.5)).toBe(0);
+    expect(normalizeMajorCurve([0.1, -0.2], 2)).toEqual([0.1, 0.1, -0.2, -0.2]);
 
-    const points = sampleMajorLine(unitCorners, 'vertical', 0.4, [0.2], [0, 1]);
+    const points = sampleMajorLine(unitCorners, 'vertical', 0.4, [0.2, 0.2], [0, 1]);
     expect(points).toHaveLength(GRID_WARP_SAMPLE_SEGMENTS + 1);
-    expect(points[GRID_WARP_SAMPLE_SEGMENTS / 2]?.x).toBeCloseTo(0.6);
+    expect(points[GRID_WARP_SAMPLE_SEGMENTS / 2]?.x).toBeCloseTo(0.653125);
   });
 
   it('creates draggable segments for internal major lines only', () => {

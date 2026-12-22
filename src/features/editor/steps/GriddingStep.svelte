@@ -36,6 +36,7 @@
       axis: GridAxis,
       lineIndex: number,
       segmentIndex: number,
+      handleIndex: number,
       offset: number,
     ) => void;
     onSetGridWarpPoint: (imageId: string, pointIndex: number, point: NormalizedPoint) => void;
@@ -164,10 +165,18 @@
     axis: GridAxis,
     lineIndex: number,
     segmentIndex: number,
+    handleIndex: number,
     offset: number,
   ): void {
     if (selectedImage) {
-      onSetGridMajorLineCurvePoint(selectedImage.id, axis, lineIndex, segmentIndex, offset);
+      onSetGridMajorLineCurvePoint(
+        selectedImage.id,
+        axis,
+        lineIndex,
+        segmentIndex,
+        handleIndex,
+        offset,
+      );
     }
   }
 
