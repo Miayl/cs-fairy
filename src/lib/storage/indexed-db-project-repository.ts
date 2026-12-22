@@ -1,31 +1,62 @@
 import type { IDBPDatabase } from 'idb';
-import { getDefaultMajorLines, type ImageGrid } from '../../domain/gridding/model';
+import {
+  type GridCorners,
+  getDefaultMajorPositions,
+  type ImageGrid,
+} from '../../domain/gridding/model';
 import type { Floss, Project } from '../../domain/project/model';
 import type { ProjectHistory } from '../history/project-history';
 import { APP_DATABASE_NAME, type CsFairyDatabase, openAppDatabase } from './database';
 import type { ProjectRepository } from './project-repository';
 
 type StoredProject = Project & { threads?: Floss[] };
-type StoredGrid = ImageGrid & {
+type StoredGrid = {
+  imageId: string;
+  corners: GridCorners;
+  rows: number;
+  columns: number;
+  verticalMajorPositions?: number[];
+  horizontalMajorPositions?: number[];
   verticalMajorLines?: number[];
   horizontalMajorLines?: number[];
 };
 
-function normalizeGrid(grid: StoredGrid): ImageGrid {
-  const verticalMajorLines = Array.isArray(grid.verticalMajorLines)
-    ? grid.verticalMajorLines
-    : getDefaultMajorLines(grid.columns);
-  const horizontalMajorLines = Array.isArray(grid.horizontalMajorLines)
-    ? grid.horizontalMajorLines
-    : getDefaultMajorLines(grid.rows);
-
-  if (
-    grid.verticalMajorLines === verticalMajorLines &&
-    grid.horizontalMajorLines === horizontalMajorLines
-  ) {
-    return grid;
+// Older versions stored integer cell indices; current versions store normalized
+// positions between 0 and 1.
+function normalizeMajorPositions(
+  positions: number[] | undefined,
+  legacyPositions: number[] | undefined,
+  total: number,
+): number[] {
+  if (Array.isArray(positions)) return positions;
+  if (Array.isArray(legacyPositions)) {
+    return legacyPositions
+      .filter((position) => Number.isFinite(position) && position > 0 && position < total)
+      .map((position) => position / total);
   }
-  return { ...grid, verticalMajorLines, horizontalMajorLines };
+  return getDefaultMajorPositions(total);
+}
+
+function normalizeGrid(grid: StoredGrid): ImageGrid {
+  const verticalMajorPositions = normalizeMajorPositions(
+    grid.verticalMajorPositions,
+    grid.verticalMajorLines,
+    grid.columns,
+  );
+  const horizontalMajorPositions = normalizeMajorPositions(
+    grid.horizontalMajorPositions,
+    grid.horizontalMajorLines,
+    grid.rows,
+  );
+
+  return {
+    imageId: grid.imageId,
+    corners: grid.corners,
+    rows: grid.rows,
+    columns: grid.columns,
+    verticalMajorPositions,
+    horizontalMajorPositions,
+  };
 }
 
 // Projects stored by older versions may miss newer collections or fields and
@@ -39,7 +70,14 @@ function normalizeProject(project: Project): Project {
       : [];
   const grids = (Array.isArray(stored.grids) ? stored.grids : []) as StoredGrid[];
   const normalizedGrids = grids.map(normalizeGrid);
-  const gridsChanged = normalizedGrids.some((grid, index) => grid !== grids[index]);
+  const gridsChanged = normalizedGrids.some(
+    (grid, index) =>
+      grid !== grids[index] ||
+      'verticalMajorLines' in (grids[index] as object) ||
+      'horizontalMajorLines' in (grids[index] as object) ||
+      !Array.isArray((grids[index] as StoredGrid).verticalMajorPositions) ||
+      !Array.isArray((grids[index] as StoredGrid).horizontalMajorPositions),
+  );
 
   if (stored.flosses === flosses && !gridsChanged && !('threads' in stored)) {
     return project;

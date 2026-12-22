@@ -122,7 +122,7 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded && 'threads' in loaded).toBe(false);
   });
 
-  it('normalizes legacy grids without major line arrays', async () => {
+  it('normalizes legacy grids with integer major line indices', async () => {
     const repository = createRepository();
     const project = createProject('Legacy grid', { id: 'legacy-grid' });
     project.grids = [
@@ -131,7 +131,34 @@ describe('IndexedDbProjectRepository', () => {
         corners: {},
         rows: 25,
         columns: 12,
-      } as (typeof project.grids)[number],
+        verticalMajorLines: [5, 10],
+        horizontalMajorLines: [10, 20],
+      } as unknown as (typeof project.grids)[number],
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.grids[0]).toEqual({
+      imageId: 'image-1',
+      corners: {},
+      rows: 25,
+      columns: 12,
+      verticalMajorPositions: [5 / 12, 10 / 12],
+      horizontalMajorPositions: [10 / 25, 20 / 25],
+    });
+  });
+
+  it('normalizes grids without major line positions', async () => {
+    const repository = createRepository();
+    const project = createProject('Legacy grid defaults', { id: 'legacy-grid-defaults' });
+    project.grids = [
+      {
+        imageId: 'image-1',
+        corners: {},
+        rows: 25,
+        columns: 12,
+      } as unknown as (typeof project.grids)[number],
     ];
 
     await repository.saveEditorState(project, createEmptyHistory(project.id));
@@ -140,8 +167,8 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded?.grids[0]).toMatchObject({
       rows: 25,
       columns: 12,
-      verticalMajorLines: [10],
-      horizontalMajorLines: [10, 20],
+      verticalMajorPositions: [10 / 12],
+      horizontalMajorPositions: [10 / 25, 20 / 25],
     });
   });
 
