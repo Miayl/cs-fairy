@@ -24,6 +24,11 @@ zunächst auf Firefox.
 ## 1. Bilder
 
 - Lokale Bilddateien auswählen und dem Projekt hinzufügen.
+- Bilder werden in zwei Typen unterschieden:
+  - **Chart-Bilder:** Werden durch Gridding, Tracing und Marking bearbeitet und
+    markiert.
+  - **Key-Bilder:** Dienen ausschließlich als Referenz (z. B. die
+    Originallegende) zum Nachschauen. Sie werden weder markiert noch bearbeitet.
 
 ## 2. Gridding
 
@@ -46,6 +51,10 @@ Schritt 2).
 
 - **Threads (Fäden) anlegen:** Ein Thread wird einem Kästchen zugeordnet,
   indem ein Symbol auf einem Kästchen angeklickt wird.
+- **Thread-Angaben:**
+  - Stichart: Cross (Standard), Half, 3/4 sowie weitere existierende
+    Sticharten (erweiterbar).
+  - Optional: Thread-Nummer.
 - **Symbolerkennung:** Automatisch laufende Bilderkennung markiert ähnliche
   Symbole und zeigt sie als Kandidaten an.
   - Der Threshold ist einstellbar und liegt standardmäßig bei **80 %**.
@@ -54,7 +63,8 @@ Schritt 2).
   - Akzeptierte Kandidaten werden als zugehörige Kästchen markiert.
 - **Manuelle Zuordnung:** Kästchen können auch manuell hinzugefügt werden.
 - **Seitenleiste:** Zeigt die bisher benutzten Threads. Das Icon eines Threads
-  ist das zuerst angeklickte Kästchen.
+  ist das zuerst angeklickte Kästchen. Stichart und optionale Thread-Nummer
+  sind dort auf einen Blick sichtbar.
 
 ## 4. Marking
 
