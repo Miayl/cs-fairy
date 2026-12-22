@@ -19,10 +19,11 @@ cross-stitch charts.
   implemented. Raster currently supports setting and moving the four grid
   corners, rows/columns and continuously movable thick 10-step grid lines per
   chart image (including adding and removing vertical or horizontal thick lines
-  as needed), warping the grid lines with a 3×3 mesh of wave handles and
+  as needed), warping the grid lines with a 3×3 mesh of wave handles,
   curving each thick side of a block between perpendicular thick lines
-  individually via two curve handles, a toggleable overlay (corners and grid)
-  and a magnification loupe while placing corners or aligning grid lines;
+  individually via two curve handles, moving shared intersections of
+  perpendicular thick lines, a toggleable overlay (corners and grid) and a
+  magnification loupe while placing corners or aligning grid lines;
   straightening follows later. Zuordnung and Markieren show the chart with the
   toggleable grid overlay but their editing features are still placeholders.
 - Floss entries can already be added, edited and removed with a stitch type,

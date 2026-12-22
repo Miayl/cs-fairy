@@ -2,11 +2,13 @@ import type { IDBPDatabase } from 'idb';
 import {
   createDefaultWarpPoints,
   GRID_WARP_POINT_COUNT,
+  type GridCoordinate,
   type GridCorners,
   type GridWarpPoints,
   getDefaultMajorPositions,
   type ImageGrid,
   normalizeMajorCurves,
+  normalizeMajorLineIntersections,
 } from '../../domain/gridding/model';
 import type { Floss, Project } from '../../domain/project/model';
 import type { ProjectHistory } from '../history/project-history';
@@ -25,6 +27,7 @@ type StoredGrid = {
   horizontalMajorLines?: number[];
   verticalMajorCurves?: number[][];
   horizontalMajorCurves?: number[][];
+  majorLineIntersectionOffsets?: GridCoordinate[][];
   warpPoints?: GridWarpPoints;
 };
 
@@ -70,6 +73,11 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     horizontalMajorPositions.length,
     verticalMajorPositions.length + 1,
   );
+  const majorLineIntersectionOffsets = normalizeMajorLineIntersections(
+    grid.majorLineIntersectionOffsets,
+    verticalMajorPositions.length,
+    horizontalMajorPositions.length,
+  );
 
   return {
     imageId: grid.imageId,
@@ -80,6 +88,7 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     horizontalMajorPositions,
     verticalMajorCurves,
     horizontalMajorCurves,
+    majorLineIntersectionOffsets,
     warpPoints,
   };
 }
@@ -104,6 +113,7 @@ function normalizeProject(project: Project): Project {
       !Array.isArray((grids[index] as StoredGrid).horizontalMajorPositions) ||
       !Array.isArray((grids[index] as StoredGrid).verticalMajorCurves) ||
       !Array.isArray((grids[index] as StoredGrid).horizontalMajorCurves) ||
+      !Array.isArray((grids[index] as StoredGrid).majorLineIntersectionOffsets) ||
       !Array.isArray((grids[index] as StoredGrid).warpPoints),
   );
 
