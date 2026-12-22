@@ -490,7 +490,7 @@ describe('transitionProject', () => {
     ).toHaveLength(0);
   });
 
-  it('moves shared major line intersections and resets them on warp or line changes', () => {
+  it('moves shared major line intersections and resets them with the warp mesh', () => {
     const withImage = transitionProject(baseProject, {
       type: 'addImage',
       image: chartImage,
@@ -553,41 +553,213 @@ describe('transitionProject', () => {
     expect(reset.project.grids[0].majorLineIntersectionOffsets).toEqual(
       createDefaultMajorLineIntersections(2, 2),
     );
+  });
 
-    const movedAgain = transitionProject(reset.project, {
-      type: 'setGridMajorLineIntersection',
+  it('resets only affected curves and intersections when major lines change', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const resized = transitionProject(withImage, {
+      type: 'setGridSize',
       imageId: chartImage.id,
-      verticalLineIndex: 1,
-      horizontalLineIndex: 0,
-      offset: { u: 0.02, v: 0.02 },
-    });
-    const movedLine = transitionProject(movedAgain.project, {
+      rows: 25,
+      columns: 25,
+    }).project;
+
+    const curved = [
+      {
+        type: 'setGridMajorLineCurvePoint' as const,
+        axis: 'vertical' as const,
+        lineIndex: 0,
+        segmentIndex: 0,
+        handleIndex: 0,
+        offset: 0.01,
+      },
+      {
+        type: 'setGridMajorLineCurvePoint' as const,
+        axis: 'vertical' as const,
+        lineIndex: 1,
+        segmentIndex: 0,
+        handleIndex: 0,
+        offset: 0.02,
+      },
+      {
+        type: 'setGridMajorLineCurvePoint' as const,
+        axis: 'horizontal' as const,
+        lineIndex: 0,
+        segmentIndex: 0,
+        handleIndex: 0,
+        offset: 0.03,
+      },
+      {
+        type: 'setGridMajorLineCurvePoint' as const,
+        axis: 'horizontal' as const,
+        lineIndex: 1,
+        segmentIndex: 0,
+        handleIndex: 0,
+        offset: 0.04,
+      },
+    ].reduce(
+      (project, action) =>
+        transitionProject(project, {
+          ...action,
+          imageId: chartImage.id,
+        }).project,
+      resized,
+    );
+
+    const intersections = [
+      { verticalLineIndex: 0, horizontalLineIndex: 0, offset: { u: 0.01, v: 0.02 } },
+      { verticalLineIndex: 1, horizontalLineIndex: 0, offset: { u: 0.03, v: 0.04 } },
+      { verticalLineIndex: 0, horizontalLineIndex: 1, offset: { u: 0.05, v: 0.06 } },
+      { verticalLineIndex: 1, horizontalLineIndex: 1, offset: { u: 0.07, v: 0.08 } },
+    ];
+    const state = intersections.reduce(
+      (project, entry) =>
+        transitionProject(project, {
+          type: 'setGridMajorLineIntersection',
+          imageId: chartImage.id,
+          ...entry,
+        }).project,
+      curved,
+    );
+
+    const movedVertical = transitionProject(state, {
       type: 'moveGridMajorLine',
       imageId: chartImage.id,
       axis: 'vertical',
       lineIndex: 0,
       position: 0.35,
     });
-    expect(movedLine.project.grids[0].majorLineIntersectionOffsets).toEqual(
-      createDefaultMajorLineIntersections(2, 2),
+    expect(movedVertical.project.grids[0].verticalMajorCurves[0]?.[0]).toBeCloseTo(0.01);
+    expect(movedVertical.project.grids[0].verticalMajorCurves[1]?.[0]).toBeCloseTo(0.02);
+    expect(movedVertical.project.grids[0].horizontalMajorCurves).toEqual(
+      createDefaultMajorCurves(2, 3),
     );
+    expect(movedVertical.project.grids[0].majorLineIntersectionOffsets).toEqual([
+      [
+        { u: 0, v: 0 },
+        { u: 0, v: 0 },
+      ],
+      [
+        { u: 0.03, v: 0.04 },
+        { u: 0.07, v: 0.08 },
+      ],
+    ]);
 
-    const movedAgainAfterLine = transitionProject(movedLine.project, {
-      type: 'setGridMajorLineIntersection',
+    const movedHorizontal = transitionProject(state, {
+      type: 'moveGridMajorLine',
       imageId: chartImage.id,
-      verticalLineIndex: 1,
-      horizontalLineIndex: 0,
-      offset: { u: 0.02, v: 0.02 },
+      axis: 'horizontal',
+      lineIndex: 1,
+      position: 0.75,
     });
-    const removedLine = transitionProject(movedAgainAfterLine.project, {
+    expect(movedHorizontal.project.grids[0].horizontalMajorCurves[0]?.[0]).toBeCloseTo(0.03);
+    expect(movedHorizontal.project.grids[0].horizontalMajorCurves[1]?.[0]).toBeCloseTo(0.04);
+    expect(movedHorizontal.project.grids[0].verticalMajorCurves).toEqual(
+      createDefaultMajorCurves(2, 3),
+    );
+    expect(movedHorizontal.project.grids[0].majorLineIntersectionOffsets).toEqual([
+      [
+        { u: 0.01, v: 0.02 },
+        { u: 0, v: 0 },
+      ],
+      [
+        { u: 0.03, v: 0.04 },
+        { u: 0, v: 0 },
+      ],
+    ]);
+
+    const addedVertical = transitionProject(state, {
+      type: 'addGridMajorLine',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      position: 0.62,
+    });
+    expect(addedVertical.project.grids[0].verticalMajorCurves[0]?.[0]).toBeCloseTo(0.01);
+    expect(addedVertical.project.grids[0].verticalMajorCurves[1]).toEqual(
+      createDefaultMajorCurves(1, 3)[0],
+    );
+    expect(addedVertical.project.grids[0].verticalMajorCurves[2]?.[0]).toBeCloseTo(0.02);
+    expect(addedVertical.project.grids[0].horizontalMajorCurves).toEqual(
+      createDefaultMajorCurves(2, 4),
+    );
+    expect(addedVertical.project.grids[0].majorLineIntersectionOffsets).toEqual([
+      [
+        { u: 0.01, v: 0.02 },
+        { u: 0.05, v: 0.06 },
+      ],
+      [
+        { u: 0, v: 0 },
+        { u: 0, v: 0 },
+      ],
+      [
+        { u: 0.03, v: 0.04 },
+        { u: 0.07, v: 0.08 },
+      ],
+    ]);
+
+    const addedHorizontal = transitionProject(state, {
+      type: 'addGridMajorLine',
+      imageId: chartImage.id,
+      axis: 'horizontal',
+      position: 0.15,
+    });
+    expect(addedHorizontal.project.grids[0].horizontalMajorCurves[0]).toEqual(
+      createDefaultMajorCurves(1, 3)[0],
+    );
+    expect(addedHorizontal.project.grids[0].horizontalMajorCurves[1]?.[0]).toBeCloseTo(0.03);
+    expect(addedHorizontal.project.grids[0].horizontalMajorCurves[2]?.[0]).toBeCloseTo(0.04);
+    expect(addedHorizontal.project.grids[0].verticalMajorCurves).toEqual(
+      createDefaultMajorCurves(2, 4),
+    );
+    expect(addedHorizontal.project.grids[0].majorLineIntersectionOffsets).toEqual([
+      [
+        { u: 0, v: 0 },
+        { u: 0.01, v: 0.02 },
+        { u: 0.05, v: 0.06 },
+      ],
+      [
+        { u: 0, v: 0 },
+        { u: 0.03, v: 0.04 },
+        { u: 0.07, v: 0.08 },
+      ],
+    ]);
+
+    const removedVertical = transitionProject(state, {
       type: 'removeGridMajorLine',
       imageId: chartImage.id,
       axis: 'vertical',
       lineIndex: 0,
     });
-    expect(removedLine.project.grids[0].majorLineIntersectionOffsets).toEqual(
-      createDefaultMajorLineIntersections(1, 2),
+    expect(removedVertical.project.grids[0].verticalMajorCurves).toHaveLength(1);
+    expect(removedVertical.project.grids[0].verticalMajorCurves[0]?.[0]).toBeCloseTo(0.02);
+    expect(removedVertical.project.grids[0].horizontalMajorCurves).toEqual(
+      createDefaultMajorCurves(2, 2),
     );
+    expect(removedVertical.project.grids[0].majorLineIntersectionOffsets).toEqual([
+      [
+        { u: 0.03, v: 0.04 },
+        { u: 0.07, v: 0.08 },
+      ],
+    ]);
+
+    const removedHorizontal = transitionProject(state, {
+      type: 'removeGridMajorLine',
+      imageId: chartImage.id,
+      axis: 'horizontal',
+      lineIndex: 0,
+    });
+    expect(removedHorizontal.project.grids[0].horizontalMajorCurves).toHaveLength(1);
+    expect(removedHorizontal.project.grids[0].horizontalMajorCurves[0]?.[0]).toBeCloseTo(0.04);
+    expect(removedHorizontal.project.grids[0].verticalMajorCurves).toEqual(
+      createDefaultMajorCurves(2, 2),
+    );
+    expect(removedHorizontal.project.grids[0].majorLineIntersectionOffsets).toEqual([
+      [{ u: 0.05, v: 0.06 }],
+      [{ u: 0.07, v: 0.08 }],
+    ]);
   });
 
   it('moves and resets warp points and keeps fixed corner nodes', () => {

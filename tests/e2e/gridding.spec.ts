@@ -673,6 +673,76 @@ test('moves shared thick line intersections and persists them', async ({ page })
   await expect(page.getByRole('button', { name: 'Wellen zurücksetzen' })).toBeDisabled();
 });
 
+test('shows the handle layers and resets mesh, intersection and curve changes together', async ({
+  page,
+}) => {
+  await createProjectWithChart(page, 'E2E-WarpLayers');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('25');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('25');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+
+  const centerGridLine = page.locator('.grid-line').nth(5);
+  const firstVertical = page.locator('.major-line-handle.vertical').nth(0);
+  const firstHorizontal = page.locator('.major-line-handle.horizontal').nth(0);
+  const initialGrid = await centerGridLine.getAttribute('points');
+  const initialVertical = await firstVertical.getAttribute('points');
+  const initialHorizontal = await firstHorizontal.getAttribute('points');
+
+  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  const legend = page.locator('.layer-legend');
+  await expect(legend).toContainText('Wellen (global)');
+  await expect(legend).toContainText('Kreuzungen (lokal)');
+  await expect(legend).toContainText('Kurven (pro Seite)');
+  await expect(page.locator('.warp-handle')).toHaveCount(5);
+  await expect(page.locator('.intersection-handle')).toHaveCount(4);
+  await expect(page.locator('.curve-handle')).toHaveCount(24);
+
+  const dragHandle = async (handle: ReturnType<typeof page.getByRole>, dx: number, dy: number) => {
+    const box = await handle.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    const centerX = box.x + box.width / 2;
+    const centerY = box.y + box.height / 2;
+    await page.mouse.move(centerX, centerY);
+    await page.mouse.down();
+    await page.mouse.move(centerX + dx, centerY + dy, { steps: 5 });
+    await expect(page.locator('.corner-loupe')).toBeVisible();
+    await page.mouse.up();
+  };
+
+  await dragHandle(page.getByRole('button', { name: 'Wellenpunkt oben verschieben' }), 10, 28);
+  await expect(centerGridLine).not.toHaveAttribute('points', initialGrid ?? '');
+  const afterWarpVertical = await firstVertical.getAttribute('points');
+
+  await dragHandle(
+    page.getByRole('button', { name: 'Kreuzung vertikal 1 horizontal 1 verschieben' }),
+    28,
+    18,
+  );
+  await expect(firstVertical).not.toHaveAttribute('points', afterWarpVertical ?? '');
+  const afterIntersectionVertical = await firstVertical.getAttribute('points');
+
+  await dragHandle(
+    page.getByRole('button', { name: 'Kurvenpunkt vertikal 1 Abschnitt 2 Griff 1 verschieben' }),
+    24,
+    0,
+  );
+  await expect(firstVertical).not.toHaveAttribute('points', afterIntersectionVertical ?? '');
+
+  await page.getByRole('button', { name: 'Wellen zurücksetzen' }).click();
+  await expect(centerGridLine).toHaveAttribute('points', initialGrid ?? '');
+  await expect(firstVertical).toHaveAttribute('points', initialVertical ?? '');
+  await expect(firstHorizontal).toHaveAttribute('points', initialHorizontal ?? '');
+  await expect(page.getByRole('button', { name: 'Wellen zurücksetzen' })).toBeDisabled();
+});
+
 test('supports right-drag panning only while the right button is held', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Pan');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
