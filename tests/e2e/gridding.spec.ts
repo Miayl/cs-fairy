@@ -560,10 +560,24 @@ test('curves each thick side with two independent handles', async ({ page }) => 
   const initialSecond = await secondLine.getAttribute('points');
 
   await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await page.getByRole('button', { name: 'Kreuzungen (lokal)' }).click();
+  const crossingBox = await page
+    .getByRole('button', { name: 'Kreuzung vertikal 1 horizontal 1 verschieben' })
+    .boundingBox();
   await page.getByRole('button', { name: 'Kurven (pro Seite)' }).click();
   await expect(page.locator('.curve-handle')).toHaveCount(0);
   await expect(page.locator('.warp-handle')).toHaveCount(0);
   await expect(page.locator('.intersection-handle')).toHaveCount(0);
+  await hoverMajorLine(page, firstLine);
+  await expect(page.locator('.curve-handle')).toHaveCount(2);
+  expect(crossingBox).not.toBeNull();
+  if (crossingBox) {
+    await page.mouse.move(
+      crossingBox.x + crossingBox.width / 2,
+      crossingBox.y + crossingBox.height / 2,
+    );
+    await expect(page.locator('.curve-handle')).toHaveCount(0);
+  }
   await hoverMajorLine(page, firstLine);
   await expect(page.locator('.curve-handle')).toHaveCount(2);
 
