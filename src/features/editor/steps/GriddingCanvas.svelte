@@ -425,6 +425,66 @@
 
     return brackets;
   });
+  const majorLineCountLabels = $derived.by(() => {
+    if (!grid || !showOverlay || !isGridComplete(grid.corners)) return [];
+    const labels: Array<{
+      axis: GridAxis;
+      lineIndex: number;
+      x: number;
+      y: number;
+      text: string;
+      title: string;
+    }> = [];
+    displayedVerticalMajorLines.forEach((position, lineIndex) => {
+      const base = getMajorLineSideBasePoint(
+        'vertical',
+        lineIndex,
+        0,
+        0,
+        displayedVerticalMajorLines,
+        displayedHorizontalMajorLines,
+        displayedIntersectionOffsets,
+        displayedBoundaryOffsets,
+        displayedBoundaryWaves,
+      );
+      if (!base) return;
+      const point = mapGridPoint(grid.corners, base.u, base.v, displayedWarpPoints);
+      const text = formatGridCellCount(position, grid.columns);
+      labels.push({
+        axis: 'vertical',
+        lineIndex,
+        x: point.x,
+        y: point.y,
+        text,
+        title: `${text} Kästchen von links`,
+      });
+    });
+    displayedHorizontalMajorLines.forEach((position, lineIndex) => {
+      const base = getMajorLineSideBasePoint(
+        'horizontal',
+        lineIndex,
+        0,
+        0,
+        displayedVerticalMajorLines,
+        displayedHorizontalMajorLines,
+        displayedIntersectionOffsets,
+        displayedBoundaryOffsets,
+        displayedBoundaryWaves,
+      );
+      if (!base) return;
+      const point = mapGridPoint(grid.corners, base.u, base.v, displayedWarpPoints);
+      const text = formatGridCellCount(position, grid.rows);
+      labels.push({
+        axis: 'horizontal',
+        lineIndex,
+        x: point.x,
+        y: point.y,
+        text,
+        title: `${text} Kästchen von oben`,
+      });
+    });
+    return labels;
+  });
   const lines = $derived.by(() => {
     if (!grid || !isGridComplete(grid.corners)) return [];
     const allLines = getGridLines(grid.corners, grid.rows, grid.columns, displayedWarpPoints);
@@ -943,6 +1003,11 @@
     const rect = overlayElement?.parentElement?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return null;
     return rect;
+  }
+
+  function formatGridCellCount(position: number, total: number): string {
+    const value = Math.round(position * total * 100) / 100;
+    return Number.isInteger(value) ? String(value) : value.toFixed(2).replace('.', ',');
   }
 
   function formatPoints(points: NormalizedPoint[]): string {
@@ -2231,6 +2296,17 @@
         </button>
       {/if}
     {/each}
+    {#if majorLineCountLabels.length > 0}
+      {#each majorLineCountLabels as label (`${label.axis}-${label.lineIndex}`)}
+        <span
+          class={`major-line-count ${label.axis}`}
+          style={`left: ${label.x * 100}%; top: ${label.y * 100}%;`}
+          title={label.title}
+        >
+          {label.text}
+        </span>
+      {/each}
+    {/if}
     {#if warpMode}
       {#each waveHandles as handle (`${handle.axis}-${handle.lineIndex}-${handle.waveIndex}`)}
         <button
@@ -2616,6 +2692,33 @@
   .grid-line.major {
     stroke: #9d0208;
     stroke-width: 2.5;
+  }
+
+  .major-line-count {
+    position: absolute;
+    z-index: 30;
+    display: grid;
+    min-width: 1.3rem;
+    place-content: center;
+    padding: 0.1rem 0.3rem;
+    border: 1px solid rgb(255 255 255 / 85%);
+    border-radius: 999px;
+    background: rgb(157 2 8 / 92%);
+    color: #ffffff;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 1.2;
+    pointer-events: none;
+  }
+
+  .major-line-count.vertical {
+    transform: translate(-50%, 4px);
+  }
+
+  .major-line-count.horizontal {
+    transform: translate(4px, -50%);
   }
 
   .major-line-handles {

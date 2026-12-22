@@ -25,7 +25,8 @@ cross-stitch charts.
   it, between adjacent thick lines or grid corners, and double-click removes
   one) or moving shared intersections of
   perpendicular thick lines and their free endpoint nodes at the grid border
-  with green node handles. The layer switcher shows
+  with green node handles. Each inner thick line shows its cell count above
+  (vertical) or on the left (horizontal). The layer switcher shows
   only one layer at a time and remembers the last used layer locally. Existing
   3×3 mesh and curve data from older projects is still loaded and rendered; all
   of it is cleared together with the wave points and intersections by the reset

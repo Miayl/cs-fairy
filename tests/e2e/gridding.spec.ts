@@ -688,6 +688,36 @@ test('adds blue wave points on the outer grid boundary and supports undo/redo, d
   await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toBeDisabled();
 });
 
+test('shows cell counts above vertical and left of horizontal thick lines', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-MajorLineCounts');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('25');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('25');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+
+  await expect(page.locator('.major-line-count.vertical')).toHaveText(['10', '20']);
+  await expect(page.locator('.major-line-count.horizontal')).toHaveText(['10', '20']);
+  await expect(page.locator('.major-line-count.vertical').first()).toHaveAttribute(
+    'title',
+    '10 Kästchen von links',
+  );
+  await expect(page.locator('.major-line-count.horizontal').last()).toHaveAttribute(
+    'title',
+    '20 Kästchen von oben',
+  );
+
+  await page.getByRole('button', { name: 'Ausblenden', exact: true }).click();
+  await expect(page.locator('.major-line-count')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Einblenden', exact: true }).click();
+  await expect(page.locator('.major-line-count')).toHaveCount(4);
+});
+
 test('moves shared thick line intersections and persists them', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Intersections');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
