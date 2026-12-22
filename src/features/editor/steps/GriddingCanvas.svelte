@@ -17,6 +17,8 @@
     getMajorLineStations,
     isDefaultWarpPoints,
     isGridComplete,
+    MAJOR_LINE_CURVE_HANDLE_FRACTIONS,
+    MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT,
     MIN_MAJOR_LINE_GAP,
     mapGridPoint,
     sampleGridLine,
@@ -39,6 +41,7 @@
       axis: GridAxis,
       lineIndex: number,
       segmentIndex: number,
+      handleIndex: number,
       offset: number,
     ) => void;
     onSetWarpPoint?: (pointIndex: number, point: NormalizedPoint) => void;
@@ -135,6 +138,7 @@
     axis: GridAxis;
     lineIndex: number;
     segmentIndex: number;
+    handleIndex: number;
     pointerId: number;
     offset: number;
     originalOffset: number;
@@ -161,24 +165,34 @@
   const horizontalCurveStations = $derived(getMajorLineStations(verticalMajorPositions));
   const displayedVerticalMajorCurves = $derived(
     verticalMajorCurves.map((curve, lineIndex) =>
-      curve.map((offset, segmentIndex) =>
-        draggingCurvePoint?.axis === 'vertical' &&
-        draggingCurvePoint.lineIndex === lineIndex &&
-        draggingCurvePoint.segmentIndex === segmentIndex
-          ? draggingCurvePoint.offset
-          : offset,
-      ),
+      curve.map((offset, curveIndex) => {
+        if (
+          draggingCurvePoint?.axis !== 'vertical' ||
+          draggingCurvePoint.lineIndex !== lineIndex
+        ) {
+          return offset;
+        }
+        const draggedIndex =
+          draggingCurvePoint.segmentIndex * MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT +
+          draggingCurvePoint.handleIndex;
+        return curveIndex === draggedIndex ? draggingCurvePoint.offset : offset;
+      }),
     ),
   );
   const displayedHorizontalMajorCurves = $derived(
     horizontalMajorCurves.map((curve, lineIndex) =>
-      curve.map((offset, segmentIndex) =>
-        draggingCurvePoint?.axis === 'horizontal' &&
-        draggingCurvePoint.lineIndex === lineIndex &&
-        draggingCurvePoint.segmentIndex === segmentIndex
-          ? draggingCurvePoint.offset
-          : offset,
-      ),
+      curve.map((offset, curveIndex) => {
+        if (
+          draggingCurvePoint?.axis !== 'horizontal' ||
+          draggingCurvePoint.lineIndex !== lineIndex
+        ) {
+          return offset;
+        }
+        const draggedIndex =
+          draggingCurvePoint.segmentIndex * MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT +
+          draggingCurvePoint.handleIndex;
+        return curveIndex === draggedIndex ? draggingCurvePoint.offset : offset;
+      }),
     ),
   );
   const displayedVerticalMajorLines = $derived(
@@ -310,6 +324,7 @@
       axis: GridAxis;
       lineIndex: number;
       segmentIndex: number;
+      handleIndex: number;
       label: string;
       x: number;
       y: number;
@@ -327,19 +342,29 @@
           const start = stations[segmentIndex];
           const end = stations[segmentIndex + 1];
           if (start === undefined || end === undefined) continue;
-          const t = (start + end) / 2;
-          const offset = curves[lineIndex]?.[segmentIndex] ?? 0;
-          const gridU = axis === 'vertical' ? position + offset : t;
-          const gridV = axis === 'vertical' ? t : position + offset;
-          const imagePoint = mapGridPoint(grid.corners, gridU, gridV, displayedWarpPoints);
-          handles.push({
-            axis,
-            lineIndex,
-            segmentIndex,
-            label: `Kurvenpunkt ${axisLabel} ${lineIndex + 1} Abschnitt ${segmentIndex + 1}`,
-            x: imagePoint.x,
-            y: imagePoint.y,
-          });
+          for (
+            let handleIndex = 0;
+            handleIndex < MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT;
+            handleIndex += 1
+          ) {
+            const fraction = MAJOR_LINE_CURVE_HANDLE_FRACTIONS[handleIndex] ?? 0.5;
+            const t = start + (end - start) * fraction;
+            const curveIndex =
+              segmentIndex * MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT + handleIndex;
+            const offset = curves[lineIndex]?.[curveIndex] ?? 0;
+            const gridU = axis === 'vertical' ? position + offset : t;
+            const gridV = axis === 'vertical' ? t : position + offset;
+            const imagePoint = mapGridPoint(grid.corners, gridU, gridV, displayedWarpPoints);
+            handles.push({
+              axis,
+              lineIndex,
+              segmentIndex,
+              handleIndex,
+              label: `Kurvenpunkt ${axisLabel} ${lineIndex + 1} Abschnitt ${segmentIndex + 1} Griff ${handleIndex + 1}`,
+              x: imagePoint.x,
+              y: imagePoint.y,
+            });
+          }
         }
       });
     };
@@ -682,12 +707,14 @@
     axis: GridAxis,
     lineIndex: number,
     segmentIndex: number,
+    handleIndex: number,
   ): void {
     if (readOnly || !grid || !onSetMajorLineCurvePoint || !isGridComplete(grid.corners)) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
 
     const curves = axis === 'vertical' ? verticalMajorCurves : horizontalMajorCurves;
-    const originalOffset = curves[lineIndex]?.[segmentIndex] ?? 0;
+    const curveIndex = segmentIndex * MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT + handleIndex;
+    const originalOffset = curves[lineIndex]?.[curveIndex] ?? 0;
     const rect = getStageRect();
     if (!rect) return;
 
@@ -706,6 +733,7 @@
       axis,
       lineIndex,
       segmentIndex,
+      handleIndex,
       pointerId: event.pointerId,
       offset: originalOffset,
       originalOffset,
@@ -965,7 +993,9 @@
         draggingCurvePoint.axis === 'vertical' ? verticalCurveStations : horizontalCurveStations;
       const segmentStart = stations[draggingCurvePoint.segmentIndex] ?? 0;
       const segmentEnd = stations[draggingCurvePoint.segmentIndex + 1] ?? 1;
-      const t = (segmentStart + segmentEnd) / 2;
+      const fraction =
+        MAJOR_LINE_CURVE_HANDLE_FRACTIONS[draggingCurvePoint.handleIndex] ?? 0.5;
+      const t = segmentStart + (segmentEnd - segmentStart) * fraction;
       const gridU = draggingCurvePoint.axis === 'vertical' ? position + offset : t;
       const gridV = draggingCurvePoint.axis === 'vertical' ? t : position + offset;
       const handlePosition = mapGridPoint(grid.corners, gridU, gridV, grid.warpPoints);
@@ -1029,12 +1059,13 @@
 
   function handleWindowPointerEnd(event: PointerEvent): void {
     if (draggingCurvePoint && event.pointerId === draggingCurvePoint.pointerId) {
-      const { axis, lineIndex, segmentIndex, offset, originalOffset } = draggingCurvePoint;
+      const { axis, lineIndex, segmentIndex, handleIndex, offset, originalOffset } =
+        draggingCurvePoint;
       draggingCurvePoint = null;
       loupe = null;
       setStageCursor('');
       if (event.type === 'pointerup' && offset !== originalOffset) {
-        onSetMajorLineCurvePoint?.(axis, lineIndex, segmentIndex, offset);
+        onSetMajorLineCurvePoint?.(axis, lineIndex, segmentIndex, handleIndex, offset);
       }
       return;
     }
@@ -1232,17 +1263,24 @@
           +
         </button>
       {/each}
-      {#each curveHandles as handle (`${handle.axis}-${handle.lineIndex}-${handle.segmentIndex}`)}
+      {#each curveHandles as handle (`${handle.axis}-${handle.lineIndex}-${handle.segmentIndex}-${handle.handleIndex}`)}
         <button
           class={draggingCurvePoint?.axis === handle.axis &&
           draggingCurvePoint.lineIndex === handle.lineIndex &&
-          draggingCurvePoint.segmentIndex === handle.segmentIndex
+          draggingCurvePoint.segmentIndex === handle.segmentIndex &&
+          draggingCurvePoint.handleIndex === handle.handleIndex
             ? 'curve-handle dragging'
             : 'curve-handle'}
           type="button"
           style={`left: ${handle.x * 100}%; top: ${handle.y * 100}%;`}
           onpointerdown={(event) =>
-            handleCurvePointerDown(event, handle.axis, handle.lineIndex, handle.segmentIndex)}
+            handleCurvePointerDown(
+              event,
+              handle.axis,
+              handle.lineIndex,
+              handle.segmentIndex,
+              handle.handleIndex,
+            )}
           onclick={(event) => event.stopPropagation()}
           aria-label={`${handle.label} verschieben`}
           title={`${handle.label} verschieben`}

@@ -153,6 +153,39 @@ describe('IndexedDbProjectRepository', () => {
     });
   });
 
+  it('expands legacy single-handle line curves to two handles per thick side', async () => {
+    const repository = createRepository();
+    const project = createProject('Legacy curves', { id: 'legacy-curves' });
+    project.grids = [
+      {
+        imageId: 'image-1',
+        corners: {},
+        rows: 25,
+        columns: 25,
+        verticalMajorPositions: [0.4, 0.8],
+        horizontalMajorPositions: [0.4, 0.8],
+        verticalMajorCurves: [
+          [0.1, -0.2, 0],
+          [0, 0, 0],
+        ],
+        horizontalMajorCurves: [
+          [0, 0, 0],
+          [0, 0, 0],
+        ],
+        warpPoints: createDefaultWarpPoints(),
+      } as unknown as (typeof project.grids)[number],
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.grids[0].verticalMajorCurves).toEqual([
+      [0.1, 0.1, -0.2, -0.2, 0, 0],
+      [0, 0, 0, 0, 0, 0],
+    ]);
+    expect(loaded?.grids[0].horizontalMajorCurves).toEqual(createDefaultMajorCurves(2, 3));
+  });
+
   it('normalizes grids without major line positions', async () => {
     const repository = createRepository();
     const project = createProject('Legacy grid defaults', { id: 'legacy-grid-defaults' });

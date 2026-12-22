@@ -35,7 +35,8 @@ export interface ImageGrid {
   // Normalized positions (0..1) along the grid axes.
   verticalMajorPositions: number[];
   horizontalMajorPositions: number[];
-  // Parallel to the major line positions: perpendicular offsets at the curve control points.
+  // Parallel to the major line positions: two perpendicular offsets per thick
+  // side between perpendicular thick lines (flattened segment by segment).
   verticalMajorCurves: number[][];
   horizontalMajorCurves: number[][];
   // 3x3 mesh of grid-coordinate positions, row-major from top-left.
@@ -70,20 +71,62 @@ export const GRID_WARP_POINT_COUNT = 9;
 export const GRID_WARP_SAMPLE_SEGMENTS = 16;
 export const WARP_MOVABLE_INDICES = [1, 3, 4, 5, 7] as const;
 export const MAJOR_LINE_CURVE_SAMPLE_SEGMENTS = 8;
+export const MAJOR_LINE_CURVE_HANDLE_FRACTIONS = [1 / 3, 2 / 3] as const;
+export const MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT = MAJOR_LINE_CURVE_HANDLE_FRACTIONS.length;
 
 export function createDefaultMajorCurve(segmentCount: number): number[] {
-  return Array.from({ length: segmentCount }, () => 0);
+  return Array.from({ length: segmentCount * MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT }, () => 0);
 }
 
 export function createDefaultMajorCurves(lineCount: number, segmentCount: number): number[][] {
   return Array.from({ length: lineCount }, () => createDefaultMajorCurve(segmentCount));
 }
 
+export function normalizeMajorCurve(
+  curve: readonly number[] | undefined,
+  segmentCount: number,
+): number[] {
+  const expectedLength = segmentCount * MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT;
+  const sanitize = (value: unknown): number =>
+    typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  const isFiniteCurve = (candidate: readonly number[]): boolean =>
+    candidate.every((value) => typeof value === 'number' && Number.isFinite(value));
+  if (!Array.isArray(curve)) return createDefaultMajorCurve(segmentCount);
+  if (curve.length === expectedLength && isFiniteCurve(curve)) return curve as number[];
+  if (curve.length === expectedLength) return curve.map(sanitize);
+  // Projects from the one-handle version stored one midpoint offset per segment.
+  if (curve.length === segmentCount) {
+    return curve.flatMap((value) => {
+      const offset = sanitize(value);
+      return [offset, offset];
+    });
+  }
+  return Array.from({ length: expectedLength }, (_, index) => sanitize(curve[index]));
+}
+
+export function normalizeMajorCurves(
+  curves: readonly (readonly number[])[] | undefined,
+  lineCount: number,
+  segmentCount: number,
+): number[][] {
+  if (!Array.isArray(curves)) return createDefaultMajorCurves(lineCount, segmentCount);
+  let changed = curves.length !== lineCount;
+  const normalized = Array.from({ length: lineCount }, (_, lineIndex) => {
+    const existing = curves[lineIndex];
+    const curve = normalizeMajorCurve(existing, segmentCount);
+    if (curve !== existing) changed = true;
+    return curve;
+  });
+  return changed ? normalized : (curves as number[][]);
+}
+
 export function getMajorLineStations(perpendicularPositions: readonly number[]): number[] {
   return [0, ...perpendicularPositions, 1];
 }
 
-// Each thick side between two perpendicular thick lines can bow independently.
+// Every thick side has two handles at one third and two thirds of its length.
+// A degree-5 polynomial passes through both handles and meets adjacent sides
+// with zero slope at the crossings, keeping the whole line smooth.
 export function evaluateMajorLineCurve(
   curve: readonly number[],
   stations: readonly number[],
@@ -103,7 +146,12 @@ export function evaluateMajorLineCurve(
 
   const localT = (clamped - start) / (end - start);
   if (localT <= 0 || localT >= 1) return 0;
-  return (curve[segment] ?? 0) * 4 * localT * (1 - localT);
+
+  const handleOffset = segment * MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT;
+  const first = curve[handleOffset] ?? 0;
+  const second = curve[handleOffset + 1] ?? 0;
+  const base = localT * localT * (1 - localT) * (1 - localT);
+  return base * (81 / 4) * (2 * first - second + 3 * (second - first) * localT);
 }
 
 export const DEFAULT_GRID_WARP_POINTS: readonly NormalizedPoint[] = [
