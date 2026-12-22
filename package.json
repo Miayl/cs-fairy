@@ -28,6 +28,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "heic-to": "1.6.7",
     "idb": "^8.0.4",
     "immer": "^11.2.16"
   }

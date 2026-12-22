@@ -128,6 +128,15 @@ button:disabled {
   font-size: 0.85rem;
 }
 
+.icon-button {
+  width: 2.5rem;
+  padding-inline: 0;
+}
+
+.button-small.icon-button {
+  width: 2rem;
+}
+
 .input {
   width: 100%;
   min-height: 2.5rem;

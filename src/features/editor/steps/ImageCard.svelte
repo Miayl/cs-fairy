@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ImageKind, ProjectImage } from '../../../domain/project/model';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
+  import Icon from '../../../ui/Icon.svelte';
 
   interface Props {
     image: ProjectImage;
@@ -101,42 +102,50 @@
     <label class="field-label compact-field">
       Bildtyp
       <select class="input compact-input" bind:value={selectedKind} onchange={handleKindChange}>
-        <option value="chart">Chart-Bild</option>
-        <option value="key">Key-Bild</option>
+        <option value="chart">Chart</option>
+        <option value="key">Key</option>
       </select>
     </label>
 
     <div class="image-actions">
-      <button class="button button-small" type="button" onclick={handleOpen} disabled={!previewUrl}>
-        Vollbild
+      <button
+        class="button button-small icon-button"
+        type="button"
+        onclick={handleOpen}
+        disabled={!previewUrl}
+        aria-label={`${image.fileName} im Vollbild ansehen`}
+        title="Vollbild"
+      >
+        <Icon name="expand" />
       </button>
       <button
-        class="button button-small"
+        class="button button-small icon-button"
         type="button"
         onclick={() => onMove(image.id, 'up')}
         disabled={!canMoveUp}
         aria-label={`${image.fileName} nach oben verschieben`}
         title="Nach oben"
       >
-        ↑
+        <Icon name="arrow-up" />
       </button>
       <button
-        class="button button-small"
+        class="button button-small icon-button"
         type="button"
         onclick={() => onMove(image.id, 'down')}
         disabled={!canMoveDown}
         aria-label={`${image.fileName} nach unten verschieben`}
         title="Nach unten"
       >
-        ↓
+        <Icon name="arrow-down" />
       </button>
       <button
-        class="button button-small danger-text"
+        class="button button-small icon-button danger-text"
         type="button"
         onclick={() => onRemove(image.id)}
         aria-label={`${image.fileName} entfernen`}
+        title="Entfernen"
       >
-        Entfernen
+        <Icon name="trash" />
       </button>
     </div>
   </div>

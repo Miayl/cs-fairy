@@ -9,6 +9,7 @@ import {
   redoProject,
   undoProject,
 } from '../../lib/history/project-history';
+import { convertHeicToPng, isHeicImage } from '../../lib/images/heic';
 import type { ImageImportResult } from '../../lib/images/image-import';
 import { readImageDimensions } from '../../lib/images/read-image-dimensions';
 import type { ProjectRepository } from '../../lib/storage/project-repository';
@@ -73,23 +74,29 @@ export class ProjectEditorController {
 
     for (const file of files) {
       try {
-        if (!this.project) {
+        const project = this.project;
+        if (!project) {
           throw new Error('No project is loaded.');
         }
 
-        const dimensions = await readImageDimensions(file);
+        // HEIC/HEIF is not decodable by every browser. Store a lossless PNG of
+        // the decoded full-resolution image so previews and recognition work
+        // consistently later.
+        const isHeic = await isHeicImage(file, file.name, file.type);
+        const sourceBlob = isHeic ? await convertHeicToPng(file) : file;
+        const dimensions = await readImageDimensions(sourceBlob);
         const image: ProjectImage = {
           id: createId(),
           kind,
           fileName: file.name,
-          mimeType: file.type || 'application/octet-stream',
-          size: file.size,
+          mimeType: sourceBlob.type || file.type || 'application/octet-stream',
+          size: sourceBlob.size,
           width: dimensions.width,
           height: dimensions.height,
           createdAt: new Date().toISOString(),
         };
 
-        await this.repository.putImageBlob(image.id, this.project.id, file);
+        await this.repository.putImageBlob(image.id, project.id, sourceBlob);
         const added = this.dispatch({ type: 'addImage', image }, 'Add image');
         if (!added) {
           await this.repository.deleteImageBlob(image.id);

@@ -1,18 +1,20 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import type { ThreadChanges } from '../../domain/project/actions';
+  import type { GridCornerId, NormalizedPoint } from '../../domain/gridding/model';
+  import type { FlossChanges } from '../../domain/project/actions';
   import {
     PROJECT_STEPS,
     PROJECT_STEP_LABELS,
+    type FlossInput,
     type ImageKind,
     type ProjectStep,
-    type ThreadInput,
-    createThread,
+    createFloss,
   } from '../../domain/project/model';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
+  import Icon from '../../ui/Icon.svelte';
   import { ProjectEditorController } from './ProjectEditorController.svelte.ts';
+  import FlossSidebar from './FlossSidebar.svelte';
   import SaveStatus from './SaveStatus.svelte';
-  import ThreadSidebar from './ThreadSidebar.svelte';
   import GriddingStep from './steps/GriddingStep.svelte';
   import ImagesStep from './steps/ImagesStep.svelte';
   import MarkingStep from './steps/MarkingStep.svelte';
@@ -29,6 +31,9 @@
   // The repository dependency is stable for the lifetime of this editor view.
   const editor = new ProjectEditorController(untrack(() => repository));
   const project = $derived(editor.project);
+  const showFlossSidebar = $derived(
+    project?.activeStep === 'tracing' || project?.activeStep === 'marking',
+  );
 
   let renaming = $state(false);
   let renameValue = $state('');
@@ -55,16 +60,16 @@
     editor.dispatch({ type: 'setActiveStep', step }, 'Switch project step');
   }
 
-  function addThread(input: ThreadInput): void {
-    editor.dispatch({ type: 'addThread', thread: createThread(input) }, 'Add thread');
+  function addFloss(input: FlossInput): void {
+    editor.dispatch({ type: 'addFloss', floss: createFloss(input) }, 'Add floss');
   }
 
-  function updateThread(threadId: string, changes: ThreadChanges): void {
-    editor.dispatch({ type: 'updateThread', threadId, changes }, 'Update thread');
+  function updateFloss(flossId: string, changes: FlossChanges): void {
+    editor.dispatch({ type: 'updateFloss', flossId, changes }, 'Update floss');
   }
 
-  function removeThread(threadId: string): void {
-    editor.dispatch({ type: 'removeThread', threadId }, 'Remove thread');
+  function removeFloss(flossId: string): void {
+    editor.dispatch({ type: 'removeFloss', flossId }, 'Remove floss');
   }
 
   function importImages(files: File[], kind: ImageKind) {
@@ -81,6 +86,21 @@
 
   function moveImage(imageId: string, toIndex: number): void {
     editor.dispatch({ type: 'moveImage', imageId, toIndex }, 'Move image');
+  }
+
+  function setGridCorner(imageId: string, corner: GridCornerId, point: NormalizedPoint): void {
+    editor.dispatch({ type: 'setGridCorner', imageId, corner, point }, 'Set grid corner');
+  }
+
+  function resetGridCorners(imageId: string): void {
+    editor.dispatch({ type: 'resetGridCorners', imageId }, 'Reset grid corners');
+  }
+
+  function setGridSize(imageId: string, size: { rows?: number; columns?: number }): void {
+    editor.dispatch(
+      { type: 'setGridSize', imageId, rows: size.rows, columns: size.columns },
+      'Set grid size',
+    );
   }
 
   function isEditableTarget(target: EventTarget | null): boolean {
@@ -132,7 +152,10 @@
   <div class="editor-page">
     <header class="editor-header">
       <div class="header-row">
-        <button class="button button-ghost" type="button" onclick={onBack}>← Projekte</button>
+        <button class="button button-ghost" type="button" onclick={onBack}>
+          <Icon name="arrow-left" />
+          Projekte
+        </button>
 
         <div class="project-title">
           {#if renaming}
@@ -159,8 +182,14 @@
             </form>
           {:else}
             <h1>{project.name}</h1>
-            <button class="button button-ghost" type="button" onclick={startRename}>
-              Umbenennen
+            <button
+              class="button button-ghost icon-button"
+              type="button"
+              onclick={startRename}
+              title="Umbenennen"
+              aria-label="Projekt umbenennen"
+            >
+              <Icon name="pencil" />
             </button>
           {/if}
         </div>
@@ -174,7 +203,7 @@
             title="Rückgängig (Strg+Z)"
             aria-label="Rückgängig"
           >
-            ↶ Rückgängig
+            <Icon name="undo" />
           </button>
           <button
             class="button"
@@ -184,7 +213,7 @@
             title="Wiederholen (Strg+Shift+Z)"
             aria-label="Wiederholen"
           >
-            ↷ Wiederholen
+            <Icon name="redo" />
           </button>
           <SaveStatus status={editor.saveStatus} />
         </div>
@@ -204,7 +233,7 @@
       </nav>
     </header>
 
-    <div class="editor-body">
+    <div class={showFlossSidebar ? 'editor-body' : 'editor-body single-column'}>
       <main class="step-content">
         {#if project.activeStep === 'images'}
           <ImagesStep
@@ -216,20 +245,30 @@
             onMoveImage={moveImage}
           />
         {:else if project.activeStep === 'gridding'}
-          <GriddingStep />
+          <GriddingStep
+            images={project.images}
+            grids={project.grids ?? []}
+            {repository}
+            onSetGridCorner={setGridCorner}
+            onResetGridCorners={resetGridCorners}
+            onSetGridSize={setGridSize}
+            onOpenImages={() => selectStep('images')}
+          />
         {:else if project.activeStep === 'tracing'}
-          <TracingStep />
+          <TracingStep images={project.images} grids={project.grids ?? []} {repository} />
         {:else}
-          <MarkingStep />
+          <MarkingStep images={project.images} grids={project.grids ?? []} {repository} />
         {/if}
       </main>
 
-      <ThreadSidebar
-        threads={project.threads}
-        onAdd={addThread}
-        onUpdate={updateThread}
-        onRemove={removeThread}
-      />
+      {#if showFlossSidebar}
+        <FlossSidebar
+          flosses={project.flosses}
+          onAdd={addFloss}
+          onUpdate={updateFloss}
+          onRemove={removeFloss}
+        />
+      {/if}
     </div>
   </div>
 {:else}
@@ -338,6 +377,10 @@
     align-items: start;
     gap: 1.25rem;
     margin-top: 1.25rem;
+  }
+
+  .editor-body.single-column {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .step-content {

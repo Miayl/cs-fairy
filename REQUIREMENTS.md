@@ -49,12 +49,12 @@ Schritt 2).
 
 ## 3. Tracing
 
-- **Threads (Fäden) anlegen:** Ein Thread wird einem Kästchen zugeordnet,
+- **Floss (Fäden) anlegen:** Ein Floss wird einem Kästchen zugeordnet,
   indem ein Symbol auf einem Kästchen angeklickt wird.
-- **Thread-Angaben:**
+- **Floss-Angaben:**
   - Stichart: Cross (Standard), Half, 3/4 sowie weitere existierende
     Sticharten (erweiterbar).
-  - Optional: Thread-Nummer.
+  - Optional: Nummer.
 - **Symbolerkennung:** Automatisch laufende Bilderkennung markiert ähnliche
   Symbole und zeigt sie als Kandidaten an.
   - Der Threshold ist einstellbar und liegt standardmäßig bei **80 %**.
@@ -62,15 +62,15 @@ Schritt 2).
   - Falsche Kandidaten können entfernt werden.
   - Akzeptierte Kandidaten werden als zugehörige Kästchen markiert.
 - **Manuelle Zuordnung:** Kästchen können auch manuell hinzugefügt werden.
-- **Seitenleiste:** Zeigt die bisher benutzten Threads. Das Icon eines Threads
-  ist das zuerst angeklickte Kästchen. Stichart und optionale Thread-Nummer
+- **Seitenleiste:** Zeigt die bisher benutzten Floss-Einträge. Das Icon eines
+  Floss ist das zuerst angeklickte Kästchen. Stichart und optionale Nummer
   sind dort auf einen Blick sichtbar.
 
 ## 4. Marking
 
 - Nach dem Tracing kann in den Marking-Schritt gewechselt werden.
-- Klick auf einen Thread in der Seitenleiste hebt die zugehörigen Kästchen
-  hervor.
+- Klick auf einen Floss-Eintrag in der Seitenleiste hebt die zugehörigen
+  Kästchen hervor.
 - Klick auf ein Kästchen markiert es farbig als „fertig gestitcht“.
 - **Flächenmodus:** Es gibt einen Modus, um eine Fläche einzuzeichnen; die
   überstrichenen Kästchen werden als fertig markiert.

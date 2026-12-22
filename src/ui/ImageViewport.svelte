@@ -1,0 +1,321 @@
+<script lang="ts">
+  import { type Snippet, tick } from 'svelte';
+  import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from './zoom';
+
+  interface Props {
+    src: string;
+    alt: string;
+    title?: string;
+    zoom?: number;
+    overlay?: Snippet;
+  }
+
+  let { src, alt, title, zoom = $bindable(1), overlay }: Props = $props();
+
+  const VIEWPORT_GAP = 16;
+
+  let bodyElement: HTMLDivElement | undefined = $state();
+  let imageElement: HTMLImageElement | undefined = $state();
+  let naturalWidth = $state(0);
+  let naturalHeight = $state(0);
+  let viewportWidth = $state(0);
+  let viewportHeight = $state(0);
+
+  const touchPointers = new Map<number, { x: number; y: number }>();
+  let mousePanPointerId: number | null = null;
+  let panLastX = 0;
+  let panLastY = 0;
+  let panMoved = false;
+  let suppressClick = false;
+  let panning = $state(false);
+
+  const fitScale = $derived.by(() => {
+    if (
+      naturalWidth <= 0 ||
+      naturalHeight <= 0 ||
+      viewportWidth <= VIEWPORT_GAP ||
+      viewportHeight <= VIEWPORT_GAP
+    ) {
+      return 1;
+    }
+
+    return Math.min(
+      (viewportWidth - VIEWPORT_GAP) / naturalWidth,
+      (viewportHeight - VIEWPORT_GAP) / naturalHeight,
+    );
+  });
+
+  const displayWidth = $derived(Math.max(1, Math.round(naturalWidth * fitScale * zoom)));
+  const displayHeight = $derived(Math.max(1, Math.round(naturalHeight * fitScale * zoom)));
+
+  $effect(() => {
+    const body = bodyElement;
+    if (!body) return;
+
+    // offsetWidth/offsetHeight include scrollbars, so the fit scale stays
+    // stable when zooming makes scrollbars appear.
+    const updateSize = () => {
+      viewportWidth = body.offsetWidth;
+      viewportHeight = body.offsetHeight;
+    };
+
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(body);
+    return () => observer.disconnect();
+  });
+
+  export function zoomIn(): void {
+    void setZoom(zoom + ZOOM_STEP);
+  }
+
+  export function zoomOut(): void {
+    void setZoom(zoom - ZOOM_STEP);
+  }
+
+  export function resetZoom(): void {
+    void setZoom(MIN_ZOOM);
+  }
+
+  function clampZoom(value: number): number {
+    return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100));
+  }
+
+  function measureImage(): { left: number; top: number; width: number; height: number } | null {
+    const body = bodyElement;
+    const image = imageElement;
+    if (!body || !image) return null;
+
+    const bodyRect = body.getBoundingClientRect();
+    const imageRect = image.getBoundingClientRect();
+    return {
+      left: imageRect.left - bodyRect.left + body.scrollLeft,
+      top: imageRect.top - bodyRect.top + body.scrollTop,
+      width: imageRect.width,
+      height: imageRect.height,
+    };
+  }
+
+  // Keep the image point under the anchor (viewport center or pointer) fixed
+  // while changing zoom, so the visible section does not jump.
+  async function setZoom(
+    nextZoom: number,
+    pointer?: { clientX: number; clientY: number },
+  ): Promise<void> {
+    const targetZoom = clampZoom(nextZoom);
+    if (targetZoom === zoom) return;
+
+    const body = bodyElement;
+    const before = measureImage();
+    if (!body || !before || before.width <= 0 || before.height <= 0) {
+      zoom = targetZoom;
+      return;
+    }
+
+    const bodyRect = body.getBoundingClientRect();
+    const anchorX = pointer ? pointer.clientX : bodyRect.left + body.clientWidth / 2;
+    const anchorY = pointer ? pointer.clientY : bodyRect.top + body.clientHeight / 2;
+    const relativeX = (anchorX - bodyRect.left + body.scrollLeft - before.left) / before.width;
+    const relativeY = (anchorY - bodyRect.top + body.scrollTop - before.top) / before.height;
+
+    zoom = targetZoom;
+    await tick();
+
+    const after = measureImage();
+    if (!after) return;
+
+    const nextBodyRect = body.getBoundingClientRect();
+    const offsetX = pointer ? pointer.clientX - nextBodyRect.left : body.clientWidth / 2;
+    const offsetY = pointer ? pointer.clientY - nextBodyRect.top : body.clientHeight / 2;
+    body.scrollLeft = after.left + relativeX * after.width - offsetX;
+    body.scrollTop = after.top + relativeY * after.height - offsetY;
+  }
+
+  function handleImageLoad(event: Event): void {
+    const image = event.currentTarget as HTMLImageElement;
+    naturalWidth = image.naturalWidth;
+    naturalHeight = image.naturalHeight;
+    zoom = MIN_ZOOM;
+  }
+
+  function handleDoubleClick(event: MouseEvent): void {
+    void setZoom(zoom > MIN_ZOOM ? MIN_ZOOM : 2, { clientX: event.clientX, clientY: event.clientY });
+  }
+
+  function getTouchCentroid(): { x: number; y: number } | null {
+    if (touchPointers.size === 0) return null;
+    let x = 0;
+    let y = 0;
+    for (const pointer of touchPointers.values()) {
+      x += pointer.x;
+      y += pointer.y;
+    }
+    return { x: x / touchPointers.size, y: y / touchPointers.size };
+  }
+
+  function panTo(x: number, y: number): void {
+    const body = bodyElement;
+    if (!body) return;
+    body.scrollLeft -= x - panLastX;
+    body.scrollTop -= y - panLastY;
+    panLastX = x;
+    panLastY = y;
+  }
+
+  function handlePointerDown(event: PointerEvent): void {
+    suppressClick = false;
+    panMoved = false;
+
+    if (event.pointerType === 'mouse') {
+      if (event.button !== 2) return;
+      event.preventDefault();
+      mousePanPointerId = event.pointerId;
+      panLastX = event.clientX;
+      panLastY = event.clientY;
+      panning = true;
+      return;
+    }
+
+    if (event.pointerType === 'touch') {
+      touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const centroid = getTouchCentroid();
+      if (centroid) {
+        panLastX = centroid.x;
+        panLastY = centroid.y;
+      }
+      panning = true;
+    }
+  }
+
+  function handlePointerMove(event: PointerEvent): void {
+    if (event.pointerType === 'mouse') {
+      if (mousePanPointerId !== event.pointerId) return;
+      panTo(event.clientX, event.clientY);
+      panMoved = true;
+      return;
+    }
+
+    if (event.pointerType === 'touch' && touchPointers.has(event.pointerId)) {
+      touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const centroid = getTouchCentroid();
+      if (centroid) panTo(centroid.x, centroid.y);
+      panMoved = true;
+    }
+  }
+
+  function handlePointerEnd(event: PointerEvent): void {
+    if (event.pointerType === 'mouse') {
+      if (mousePanPointerId === event.pointerId) {
+        mousePanPointerId = null;
+      }
+    } else if (event.pointerType === 'touch') {
+      touchPointers.delete(event.pointerId);
+      const centroid = getTouchCentroid();
+      if (centroid) {
+        panLastX = centroid.x;
+        panLastY = centroid.y;
+      }
+    }
+
+    panning = mousePanPointerId !== null || touchPointers.size > 0;
+    if (!panning && panMoved) {
+      suppressClick = true;
+      panMoved = false;
+    }
+  }
+
+  function resetPan(): void {
+    mousePanPointerId = null;
+    touchPointers.clear();
+    panMoved = false;
+    panning = false;
+  }
+
+  function handleContextMenu(event: MouseEvent): void {
+    event.preventDefault();
+  }
+
+  function handleClickCapture(event: MouseEvent): void {
+    if (!suppressClick) return;
+    suppressClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+</script>
+
+<svelte:window
+  onpointermove={handlePointerMove}
+  onpointerup={handlePointerEnd}
+  onpointercancel={handlePointerEnd}
+  onblur={resetPan}
+/>
+
+<div
+  class={panning ? 'image-viewport panning' : 'image-viewport'}
+  role="application"
+  aria-label="Bildansicht mit Zoom und Verschieben"
+  bind:this={bodyElement}
+  onpointerdown={handlePointerDown}
+  oncontextmenu={handleContextMenu}
+  onclickcapture={handleClickCapture}
+>
+  <div class="image-stage" style={`width: ${displayWidth}px; height: ${displayHeight}px;`}>
+    <img
+      bind:this={imageElement}
+      class={zoom > MIN_ZOOM ? 'zoomed' : ''}
+      {src}
+      {alt}
+      {title}
+      draggable="false"
+      onload={handleImageLoad}
+      ondblclick={handleDoubleClick}
+    />
+    {#if overlay}
+      {@render overlay()}
+    {/if}
+  </div>
+</div>
+
+<style>
+  .image-viewport {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-gutter: stable;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+    overscroll-behavior: contain;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .image-stage {
+    position: relative;
+    display: grid;
+    flex: 0 0 auto;
+    margin: auto;
+    place-items: center;
+  }
+
+  .image-stage img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    cursor: zoom-in;
+    user-select: none;
+  }
+
+  .image-stage img.zoomed {
+    cursor: zoom-out;
+  }
+
+  .image-viewport.panning,
+  .image-viewport.panning img {
+    cursor: grabbing;
+  }
+</style>

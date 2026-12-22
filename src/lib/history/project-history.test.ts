@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { type ProjectAction, transitionProject } from '../../domain/project/actions';
 import {
   createProject,
+  type Floss,
   type Project,
   type ProjectImage,
-  type Thread,
 } from '../../domain/project/model';
 import {
   createEmptyHistory,
@@ -87,26 +87,62 @@ describe('project history', () => {
     expect(next.project.activeStep).toBe('tracing');
   });
 
-  it('undoes nested thread changes', () => {
+  it('undoes nested floss changes', () => {
     const start = createProject('Chart', { id: 'project-1' });
-    const thread: Thread = {
-      id: 'thread-1',
+    const floss: Floss = {
+      id: 'floss-1',
       stitchType: 'cross',
+      brand: 'dmc',
       number: '310',
       createdAt: '2026-01-01T00:00:00.000Z',
     };
-    const added = commit(start, createEmptyHistory(start.id), { type: 'addThread', thread });
+    const added = commit(start, createEmptyHistory(start.id), { type: 'addFloss', floss });
     const updated = commit(added.project, added.history, {
-      type: 'updateThread',
-      threadId: 'thread-1',
-      changes: { stitchType: 'backstitch', number: '' },
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { stitchType: 'backstitch', brand: 'anchor', number: '' },
     });
 
-    expect(updated.project.threads[0].stitchType).toBe('backstitch');
-    expect(updated.project.threads[0].number).toBeUndefined();
+    expect(updated.project.flosses[0].stitchType).toBe('backstitch');
+    expect(updated.project.flosses[0].brand).toBe('anchor');
+    expect(updated.project.flosses[0].number).toBeUndefined();
 
     const undone = requireResult(undoProject(updated.project, updated.history));
-    expect(undone.project.threads[0]).toEqual(thread);
+    expect(undone.project.flosses[0]).toEqual(floss);
+  });
+
+  it('undoes grid changes and restores grids with their image', () => {
+    const start = createProject('Chart', { id: 'project-1' });
+    const image: ProjectImage = {
+      id: 'image-1',
+      kind: 'chart',
+      fileName: 'chart.png',
+      mimeType: 'image/png',
+      size: 500,
+      width: 50,
+      height: 60,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const withImage = commit(start, createEmptyHistory(start.id), { type: 'addImage', image });
+    const withGrid = commit(withImage.project, withImage.history, {
+      type: 'setGridCorner',
+      imageId: image.id,
+      corner: 'topLeft',
+      point: { x: 0.1, y: 0.2 },
+    });
+    const removed = commit(withGrid.project, withGrid.history, {
+      type: 'removeImage',
+      imageId: image.id,
+    });
+    expect(removed.project.grids).toEqual([]);
+
+    const undoRemove = requireResult(undoProject(removed.project, removed.history));
+    expect(undoRemove.project.images).toEqual([image]);
+    expect(undoRemove.project.grids[0].corners.topLeft).toEqual({ x: 0.1, y: 0.2 });
+
+    const undoCorner = requireResult(undoProject(undoRemove.project, undoRemove.history));
+    expect(undoCorner.project.grids).toEqual([]);
+    expect(undoCorner.project.images).toEqual([image]);
   });
 
   it('undoes image metadata changes', () => {
