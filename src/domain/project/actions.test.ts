@@ -246,6 +246,8 @@ describe('transitionProject', () => {
         columns: 10,
         verticalMajorPositions: [],
         horizontalMajorPositions: [],
+        verticalMajorIndexes: [],
+        horizontalMajorIndexes: [],
         verticalMajorCurves: [],
         horizontalMajorCurves: [],
         verticalMajorWaves: [],
@@ -402,7 +404,9 @@ describe('transitionProject', () => {
       20 / 35,
       30 / 35,
     ]);
+    expect(resizedAgain.project.grids[0].verticalMajorIndexes).toEqual([10, 20, 30]);
     expect(resizedAgain.project.grids[0].horizontalMajorPositions).toEqual([0.4, 0.873]);
+    expect(resizedAgain.project.grids[0].horizontalMajorIndexes).toEqual([10, 20]);
   });
 
   it('adds vertical and horizontal major lines in sorted order', () => {
@@ -424,6 +428,7 @@ describe('transitionProject', () => {
       position: 0.62,
     });
     expect(vertical.project.grids[0].verticalMajorPositions).toEqual([0.4, 0.62, 0.8]);
+    expect(vertical.project.grids[0].verticalMajorIndexes).toEqual([10, 16, 20]);
     expect(vertical.project.grids[0].verticalMajorCurves).toEqual(createDefaultMajorCurves(3, 3));
 
     const horizontal = transitionProject(vertical.project, {
@@ -433,6 +438,7 @@ describe('transitionProject', () => {
       position: 0.15,
     });
     expect(horizontal.project.grids[0].horizontalMajorPositions).toEqual([0.15, 0.4, 0.8]);
+    expect(horizontal.project.grids[0].horizontalMajorIndexes).toEqual([4, 10, 20]);
     expect(horizontal.project.grids[0].horizontalMajorCurves).toEqual(
       createDefaultMajorCurves(3, 4),
     );
@@ -485,6 +491,7 @@ describe('transitionProject', () => {
       lineIndex: 1,
     });
     expect(removed.project.grids[0].verticalMajorPositions).toEqual([0.4, 0.8]);
+    expect(removed.project.grids[0].verticalMajorIndexes).toEqual([10, 20]);
     expect(removed.project.grids[0].verticalMajorCurves).toEqual(createDefaultMajorCurves(2, 4));
 
     expect(

@@ -79,6 +79,10 @@ export interface ImageGrid {
   // Normalized positions (0..1) along the grid axes.
   verticalMajorPositions: number[];
   horizontalMajorPositions: number[];
+  // Nominal cell boundary index for each thick line (parallel to positions,
+  // strictly increasing between 1 and columns/rows - 1).
+  verticalMajorIndexes: number[];
+  horizontalMajorIndexes: number[];
   // Parallel to the major line positions: two perpendicular offsets per thick
   // side between perpendicular thick lines (flattened segment by segment).
   verticalMajorCurves: number[][];
@@ -797,6 +801,150 @@ export function getDefaultMajorPositions(total: number): number[] {
   return positions;
 }
 
+export function getDefaultMajorLineIndexes(total: number): number[] {
+  if (total <= MAJOR_GRID_LINE_INTERVAL) return [];
+  const indexes: number[] = [];
+  for (let index = MAJOR_GRID_LINE_INTERVAL; index < total; index += MAJOR_GRID_LINE_INTERVAL) {
+    indexes.push(index);
+  }
+  return indexes;
+}
+
+export function normalizeMajorLineIndexes(
+  indexes: readonly number[] | undefined,
+  positions: readonly number[],
+  total: number,
+): number[] {
+  const cellTotal = Math.max(1, Math.floor(total));
+  const count = positions.length;
+  if (Array.isArray(indexes) && indexes.length === count) {
+    let previous = 0;
+    const valid = indexes.every((index) => {
+      if (!Number.isInteger(index) || index <= previous || index >= cellTotal) return false;
+      previous = index;
+      return true;
+    });
+    if (valid) return indexes as number[];
+  }
+  const defaults = getDefaultMajorLineIndexes(cellTotal);
+  if (count === defaults.length) return defaults;
+  const result: number[] = [];
+  let previous = 0;
+  positions.forEach((position, index) => {
+    const remaining = count - index - 1;
+    const maximum = Math.max(previous + 1, cellTotal - 1 - remaining);
+    const fallback = index + 1;
+    const centered = Number.isFinite(position) ? Math.round(position * cellTotal) : fallback;
+    const next = Math.min(maximum, Math.max(previous + 1, centered || fallback));
+    result.push(Math.min(cellTotal - 1, next));
+    previous = result[index] ?? previous;
+  });
+  return result;
+}
+
+export function mapGridCellBoundaryToPosition(
+  cellIndex: number,
+  total: number,
+  majorPositions: readonly number[] = [],
+  majorIndexes: readonly number[] = [],
+): number {
+  const cellTotal = Math.max(1, Math.floor(total));
+  const clampedIndex = Math.min(cellTotal, Math.max(0, cellIndex));
+  if (
+    majorPositions.length === 0 ||
+    majorIndexes.length !== majorPositions.length ||
+    cellTotal <= 1
+  ) {
+    return clampedIndex / cellTotal;
+  }
+
+  const anchors: Array<{ index: number; position: number }> = [{ index: 0, position: 0 }];
+  let lastIndex = 0;
+  let lastPosition = 0;
+  majorPositions.forEach((position, lineIndex) => {
+    const index = majorIndexes[lineIndex];
+    if (
+      index === undefined ||
+      !Number.isInteger(index) ||
+      index <= lastIndex ||
+      index >= cellTotal ||
+      !Number.isFinite(position) ||
+      position <= lastPosition ||
+      position >= 1
+    ) {
+      return;
+    }
+    anchors.push({ index, position });
+    lastIndex = index;
+    lastPosition = position;
+  });
+  anchors.push({ index: cellTotal, position: 1 });
+
+  if (clampedIndex <= 0) return 0;
+  if (clampedIndex >= cellTotal) return 1;
+  for (let anchorIndex = 1; anchorIndex < anchors.length; anchorIndex += 1) {
+    const end = anchors[anchorIndex];
+    const start = anchors[anchorIndex - 1];
+    if (!start || !end) continue;
+    if (clampedIndex > end.index) continue;
+    const indexSpan = end.index - start.index;
+    if (indexSpan <= 0) continue;
+    const ratio = (clampedIndex - start.index) / indexSpan;
+    return start.position + (end.position - start.position) * ratio;
+  }
+  return clampedIndex / cellTotal;
+}
+
+export function getInsertableMajorLineIndex(
+  position: number,
+  total: number,
+  majorPositions: readonly number[],
+  majorIndexes: readonly number[],
+): number | null {
+  const cellTotal = Math.max(1, Math.floor(total));
+  if (!Number.isFinite(position) || position <= 0 || position >= 1 || cellTotal <= 1) return null;
+  if (majorPositions.some((existing) => Math.abs(existing - position) < 1e-9)) return null;
+  const anchors: Array<{ index: number; position: number }> = [{ index: 0, position: 0 }];
+  let lastIndex = 0;
+  let lastPosition = 0;
+  const count = Math.min(majorPositions.length, majorIndexes.length);
+  for (let lineIndex = 0; lineIndex < count; lineIndex += 1) {
+    const linePosition = majorPositions[lineIndex];
+    const lineIndexValue = majorIndexes[lineIndex];
+    if (
+      linePosition === undefined ||
+      lineIndexValue === undefined ||
+      !Number.isFinite(linePosition) ||
+      linePosition <= lastPosition ||
+      linePosition >= 1 ||
+      !Number.isInteger(lineIndexValue) ||
+      lineIndexValue <= lastIndex ||
+      lineIndexValue >= cellTotal
+    ) {
+      continue;
+    }
+    anchors.push({ index: lineIndexValue, position: linePosition });
+    lastIndex = lineIndexValue;
+    lastPosition = linePosition;
+  }
+  anchors.push({ index: cellTotal, position: 1 });
+
+  for (let anchorIndex = 1; anchorIndex < anchors.length; anchorIndex += 1) {
+    const end = anchors[anchorIndex];
+    const start = anchors[anchorIndex - 1];
+    if (!start || !end) continue;
+    if (position >= end.position) continue;
+    if (end.index - start.index <= 1) return null;
+    const positionSpan = end.position - start.position;
+    if (positionSpan <= 1e-12) continue;
+    const rawIndex =
+      start.index + ((position - start.position) / positionSpan) * (end.index - start.index);
+    const index = Math.min(end.index - 1, Math.max(start.index + 1, Math.round(rawIndex)));
+    return index;
+  }
+  return null;
+}
+
 export function createImageGrid(imageId: string): ImageGrid {
   return {
     imageId,
@@ -805,6 +953,8 @@ export function createImageGrid(imageId: string): ImageGrid {
     columns: DEFAULT_GRID_COLUMNS,
     verticalMajorPositions: getDefaultMajorPositions(DEFAULT_GRID_COLUMNS),
     horizontalMajorPositions: getDefaultMajorPositions(DEFAULT_GRID_ROWS),
+    verticalMajorIndexes: getDefaultMajorLineIndexes(DEFAULT_GRID_COLUMNS),
+    horizontalMajorIndexes: getDefaultMajorLineIndexes(DEFAULT_GRID_ROWS),
     verticalMajorCurves: createDefaultMajorCurves(
       getDefaultMajorPositions(DEFAULT_GRID_COLUMNS).length,
       getDefaultMajorPositions(DEFAULT_GRID_ROWS).length + 1,
@@ -1230,19 +1380,38 @@ export function getGridLines(
   rows: number,
   columns: number,
   warpPoints: readonly NormalizedPoint[] = DEFAULT_GRID_WARP_POINTS,
+  verticalMajorPositions: readonly number[] = [],
+  horizontalMajorPositions: readonly number[] = [],
+  verticalMajorIndexes: readonly number[] = [],
+  horizontalMajorIndexes: readonly number[] = [],
 ): GridLine[] {
   const lines: GridLine[] = [];
 
   for (let column = 0; column <= columns; column += 1) {
     lines.push({
-      points: sampleGridLine(corners, 'vertical', column / columns, warpPoints),
+      points: sampleGridLine(
+        corners,
+        'vertical',
+        mapGridCellBoundaryToPosition(
+          column,
+          columns,
+          verticalMajorPositions,
+          verticalMajorIndexes,
+        ),
+        warpPoints,
+      ),
       major: column === 0 || column === columns,
     });
   }
 
   for (let row = 0; row <= rows; row += 1) {
     lines.push({
-      points: sampleGridLine(corners, 'horizontal', row / rows, warpPoints),
+      points: sampleGridLine(
+        corners,
+        'horizontal',
+        mapGridCellBoundaryToPosition(row, rows, horizontalMajorPositions, horizontalMajorIndexes),
+        warpPoints,
+      ),
       major: row === 0 || row === rows,
     });
   }
