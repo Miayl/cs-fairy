@@ -1,6 +1,9 @@
 import type { IDBPDatabase } from 'idb';
 import {
+  createDefaultWarpPoints,
+  GRID_WARP_POINT_COUNT,
   type GridCorners,
+  type GridWarpPoints,
   getDefaultMajorPositions,
   type ImageGrid,
 } from '../../domain/gridding/model';
@@ -19,6 +22,7 @@ type StoredGrid = {
   horizontalMajorPositions?: number[];
   verticalMajorLines?: number[];
   horizontalMajorLines?: number[];
+  warpPoints?: GridWarpPoints;
 };
 
 // Older versions stored integer cell indices; current versions store normalized
@@ -49,6 +53,11 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     grid.rows,
   );
 
+  const warpPoints =
+    Array.isArray(grid.warpPoints) && grid.warpPoints.length === GRID_WARP_POINT_COUNT
+      ? grid.warpPoints
+      : createDefaultWarpPoints();
+
   return {
     imageId: grid.imageId,
     corners: grid.corners,
@@ -56,6 +65,7 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     columns: grid.columns,
     verticalMajorPositions,
     horizontalMajorPositions,
+    warpPoints,
   };
 }
 
@@ -76,7 +86,8 @@ function normalizeProject(project: Project): Project {
       'verticalMajorLines' in (grids[index] as object) ||
       'horizontalMajorLines' in (grids[index] as object) ||
       !Array.isArray((grids[index] as StoredGrid).verticalMajorPositions) ||
-      !Array.isArray((grids[index] as StoredGrid).horizontalMajorPositions),
+      !Array.isArray((grids[index] as StoredGrid).horizontalMajorPositions) ||
+      !Array.isArray((grids[index] as StoredGrid).warpPoints),
   );
 
   if (stored.flosses === flosses && !gridsChanged && !('threads' in stored)) {

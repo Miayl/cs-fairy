@@ -25,6 +25,8 @@ export interface CompleteGridCorners {
 
 export type GridAxis = 'vertical' | 'horizontal';
 
+export type GridWarpPoints = NormalizedPoint[];
+
 export interface ImageGrid {
   imageId: string;
   corners: GridCorners;
@@ -33,6 +35,8 @@ export interface ImageGrid {
   // Normalized positions (0..1) along the grid axes.
   verticalMajorPositions: number[];
   horizontalMajorPositions: number[];
+  // 3x3 mesh of grid-coordinate positions, row-major from top-left.
+  warpPoints: GridWarpPoints;
 }
 
 export interface GridCoordinate {
@@ -41,10 +45,7 @@ export interface GridCoordinate {
 }
 
 export interface GridLine {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
+  points: NormalizedPoint[];
   major: boolean;
 }
 
@@ -52,10 +53,7 @@ export interface MajorLineSegment {
   axis: GridAxis;
   lineIndex: number;
   position: number;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
+  points: NormalizedPoint[];
 }
 
 export const DEFAULT_GRID_ROWS = 10;
@@ -64,6 +62,41 @@ export const MIN_GRID_SIZE = 1;
 export const MAX_GRID_SIZE = 500;
 export const MAJOR_GRID_LINE_INTERVAL = 10;
 export const MIN_MAJOR_LINE_GAP = 0.0005;
+export const GRID_WARP_POINT_COUNT = 9;
+export const GRID_WARP_SAMPLE_SEGMENTS = 16;
+export const WARP_MOVABLE_INDICES = [1, 3, 4, 5, 7] as const;
+
+export const DEFAULT_GRID_WARP_POINTS: readonly NormalizedPoint[] = [
+  { x: 0, y: 0 },
+  { x: 0.5, y: 0 },
+  { x: 1, y: 0 },
+  { x: 0, y: 0.5 },
+  { x: 0.5, y: 0.5 },
+  { x: 1, y: 0.5 },
+  { x: 0, y: 1 },
+  { x: 0.5, y: 1 },
+  { x: 1, y: 1 },
+];
+
+export function createDefaultWarpPoints(): GridWarpPoints {
+  return DEFAULT_GRID_WARP_POINTS.map((point) => ({ ...point }));
+}
+
+export function isMovableWarpPointIndex(index: number): boolean {
+  return WARP_MOVABLE_INDICES.some((candidate) => candidate === index);
+}
+
+export function isDefaultWarpPoints(warpPoints: readonly NormalizedPoint[]): boolean {
+  if (warpPoints.length !== GRID_WARP_POINT_COUNT) return false;
+  return DEFAULT_GRID_WARP_POINTS.every((point, index) => {
+    const candidate = warpPoints[index];
+    return (
+      candidate !== undefined &&
+      Math.abs(candidate.x - point.x) < 1e-9 &&
+      Math.abs(candidate.y - point.y) < 1e-9
+    );
+  });
+}
 
 export function getDefaultMajorPositions(total: number): number[] {
   if (total <= MAJOR_GRID_LINE_INTERVAL) return [];
@@ -86,6 +119,7 @@ export function createImageGrid(imageId: string): ImageGrid {
     columns: DEFAULT_GRID_COLUMNS,
     verticalMajorPositions: getDefaultMajorPositions(DEFAULT_GRID_COLUMNS),
     horizontalMajorPositions: getDefaultMajorPositions(DEFAULT_GRID_ROWS),
+    warpPoints: createDefaultWarpPoints(),
   };
 }
 
@@ -150,33 +184,116 @@ function lerpPoint(a: NormalizedPoint, b: NormalizedPoint, t: number): Normalize
   };
 }
 
+function hermiteValue(p0: number, p1: number, m0: number, m1: number, t: number): number {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  const h00 = 2 * t3 - 3 * t2 + 1;
+  const h10 = t3 - 2 * t2 + t;
+  const h01 = -2 * t3 + 3 * t2;
+  const h11 = t3 - t2;
+  return h00 * p0 + h10 * m0 + h01 * p1 + h11 * m1;
+}
+
+function interpolateWarpAxis(
+  values: [NormalizedPoint, NormalizedPoint, NormalizedPoint],
+  s: number,
+): NormalizedPoint {
+  const [p0, p1, p2] = values;
+  const d0 = { x: (p1.x - p0.x) * 2, y: (p1.y - p0.y) * 2 };
+  const d1 = { x: p2.x - p0.x, y: p2.y - p0.y };
+  const d2 = { x: (p2.x - p1.x) * 2, y: (p2.y - p1.y) * 2 };
+
+  const secondSegment = s > 0.5;
+  const t = secondSegment ? (s - 0.5) / 0.5 : s / 0.5;
+  const start = secondSegment ? p1 : p0;
+  const end = secondSegment ? p2 : p1;
+  const startTangent = secondSegment ? d1 : d0;
+  const endTangent = secondSegment ? d2 : d1;
+
+  return {
+    x: hermiteValue(start.x, end.x, startTangent.x * 0.5, endTangent.x * 0.5, t),
+    y: hermiteValue(start.y, end.y, startTangent.y * 0.5, endTangent.y * 0.5, t),
+  };
+}
+
+// Maps grid coordinates through the 3x3 warp mesh in grid space.
+export function warpGridPoint(
+  warpPoints: readonly NormalizedPoint[],
+  u: number,
+  v: number,
+): GridCoordinate {
+  const clampedU = Math.min(1, Math.max(0, u));
+  const clampedV = Math.min(1, Math.max(0, v));
+  const rows = [0, 1, 2].map((row) =>
+    interpolateWarpAxis(
+      [warpPoints[row * 3], warpPoints[row * 3 + 1], warpPoints[row * 3 + 2]] as [
+        NormalizedPoint,
+        NormalizedPoint,
+        NormalizedPoint,
+      ],
+      clampedU,
+    ),
+  );
+  const warped = interpolateWarpAxis(
+    rows as [NormalizedPoint, NormalizedPoint, NormalizedPoint],
+    clampedV,
+  );
+  return { u: warped.x, v: warped.y };
+}
+
 // Bilinear interpolation maps normalized grid coordinates (0..1) onto the
-// quadrilateral defined by the four corners.
-export function mapGridPoint(corners: CompleteGridCorners, u: number, v: number): NormalizedPoint {
-  const top = lerpPoint(corners.topLeft, corners.topRight, u);
-  const bottom = lerpPoint(corners.bottomLeft, corners.bottomRight, u);
-  return lerpPoint(top, bottom, v);
+// quadrilateral defined by the four corners, after applying the warp mesh.
+export function mapGridPoint(
+  corners: CompleteGridCorners,
+  u: number,
+  v: number,
+  warpPoints: readonly NormalizedPoint[] = DEFAULT_GRID_WARP_POINTS,
+): NormalizedPoint {
+  const warped = warpGridPoint(warpPoints, u, v);
+  const top = lerpPoint(corners.topLeft, corners.topRight, warped.u);
+  const bottom = lerpPoint(corners.bottomLeft, corners.bottomRight, warped.u);
+  return lerpPoint(top, bottom, warped.v);
+}
+
+export function sampleGridLine(
+  corners: CompleteGridCorners,
+  axis: GridAxis,
+  position: number,
+  warpPoints: readonly NormalizedPoint[] = DEFAULT_GRID_WARP_POINTS,
+): NormalizedPoint[] {
+  const segments = isDefaultWarpPoints(warpPoints) ? 1 : GRID_WARP_SAMPLE_SEGMENTS;
+  const points: NormalizedPoint[] = [];
+  for (let step = 0; step <= segments; step += 1) {
+    const t = step / segments;
+    points.push(
+      axis === 'vertical'
+        ? mapGridPoint(corners, position, t, warpPoints)
+        : mapGridPoint(corners, t, position, warpPoints),
+    );
+  }
+  return points;
 }
 
 // Newton iteration inverts the bilinear mapping for pointer positions.
 export function unmapGridPoint(
   corners: CompleteGridCorners,
   point: NormalizedPoint,
+  warpPoints: readonly NormalizedPoint[] = DEFAULT_GRID_WARP_POINTS,
 ): GridCoordinate {
   const epsilon = 1e-4;
   let u = 0.5;
   let v = 0.5;
 
   for (let iteration = 0; iteration < 12; iteration += 1) {
-    const current = mapGridPoint(corners, u, v);
+    const current = mapGridPoint(corners, u, v, warpPoints);
     const errorX = point.x - current.x;
     const errorY = point.y - current.y;
     if (Math.abs(errorX) < 1e-7 && Math.abs(errorY) < 1e-7) break;
 
     const uStep = u < 1 - epsilon ? epsilon : -epsilon;
     const vStep = v < 1 - epsilon ? epsilon : -epsilon;
-    const alongU = mapGridPoint(corners, u + uStep, v);
-    const alongV = mapGridPoint(corners, u, v + vStep);
+    const alongU = mapGridPoint(corners, u + uStep, v, warpPoints);
+    const alongV = mapGridPoint(corners, u, v + vStep, warpPoints);
 
     const dxdu = (alongU.x - current.x) / uStep;
     const dydu = (alongU.y - current.y) / uStep;
@@ -199,36 +316,27 @@ export function getMajorLineSegments(
   corners: CompleteGridCorners,
   verticalMajorPositions: number[],
   horizontalMajorPositions: number[],
+  warpPoints: readonly NormalizedPoint[] = DEFAULT_GRID_WARP_POINTS,
 ): MajorLineSegment[] {
   const segments: MajorLineSegment[] = [];
 
   verticalMajorPositions.forEach((position, lineIndex) => {
     if (position <= 0 || position >= 1) return;
-    const start = mapGridPoint(corners, position, 0);
-    const end = mapGridPoint(corners, position, 1);
     segments.push({
       axis: 'vertical',
       lineIndex,
       position,
-      x1: start.x,
-      y1: start.y,
-      x2: end.x,
-      y2: end.y,
+      points: sampleGridLine(corners, 'vertical', position, warpPoints),
     });
   });
 
   horizontalMajorPositions.forEach((position, lineIndex) => {
     if (position <= 0 || position >= 1) return;
-    const start = mapGridPoint(corners, 0, position);
-    const end = mapGridPoint(corners, 1, position);
     segments.push({
       axis: 'horizontal',
       lineIndex,
       position,
-      x1: start.x,
-      y1: start.y,
-      x2: end.x,
-      y2: end.y,
+      points: sampleGridLine(corners, 'horizontal', position, warpPoints),
     });
   });
 
@@ -239,31 +347,20 @@ export function getGridLines(
   corners: CompleteGridCorners,
   rows: number,
   columns: number,
+  warpPoints: readonly NormalizedPoint[] = DEFAULT_GRID_WARP_POINTS,
 ): GridLine[] {
   const lines: GridLine[] = [];
 
   for (let column = 0; column <= columns; column += 1) {
-    const u = column / columns;
-    const start = mapGridPoint(corners, u, 0);
-    const end = mapGridPoint(corners, u, 1);
     lines.push({
-      x1: start.x,
-      y1: start.y,
-      x2: end.x,
-      y2: end.y,
+      points: sampleGridLine(corners, 'vertical', column / columns, warpPoints),
       major: column === 0 || column === columns,
     });
   }
 
   for (let row = 0; row <= rows; row += 1) {
-    const v = row / rows;
-    const start = mapGridPoint(corners, 0, v);
-    const end = mapGridPoint(corners, 1, v);
     lines.push({
-      x1: start.x,
-      y1: start.y,
-      x2: end.x,
-      y2: end.y,
+      points: sampleGridLine(corners, 'horizontal', row / rows, warpPoints),
       major: row === 0 || row === rows,
     });
   }

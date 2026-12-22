@@ -2,20 +2,25 @@ import { describe, expect, it } from 'vitest';
 import {
   type CompleteGridCorners,
   clampMajorLinePosition,
+  createDefaultWarpPoints,
   createImageGrid,
   GRID_CORNERS,
+  GRID_WARP_SAMPLE_SEGMENTS,
   getDefaultMajorPositions,
   getGridLines,
   getInsertableMajorLinePosition,
   getMajorLineSegments,
   getNextGridCorner,
   getPlacedCornerCount,
+  isDefaultWarpPoints,
   isGridComplete,
   MAX_GRID_SIZE,
   MIN_MAJOR_LINE_GAP,
   mapGridPoint,
   normalizeGridSize,
+  sampleGridLine,
   unmapGridPoint,
+  warpGridPoint,
 } from './model';
 
 const unitCorners: CompleteGridCorners = {
@@ -34,6 +39,7 @@ describe('grid corner helpers', () => {
       columns: 10,
       verticalMajorPositions: [],
       horizontalMajorPositions: [],
+      warpPoints: createDefaultWarpPoints(),
     });
   });
 
@@ -102,20 +108,20 @@ describe('major grid lines', () => {
       axis: 'vertical',
       lineIndex: 0,
       position: 0.25,
-      x1: 0.25,
-      x2: 0.25,
-      y1: 0,
-      y2: 1,
+      points: [
+        { x: 0.25, y: 0 },
+        { x: 0.25, y: 1 },
+      ],
     });
     expect(segments[1]).toMatchObject({
       axis: 'horizontal',
       lineIndex: 0,
       position: 0.16,
-      x1: 0,
-      x2: 1,
-      y1: 0.16,
-      y2: 0.16,
     });
+    expect(segments[1]?.points[0]?.x).toBe(0);
+    expect(segments[1]?.points[0]?.y).toBeCloseTo(0.16);
+    expect(segments[1]?.points[1]?.x).toBe(1);
+    expect(segments[1]?.points[1]?.y).toBeCloseTo(0.16);
   });
 });
 
@@ -168,15 +174,48 @@ describe('getGridLines', () => {
 
     const verticalLines = lines.slice(0, 13);
     expect(verticalLines.filter((line) => line.major)).toHaveLength(2);
-    expect(verticalLines[0].x1).toBe(0);
-    expect(verticalLines[1].x1).toBeCloseTo(1 / 12);
+    expect(verticalLines[0].points[0]?.x).toBe(0);
+    expect(verticalLines[1].points[0]?.x).toBeCloseTo(1 / 12);
     expect(verticalLines[10].major).toBe(false);
     expect(verticalLines[12].major).toBe(true);
 
     const horizontalLines = lines.slice(13);
     expect(horizontalLines.filter((line) => line.major)).toHaveLength(2);
-    expect(horizontalLines[1].y1).toBeCloseTo(1 / 25);
+    expect(horizontalLines[1].points[0]?.y).toBeCloseTo(1 / 25);
     expect(horizontalLines[10].major).toBe(false);
     expect(horizontalLines[25].major).toBe(true);
+  });
+});
+
+describe('grid warp', () => {
+  it('reproduces the identity mapping with default warp points', () => {
+    expect(isDefaultWarpPoints(createDefaultWarpPoints())).toBe(true);
+
+    const point = mapGridPoint(unitCorners, 0.25, 0.75);
+    expect(point.x).toBeCloseTo(0.25, 8);
+    expect(point.y).toBeCloseTo(0.75, 8);
+  });
+
+  it('warps grid points, lines and resolves inverse coordinates', () => {
+    const warpPoints = createDefaultWarpPoints();
+    warpPoints[1] = { x: 0.5, y: 0.2 };
+    expect(isDefaultWarpPoints(warpPoints)).toBe(false);
+
+    const warpedTop = warpGridPoint(warpPoints, 0.5, 0);
+    expect(warpedTop.u).toBeCloseTo(0.5);
+    expect(warpedTop.v).toBeCloseTo(0.2);
+
+    const topCenter = mapGridPoint(unitCorners, 0.5, 0, warpPoints);
+    expect(topCenter.x).toBeCloseTo(0.5);
+    expect(topCenter.y).toBeCloseTo(0.2);
+
+    const line = sampleGridLine(unitCorners, 'horizontal', 0, warpPoints);
+    expect(line).toHaveLength(GRID_WARP_SAMPLE_SEGMENTS + 1);
+    expect(line[GRID_WARP_SAMPLE_SEGMENTS / 2]?.y).toBeCloseTo(0.2);
+
+    const imagePoint = mapGridPoint(unitCorners, 0.3, 0.4, warpPoints);
+    const coordinate = unmapGridPoint(unitCorners, imagePoint, warpPoints);
+    expect(coordinate.u).toBeCloseTo(0.3, 3);
+    expect(coordinate.v).toBeCloseTo(0.4, 3);
   });
 });

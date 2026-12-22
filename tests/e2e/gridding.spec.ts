@@ -410,6 +410,88 @@ test('adds extra vertical and horizontal thick lines with preview and loupe', as
   );
 });
 
+test('warps grid lines with mesh handles, supports undo/redo, reset and persistence', async ({
+  page,
+}) => {
+  await createProjectWithChart(page, 'E2E-Warp');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+  await placeFourCorners(page);
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+
+  const centerVerticalLine = page.locator('.grid-line').nth(5);
+  const initialPoints = await centerVerticalLine.getAttribute('points');
+
+  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await expect(page.getByRole('button', { name: 'Linien wellen' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('.warp-handle')).toHaveCount(5);
+  await expect(page.locator('.corner-marker.interactive')).toHaveCount(0);
+
+  const topHandle = page.getByRole('button', { name: 'Wellenpunkt oben verschieben' });
+  const handleBox = await topHandle.boundingBox();
+  expect(handleBox).not.toBeNull();
+  if (!handleBox) return;
+  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    handleBox.x + handleBox.width / 2 + 10,
+    handleBox.y + handleBox.height / 2 + 30,
+    { steps: 5 },
+  );
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  await page.mouse.up();
+
+  const warpedPoints = await centerVerticalLine.getAttribute('points');
+  expect(warpedPoints).not.toBe(initialPoints);
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(centerVerticalLine).toHaveAttribute('points', initialPoints ?? '');
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(centerVerticalLine).not.toHaveAttribute('points', initialPoints ?? '');
+
+  await page.getByRole('button', { name: 'Wellen zurücksetzen' }).click();
+  await expect(centerVerticalLine).toHaveAttribute('points', initialPoints ?? '');
+  await expect(page.getByRole('button', { name: 'Wellen zurücksetzen' })).toBeDisabled();
+
+  // Drag again and verify persistence after reload.
+  const resetHandleBox = await topHandle.boundingBox();
+  expect(resetHandleBox).not.toBeNull();
+  if (!resetHandleBox) return;
+  await page.mouse.move(
+    resetHandleBox.x + resetHandleBox.width / 2,
+    resetHandleBox.y + resetHandleBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    resetHandleBox.x + resetHandleBox.width / 2 - 12,
+    resetHandleBox.y + resetHandleBox.height / 2 + 24,
+    { steps: 4 },
+  );
+  await page.mouse.up();
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+  const persistedWarpedPoints = await centerVerticalLine.getAttribute('points');
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+  await expect(page.locator('.grid-line').nth(5)).toHaveAttribute(
+    'points',
+    persistedWarpedPoints ?? '',
+  );
+
+  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Linien wellen' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect(page.locator('.warp-handle')).toHaveCount(0);
+});
+
 test('supports right-drag panning only while the right button is held', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Pan');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();

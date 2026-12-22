@@ -133,6 +133,17 @@
     );
   }
 
+  function setGridWarpPoint(imageId: string, pointIndex: number, point: NormalizedPoint): void {
+    editor.dispatch(
+      { type: 'setGridWarpPoint', imageId, pointIndex, point },
+      'Set grid warp point',
+    );
+  }
+
+  function resetGridWarp(imageId: string): void {
+    editor.dispatch({ type: 'resetGridWarp', imageId }, 'Reset grid warp');
+  }
+
   function isEditableTarget(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) return false;
     return (
@@ -285,6 +296,8 @@
             onMoveGridMajorLine={moveGridMajorLine}
             onAddGridMajorLine={addGridMajorLine}
             onRemoveGridMajorLine={removeGridMajorLine}
+            onSetGridWarpPoint={setGridWarpPoint}
+            onResetGridWarp={resetGridWarp}
             onOpenImages={() => selectStep('images')}
           />
         {:else if project.activeStep === 'tracing'}

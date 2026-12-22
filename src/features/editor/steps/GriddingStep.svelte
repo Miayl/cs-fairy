@@ -31,6 +31,8 @@
     ) => void;
     onAddGridMajorLine: (imageId: string, axis: GridAxis, position: number) => void;
     onRemoveGridMajorLine: (imageId: string, axis: GridAxis, lineIndex: number) => void;
+    onSetGridWarpPoint: (imageId: string, pointIndex: number, point: NormalizedPoint) => void;
+    onResetGridWarp: (imageId: string) => void;
     onOpenImages: () => void;
   }
 
@@ -44,6 +46,8 @@
     onMoveGridMajorLine,
     onAddGridMajorLine,
     onRemoveGridMajorLine,
+    onSetGridWarpPoint,
+    onResetGridWarp,
     onOpenImages,
   }: Props = $props();
 
@@ -147,6 +151,14 @@
   function handleRemoveMajorLine(axis: GridAxis, lineIndex: number): void {
     if (selectedImage) onRemoveGridMajorLine(selectedImage.id, axis, lineIndex);
   }
+
+  function handleSetWarpPoint(pointIndex: number, point: NormalizedPoint): void {
+    if (selectedImage) onSetGridWarpPoint(selectedImage.id, pointIndex, point);
+  }
+
+  function handleResetWarp(): void {
+    if (selectedImage) onResetGridWarp(selectedImage.id);
+  }
 </script>
 
 <section class="gridding-step" aria-labelledby="gridding-heading">
@@ -228,6 +240,8 @@
         onMoveMajorLine={handleMoveMajorLine}
         onAddMajorLine={handleAddMajorLine}
         onRemoveMajorLine={handleRemoveMajorLine}
+        onSetWarpPoint={handleSetWarpPoint}
+        onResetWarp={handleResetWarp}
       />
     {/if}
   {/if}

@@ -13,10 +13,14 @@
     getMajorLineSegments,
     getNextGridCorner,
     getPlacedCornerCount,
+    DEFAULT_GRID_WARP_POINTS,
+    isDefaultWarpPoints,
     isGridComplete,
     MIN_MAJOR_LINE_GAP,
     mapGridPoint,
+    sampleGridLine,
     unmapGridPoint,
+    WARP_MOVABLE_INDICES,
   } from '../../../domain/gridding/model';
   import Icon from '../../../ui/Icon.svelte';
   import ImageViewport from '../../../ui/ImageViewport.svelte';
@@ -30,6 +34,8 @@
     onMoveMajorLine?: (axis: GridAxis, lineIndex: number, position: number) => void;
     onAddMajorLine?: (axis: GridAxis, position: number) => void;
     onRemoveMajorLine?: (axis: GridAxis, lineIndex: number) => void;
+    onSetWarpPoint?: (pointIndex: number, point: NormalizedPoint) => void;
+    onResetWarp?: () => void;
     readOnly?: boolean;
   }
 
@@ -41,6 +47,8 @@
     onMoveMajorLine,
     onAddMajorLine,
     onRemoveMajorLine,
+    onSetWarpPoint,
+    onResetWarp,
     readOnly = false,
   }: Props = $props();
 
@@ -62,6 +70,13 @@
   const LOUPE_SIZE = 144;
   const LOUPE_MAGNIFICATION = 6;
   const CORNER_BRACKET_ARM_PX = 28;
+  const WARP_HANDLE_LABELS: Record<number, string> = {
+    1: 'Wellenpunkt oben',
+    3: 'Wellenpunkt links',
+    4: 'Wellenpunkt Mitte',
+    5: 'Wellenpunkt rechts',
+    7: 'Wellenpunkt unten',
+  };
   const CORNER_ADJACENTS: Record<GridCornerId, { u: GridCornerId; v: GridCornerId }> = {
     topLeft: { u: 'topRight', v: 'bottomLeft' },
     topRight: { u: 'topLeft', v: 'bottomRight' },
@@ -101,13 +116,14 @@
   let hoveredMajorLine = $state<{ axis: GridAxis; lineIndex: number } | null>(null);
   let addLineMode = $state<GridAxis | null>(null);
   let deleteLineMode = $state(false);
-  let addLinePreview = $state<{
-    axis: GridAxis;
-    x1: number;
-    y1: number;
-    x2: number;
-    y2: number;
+  let warpMode = $state(false);
+  let draggingWarpPoint = $state<{
+    index: number;
+    pointerId: number;
+    point: NormalizedPoint;
+    original: NormalizedPoint;
   } | null>(null);
+  let addLinePreview = $state<{ axis: GridAxis; points: NormalizedPoint[] } | null>(null);
   let stageWidth = $state(0);
   let stageHeight = $state(0);
 
@@ -116,6 +132,12 @@
   const placedCount = $derived(getPlacedCornerCount(corners));
   const verticalMajorPositions = $derived(grid?.verticalMajorPositions ?? []);
   const horizontalMajorPositions = $derived(grid?.horizontalMajorPositions ?? []);
+  const warpPoints = $derived(grid?.warpPoints ?? DEFAULT_GRID_WARP_POINTS);
+  const displayedWarpPoints = $derived(
+    warpPoints.map((point, index) =>
+      draggingWarpPoint?.index === index ? draggingWarpPoint.point : point,
+    ),
+  );
   const displayedVerticalMajorLines = $derived(
     verticalMajorPositions.map((position, index) =>
       draggingMajorLine?.axis === 'vertical' && draggingMajorLine.lineIndex === index
@@ -187,7 +209,7 @@
   });
   const lines = $derived(
     grid && isGridComplete(grid.corners)
-      ? getGridLines(grid.corners, grid.rows, grid.columns)
+      ? getGridLines(grid.corners, grid.rows, grid.columns, displayedWarpPoints)
       : [],
   );
   const majorLineSegments = $derived(
@@ -196,9 +218,28 @@
           grid.corners,
           displayedVerticalMajorLines,
           displayedHorizontalMajorLines,
+          displayedWarpPoints,
         )
       : [],
   );
+  const warpHandles = $derived.by(() => {
+    if (!warpMode || readOnly || !showOverlay || !grid || !isGridComplete(grid.corners)) {
+      return [];
+    }
+    return WARP_MOVABLE_INDICES.flatMap((index) => {
+      const point = displayedWarpPoints[index];
+      if (!point) return [];
+      const position = mapGridPoint(grid.corners, point.x, point.y);
+      return [
+        {
+          index,
+          label: WARP_HANDLE_LABELS[index] ?? 'Wellenpunkt',
+          x: position.x,
+          y: position.y,
+        },
+      ];
+    });
+  });
   const canEditLines = $derived(
     !readOnly && showOverlay && !!grid && isGridComplete(grid.corners),
   );
@@ -208,8 +249,13 @@
       !!onRemoveMajorLine &&
       (verticalMajorPositions.length > 0 || horizontalMajorPositions.length > 0),
   );
+  const canWarp = $derived(canEditLines && !!onSetWarpPoint);
+  const canResetWarp = $derived(canWarp && !!onResetWarp && !!grid && !isDefaultWarpPoints(grid.warpPoints));
   const hintText = $derived.by(() => {
     if (!showOverlay) return 'Overlay ist ausgeblendet.';
+    if (warpMode) {
+      return 'Linien wellen: Punkte ziehen, um das Raster zu verformen (Esc beendet).';
+    }
     if (deleteLineMode) {
       return 'Dicke Linie zum Löschen anklicken (Esc bricht ab).';
     }
@@ -301,6 +347,34 @@
     return rect;
   }
 
+  function formatPoints(points: NormalizedPoint[]): string {
+    return points.map((point) => `${point.x},${point.y}`).join(' ');
+  }
+
+  function distanceToPolyline(
+    pointX: number,
+    pointY: number,
+    points: NormalizedPoint[],
+    rect: DOMRect,
+  ): number {
+    let best = Number.POSITIVE_INFINITY;
+    for (let index = 0; index < points.length - 1; index += 1) {
+      const start = points[index];
+      const end = points[index + 1];
+      if (!start || !end) continue;
+      const distance = distanceToSegment(
+        pointX,
+        pointY,
+        start.x * rect.width,
+        start.y * rect.height,
+        end.x * rect.width,
+        end.y * rect.height,
+      );
+      if (distance < best) best = distance;
+    }
+    return best;
+  }
+
   function handleStageClick(event: MouseEvent | PointerEvent, rect: DOMRect): void {
     if (readOnly || !onSetCorner || !nextCorner || !showOverlay) return;
     onSetCorner(nextCorner, toNormalizedPoint(event.clientX, event.clientY, rect));
@@ -367,19 +441,13 @@
       grid.corners,
       verticalMajorPositions,
       horizontalMajorPositions,
+      grid.warpPoints,
     );
 
     let bestSegment: (typeof segments)[number] | null = null;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const segment of segments) {
-      const distance = distanceToSegment(
-        pointX,
-        pointY,
-        segment.x1 * rect.width,
-        segment.y1 * rect.height,
-        segment.x2 * rect.width,
-        segment.y2 * rect.height,
-      );
+      const distance = distanceToPolyline(pointX, pointY, segment.points, rect);
       if (distance < bestDistance) {
         bestDistance = distance;
         bestSegment = segment;
@@ -392,11 +460,11 @@
     const original = lines[bestSegment.lineIndex];
     if (original === undefined) return null;
 
-    const coordinate = unmapGridPoint(grid.corners, point);
+    const coordinate = unmapGridPoint(grid.corners, point, grid.warpPoints);
     const linePoint =
       bestSegment.axis === 'vertical'
-        ? mapGridPoint(grid.corners, original, coordinate.v)
-        : mapGridPoint(grid.corners, coordinate.u, original);
+        ? mapGridPoint(grid.corners, original, coordinate.v, grid.warpPoints)
+        : mapGridPoint(grid.corners, coordinate.u, original, grid.warpPoints);
     return {
       axis: bestSegment.axis,
       lineIndex: bestSegment.lineIndex,
@@ -415,11 +483,13 @@
     if (!canAddLine) return;
     addLineMode = addLineMode === axis ? null : axis;
     deleteLineMode = false;
+    warpMode = false;
     addLinePreview = null;
     hoveredMajorLine = null;
     loupe = null;
     draggingCorner = null;
     draggingMajorLine = null;
+    draggingWarpPoint = null;
     setStageCursor(addLineMode ? 'crosshair' : '');
   }
 
@@ -427,18 +497,65 @@
     if (!canDeleteLine) return;
     deleteLineMode = !deleteLineMode;
     addLineMode = null;
+    warpMode = false;
     addLinePreview = null;
     hoveredMajorLine = null;
     loupe = null;
     draggingCorner = null;
     draggingMajorLine = null;
+    draggingWarpPoint = null;
     setStageCursor(deleteLineMode ? 'pointer' : '');
   }
 
+  function toggleWarpMode(): void {
+    if (!canWarp && !warpMode) return;
+    warpMode = !warpMode;
+    addLineMode = null;
+    deleteLineMode = false;
+    addLinePreview = null;
+    hoveredMajorLine = null;
+    loupe = null;
+    draggingCorner = null;
+    draggingMajorLine = null;
+    draggingWarpPoint = null;
+    setStageCursor('');
+  }
+
+  function resetWarp(): void {
+    if (!canResetWarp) return;
+    onResetWarp?.();
+    hoveredMajorLine = null;
+    loupe = null;
+  }
+
+  function handleWarpPointerDown(event: PointerEvent, index: number): void {
+    if (readOnly || !grid || !onSetWarpPoint || !isGridComplete(grid.corners)) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+
+    const original = warpPoints[index];
+    if (!original) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    draggingCorner = null;
+    draggingMajorLine = null;
+    addLineMode = null;
+    deleteLineMode = false;
+    addLinePreview = null;
+    hoveredMajorLine = null;
+    draggingWarpPoint = { index, pointerId: event.pointerId, point: original, original };
+    const rect = getStageRect();
+    if (rect) {
+      const position = mapGridPoint(grid.corners, original.x, original.y);
+      updateLoupeAt(position, event.clientX, event.clientY, rect);
+    }
+  }
+
   function handleWindowKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && (addLineMode || deleteLineMode)) {
+    if (event.key === 'Escape' && (addLineMode || deleteLineMode || warpMode)) {
       addLineMode = null;
       deleteLineMode = false;
+      warpMode = false;
       addLinePreview = null;
       hoveredMajorLine = null;
       loupe = null;
@@ -451,6 +568,7 @@
     if (nextCorner) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     if (event.target instanceof Element && event.target.closest('button')) return;
+    if (warpMode) return;
 
     const rect = getStageRect();
     if (!rect) return;
@@ -458,7 +576,7 @@
     if (addLineMode) {
       if (!grid || !isGridComplete(grid.corners) || !onAddMajorLine) return;
       const point = toNormalizedPoint(event.clientX, event.clientY, rect);
-      const coordinate = unmapGridPoint(grid.corners, point);
+      const coordinate = unmapGridPoint(grid.corners, point, grid.warpPoints);
       const rawPosition = addLineMode === 'vertical' ? coordinate.u : coordinate.v;
       const positions =
         addLineMode === 'vertical' ? verticalMajorPositions : horizontalMajorPositions;
@@ -511,7 +629,15 @@
   }
 
   function handleStagePointerHover(event: PointerEvent): void {
-    if (readOnly || draggingMajorLine || draggingCorner) return;
+    if (readOnly || draggingMajorLine || draggingCorner || draggingWarpPoint) return;
+
+    if (warpMode) {
+      hoveredMajorLine = null;
+      addLinePreview = null;
+      loupe = null;
+      setStageCursor('');
+      return;
+    }
 
     if (deleteLineMode) {
       const rect = getStageRect();
@@ -530,31 +656,20 @@
       if (!rect) return;
 
       const point = toNormalizedPoint(event.clientX, event.clientY, rect);
-      const coordinate = unmapGridPoint(grid.corners, point);
+      const coordinate = unmapGridPoint(grid.corners, point, grid.warpPoints);
       const rawPosition = addLineMode === 'vertical' ? coordinate.u : coordinate.v;
       const position = Math.min(
         1 - MIN_MAJOR_LINE_GAP,
         Math.max(MIN_MAJOR_LINE_GAP, rawPosition),
       );
-      const start =
-        addLineMode === 'vertical'
-          ? mapGridPoint(grid.corners, position, 0)
-          : mapGridPoint(grid.corners, 0, position);
-      const end =
-        addLineMode === 'vertical'
-          ? mapGridPoint(grid.corners, position, 1)
-          : mapGridPoint(grid.corners, 1, position);
       const linePoint =
         addLineMode === 'vertical'
-          ? mapGridPoint(grid.corners, position, coordinate.v)
-          : mapGridPoint(grid.corners, coordinate.u, position);
+          ? mapGridPoint(grid.corners, position, coordinate.v, grid.warpPoints)
+          : mapGridPoint(grid.corners, coordinate.u, position, grid.warpPoints);
 
       addLinePreview = {
         axis: addLineMode,
-        x1: start.x,
-        y1: start.y,
-        x2: end.x,
-        y2: end.y,
+        points: sampleGridLine(grid.corners, addLineMode, position, grid.warpPoints),
       };
       hoveredMajorLine = null;
       updateLoupeAt(linePoint, event.clientX, event.clientY, rect);
@@ -600,7 +715,7 @@
     const pointerDownListener = (event: PointerEvent) => handleStagePointerDown(event);
     const pointerMoveListener = (event: PointerEvent) => handleStagePointerHover(event);
     const pointerLeaveListener = () => {
-      if (draggingMajorLine) return;
+      if (draggingMajorLine || draggingWarpPoint) return;
       hoveredMajorLine = null;
       addLinePreview = null;
       setStageCursor(addLineMode ? 'crosshair' : deleteLineMode ? 'pointer' : '');
@@ -654,13 +769,27 @@
   }
 
   function handleWindowPointerMove(event: PointerEvent): void {
+    if (draggingWarpPoint && event.pointerId === draggingWarpPoint.pointerId) {
+      if (!grid || !isGridComplete(grid.corners)) return;
+      const rect = getStageRect();
+      if (!rect) return;
+
+      const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
+      const base = unmapGridPoint(grid.corners, pointer);
+      const point = clampPoint({ x: base.u, y: base.v });
+      draggingWarpPoint = { ...draggingWarpPoint, point };
+      const handlePosition = mapGridPoint(grid.corners, point.x, point.y);
+      updateLoupeAt(handlePosition, event.clientX, event.clientY, rect);
+      return;
+    }
+
     if (draggingMajorLine && event.pointerId === draggingMajorLine.pointerId) {
       if (!grid || !isGridComplete(grid.corners)) return;
       const rect = getStageRect();
       if (!rect) return;
 
       const point = toNormalizedPoint(event.clientX, event.clientY, rect);
-      const coordinate = unmapGridPoint(grid.corners, point);
+      const coordinate = unmapGridPoint(grid.corners, point, grid.warpPoints);
       const positions =
         draggingMajorLine.axis === 'vertical' ? verticalMajorPositions : horizontalMajorPositions;
       const currentCoordinate =
@@ -674,8 +803,8 @@
       );
       const linePoint =
         draggingMajorLine.axis === 'vertical'
-          ? mapGridPoint(grid.corners, position, coordinate.v)
-          : mapGridPoint(grid.corners, coordinate.u, position);
+          ? mapGridPoint(grid.corners, position, coordinate.v, grid.warpPoints)
+          : mapGridPoint(grid.corners, coordinate.u, position, grid.warpPoints);
       draggingMajorLine = {
         ...draggingMajorLine,
         position,
@@ -695,6 +824,20 @@
   }
 
   function handleWindowPointerEnd(event: PointerEvent): void {
+    if (draggingWarpPoint && event.pointerId === draggingWarpPoint.pointerId) {
+      const { index, point, original } = draggingWarpPoint;
+      draggingWarpPoint = null;
+      loupe = null;
+      setStageCursor('');
+      if (
+        event.type === 'pointerup' &&
+        (point.x !== original.x || point.y !== original.y)
+      ) {
+        onSetWarpPoint?.(index, point);
+      }
+      return;
+    }
+
     if (draggingMajorLine && event.pointerId === draggingMajorLine.pointerId) {
       const { axis, lineIndex, position, original } = draggingMajorLine;
       draggingMajorLine = null;
@@ -724,9 +867,11 @@
       loupe = null;
       draggingCorner = null;
       draggingMajorLine = null;
+      draggingWarpPoint = null;
       hoveredMajorLine = null;
       addLineMode = null;
       deleteLineMode = false;
+      warpMode = false;
       addLinePreview = null;
       setStageCursor('');
     }
@@ -744,12 +889,9 @@
   {#if lines.length > 0}
     <svg class="grid-svg" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
       {#each lines as line, index (index)}
-        <line
+        <polyline
           class={line.major ? 'grid-line major' : 'grid-line'}
-          x1={line.x1}
-          y1={line.y1}
-          x2={line.x2}
-          y2={line.y2}
+          points={formatPoints(line.points)}
           vector-effect="non-scaling-stroke"
         />
       {/each}
@@ -795,16 +937,13 @@
       >
         {#each majorLineSegments as segment (`${segment.axis}-${segment.lineIndex}`)}
           {#if readOnly}
-            <line
+            <polyline
               class="major-line-visual"
-              x1={segment.x1}
-              y1={segment.y1}
-              x2={segment.x2}
-              y2={segment.y2}
+              points={formatPoints(segment.points)}
               vector-effect="non-scaling-stroke"
             />
           {:else}
-            <line
+            <polyline
               class={`major-line-handle ${segment.axis === 'vertical' ? 'vertical' : 'horizontal'}${
                 draggingMajorLine?.axis === segment.axis &&
                 draggingMajorLine.lineIndex === segment.lineIndex
@@ -814,10 +953,7 @@
                     ? ' hovered'
                     : ''
               }`}
-              x1={segment.x1}
-              y1={segment.y1}
-              x2={segment.x2}
-              y2={segment.y2}
+              points={formatPoints(segment.points)}
               vector-effect="non-scaling-stroke"
               role="slider"
               aria-label={segment.axis === 'vertical'
@@ -833,19 +969,16 @@
           {/if}
         {/each}
         {#if !readOnly && addLineMode && addLinePreview}
-          <line
+          <polyline
             class="major-line-preview"
-            x1={addLinePreview.x1}
-            y1={addLinePreview.y1}
-            x2={addLinePreview.x2}
-            y2={addLinePreview.y2}
+            points={formatPoints(addLinePreview.points)}
             vector-effect="non-scaling-stroke"
           />
         {/if}
       </svg>
     {/if}
     {#each cornerMarkers as { cornerId, index, point } (cornerId)}
-      {#if readOnly}
+      {#if readOnly || warpMode}
         <span
           class="corner-marker"
           style={`left: ${point.x * 100}%; top: ${point.y * 100}%;`}
@@ -869,6 +1002,21 @@
         </button>
       {/if}
     {/each}
+    {#if warpMode}
+      {#each warpHandles as handle (handle.index)}
+        <button
+          class={draggingWarpPoint?.index === handle.index ? 'warp-handle dragging' : 'warp-handle'}
+          type="button"
+          style={`left: ${handle.x * 100}%; top: ${handle.y * 100}%;`}
+          onpointerdown={(event) => handleWarpPointerDown(event, handle.index)}
+          onclick={(event) => event.stopPropagation()}
+          aria-label={`${handle.label} verschieben`}
+          title={`${handle.label} verschieben`}
+        >
+          +
+        </button>
+      {/each}
+    {/if}
   {/if}
 {/snippet}
 
@@ -916,6 +1064,29 @@
           <Icon name="trash" />
           Linie löschen
         </button>
+        <button
+          class={warpMode ? 'button button-small active-toggle' : 'button button-small'}
+          type="button"
+          onclick={toggleWarpMode}
+          disabled={!canWarp && !warpMode}
+          aria-pressed={warpMode}
+          title="Linien wellen"
+        >
+          <Icon name="waves" />
+          Linien wellen
+        </button>
+        {#if warpMode}
+          <button
+            class="button button-small"
+            type="button"
+            onclick={resetWarp}
+            disabled={!canResetWarp}
+            title="Wellen zurücksetzen"
+          >
+            <Icon name="rotate-ccw" />
+            Wellen zurücksetzen
+          </button>
+        {/if}
       {/if}
       <button
         class="button button-small"
@@ -1031,6 +1202,7 @@
   }
 
   .grid-line {
+    fill: none;
     stroke: rgb(214 40 40 / 55%);
     stroke-width: 1;
   }
@@ -1076,6 +1248,7 @@
 
   .major-line-visual,
   .major-line-handle {
+    fill: none;
     stroke: #9d0208;
     stroke-width: 2.5;
     pointer-events: none;
@@ -1090,10 +1263,37 @@
   }
 
   .major-line-preview {
+    fill: none;
     stroke: #d62828;
     stroke-width: 2.5;
     stroke-dasharray: 8 5;
     pointer-events: none;
+  }
+
+  .warp-handle {
+    position: absolute;
+    display: grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    transform: translate(-50%, -50%);
+    place-content: center;
+    padding: 0;
+    border: 2px solid #ffffff;
+    border-radius: 999px;
+    background: #0e7490;
+    color: #ffffff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: grab;
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  .warp-handle.dragging {
+    background: #155e75;
+    cursor: grabbing;
   }
 
   .major-line-badge {

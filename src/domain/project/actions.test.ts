@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_GRID_SIZE } from '../gridding/model';
+import { createDefaultWarpPoints, isDefaultWarpPoints, MAX_GRID_SIZE } from '../gridding/model';
 import { transitionProject } from './actions';
 import { createProject, type ProjectImage } from './model';
 
@@ -237,6 +237,7 @@ describe('transitionProject', () => {
         columns: 10,
         verticalMajorPositions: [],
         horizontalMajorPositions: [],
+        warpPoints: createDefaultWarpPoints(),
       },
     ]);
   });
@@ -439,6 +440,50 @@ describe('transitionProject', () => {
         imageId: chartImage.id,
         axis: 'horizontal',
         lineIndex: 9,
+      }).patches,
+    ).toHaveLength(0);
+  });
+
+  it('moves and resets warp points and keeps fixed corner nodes', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+
+    const moved = transitionProject(withImage, {
+      type: 'setGridWarpPoint',
+      imageId: chartImage.id,
+      pointIndex: 1,
+      point: { x: 0.55, y: 0.2 },
+    });
+    expect(moved.project.grids[0].warpPoints[1]).toEqual({ x: 0.55, y: 0.2 });
+
+    const clamped = transitionProject(moved.project, {
+      type: 'setGridWarpPoint',
+      imageId: chartImage.id,
+      pointIndex: 4,
+      point: { x: -0.2, y: 1.4 },
+    });
+    expect(clamped.project.grids[0].warpPoints[4]).toEqual({ x: 0, y: 1 });
+
+    expect(
+      transitionProject(clamped.project, {
+        type: 'setGridWarpPoint',
+        imageId: chartImage.id,
+        pointIndex: 0,
+        point: { x: 0.1, y: 0.1 },
+      }).patches,
+    ).toHaveLength(0);
+
+    const reset = transitionProject(clamped.project, {
+      type: 'resetGridWarp',
+      imageId: chartImage.id,
+    });
+    expect(isDefaultWarpPoints(reset.project.grids[0].warpPoints)).toBe(true);
+    expect(
+      transitionProject(reset.project, {
+        type: 'resetGridWarp',
+        imageId: chartImage.id,
       }).patches,
     ).toHaveLength(0);
   });
