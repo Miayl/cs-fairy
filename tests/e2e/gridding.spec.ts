@@ -642,7 +642,7 @@ test('adds blue wave points on the outer grid boundary and supports undo/redo, d
     name: 'Wellenpunkt Rahmen unten Nr. 1 verschieben',
   });
   await expect(waveHandle).toBeVisible();
-  await expect(bottomBoundary).toHaveAttribute('points', initialBoundary ?? '');
+  const clickedBoundary = await bottomBoundary.getAttribute('points');
 
   const box = await waveHandle.boundingBox();
   expect(box).not.toBeNull();
@@ -654,11 +654,19 @@ test('adds blue wave points on the outer grid boundary and supports undo/redo, d
   await page.mouse.move(centerX, centerY - 24, { steps: 5 });
   await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.up();
-  await expect(bottomBoundary).not.toHaveAttribute('points', initialBoundary ?? '');
+  await expect(bottomBoundary).not.toHaveAttribute('points', clickedBoundary ?? '');
   const draggedBoundary = await bottomBoundary.getAttribute('points');
+  const parsePoints = (value: string | null) => (value ?? '').trim().split(/\s+/);
+  const clickedPoints = parsePoints(clickedBoundary);
+  const draggedPoints = parsePoints(draggedBoundary);
+  expect(draggedPoints.length).toBe(clickedPoints.length);
+  expect(draggedPoints[0]).toBe(clickedPoints[0]);
+  expect(draggedPoints[50]).toBe(clickedPoints[50]);
+  expect(draggedPoints[150]).toBe(clickedPoints[150]);
+  expect(draggedPoints.at(-1)).toBe(clickedPoints.at(-1));
 
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
-  await expect(bottomBoundary).toHaveAttribute('points', initialBoundary ?? '');
+  await expect(bottomBoundary).toHaveAttribute('points', clickedBoundary ?? '');
   await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
   await expect(bottomBoundary).toHaveAttribute('points', draggedBoundary ?? '');
 

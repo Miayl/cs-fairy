@@ -593,12 +593,22 @@ describe('transitionProject', () => {
       type: 'addGridBoundaryWavePoint',
       imageId: chartImage.id,
       edge: 'bottom',
-      position: 0.4,
+      position: 0.42,
     });
     expect(added.project.grids[0].majorLineBoundaryWaves.bottom).toEqual([
-      { segmentIndex: 0, position: 0.4, offset: 0 },
+      { segmentIndex: 0, position: 0.42, offset: 0 },
     ]);
     expect(added.project.grids[0].majorLineBoundaryWaves.top).toEqual([]);
+
+    const clampedPosition = transitionProject(resized, {
+      type: 'addGridBoundaryWavePoint',
+      imageId: chartImage.id,
+      edge: 'top',
+      position: 0.4,
+    });
+    expect(clampedPosition.project.grids[0].majorLineBoundaryWaves.top[0]?.position).toBeCloseTo(
+      0.402,
+    );
 
     const moved = transitionProject(added.project, {
       type: 'setGridBoundaryWavePoint',

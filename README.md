@@ -21,8 +21,8 @@ cross-stitch charts.
   chart image (including adding and removing vertical or horizontal thick lines
   as needed) in two color-coded layers: placing local blue wave handles on a
   clicked thick line or on the outer grid border (multiple per line or edge are
-  possible; each bends only that line or edge locally and double-click removes
-  one) or moving shared intersections of
+  possible; on the border each handle bends only the grid cell containing it,
+  and double-click removes one) or moving shared intersections of
   perpendicular thick lines and their free endpoint nodes at the grid border
   with green node handles. The layer switcher shows
   only one layer at a time and remembers the last used layer locally. Existing
