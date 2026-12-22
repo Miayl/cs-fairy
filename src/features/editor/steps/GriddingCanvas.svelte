@@ -1007,7 +1007,8 @@
 
   function formatGridCellCount(position: number, total: number): string {
     const value = Math.round(position * total * 100) / 100;
-    return Number.isInteger(value) ? String(value) : value.toFixed(2).replace('.', ',');
+    if (Number.isInteger(value)) return String(value);
+    return value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',');
   }
 
   function formatPoints(points: NormalizedPoint[]): string {
@@ -2714,11 +2715,11 @@
   }
 
   .major-line-count.vertical {
-    transform: translate(-50%, 4px);
+    transform: translate(-50%, calc(-100% - 6px));
   }
 
   .major-line-count.horizontal {
-    transform: translate(4px, -50%);
+    transform: translate(calc(-100% - 6px), -50%);
   }
 
   .major-line-handles {

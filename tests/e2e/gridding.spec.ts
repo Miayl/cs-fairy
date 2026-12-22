@@ -711,6 +711,41 @@ test('shows cell counts above vertical and left of horizontal thick lines', asyn
     'title',
     '20 Kästchen von oben',
   );
+  const placement = await page.evaluate(() => {
+    const stageRect = document.querySelector('.image-stage')?.getBoundingClientRect();
+    const parseStart = (selector: string) => {
+      const line = document.querySelector(selector);
+      const stage = line?.closest('.image-stage')?.getBoundingClientRect();
+      const first = (line?.getAttribute('points') ?? '').trim().split(/\s+/)[0] ?? '';
+      const [u, v] = first.split(',').map(Number);
+      if (!stage || !Number.isFinite(u) || !Number.isFinite(v)) return null;
+      return { x: stage.left + u * stage.width, y: stage.top + v * stage.height };
+    };
+    const verticalLineStart = parseStart('.major-line-handle.vertical');
+    const horizontalLineStart = parseStart('.major-line-handle.horizontal');
+    const verticalLabel = document
+      .querySelector('.major-line-count.vertical')
+      ?.getBoundingClientRect();
+    const horizontalLabel = document
+      .querySelector('.major-line-count.horizontal')
+      ?.getBoundingClientRect();
+    return stageRect && verticalLineStart && horizontalLineStart && verticalLabel && horizontalLabel
+      ? {
+          verticalGap: verticalLineStart.y - verticalLabel.bottom,
+          verticalOffset: Math.abs(verticalLabel.x + verticalLabel.width / 2 - verticalLineStart.x),
+          horizontalGap: horizontalLineStart.x - horizontalLabel.right,
+          horizontalOffset: Math.abs(
+            horizontalLabel.y + horizontalLabel.height / 2 - horizontalLineStart.y,
+          ),
+        }
+      : null;
+  });
+  expect(placement).not.toBeNull();
+  if (!placement) return;
+  expect(placement.verticalGap).toBeGreaterThan(0);
+  expect(placement.horizontalGap).toBeGreaterThan(0);
+  expect(placement.verticalOffset).toBeLessThan(1);
+  expect(placement.horizontalOffset).toBeLessThan(1);
 
   await page.getByRole('button', { name: 'Ausblenden', exact: true }).click();
   await expect(page.locator('.major-line-count')).toHaveCount(0);
