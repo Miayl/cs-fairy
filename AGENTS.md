@@ -2,10 +2,11 @@
 
 ## Git
 
-- Niemals selbstständig committen, pushen oder andere schreibende
-  Git-Operationen (`merge`, `rebase`, `reset`, `checkout`, `clean` …)
-  ausführen.
-- Solche Aktionen nur auf ausdrückliche Anforderung durch den Nutzer.
+- Commits dürfen jederzeit gesetzt werden, wenn es sinnvoll ist (z. B. nach
+  abgeschlossenen, geprüften Änderungen).
+- Pushen nur auf ausdrückliche Anweisung durch den Nutzer.
+- Andere schreibende Git-Operationen (`merge`, `rebase`, `reset`, `checkout`,
+  `clean` …) nur auf ausdrückliche Anforderung durch den Nutzer.
 
 ## Sprache
 
@@ -24,3 +25,10 @@
   unnötige Komplexität, konsistente Struktur und Benennung.
 - Code-Kommentare nur dort, wo sie Zweck, Annahmen oder nicht offensichtliche
   Entscheidungen erklären – nicht übertreiben und nicht den Code wiederholen.
+
+## UI
+
+- Für Buttons Icons nutzen, wo es verbreitet und sinnvoll ist (z. B. Schließen,
+  Löschen, Umbenennen, Vollbild).
+- Icon-only-Buttons brauchen `aria-label` und `title`, damit der ursprüngliche
+  Text als Tooltip und für Screenreader erhalten bleibt.

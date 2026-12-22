@@ -1,0 +1,270 @@
+<script lang="ts">
+  import {
+    DEFAULT_GRID_COLUMNS,
+    DEFAULT_GRID_ROWS,
+    MAX_GRID_SIZE,
+    MIN_GRID_SIZE,
+    type GridCornerId,
+    type ImageGrid,
+    type NormalizedPoint,
+    getPlacedCornerCount,
+    normalizeGridSize,
+  } from '../../../domain/gridding/model';
+  import type { ProjectImage } from '../../../domain/project/model';
+  import type { ProjectRepository } from '../../../lib/storage/project-repository';
+  import Icon from '../../../ui/Icon.svelte';
+  import GriddingCanvas from './GriddingCanvas.svelte';
+
+  interface Props {
+    images: ProjectImage[];
+    grids: ImageGrid[];
+    repository: ProjectRepository;
+    onSetGridCorner: (imageId: string, corner: GridCornerId, point: NormalizedPoint) => void;
+    onResetGridCorners: (imageId: string) => void;
+    onSetGridSize: (imageId: string, size: { rows?: number; columns?: number }) => void;
+    onOpenImages: () => void;
+  }
+
+  let {
+    images,
+    grids,
+    repository,
+    onSetGridCorner,
+    onResetGridCorners,
+    onSetGridSize,
+    onOpenImages,
+  }: Props = $props();
+
+  let selectedImageId = $state<string | null>(null);
+  let imageUrl = $state<string | null>(null);
+  let imageLoading = $state(false);
+  let imageError = $state<string | null>(null);
+
+  const chartImages = $derived(images.filter((image) => image.kind === 'chart'));
+  const selectedImage = $derived(
+    chartImages.find((image) => image.id === selectedImageId) ?? chartImages[0] ?? null,
+  );
+  const grid = $derived(
+    selectedImage ? grids.find((candidate) => candidate.imageId === selectedImage.id) : undefined,
+  );
+  const placedCorners = $derived(grid ? getPlacedCornerCount(grid.corners) : 0);
+
+  $effect(() => {
+    const image = selectedImage;
+    if (!image) {
+      imageUrl = null;
+      imageLoading = false;
+      imageError = null;
+      return;
+    }
+
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    imageUrl = null;
+    imageLoading = true;
+    imageError = null;
+
+    repository
+      .getImageBlob(image.id)
+      .then((blob) => {
+        if (cancelled) return;
+        if (!blob) {
+          imageError = 'Bilddatei wurde nicht gefunden.';
+          imageLoading = false;
+          return;
+        }
+        objectUrl = URL.createObjectURL(blob);
+        imageUrl = objectUrl;
+        imageLoading = false;
+      })
+      .catch((error) => {
+        console.error('Failed to load grid image', image.id, error);
+        if (!cancelled) {
+          imageError = 'Bild konnte nicht geladen werden.';
+          imageLoading = false;
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  });
+
+  function handleImageSelect(event: Event): void {
+    selectedImageId = (event.currentTarget as HTMLSelectElement).value;
+  }
+
+  function updateGridSize(field: 'rows' | 'columns', event: Event): void {
+    if (!selectedImage) return;
+    const input = event.currentTarget as HTMLInputElement;
+    const fallback =
+      field === 'rows'
+        ? (grid?.rows ?? DEFAULT_GRID_ROWS)
+        : (grid?.columns ?? DEFAULT_GRID_COLUMNS);
+    const raw = input.value.trim();
+    const value = raw === '' ? undefined : normalizeGridSize(Number(raw));
+
+    if (value === undefined) {
+      input.value = String(fallback);
+      return;
+    }
+
+    input.value = String(value);
+    if (value !== fallback) {
+      onSetGridSize(selectedImage.id, { [field]: value });
+    }
+  }
+
+  function handleSetCorner(corner: GridCornerId, point: NormalizedPoint): void {
+    if (selectedImage) onSetGridCorner(selectedImage.id, corner, point);
+  }
+
+  function handleResetCorners(): void {
+    if (selectedImage) onResetGridCorners(selectedImage.id);
+  }
+</script>
+
+<section class="gridding-step" aria-labelledby="gridding-heading">
+  <div class="section-title">
+    <h2 id="gridding-heading">Raster</h2>
+    <p class="hint">
+      Vier Grid-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten festlegen.
+    </p>
+  </div>
+
+  {#if chartImages.length === 0}
+    <div class="empty-state">
+      <p>Für das Raster wird zuerst ein Chart-Bild benötigt.</p>
+      <button class="button button-primary" type="button" onclick={onOpenImages}>
+        Zu den Bildern
+      </button>
+    </div>
+  {:else}
+    <div class="controls-panel">
+      <label class="field-label image-field">
+        Chart-Bild
+        <select class="input" value={selectedImage?.id ?? ''} onchange={handleImageSelect}>
+          {#each chartImages as image (image.id)}
+            <option value={image.id}>{image.fileName}</option>
+          {/each}
+        </select>
+      </label>
+
+      <label class="field-label size-field">
+        Zeilen
+        <input
+          class="input"
+          type="number"
+          min={MIN_GRID_SIZE}
+          max={MAX_GRID_SIZE}
+          step="1"
+          value={grid?.rows ?? DEFAULT_GRID_ROWS}
+          onchange={(event) => updateGridSize('rows', event)}
+        />
+      </label>
+
+      <label class="field-label size-field">
+        Spalten
+        <input
+          class="input"
+          type="number"
+          min={MIN_GRID_SIZE}
+          max={MAX_GRID_SIZE}
+          step="1"
+          value={grid?.columns ?? DEFAULT_GRID_COLUMNS}
+          onchange={(event) => updateGridSize('columns', event)}
+        />
+      </label>
+
+      <div class="reset-field">
+        <button
+          class="button"
+          type="button"
+          onclick={handleResetCorners}
+          disabled={placedCorners === 0}
+        >
+          <Icon name="rotate-ccw" />
+          Ecken zurücksetzen
+        </button>
+      </div>
+    </div>
+
+    {#if imageLoading}
+      <p class="status-text">Bild wird geladen …</p>
+    {:else if imageError}
+      <p class="error" role="alert">{imageError}</p>
+    {:else if imageUrl && selectedImage}
+      <GriddingCanvas
+        src={imageUrl}
+        fileName={selectedImage.fileName}
+        {grid}
+        onSetCorner={handleSetCorner}
+      />
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .gridding-step {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .section-title h2 {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+
+  .hint {
+    margin: 0.3rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+  }
+
+  .controls-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .image-field {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  .size-field {
+    flex: 0 1 7rem;
+  }
+
+  .reset-field {
+    display: flex;
+    align-items: flex-end;
+  }
+
+  .empty-state {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 2rem;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-md);
+    color: var(--color-text-muted);
+    text-align: center;
+  }
+
+  .empty-state p {
+    margin: 0;
+  }
+
+  .status-text {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+</style>
