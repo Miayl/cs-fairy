@@ -1,8 +1,30 @@
 import type { IDBPDatabase } from 'idb';
-import type { Project } from '../../domain/project/model';
+import type { Floss, Project } from '../../domain/project/model';
 import type { ProjectHistory } from '../history/project-history';
 import { APP_DATABASE_NAME, type CsFairyDatabase, openAppDatabase } from './database';
 import type { ProjectRepository } from './project-repository';
+
+type StoredProject = Project & { threads?: Floss[] };
+
+// Projects stored by older versions may miss newer collections or use the
+// legacy "threads" field for floss entries.
+function normalizeProject(project: Project): Project {
+  const stored = project as StoredProject;
+  const flosses = Array.isArray(stored.flosses)
+    ? stored.flosses
+    : Array.isArray(stored.threads)
+      ? stored.threads
+      : [];
+  const grids = Array.isArray(stored.grids) ? stored.grids : [];
+
+  if (stored.flosses === flosses && stored.grids === grids && !('threads' in stored)) {
+    return project;
+  }
+
+  const normalized: StoredProject = { ...stored, grids, flosses };
+  delete normalized.threads;
+  return normalized;
+}
 
 export class IndexedDbProjectRepository implements ProjectRepository {
   private readonly databaseName: string;
@@ -15,12 +37,15 @@ export class IndexedDbProjectRepository implements ProjectRepository {
   async listProjects(): Promise<Project[]> {
     const database = await this.getDatabase();
     const projects = await database.getAll('projects');
-    return projects.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+    return projects
+      .map(normalizeProject)
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   }
 
   async getProject(projectId: string): Promise<Project | undefined> {
     const database = await this.getDatabase();
-    return database.get('projects', projectId);
+    const project = await database.get('projects', projectId);
+    return project ? normalizeProject(project) : undefined;
   }
 
   async getHistory(projectId: string): Promise<ProjectHistory | undefined> {

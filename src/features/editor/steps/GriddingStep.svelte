@@ -127,16 +127,15 @@
 
 <section class="gridding-step" aria-labelledby="gridding-heading">
   <div class="section-title">
-    <h2 id="gridding-heading">Gridding</h2>
+    <h2 id="gridding-heading">Raster</h2>
     <p class="hint">
       Vier Grid-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten festlegen.
-      Jede Änderung wird sofort gespeichert.
     </p>
   </div>
 
   {#if chartImages.length === 0}
     <div class="empty-state">
-      <p>Für das Gridding wird zuerst ein Chart-Bild benötigt.</p>
+      <p>Für das Raster wird zuerst ein Chart-Bild benötigt.</p>
       <button class="button button-primary" type="button" onclick={onOpenImages}>
         Zu den Bildern
       </button>

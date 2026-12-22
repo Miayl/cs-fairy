@@ -7,9 +7,9 @@ export type ProjectStep = (typeof PROJECT_STEPS)[number];
 
 export const PROJECT_STEP_LABELS: Record<ProjectStep, string> = {
   images: 'Bilder',
-  gridding: 'Gridding',
-  tracing: 'Tracing',
-  marking: 'Marking',
+  gridding: 'Raster',
+  tracing: 'Zuordnung',
+  marking: 'Markieren',
 };
 
 export const IMAGE_KINDS = ['chart', 'key'] as const;
