@@ -141,7 +141,6 @@
   const LOUPE_SIZE = 144;
   const LOUPE_MAGNIFICATION = 6;
   const CORNER_BRACKET_ARM_PX = 28;
-  const WAVE_POINT_INTERSECTION_DEAD_ZONE_PX = 14;
   const EMPTY_MAJOR_LINE_BOUNDARY_OFFSETS: MajorLineBoundaryOffsets = {
     verticalTop: [],
     verticalBottom: [],
@@ -1325,11 +1324,12 @@
       const rect = getStageRect();
       if (!rect) return;
       if (activeWarpLayer === 'warp' && onAddMajorLineWavePoint) {
-        const side = findMajorLineSideAt(event, rect, WAVE_POINT_INTERSECTION_DEAD_ZONE_PX);
-        if (side && side !== 'dead-zone' && side.localT > 0 && side.localT < 1) {
+        const side = findMajorLineSideAt(event, rect, 0);
+        if (side && side !== 'dead-zone') {
+          const position = Math.min(0.95, Math.max(0.05, side.localT));
           event.preventDefault();
           event.stopPropagation();
-          onAddMajorLineWavePoint(side.axis, side.lineIndex, side.segmentIndex, side.localT);
+          onAddMajorLineWavePoint(side.axis, side.lineIndex, side.segmentIndex, position);
         }
       }
       return;
