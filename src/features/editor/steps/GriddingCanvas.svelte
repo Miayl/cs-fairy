@@ -86,6 +86,40 @@
     height: number;
   }
 
+  type WarpLayer = 'warp' | 'intersections' | 'curves';
+  const WARP_LAYER_STORAGE_KEY = 'cs-fairy.warp-layer';
+  const WARP_LAYER_BUTTONS: ReadonlyArray<{
+    id: WarpLayer;
+    label: string;
+    dotClass: string;
+  }> = [
+    { id: 'warp', label: 'Wellen (global)', dotClass: 'layer-warp' },
+    { id: 'intersections', label: 'Kreuzungen (lokal)', dotClass: 'layer-intersection' },
+    { id: 'curves', label: 'Kurven (pro Seite)', dotClass: 'layer-curve' },
+  ];
+
+  function loadLastWarpLayer(): WarpLayer {
+    try {
+      if (typeof localStorage === 'undefined') return 'warp';
+      const stored = localStorage.getItem(WARP_LAYER_STORAGE_KEY);
+      if (stored === 'warp' || stored === 'intersections' || stored === 'curves') {
+        return stored;
+      }
+    } catch {
+      return 'warp';
+    }
+    return 'warp';
+  }
+
+  function saveLastWarpLayer(layer: WarpLayer): void {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(WARP_LAYER_STORAGE_KEY, layer);
+    } catch {
+      return;
+    }
+  }
+
   const LOUPE_SIZE = 144;
   const LOUPE_MAGNIFICATION = 6;
   const CORNER_BRACKET_ARM_PX = 28;
@@ -136,6 +170,7 @@
   let addLineMode = $state<GridAxis | null>(null);
   let deleteLineMode = $state(false);
   let warpMode = $state(false);
+  let activeWarpLayer = $state<WarpLayer>(loadLastWarpLayer());
   let draggingWarpPoint = $state<{
     index: number;
     pointerId: number;
@@ -309,7 +344,14 @@
       : [],
   );
   const warpHandles = $derived.by(() => {
-    if (!warpMode || readOnly || !showOverlay || !grid || !isGridComplete(grid.corners)) {
+    if (
+      !warpMode ||
+      activeWarpLayer !== 'warp' ||
+      readOnly ||
+      !showOverlay ||
+      !grid ||
+      !isGridComplete(grid.corners)
+    ) {
       return [];
     }
     return WARP_MOVABLE_INDICES.flatMap((index) => {
@@ -338,6 +380,7 @@
   const curveHandles = $derived.by(() => {
     if (
       !warpMode ||
+      activeWarpLayer !== 'curves' ||
       readOnly ||
       !showOverlay ||
       !grid ||
@@ -417,6 +460,7 @@
   const intersectionHandles = $derived.by(() => {
     if (
       !warpMode ||
+      activeWarpLayer !== 'intersections' ||
       readOnly ||
       !showOverlay ||
       !grid ||
@@ -472,7 +516,13 @@
   const hintText = $derived.by(() => {
     if (!showOverlay) return 'Overlay ist ausgeblendet.';
     if (warpMode) {
-      return 'Linien wellen: Wellen-, Kreuzungs- oder Kurvenpunkte ziehen (Esc beendet).';
+      const layerHint =
+        activeWarpLayer === 'warp'
+          ? 'Wellen: blaue Punkte ziehen'
+          : activeWarpLayer === 'intersections'
+            ? 'Kreuzungen: grüne Punkte ziehen'
+            : 'Kurven: orange Punkte ziehen';
+      return `Linien wellen · ${layerHint} (Esc beendet).`;
     }
     if (deleteLineMode) {
       return 'Dicke Linie zum Löschen anklicken (Esc bricht ab).';
@@ -753,6 +803,17 @@
     onResetWarp?.();
     hoveredMajorLine = null;
     loupe = null;
+  }
+
+  function selectWarpLayer(layer: WarpLayer): void {
+    if (activeWarpLayer === layer) return;
+    activeWarpLayer = layer;
+    saveLastWarpLayer(layer);
+    draggingWarpPoint = null;
+    draggingCurvePoint = null;
+    draggingIntersection = null;
+    loupe = null;
+    setStageCursor('');
   }
 
   function handleWarpPointerDown(event: PointerEvent, index: number): void {
@@ -1581,20 +1642,20 @@
   </div>
 
   {#if warpMode && !readOnly}
-    <div class="layer-legend" aria-label="Ebenen der Linienbearbeitung">
+    <div class="layer-legend" role="group" aria-label="Ebenen der Linienbearbeitung">
       <span class="layer-legend-title">Ebenen:</span>
-      <span class="layer-legend-item">
-        <span class="layer-dot layer-warp"></span>
-        Wellen (global)
-      </span>
-      <span class="layer-legend-item">
-        <span class="layer-dot layer-intersection"></span>
-        Kreuzungen (lokal)
-      </span>
-      <span class="layer-legend-item">
-        <span class="layer-dot layer-curve"></span>
-        Kurven (pro Seite)
-      </span>
+      {#each WARP_LAYER_BUTTONS as layer (layer.id)}
+        <button
+          class="layer-button"
+          type="button"
+          aria-pressed={activeWarpLayer === layer.id}
+          onclick={() => selectWarpLayer(layer.id)}
+          title={`Nur ${layer.label} anzeigen`}
+        >
+          <span class={`layer-dot ${layer.dotClass}`}></span>
+          {layer.label}
+        </button>
+      {/each}
     </div>
   {/if}
 
@@ -1652,7 +1713,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem 0.85rem;
+    gap: 0.35rem 0.45rem;
     color: var(--color-text-muted);
     font-size: 0.8rem;
   }
@@ -1661,10 +1722,33 @@
     font-weight: 600;
   }
 
-  .layer-legend-item {
+  .layer-button {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+
+  .layer-button:hover {
+    background: var(--color-surface-muted);
+  }
+
+  .layer-button[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 1px var(--color-accent);
+    font-weight: 600;
+  }
+
+  .layer-button:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
   }
 
   .layer-dot {
