@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import { type ProjectAction, transitionProject } from '../../domain/project/actions';
+import {
+  createProject,
+  type Project,
+  type ProjectImage,
+  type Thread,
+} from '../../domain/project/model';
+import {
+  createEmptyHistory,
+  createHistoryEntry,
+  type HistoryOperationResult,
+  type ProjectHistory,
+  recordHistoryEntry,
+  redoProject,
+  undoProject,
+} from './project-history';
+
+function commit(project: Project, history: ProjectHistory, action: ProjectAction) {
+  const transition = transitionProject(project, action);
+  const entry = createHistoryEntry('Test action', transition.patches, transition.inversePatches);
+  return {
+    project: transition.project,
+    history: recordHistoryEntry(history, entry),
+  };
+}
+
+function requireResult(result: HistoryOperationResult | null): HistoryOperationResult {
+  if (!result) throw new Error('Expected a history operation result.');
+  return result;
+}
+
+describe('project history', () => {
+  it('returns null when there is nothing to undo or redo', () => {
+    const project = createProject('Chart', { id: 'project-1' });
+    const history = createEmptyHistory(project.id);
+
+    expect(undoProject(project, history)).toBeNull();
+    expect(redoProject(project, history)).toBeNull();
+  });
+
+  it('undoes and redoes actions in order', () => {
+    const start = createProject('Chart', { id: 'project-1' });
+    const state = commit(start, createEmptyHistory(start.id), {
+      type: 'renameProject',
+      name: 'First',
+    });
+    const renamed = commit(state.project, state.history, {
+      type: 'renameProject',
+      name: 'Second',
+    });
+
+    expect(renamed.project.name).toBe('Second');
+
+    const undoSecond = requireResult(undoProject(renamed.project, renamed.history));
+    expect(undoSecond.project.name).toBe('First');
+    expect(undoSecond.history.future).toHaveLength(1);
+
+    const undoFirst = requireResult(undoProject(undoSecond.project, undoSecond.history));
+    expect(undoFirst.project.name).toBe('Chart');
+    expect(undoFirst.history.past).toHaveLength(0);
+
+    const redoFirst = requireResult(redoProject(undoFirst.project, undoFirst.history));
+    expect(redoFirst.project.name).toBe('First');
+
+    const redoSecond = requireResult(redoProject(redoFirst.project, redoFirst.history));
+    expect(redoSecond.project.name).toBe('Second');
+    expect(redoSecond.history.future).toHaveLength(0);
+  });
+
+  it('clears redo entries when a new action is recorded', () => {
+    const start = createProject('Chart', { id: 'project-1' });
+    const renamed = commit(start, createEmptyHistory(start.id), {
+      type: 'renameProject',
+      name: 'Renamed',
+    });
+    const undone = requireResult(undoProject(renamed.project, renamed.history));
+
+    expect(undone.history.future).toHaveLength(1);
+
+    const next = commit(undone.project, undone.history, {
+      type: 'setActiveStep',
+      step: 'tracing',
+    });
+
+    expect(next.history.future).toHaveLength(0);
+    expect(next.project.activeStep).toBe('tracing');
+  });
+
+  it('undoes nested thread changes', () => {
+    const start = createProject('Chart', { id: 'project-1' });
+    const thread: Thread = {
+      id: 'thread-1',
+      stitchType: 'cross',
+      number: '310',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const added = commit(start, createEmptyHistory(start.id), { type: 'addThread', thread });
+    const updated = commit(added.project, added.history, {
+      type: 'updateThread',
+      threadId: 'thread-1',
+      changes: { stitchType: 'backstitch', number: '' },
+    });
+
+    expect(updated.project.threads[0].stitchType).toBe('backstitch');
+    expect(updated.project.threads[0].number).toBeUndefined();
+
+    const undone = requireResult(undoProject(updated.project, updated.history));
+    expect(undone.project.threads[0]).toEqual(thread);
+  });
+
+  it('undoes image metadata changes', () => {
+    const start = createProject('Chart', { id: 'project-1' });
+    const image: ProjectImage = {
+      id: 'image-1',
+      kind: 'key',
+      fileName: 'key.png',
+      mimeType: 'image/png',
+      size: 500,
+      width: 50,
+      height: 60,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const added = commit(start, createEmptyHistory(start.id), { type: 'addImage', image });
+    const undone = requireResult(undoProject(added.project, added.history));
+
+    expect(undone.project.images).toEqual([]);
+    const redone = requireResult(redoProject(undone.project, undone.history));
+    expect(redone.project.images).toEqual([image]);
+  });
+});

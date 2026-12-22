@@ -1,24 +1,24 @@
-<main>
-  <h1>cs-fairy</h1>
-  <p>Cross-Stitch-Charts digitalisieren.</p>
-</main>
+<script lang="ts">
+  import EditorView from './features/editor/EditorView.svelte';
+  import ProjectsView from './features/projects/ProjectsView.svelte';
+  import { createProjectRepository } from './lib/storage';
 
-<style>
-  main {
-    display: grid;
-    min-height: 100dvh;
-    place-content: center;
-    gap: 0.5rem;
-    padding: 1.5rem;
-    text-align: center;
+  const repository = createProjectRepository();
+  let selectedProjectId = $state<string | null>(null);
+
+  function openProject(projectId: string) {
+    selectedProjectId = projectId;
   }
 
-  h1 {
-    margin: 0;
-    font-size: clamp(2rem, 6vw, 3rem);
+  function backToProjects() {
+    selectedProjectId = null;
   }
+</script>
 
-  p {
-    margin: 0;
-  }
-</style>
+{#if selectedProjectId}
+  {#key selectedProjectId}
+    <EditorView projectId={selectedProjectId} {repository} onBack={backToProjects} />
+  {/key}
+{:else}
+  <ProjectsView {repository} onOpen={openProject} />
+{/if}
