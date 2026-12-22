@@ -229,7 +229,7 @@
     }
 
     if (event.pointerType === 'mouse') {
-      if (event.button !== 2 || (event.buttons & 2) === 0) return;
+      if (event.button !== 2) return;
       event.preventDefault();
       mousePanPointerId = event.pointerId;
       panLastX = event.clientX;
@@ -326,7 +326,10 @@
 
   function handleContextMenu(event: MouseEvent): void {
     event.preventDefault();
-    if (mousePanPointerId !== null && (event.buttons & 2) === 0) {
+  }
+
+  function handleMouseUp(event: MouseEvent): void {
+    if (event.button === 2 && mousePanPointerId !== null) {
       mousePanPointerId = null;
       panning = touchPointers.size > 0;
     }
@@ -344,6 +347,7 @@
   onpointermove={handlePointerMove}
   onpointerup={handlePointerEnd}
   onpointercancel={handlePointerEnd}
+  onmouseup={handleMouseUp}
   onblur={resetPan}
 />
 
