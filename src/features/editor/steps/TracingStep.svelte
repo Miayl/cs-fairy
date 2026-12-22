@@ -16,8 +16,8 @@
 
 <div class="step-stack">
   <StepPlaceholder
-    title="Tracing"
-    description="Fäden lassen sich bereits in der Seitenleiste anlegen und bearbeiten. Die Symbolerkennung folgt später."
+    title="Zuordnung"
+    description="Fäden lassen sich bereits in der Seitenleiste anlegen und bearbeiten. Die Symbolzuordnung folgt später."
   />
   <ChartOverlayViewer {images} {grids} {repository} />
 </div>

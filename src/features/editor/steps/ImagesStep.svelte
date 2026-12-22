@@ -107,8 +107,8 @@
   <div class="section-title">
     <h2 id="import-heading">Bilder importieren</h2>
     <p class="hint">
-      Chart-Bilder werden bearbeitet und markiert. Key-Bilder dienen nur als Referenz.
-      HEIC/HEIF wird beim Import verlustfrei in voller Auflösung nach PNG konvertiert.
+      Chart-Bilder dienen als Grundlage für Raster, Zuordnung und Markieren. Key-Bilder dienen
+      nur als Referenz.
     </p>
   </div>
 
@@ -170,7 +170,7 @@
     <div class="section-title row">
       <div>
         <h2 id="chart-images-heading">Chart-Bilder</h2>
-        <p class="hint">Werden durch Gridding, Tracing und Marking bearbeitet und markiert.</p>
+        <p class="hint">Werden für Raster, Zuordnung und Markieren verwendet.</p>
       </div>
       <span class="count-badge">{chartImages.length}</span>
     </div>

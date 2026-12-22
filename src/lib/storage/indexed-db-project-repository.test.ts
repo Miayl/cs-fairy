@@ -98,6 +98,30 @@ describe('IndexedDbProjectRepository', () => {
     expect(await repository.getImageBlob('unrelated')).toBeDefined();
   });
 
+  it('normalizes legacy projects without grids and with legacy floss entries', async () => {
+    const repository = createRepository();
+    const legacy = createProject('Legacy', { id: 'legacy' }) as Project & {
+      threads?: unknown[];
+    };
+    const legacyFloss = {
+      id: 'floss-1',
+      stitchType: 'cross',
+      brand: 'dmc',
+      number: '310',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    delete (legacy as Partial<Project>).grids;
+    delete (legacy as Partial<Project>).flosses;
+    legacy.threads = [legacyFloss];
+
+    await repository.saveEditorState(legacy, createEmptyHistory(legacy.id));
+
+    const loaded = await repository.getProject(legacy.id);
+    expect(loaded?.grids).toEqual([]);
+    expect(loaded?.flosses).toEqual([legacyFloss]);
+    expect(loaded && 'threads' in loaded).toBe(false);
+  });
+
   it('migrates a version 1 database without losing projects', async () => {
     const databaseName = `cs-fairy-test-${crypto.randomUUID()}`;
     const legacyProject = createProject('Legacy', { id: 'legacy' });

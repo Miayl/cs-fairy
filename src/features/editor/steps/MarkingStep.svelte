@@ -16,8 +16,8 @@
 
 <div class="step-stack">
   <StepPlaceholder
-    title="Marking"
-    description="Das Markieren fertiger Kästchen und der Flächenmodus folgen in einem späteren Schritt."
+    title="Markieren"
+    description="Fertig gestickte Kästchen und der Flächenmodus folgen in einem späteren Schritt."
   />
   <ChartOverlayViewer {images} {grids} {repository} />
 </div>
