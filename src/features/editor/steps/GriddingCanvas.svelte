@@ -21,6 +21,7 @@
     isDefaultMajorLineIntersections,
     isDefaultWarpPoints,
     isGridComplete,
+    MAJOR_GRID_LINE_INTERVAL,
     MIN_MAJOR_LINE_GAP,
     mapGridPoint,
     sampleGridLine,
@@ -315,21 +316,50 @@
     if (!grid || !isGridComplete(grid.corners)) return [];
     const allLines = getGridLines(grid.corners, grid.rows, grid.columns, displayedWarpPoints);
     const verticalCount = grid.columns + 1;
-    const matchesMajorLine = (majorPositions: number[], position: number): boolean =>
-      majorPositions.some(
-        (majorPosition) =>
-          Math.abs(majorPosition - position) <= MIN_MAJOR_LINE_GAP + 1e-9,
-      );
-    return allLines.filter((line, index) => {
-      if (index < verticalCount) {
-        const position = index / grid.columns;
-        if (matchesMajorLine(verticalMajorPositions, position)) return false;
+    const hideLine = (
+      majorPositions: number[],
+      position: number,
+      total: number,
+      isBoundary: boolean,
+    ): boolean => {
+      const tolerance = isBoundary ? 0.5 / total + 1e-9 : MIN_MAJOR_LINE_GAP + 1e-9;
+      if (
+        majorPositions.some(
+          (majorPosition) => Math.abs(majorPosition - position) <= tolerance,
+        )
+      ) {
         return true;
       }
+      if (!isBoundary && majorPositions.length > 0) {
+        const cell = position * total;
+        const rounded = Math.round(cell);
+        if (
+          rounded > 0 &&
+          rounded < total &&
+          rounded % MAJOR_GRID_LINE_INTERVAL === 0 &&
+          Math.abs(cell - rounded) < 1e-6
+        ) {
+          return true;
+        }
+      }
+      return false;
+    };
+    return allLines.filter((_line, index) => {
+      if (index < verticalCount) {
+        return !hideLine(
+          verticalMajorPositions,
+          index / grid.columns,
+          grid.columns,
+          index === 0 || index === grid.columns,
+        );
+      }
       const rowIndex = index - verticalCount;
-      const position = rowIndex / grid.rows;
-      if (matchesMajorLine(horizontalMajorPositions, position)) return false;
-      return true;
+      return !hideLine(
+        horizontalMajorPositions,
+        rowIndex / grid.rows,
+        grid.rows,
+        rowIndex === 0 || rowIndex === grid.rows,
+      );
     });
   });
   const majorLineSegments = $derived(

@@ -679,6 +679,29 @@ test('moves shared thick line intersections and persists them', async ({ page })
   await expect(page.getByRole('button', { name: 'Wellen zurücksetzen' })).toBeDisabled();
 });
 
+test('hides redundant grid lines when thick lines move off nominal positions', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-RedundantGridLines');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('25');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('25');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+
+  await expect(page.locator('.grid-line')).toHaveCount(48);
+  const firstHorizontal = page.locator('.major-line-handle.horizontal').first();
+  await firstHorizontal.focus();
+  for (let step = 0; step < 10; step += 1) {
+    await page.keyboard.press('Shift+ArrowUp');
+  }
+  await expect(firstHorizontal).toHaveAttribute('aria-valuenow', '0.0005');
+  await expect(page.locator('.grid-line')).toHaveCount(47);
+});
+
 test('supports right-drag panning only while the right button is held', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Pan');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
