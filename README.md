@@ -20,11 +20,12 @@ cross-stitch charts.
   corners, rows/columns and continuously movable thick 10-step grid lines per
   chart image (including adding and removing vertical or horizontal thick lines
   as needed), warping the grid lines with a 3×3 mesh of wave handles and
-  curving each thick line individually via its own curve handles, a toggleable
-  overlay (corners and grid) and a magnification loupe while placing corners
-  or aligning grid lines; straightening follows later. Zuordnung and Markieren
-  show the chart with the toggleable grid overlay but their editing features
-  are still placeholders.
+  curving each thick side of a block between perpendicular thick lines
+  individually via its own curve handle, a toggleable overlay (corners and
+  grid) and a magnification loupe while placing corners or aligning grid
+  lines; straightening follows later. Zuordnung and Markieren show the chart
+  with the toggleable grid overlay but their editing features are still
+  placeholders.
 - Floss entries can already be added, edited and removed with a stitch type,
   brand and optional numeric number, shown in the sidebar.
 - Chart and key images can be imported (file picker or drag & drop), viewed

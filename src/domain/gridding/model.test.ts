@@ -104,16 +104,17 @@ describe('major grid lines', () => {
     expect(getInsertableMajorLinePosition(positions, Number.NaN)).toBeNull();
   });
 
-  it('evaluates individual major line curves through their control offsets', () => {
-    const curve = [0.1, 0.2, -0.05];
-    expect(evaluateMajorLineCurve(curve, 0)).toBe(0);
-    expect(evaluateMajorLineCurve(curve, 0.25)).toBeCloseTo(0.1);
-    expect(evaluateMajorLineCurve(curve, 0.5)).toBeCloseTo(0.2);
-    expect(evaluateMajorLineCurve(curve, 0.75)).toBeCloseTo(-0.05);
-    expect(evaluateMajorLineCurve(curve, 1)).toBe(0);
-    expect(evaluateMajorLineCurve([0, 0, 0], 0.4)).toBe(0);
+  it('curves each thick side between perpendicular thick lines independently', () => {
+    const stations = [0, 0.4, 1];
+    const curve = [0.1, -0.2];
+    expect(evaluateMajorLineCurve(curve, stations, 0)).toBe(0);
+    expect(evaluateMajorLineCurve(curve, stations, 0.2)).toBeCloseTo(0.1);
+    expect(evaluateMajorLineCurve(curve, stations, 0.4)).toBe(0);
+    expect(evaluateMajorLineCurve(curve, stations, 0.7)).toBeCloseTo(-0.2);
+    expect(evaluateMajorLineCurve(curve, stations, 1)).toBe(0);
+    expect(evaluateMajorLineCurve([0], [0, 1], 0.5)).toBe(0);
 
-    const points = sampleMajorLine(unitCorners, 'vertical', 0.4, curve);
+    const points = sampleMajorLine(unitCorners, 'vertical', 0.4, [0.2], [0, 1]);
     expect(points).toHaveLength(GRID_WARP_SAMPLE_SEGMENTS + 1);
     expect(points[GRID_WARP_SAMPLE_SEGMENTS / 2]?.x).toBeCloseTo(0.6);
   });

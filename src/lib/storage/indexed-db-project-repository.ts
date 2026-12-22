@@ -1,6 +1,5 @@
 import type { IDBPDatabase } from 'idb';
 import {
-  createDefaultMajorCurve,
   createDefaultMajorCurves,
   createDefaultWarpPoints,
   GRID_WARP_POINT_COUNT,
@@ -8,7 +7,6 @@ import {
   type GridWarpPoints,
   getDefaultMajorPositions,
   type ImageGrid,
-  MAJOR_LINE_CURVE_CONTROL_POINTS,
 } from '../../domain/gridding/model';
 import type { Floss, Project } from '../../domain/project/model';
 import type { ProjectHistory } from '../history/project-history';
@@ -30,23 +28,26 @@ type StoredGrid = {
   warpPoints?: GridWarpPoints;
 };
 
-function normalizeMajorCurves(curves: number[][] | undefined, count: number): number[][] {
+function normalizeMajorCurves(
+  curves: number[][] | undefined,
+  lineCount: number,
+  segmentCount: number,
+): number[][] {
   if (
     Array.isArray(curves) &&
-    curves.length === count &&
-    curves.every(
-      (curve) => Array.isArray(curve) && curve.length === MAJOR_LINE_CURVE_CONTROL_POINTS.length,
-    )
+    curves.length === lineCount &&
+    curves.every((curve) => Array.isArray(curve) && curve.length === segmentCount)
   ) {
     return curves;
   }
-  if (count === 0) return [];
-  if (!Array.isArray(curves)) return createDefaultMajorCurves(count);
-  return Array.from({ length: count }, (_, index) => {
+  if (lineCount === 0) return [];
+  if (!Array.isArray(curves)) return createDefaultMajorCurves(lineCount, segmentCount);
+  return Array.from({ length: lineCount }, (_, index) => {
     const curve = curves[index];
-    return Array.isArray(curve) && curve.length === MAJOR_LINE_CURVE_CONTROL_POINTS.length
-      ? curve
-      : createDefaultMajorCurve();
+    return Array.from({ length: segmentCount }, (__, segmentIndex) => {
+      const value = Array.isArray(curve) ? curve[segmentIndex] : undefined;
+      return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+    });
   });
 }
 
@@ -85,10 +86,12 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
   const verticalMajorCurves = normalizeMajorCurves(
     grid.verticalMajorCurves,
     verticalMajorPositions.length,
+    horizontalMajorPositions.length + 1,
   );
   const horizontalMajorCurves = normalizeMajorCurves(
     grid.horizontalMajorCurves,
     horizontalMajorPositions.length,
+    verticalMajorPositions.length + 1,
   );
 
   return {

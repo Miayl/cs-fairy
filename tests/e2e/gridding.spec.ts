@@ -517,7 +517,7 @@ test('curves individual thick lines independently', async ({ page }) => {
   await expect(page.locator('.curve-handle')).toHaveCount(12);
 
   const curveHandle = page.getByRole('button', {
-    name: 'Kurvenpunkt vertikal 1 bei 50 % verschieben',
+    name: 'Kurvenpunkt vertikal 1 Abschnitt 2 verschieben',
   });
   const handleBox = await curveHandle.boundingBox();
   expect(handleBox).not.toBeNull();

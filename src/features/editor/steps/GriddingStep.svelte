@@ -35,7 +35,7 @@
       imageId: string,
       axis: GridAxis,
       lineIndex: number,
-      controlIndex: number,
+      segmentIndex: number,
       offset: number,
     ) => void;
     onSetGridWarpPoint: (imageId: string, pointIndex: number, point: NormalizedPoint) => void;
@@ -163,11 +163,11 @@
   function handleSetMajorLineCurvePoint(
     axis: GridAxis,
     lineIndex: number,
-    controlIndex: number,
+    segmentIndex: number,
     offset: number,
   ): void {
     if (selectedImage) {
-      onSetGridMajorLineCurvePoint(selectedImage.id, axis, lineIndex, controlIndex, offset);
+      onSetGridMajorLineCurvePoint(selectedImage.id, axis, lineIndex, segmentIndex, offset);
     }
   }
 

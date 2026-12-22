@@ -69,45 +69,41 @@ export const MIN_MAJOR_LINE_GAP = 0.0005;
 export const GRID_WARP_POINT_COUNT = 9;
 export const GRID_WARP_SAMPLE_SEGMENTS = 16;
 export const WARP_MOVABLE_INDICES = [1, 3, 4, 5, 7] as const;
-export const MAJOR_LINE_CURVE_CONTROL_POINTS = [0.25, 0.5, 0.75] as const;
+export const MAJOR_LINE_CURVE_SAMPLE_SEGMENTS = 8;
 
-export function createDefaultMajorCurve(): number[] {
-  return MAJOR_LINE_CURVE_CONTROL_POINTS.map(() => 0);
+export function createDefaultMajorCurve(segmentCount: number): number[] {
+  return Array.from({ length: segmentCount }, () => 0);
 }
 
-export function createDefaultMajorCurves(count: number): number[][] {
-  return Array.from({ length: count }, () => createDefaultMajorCurve());
+export function createDefaultMajorCurves(lineCount: number, segmentCount: number): number[][] {
+  return Array.from({ length: lineCount }, () => createDefaultMajorCurve(segmentCount));
 }
 
-export function evaluateMajorLineCurve(curve: readonly number[], t: number): number {
-  const xs = [0, ...MAJOR_LINE_CURVE_CONTROL_POINTS, 1];
-  const ys = [0, curve[0] ?? 0, curve[1] ?? 0, curve[2] ?? 0, 0];
+export function getMajorLineStations(perpendicularPositions: readonly number[]): number[] {
+  return [0, ...perpendicularPositions, 1];
+}
+
+// Each thick side between two perpendicular thick lines can bow independently.
+export function evaluateMajorLineCurve(
+  curve: readonly number[],
+  stations: readonly number[],
+  t: number,
+): number {
+  if (stations.length < 2) return 0;
   const clamped = Math.min(1, Math.max(0, t));
-
-  if (clamped <= 0) return 0;
-  if (clamped >= 1) return 0;
-
-  const slopes = ys.map((_, index) => {
-    if (index === 0) return (ys[1] - ys[0]) / (xs[1] - xs[0]);
-    if (index === ys.length - 1) return (ys[index] - ys[index - 1]) / (xs[index] - xs[index - 1]);
-    return (ys[index + 1] - ys[index - 1]) / (xs[index + 1] - xs[index - 1]);
-  });
+  if (clamped <= 0 || clamped >= 1) return 0;
 
   let segment = 0;
-  while (segment < xs.length - 2 && clamped > xs[segment + 1]) {
+  while (segment < stations.length - 2 && clamped > stations[segment + 1]) {
     segment += 1;
   }
-  const startX = xs[segment];
-  const endX = xs[segment + 1];
-  const span = endX - startX;
-  const localT = (clamped - startX) / span;
-  return hermiteValue(
-    ys[segment],
-    ys[segment + 1],
-    slopes[segment] * span,
-    slopes[segment + 1] * span,
-    localT,
-  );
+  const start = stations[segment];
+  const end = stations[segment + 1];
+  if (start === undefined || end === undefined || end <= start) return 0;
+
+  const localT = (clamped - start) / (end - start);
+  if (localT <= 0 || localT >= 1) return 0;
+  return (curve[segment] ?? 0) * 4 * localT * (1 - localT);
 }
 
 export const DEFAULT_GRID_WARP_POINTS: readonly NormalizedPoint[] = [
@@ -165,9 +161,11 @@ export function createImageGrid(imageId: string): ImageGrid {
     horizontalMajorPositions: getDefaultMajorPositions(DEFAULT_GRID_ROWS),
     verticalMajorCurves: createDefaultMajorCurves(
       getDefaultMajorPositions(DEFAULT_GRID_COLUMNS).length,
+      getDefaultMajorPositions(DEFAULT_GRID_ROWS).length + 1,
     ),
     horizontalMajorCurves: createDefaultMajorCurves(
       getDefaultMajorPositions(DEFAULT_GRID_ROWS).length,
+      getDefaultMajorPositions(DEFAULT_GRID_COLUMNS).length + 1,
     ),
     warpPoints: createDefaultWarpPoints(),
   };
@@ -367,15 +365,19 @@ export function sampleMajorLine(
   axis: GridAxis,
   position: number,
   curve: readonly number[],
+  stations: readonly number[],
   warpPoints: readonly NormalizedPoint[] = DEFAULT_GRID_WARP_POINTS,
 ): NormalizedPoint[] {
   const hasCurve = curve.some((offset) => Math.abs(offset) > 1e-9);
-  const segments = isDefaultWarpPoints(warpPoints) && !hasCurve ? 1 : GRID_WARP_SAMPLE_SEGMENTS;
+  const wallSegments = isDefaultWarpPoints(warpPoints) && !hasCurve ? 1 : GRID_WARP_SAMPLE_SEGMENTS;
+  const segments = hasCurve
+    ? Math.max(wallSegments, (stations.length - 1) * MAJOR_LINE_CURVE_SAMPLE_SEGMENTS)
+    : wallSegments;
   const points: NormalizedPoint[] = [];
 
   for (let step = 0; step <= segments; step += 1) {
     const t = step / segments;
-    const offset = evaluateMajorLineCurve(curve, t);
+    const offset = evaluateMajorLineCurve(curve, stations, t);
     points.push(
       axis === 'vertical'
         ? mapGridPoint(corners, position + offset, t, warpPoints)
@@ -394,6 +396,8 @@ export function getMajorLineSegments(
   horizontalMajorCurves: readonly (readonly number[])[] = [],
 ): MajorLineSegment[] {
   const segments: MajorLineSegment[] = [];
+  const verticalStations = getMajorLineStations(horizontalMajorPositions);
+  const horizontalStations = getMajorLineStations(verticalMajorPositions);
 
   verticalMajorPositions.forEach((position, lineIndex) => {
     if (position <= 0 || position >= 1) return;
@@ -403,7 +407,7 @@ export function getMajorLineSegments(
       lineIndex,
       position,
       curve,
-      points: sampleMajorLine(corners, 'vertical', position, curve, warpPoints),
+      points: sampleMajorLine(corners, 'vertical', position, curve, verticalStations, warpPoints),
     });
   });
 
@@ -415,7 +419,14 @@ export function getMajorLineSegments(
       lineIndex,
       position,
       curve,
-      points: sampleMajorLine(corners, 'horizontal', position, curve, warpPoints),
+      points: sampleMajorLine(
+        corners,
+        'horizontal',
+        position,
+        curve,
+        horizontalStations,
+        warpPoints,
+      ),
     });
   });
 
