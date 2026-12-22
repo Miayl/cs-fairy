@@ -57,6 +57,22 @@ function resetAllMajorLineIntersections(grid: Draft<ImageGrid>): void {
   );
 }
 
+function resetIntersectionRow(grid: Draft<ImageGrid>, verticalLineIndex: number): void {
+  grid.majorLineIntersectionOffsets[verticalLineIndex]?.forEach((point) => {
+    point.u = 0;
+    point.v = 0;
+  });
+}
+
+function resetIntersectionColumn(grid: Draft<ImageGrid>, horizontalLineIndex: number): void {
+  grid.majorLineIntersectionOffsets.forEach((row) => {
+    const point = row[horizontalLineIndex];
+    if (!point) return;
+    point.u = 0;
+    point.v = 0;
+  });
+}
+
 function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | undefined {
   const image = draft.images.find((candidate) => candidate.id === imageId);
   if (image?.kind !== 'chart') return undefined;
@@ -291,13 +307,14 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           grid.horizontalMajorPositions.length,
           grid.verticalMajorPositions.length + 1,
         );
+        resetIntersectionRow(grid, action.lineIndex);
       } else {
         grid.verticalMajorCurves = createDefaultMajorCurves(
           grid.verticalMajorPositions.length,
           grid.horizontalMajorPositions.length + 1,
         );
+        resetIntersectionColumn(grid, action.lineIndex);
       }
-      resetAllMajorLineIntersections(grid);
       break;
     }
     case 'addGridMajorLine': {
@@ -317,6 +334,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           : grid.verticalMajorPositions.length + 1;
       const newCurve = createDefaultMajorCurve(segmentCount);
       const insertIndex = positions.findIndex((existing) => existing > position);
+      const targetIndex = insertIndex === -1 ? positions.length : insertIndex;
       if (insertIndex === -1) {
         positions.push(position);
         curves.push(newCurve);
@@ -329,13 +347,20 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           grid.horizontalMajorPositions.length,
           grid.verticalMajorPositions.length + 1,
         );
+        const newRow = Array.from({ length: grid.horizontalMajorPositions.length }, () => ({
+          u: 0,
+          v: 0,
+        }));
+        grid.majorLineIntersectionOffsets.splice(targetIndex, 0, newRow);
       } else {
         grid.verticalMajorCurves = createDefaultMajorCurves(
           grid.verticalMajorPositions.length,
           grid.horizontalMajorPositions.length + 1,
         );
+        grid.majorLineIntersectionOffsets.forEach((row) => {
+          row.splice(targetIndex, 0, { u: 0, v: 0 });
+        });
       }
-      resetAllMajorLineIntersections(grid);
       break;
     }
     case 'removeGridMajorLine': {
@@ -360,13 +385,16 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           grid.horizontalMajorPositions.length,
           grid.verticalMajorPositions.length + 1,
         );
+        grid.majorLineIntersectionOffsets.splice(action.lineIndex, 1);
       } else {
         grid.verticalMajorCurves = createDefaultMajorCurves(
           grid.verticalMajorPositions.length,
           grid.horizontalMajorPositions.length + 1,
         );
+        grid.majorLineIntersectionOffsets.forEach((row) => {
+          row.splice(action.lineIndex, 1);
+        });
       }
-      resetAllMajorLineIntersections(grid);
       break;
     }
     case 'setGridMajorLineCurvePoint': {

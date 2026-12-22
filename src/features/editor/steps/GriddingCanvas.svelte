@@ -1580,6 +1580,24 @@
     </div>
   </div>
 
+  {#if warpMode && !readOnly}
+    <div class="layer-legend" aria-label="Ebenen der Linienbearbeitung">
+      <span class="layer-legend-title">Ebenen:</span>
+      <span class="layer-legend-item">
+        <span class="layer-dot layer-warp"></span>
+        Wellen (global)
+      </span>
+      <span class="layer-legend-item">
+        <span class="layer-dot layer-intersection"></span>
+        Kreuzungen (lokal)
+      </span>
+      <span class="layer-legend-item">
+        <span class="layer-dot layer-curve"></span>
+        Kurven (pro Seite)
+      </span>
+    </div>
+  {/if}
+
   <div class="canvas-viewport">
     <ImageViewport
       bind:this={viewport}
@@ -1628,6 +1646,45 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+  }
+
+  .layer-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.85rem;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+  }
+
+  .layer-legend-title {
+    font-weight: 600;
+  }
+
+  .layer-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .layer-dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border: 1px solid #ffffff;
+    border-radius: 999px;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 35%);
+  }
+
+  .layer-warp {
+    background: #0e7490;
+  }
+
+  .layer-intersection {
+    background: #15803d;
+  }
+
+  .layer-curve {
+    background: #c2410c;
   }
 
   .active-toggle {
@@ -1745,6 +1802,7 @@
 
   .warp-handle {
     position: absolute;
+    z-index: 31;
     display: grid;
     width: 1.75rem;
     height: 1.75rem;
@@ -1771,6 +1829,7 @@
 
   .intersection-handle {
     position: absolute;
+    z-index: 32;
     display: grid;
     width: 1.45rem;
     height: 1.45rem;
@@ -1800,6 +1859,7 @@
 
   .curve-handle {
     position: absolute;
+    z-index: 33;
     display: grid;
     width: 1.3rem;
     height: 1.3rem;
