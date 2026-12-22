@@ -41,12 +41,11 @@ export interface MajorLineWavePoint {
 }
 
 export interface MajorLineBoundaryOffsets {
-  // Offsets along the top/bottom edge (u), parallel to vertical thick lines.
-  verticalTop: number[];
-  verticalBottom: number[];
-  // Offsets along the left/right edge (v), parallel to horizontal thick lines.
-  horizontalLeft: number[];
-  horizontalRight: number[];
+  // Grid offsets (u, v) for the endpoint nodes of thick lines.
+  verticalTop: GridCoordinate[];
+  verticalBottom: GridCoordinate[];
+  horizontalLeft: GridCoordinate[];
+  horizontalRight: GridCoordinate[];
 }
 
 export const DEFAULT_MAJOR_LINE_BOUNDARY_OFFSETS: MajorLineBoundaryOffsets = {
@@ -165,10 +164,10 @@ export function createDefaultMajorLineBoundaryOffsets(
   horizontalLineCount: number,
 ): MajorLineBoundaryOffsets {
   return {
-    verticalTop: Array.from({ length: verticalLineCount }, () => 0),
-    verticalBottom: Array.from({ length: verticalLineCount }, () => 0),
-    horizontalLeft: Array.from({ length: horizontalLineCount }, () => 0),
-    horizontalRight: Array.from({ length: horizontalLineCount }, () => 0),
+    verticalTop: Array.from({ length: verticalLineCount }, () => ({ u: 0, v: 0 })),
+    verticalBottom: Array.from({ length: verticalLineCount }, () => ({ u: 0, v: 0 })),
+    horizontalLeft: Array.from({ length: horizontalLineCount }, () => ({ u: 0, v: 0 })),
+    horizontalRight: Array.from({ length: horizontalLineCount }, () => ({ u: 0, v: 0 })),
   };
 }
 
@@ -186,44 +185,61 @@ export function isDefaultMajorLineBoundaryOffsets(offsets: MajorLineBoundaryOffs
     ...offsets.verticalBottom,
     ...offsets.horizontalLeft,
     ...offsets.horizontalRight,
-  ].every((offset) => Math.abs(offset) < 1e-9);
+  ].every((offset) => Math.abs(offset.u) < 1e-9 && Math.abs(offset.v) < 1e-9);
 }
 
+type StoredBoundaryOffset = number | GridCoordinate | undefined;
+
 function normalizeBoundaryOffsetArray(
-  values: readonly number[] | undefined,
+  values: readonly StoredBoundaryOffset[] | undefined,
   count: number,
-): number[] {
-  if (
-    Array.isArray(values) &&
-    values.length === count &&
-    values.every((value) => Number.isFinite(value))
-  ) {
-    return values as number[];
+  legacyAxis: 'u' | 'v',
+): GridCoordinate[] {
+  const isPoint = (value: StoredBoundaryOffset): value is GridCoordinate =>
+    typeof value === 'object' &&
+    value !== null &&
+    Number.isFinite(value.u) &&
+    Number.isFinite(value.v);
+  if (Array.isArray(values) && values.length === count && values.every((value) => isPoint(value))) {
+    return values as GridCoordinate[];
   }
   return Array.from({ length: count }, (_, index) => {
     const value = Array.isArray(values) ? values[index] : undefined;
-    return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+    if (isPoint(value)) return { u: value.u, v: value.v };
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return legacyAxis === 'u' ? { u: value, v: 0 } : { u: 0, v: value };
+    }
+    return { u: 0, v: 0 };
   });
 }
 
 export function normalizeMajorLineBoundaryOffsets(
   offsets:
     | {
-        verticalTop?: readonly number[];
-        verticalBottom?: readonly number[];
-        horizontalLeft?: readonly number[];
-        horizontalRight?: readonly number[];
+        verticalTop?: readonly StoredBoundaryOffset[];
+        verticalBottom?: readonly StoredBoundaryOffset[];
+        horizontalLeft?: readonly StoredBoundaryOffset[];
+        horizontalRight?: readonly StoredBoundaryOffset[];
       }
     | undefined,
   verticalLineCount: number,
   horizontalLineCount: number,
 ): MajorLineBoundaryOffsets {
-  const verticalTop = normalizeBoundaryOffsetArray(offsets?.verticalTop, verticalLineCount);
-  const verticalBottom = normalizeBoundaryOffsetArray(offsets?.verticalBottom, verticalLineCount);
-  const horizontalLeft = normalizeBoundaryOffsetArray(offsets?.horizontalLeft, horizontalLineCount);
+  const verticalTop = normalizeBoundaryOffsetArray(offsets?.verticalTop, verticalLineCount, 'u');
+  const verticalBottom = normalizeBoundaryOffsetArray(
+    offsets?.verticalBottom,
+    verticalLineCount,
+    'u',
+  );
+  const horizontalLeft = normalizeBoundaryOffsetArray(
+    offsets?.horizontalLeft,
+    horizontalLineCount,
+    'v',
+  );
   const horizontalRight = normalizeBoundaryOffsetArray(
     offsets?.horizontalRight,
     horizontalLineCount,
+    'v',
   );
   if (
     offsets &&
@@ -361,10 +377,12 @@ export function getMajorLineSideBasePoint(
     }
     const getNode = (nodeIndex: number): GridCoordinate | null => {
       if (nodeIndex === 0) {
-        return { u: position + (boundaryOffsets.verticalTop[lineIndex] ?? 0), v: 0 };
+        const offset = boundaryOffsets.verticalTop[lineIndex] ?? { u: 0, v: 0 };
+        return { u: position + offset.u, v: offset.v };
       }
       if (nodeIndex === segmentCount) {
-        return { u: position + (boundaryOffsets.verticalBottom[lineIndex] ?? 0), v: 1 };
+        const offset = boundaryOffsets.verticalBottom[lineIndex] ?? { u: 0, v: 0 };
+        return { u: position + offset.u, v: 1 + offset.v };
       }
       const horizontalIndex = nodeIndex - 1;
       const horizontalPosition = horizontalMajorPositions[horizontalIndex];
@@ -393,10 +411,12 @@ export function getMajorLineSideBasePoint(
   }
   const getNode = (nodeIndex: number): GridCoordinate | null => {
     if (nodeIndex === 0) {
-      return { u: 0, v: position + (boundaryOffsets.horizontalLeft[lineIndex] ?? 0) };
+      const offset = boundaryOffsets.horizontalLeft[lineIndex] ?? { u: 0, v: 0 };
+      return { u: offset.u, v: position + offset.v };
     }
     if (nodeIndex === segmentCount) {
-      return { u: 1, v: position + (boundaryOffsets.horizontalRight[lineIndex] ?? 0) };
+      const offset = boundaryOffsets.horizontalRight[lineIndex] ?? { u: 0, v: 0 };
+      return { u: 1 + offset.u, v: position + offset.v };
     }
     const verticalIndex = nodeIndex - 1;
     const verticalPosition = verticalMajorPositions[verticalIndex];
@@ -684,8 +704,6 @@ export function warpGridPoint(
   u: number,
   v: number,
 ): GridCoordinate {
-  const clampedU = Math.min(1, Math.max(0, u));
-  const clampedV = Math.min(1, Math.max(0, v));
   const rows = [0, 1, 2].map((row) =>
     interpolateWarpAxis(
       [warpPoints[row * 3], warpPoints[row * 3 + 1], warpPoints[row * 3 + 2]] as [
@@ -693,12 +711,12 @@ export function warpGridPoint(
         NormalizedPoint,
         NormalizedPoint,
       ],
-      clampedU,
+      u,
     ),
   );
   const warped = interpolateWarpAxis(
     rows as [NormalizedPoint, NormalizedPoint, NormalizedPoint],
-    clampedV,
+    v,
   );
   return { u: warped.x, v: warped.y };
 }
@@ -741,6 +759,7 @@ export function unmapGridPoint(
   corners: CompleteGridCorners,
   point: NormalizedPoint,
   warpPoints: readonly NormalizedPoint[] = DEFAULT_GRID_WARP_POINTS,
+  clampToGrid = true,
 ): GridCoordinate {
   const epsilon = 1e-4;
   let u = 0.5;
@@ -767,8 +786,10 @@ export function unmapGridPoint(
 
     u += (errorX * dydv - errorY * dxdv) / determinant;
     v += (dxdu * errorY - dydu * errorX) / determinant;
-    u = Math.min(1, Math.max(0, u));
-    v = Math.min(1, Math.max(0, v));
+    if (clampToGrid) {
+      u = Math.min(1, Math.max(0, u));
+      v = Math.min(1, Math.max(0, v));
+    }
   }
 
   return { u, v };
@@ -825,12 +846,19 @@ function sampleMajorLineWithIntersections(
   const hasMovedNodes = lineIntersections.some(
     (point) => Math.abs(point.u) > 1e-9 || Math.abs(point.v) > 1e-9,
   );
-  const hasMovedBoundary =
+  const boundaryAtStart =
     axis === 'vertical'
-      ? Math.abs(boundaryOffsets.verticalTop[lineIndex] ?? 0) > 1e-9 ||
-        Math.abs(boundaryOffsets.verticalBottom[lineIndex] ?? 0) > 1e-9
-      : Math.abs(boundaryOffsets.horizontalLeft[lineIndex] ?? 0) > 1e-9 ||
-        Math.abs(boundaryOffsets.horizontalRight[lineIndex] ?? 0) > 1e-9;
+      ? boundaryOffsets.verticalTop[lineIndex]
+      : boundaryOffsets.horizontalLeft[lineIndex];
+  const boundaryAtEnd =
+    axis === 'vertical'
+      ? boundaryOffsets.verticalBottom[lineIndex]
+      : boundaryOffsets.horizontalRight[lineIndex];
+  const hasMovedBoundary =
+    Math.abs(boundaryAtStart?.u ?? 0) > 1e-9 ||
+    Math.abs(boundaryAtStart?.v ?? 0) > 1e-9 ||
+    Math.abs(boundaryAtEnd?.u ?? 0) > 1e-9 ||
+    Math.abs(boundaryAtEnd?.v ?? 0) > 1e-9;
 
   if (!hasCurve && !hasWaves && !hasMovedNodes && !hasMovedBoundary) {
     const segments = isDefaultWarpPoints(warpPoints) ? 1 : GRID_WARP_SAMPLE_SEGMENTS;

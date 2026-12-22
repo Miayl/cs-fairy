@@ -42,7 +42,7 @@
       imageId: string,
       edge: 'top' | 'bottom' | 'left' | 'right',
       lineIndex: number,
-      offset: number,
+      offset: GridCoordinate,
     ) => void;
     onAddGridMajorLineWavePoint: (
       imageId: string,
@@ -206,7 +206,7 @@
   function handleSetMajorLineBoundaryPoint(
     edge: 'top' | 'bottom' | 'left' | 'right',
     lineIndex: number,
-    offset: number,
+    offset: GridCoordinate,
   ): void {
     if (selectedImage) {
       onSetGridMajorLineBoundaryPoint(selectedImage.id, edge, lineIndex, offset);
