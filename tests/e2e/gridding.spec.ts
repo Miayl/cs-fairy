@@ -513,8 +513,10 @@ test('curves each thick side with two independent handles', async ({ page }) => 
   const initialSecond = await secondLine.getAttribute('points');
 
   await page.getByRole('button', { name: 'Linien wellen' }).click();
-  await expect(page.locator('.warp-handle')).toHaveCount(5);
+  await page.getByRole('button', { name: 'Kurven (pro Seite)' }).click();
   await expect(page.locator('.curve-handle')).toHaveCount(24);
+  await expect(page.locator('.warp-handle')).toHaveCount(0);
+  await expect(page.locator('.intersection-handle')).toHaveCount(0);
 
   const curveHandle = page.getByRole('button', {
     name: 'Kurvenpunkt vertikal 1 Abschnitt 2 Griff 1 verschieben',
@@ -595,7 +597,10 @@ test('moves shared thick line intersections and persists them', async ({ page })
   const initialSecondHorizontal = await secondHorizontal.getAttribute('points');
 
   await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await page.getByRole('button', { name: 'Kreuzungen (lokal)' }).click();
   await expect(page.locator('.intersection-handle')).toHaveCount(4);
+  await expect(page.locator('.warp-handle')).toHaveCount(0);
+  await expect(page.locator('.curve-handle')).toHaveCount(0);
 
   const intersection = page.getByRole('button', {
     name: 'Kreuzung vertikal 1 horizontal 1 verschieben',
@@ -661,6 +666,12 @@ test('moves shared thick line intersections and persists them', async ({ page })
   );
 
   await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await expect(page.getByRole('button', { name: 'Kreuzungen (lokal)' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('.intersection-handle')).toHaveCount(4);
+  await expect(page.locator('.warp-handle')).toHaveCount(0);
   await page.getByRole('button', { name: 'Wellen zurücksetzen' }).click();
   await expect(page.locator('.major-line-handle.vertical').nth(0)).toHaveAttribute(
     'points',
@@ -700,9 +711,21 @@ test('shows the handle layers and resets mesh, intersection and curve changes to
   await expect(legend).toContainText('Wellen (global)');
   await expect(legend).toContainText('Kreuzungen (lokal)');
   await expect(legend).toContainText('Kurven (pro Seite)');
+  await expect(page.getByRole('button', { name: 'Wellen (global)' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('button', { name: 'Kreuzungen (lokal)' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect(page.getByRole('button', { name: 'Kurven (pro Seite)' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
   await expect(page.locator('.warp-handle')).toHaveCount(5);
-  await expect(page.locator('.intersection-handle')).toHaveCount(4);
-  await expect(page.locator('.curve-handle')).toHaveCount(24);
+  await expect(page.locator('.intersection-handle')).toHaveCount(0);
+  await expect(page.locator('.curve-handle')).toHaveCount(0);
 
   const dragHandle = async (handle: ReturnType<typeof page.getByRole>, dx: number, dy: number) => {
     const box = await handle.boundingBox();
@@ -721,6 +744,10 @@ test('shows the handle layers and resets mesh, intersection and curve changes to
   await expect(centerGridLine).not.toHaveAttribute('points', initialGrid ?? '');
   const afterWarpVertical = await firstVertical.getAttribute('points');
 
+  await page.getByRole('button', { name: 'Kreuzungen (lokal)' }).click();
+  await expect(page.locator('.intersection-handle')).toHaveCount(4);
+  await expect(page.locator('.warp-handle')).toHaveCount(0);
+  await expect(page.locator('.curve-handle')).toHaveCount(0);
   await dragHandle(
     page.getByRole('button', { name: 'Kreuzung vertikal 1 horizontal 1 verschieben' }),
     28,
@@ -729,12 +756,25 @@ test('shows the handle layers and resets mesh, intersection and curve changes to
   await expect(firstVertical).not.toHaveAttribute('points', afterWarpVertical ?? '');
   const afterIntersectionVertical = await firstVertical.getAttribute('points');
 
+  await page.getByRole('button', { name: 'Kurven (pro Seite)' }).click();
+  await expect(page.locator('.curve-handle')).toHaveCount(24);
+  await expect(page.locator('.warp-handle')).toHaveCount(0);
+  await expect(page.locator('.intersection-handle')).toHaveCount(0);
   await dragHandle(
     page.getByRole('button', { name: 'Kurvenpunkt vertikal 1 Abschnitt 2 Griff 1 verschieben' }),
     24,
     0,
   );
   await expect(firstVertical).not.toHaveAttribute('points', afterIntersectionVertical ?? '');
+
+  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await expect(page.locator('.curve-handle')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await expect(page.getByRole('button', { name: 'Kurven (pro Seite)' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('.curve-handle')).toHaveCount(24);
 
   await page.getByRole('button', { name: 'Wellen zurücksetzen' }).click();
   await expect(centerGridLine).toHaveAttribute('points', initialGrid ?? '');
