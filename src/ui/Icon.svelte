@@ -12,8 +12,10 @@
       | 'pencil'
       | 'plus'
       | 'redo'
+      | 'reset-waves'
       | 'rotate-ccw'
       | 'trash'
+      | 'trash-line'
       | 'undo'
       | 'upload'
       | 'waves';
@@ -45,6 +47,13 @@
     <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
     <path d="M10 11v6" />
     <path d="M14 11v6" />
+  {:else if name === 'trash-line'}
+    <path d="M2 5h9" stroke-width="3" />
+    <path d="M6 12h15" />
+    <path d="M9 12v7a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-7" />
+    <path d="M12 12v-2h4v2" />
+    <path d="M14 15v3" />
+    <path d="M17 15v3" />
   {:else if name === 'expand'}
     <path d="M8 3H5a2 2 0 0 0-2 2v3" />
     <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
@@ -77,6 +86,10 @@
   {:else if name === 'rotate-ccw'}
     <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
     <path d="M3 3v5h5" />
+  {:else if name === 'reset-waves'}
+    <path d="M4 10a8 8 0 1 1 2 5.3" />
+    <path d="M4 5v5h5" />
+    <path d="M2 19c1.4-2.8 3.2-2.8 4.6 0s3.2 2.8 4.6 0 3.2-2.8 4.6 0 3.2 2.8 4.6 0" />
   {:else if name === 'eye'}
     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
     <circle cx="12" cy="12" r="3" />
