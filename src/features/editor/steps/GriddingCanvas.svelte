@@ -123,20 +123,20 @@
     return point;
   }
 
-  function handleStageClick(event: MouseEvent): void {
+  function getStageRect(): DOMRect | null {
+    const rect = overlayElement?.parentElement?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+    return rect;
+  }
+
+  function handleStageClick(event: MouseEvent | PointerEvent, rect: DOMRect): void {
     if (readOnly || !onSetCorner || !nextCorner || !showOverlay) return;
-
-    const rect = overlayElement?.getBoundingClientRect();
-    if (!rect || rect.width <= 0 || rect.height <= 0) return;
-
     onSetCorner(nextCorner, toNormalizedPoint(event.clientX, event.clientY, rect));
   }
 
-  function handleStagePointerMove(event: PointerEvent): void {
+  function handleStagePointerMove(event: PointerEvent, rect: DOMRect): void {
     if (readOnly || !onSetCorner || !nextCorner || draggingCorner || !showOverlay) return;
     if (event.pointerType === 'mouse' && event.buttons !== 0) return;
-    const rect = overlayElement?.getBoundingClientRect();
-    if (!rect || rect.width <= 0 || rect.height <= 0) return;
     updateLoupe(event.clientX, event.clientY, rect);
   }
 
@@ -151,8 +151,8 @@
     event.preventDefault();
     event.stopPropagation();
 
-    const rect = overlayElement?.getBoundingClientRect();
-    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    const rect = getStageRect();
+    if (!rect) return;
 
     const point = corners[cornerId] ?? toNormalizedPoint(event.clientX, event.clientY, rect);
     draggingCorner = { cornerId, pointerId: event.pointerId, point };
@@ -161,8 +161,8 @@
 
   function handleWindowPointerMove(event: PointerEvent): void {
     if (!draggingCorner || event.pointerId !== draggingCorner.pointerId) return;
-    const rect = overlayElement?.getBoundingClientRect();
-    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    const rect = getStageRect();
+    if (!rect) return;
 
     const point = updateLoupe(event.clientX, event.clientY, rect);
     draggingCorner = { ...draggingCorner, point };
@@ -340,7 +340,10 @@
 
   .grid-overlay {
     position: absolute;
-    inset: 0;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
     pointer-events: none;
   }
 
