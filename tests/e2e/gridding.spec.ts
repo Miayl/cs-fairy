@@ -196,14 +196,18 @@ test('moves thick grid lines, supports undo/redo and persists them', async ({ pa
 
   const startPoint = gridPoint(10 / 25, 0.5);
   const targetPoint = gridPoint(8 / 25, 0.5);
-  const startX = imageBox.x + imageBox.width * startPoint.x;
+  // Grab the line slightly off-centre within its hit area; relative dragging
+  // must compensate for the grab offset instead of snapping to the pointer.
+  const grabOffsetX = 6;
+  const startX = imageBox.x + imageBox.width * startPoint.x + grabOffsetX;
   const startY = imageBox.y + imageBox.height * startPoint.y;
-  const targetX = imageBox.x + imageBox.width * targetPoint.x;
+  const targetX = imageBox.x + imageBox.width * targetPoint.x + grabOffsetX;
   const targetY = imageBox.y + imageBox.height * targetPoint.y;
 
   await page.mouse.move(startX, startY);
   await page.mouse.down();
   await page.mouse.move(targetX, targetY, { steps: 5 });
+  await expect(page.locator('.major-line-badge')).toHaveText('Spalte 8 von 25');
   await page.mouse.up();
   await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '8');
 

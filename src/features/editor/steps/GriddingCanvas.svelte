@@ -71,6 +71,9 @@
     pointerId: number;
     position: number;
     original: number;
+    startCoordinate: number;
+    clientX: number;
+    clientY: number;
   } | null>(null);
 
   const corners = $derived(grid?.corners ?? {});
@@ -141,6 +144,22 @@
     return hasMajorLines
       ? 'Alle 4 Ecken gesetzt – Ecken und dicke Linien können verschoben werden.'
       : 'Alle 4 Ecken gesetzt – Marker können verschoben werden.';
+  });
+  const majorLineBadge = $derived.by(() => {
+    if (!draggingMajorLine || !grid) return null;
+    const left = Math.min(
+      Math.max(8, draggingMajorLine.clientX + 18),
+      Math.max(8, window.innerWidth - 140),
+    );
+    const top = Math.min(
+      Math.max(8, draggingMajorLine.clientY + 18),
+      Math.max(8, window.innerHeight - 44),
+    );
+    const label =
+      draggingMajorLine.axis === 'vertical'
+        ? `Spalte ${draggingMajorLine.position} von ${grid.columns}`
+        : `Zeile ${draggingMajorLine.position} von ${grid.rows}`;
+    return { left, top, label };
   });
   const loupeStyle = $derived.by(() => {
     if (!loupe) return '';
@@ -219,15 +238,19 @@
     axis: GridAxis,
     lineIndex: number,
   ): void {
-    if (readOnly || !grid || !onMoveMajorLine) return;
+    if (readOnly || !grid || !onMoveMajorLine || !isGridComplete(grid.corners)) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
 
     const lines = axis === 'vertical' ? verticalMajorLines : horizontalMajorLines;
     const original = lines[lineIndex];
-    if (original === undefined) return;
+    const rect = getStageRect();
+    if (original === undefined || !rect) return;
 
     event.preventDefault();
     event.stopPropagation();
+
+    const point = toNormalizedPoint(event.clientX, event.clientY, rect);
+    const coordinate = unmapGridPoint(grid.corners, point);
     draggingCorner = null;
     loupe = null;
     draggingMajorLine = {
@@ -236,6 +259,9 @@
       pointerId: event.pointerId,
       position: original,
       original,
+      startCoordinate: axis === 'vertical' ? coordinate.u : coordinate.v,
+      clientX: event.clientX,
+      clientY: event.clientY,
     };
   }
 
@@ -271,18 +297,27 @@
       if (!rect) return;
 
       const point = toNormalizedPoint(event.clientX, event.clientY, rect);
-      const { u, v } = unmapGridPoint(grid.corners, point);
+      const coordinate = unmapGridPoint(grid.corners, point);
       const lines =
         draggingMajorLine.axis === 'vertical' ? verticalMajorLines : horizontalMajorLines;
       const total = draggingMajorLine.axis === 'vertical' ? grid.columns : grid.rows;
-      const rawPosition = (draggingMajorLine.axis === 'vertical' ? u : v) * total;
+      const currentCoordinate =
+        draggingMajorLine.axis === 'vertical' ? coordinate.u : coordinate.v;
+      const rawPosition =
+        draggingMajorLine.original +
+        (currentCoordinate - draggingMajorLine.startCoordinate) * total;
       const position = clampMajorLinePosition(
         total,
         lines,
         draggingMajorLine.lineIndex,
         rawPosition,
       );
-      draggingMajorLine = { ...draggingMajorLine, position };
+      draggingMajorLine = {
+        ...draggingMajorLine,
+        position,
+        clientX: event.clientX,
+        clientY: event.clientY,
+      };
       return;
     }
 
@@ -365,9 +400,12 @@
       <svg class="major-line-handles" viewBox="0 0 1 1" preserveAspectRatio="none">
         {#each majorLineSegments as segment (`${segment.axis}-${segment.lineIndex}`)}
           <line
-            class={segment.axis === 'vertical'
-              ? 'major-line-handle vertical'
-              : 'major-line-handle horizontal'}
+            class={`major-line-handle ${segment.axis === 'vertical' ? 'vertical' : 'horizontal'}${
+              draggingMajorLine?.axis === segment.axis &&
+              draggingMajorLine.lineIndex === segment.lineIndex
+                ? ' dragging'
+                : ''
+            }`}
             x1={segment.x1}
             y1={segment.y1}
             x2={segment.x2}
@@ -461,6 +499,16 @@
   <div class="corner-loupe" style={loupeStyle} aria-hidden="true"></div>
 {/if}
 
+{#if !readOnly && majorLineBadge}
+  <div
+    class="major-line-badge"
+    style={`left: ${majorLineBadge.left}px; top: ${majorLineBadge.top}px;`}
+    aria-hidden="true"
+  >
+    {majorLineBadge.label}
+  </div>
+{/if}
+
 <style>
   .gridding-canvas {
     display: grid;
@@ -543,7 +591,7 @@
 
   .major-line-handle {
     stroke: rgb(157 2 8 / 0.001);
-    stroke-width: 18;
+    stroke-width: 24;
     pointer-events: stroke;
   }
 
@@ -555,8 +603,22 @@
     cursor: ns-resize;
   }
 
-  .major-line-handle:hover {
-    stroke: rgb(157 2 8 / 0.22);
+  .major-line-handle:hover,
+  .major-line-handle.dragging {
+    stroke: rgb(157 2 8 / 0.25);
+  }
+
+  .major-line-badge {
+    position: fixed;
+    z-index: 60;
+    padding: 0.2rem 0.5rem;
+    border-radius: 999px;
+    background: rgb(24 24 24 / 90%);
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
   }
 
   .grid-outline {
