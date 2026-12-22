@@ -2,12 +2,16 @@ import { type Draft, enablePatches, type Patch, produceWithPatches } from 'immer
 import {
   clampMajorLinePosition,
   clampPoint,
+  createDefaultWarpPoints,
   createImageGrid,
+  GRID_WARP_POINT_COUNT,
   type GridAxis,
   type GridCornerId,
   getDefaultMajorPositions,
   getInsertableMajorLinePosition,
   type ImageGrid,
+  isDefaultWarpPoints,
+  isMovableWarpPointIndex,
   type NormalizedPoint,
   normalizeGridSize,
 } from '../gridding/model';
@@ -40,6 +44,9 @@ function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | 
   if (!Array.isArray(grid.horizontalMajorPositions)) {
     grid.horizontalMajorPositions = getDefaultMajorPositions(grid.rows);
   }
+  if (!Array.isArray(grid.warpPoints) || grid.warpPoints.length !== GRID_WARP_POINT_COUNT) {
+    grid.warpPoints = createDefaultWarpPoints();
+  }
   return grid;
 }
 
@@ -70,7 +77,14 @@ export type ProjectAction =
       position: number;
     }
   | { type: 'addGridMajorLine'; imageId: string; axis: GridAxis; position: number }
-  | { type: 'removeGridMajorLine'; imageId: string; axis: GridAxis; lineIndex: number };
+  | { type: 'removeGridMajorLine'; imageId: string; axis: GridAxis; lineIndex: number }
+  | {
+      type: 'setGridWarpPoint';
+      imageId: string;
+      pointIndex: number;
+      point: NormalizedPoint;
+    }
+  | { type: 'resetGridWarp'; imageId: string };
 
 export interface ProjectTransition {
   project: Project;
@@ -239,6 +253,23 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         return;
       }
       positions.splice(action.lineIndex, 1);
+      break;
+    }
+    case 'setGridWarpPoint': {
+      const grid = ensureGrid(draft, action.imageId);
+      if (!grid || !isMovableWarpPointIndex(action.pointIndex)) return;
+      const current = grid.warpPoints[action.pointIndex];
+      if (!current) return;
+
+      const point = clampPoint(action.point);
+      if (point.x === current.x && point.y === current.y) return;
+      grid.warpPoints[action.pointIndex] = point;
+      break;
+    }
+    case 'resetGridWarp': {
+      const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
+      if (!grid || isDefaultWarpPoints(grid.warpPoints)) return;
+      grid.warpPoints = createDefaultWarpPoints();
       break;
     }
   }
