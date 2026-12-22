@@ -7,6 +7,12 @@
   ausführen.
 - Solche Aktionen nur auf ausdrückliche Anforderung durch den Nutzer.
 
+## Sprache
+
+- Code-Kommentare und `README.md` sind auf Englisch.
+- Alle anderen `.md`-Dokumente (z. B. `REQUIREMENTS.md`, `ARCHITECTURE.md`)
+  bleiben auf Deutsch.
+
 ## Architektur & Technik
 
 - Die Anwendung ist plattformagnostisch, leichtgewichtig und läuft im Browser.
