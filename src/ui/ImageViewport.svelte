@@ -211,14 +211,21 @@
     return target instanceof Element && target.closest('button, a, input, select, textarea') !== null;
   }
 
+  function activateStage(event: MouseEvent | PointerEvent): void {
+    const rect = imageElement?.getBoundingClientRect();
+    if (rect && rect.width > 0 && rect.height > 0) {
+      onstageclick?.(event, rect);
+    }
+  }
+
   function handlePointerDown(event: PointerEvent): void {
     suppressClick = false;
     panMoved = false;
 
     if (
       primaryPointer === null &&
-      !isInteractiveTarget(event.target) &&
-      (event.pointerType !== 'mouse' || event.button === 0)
+      event.pointerType !== 'mouse' &&
+      !isInteractiveTarget(event.target)
     ) {
       primaryPointer = {
         id: event.pointerId,
@@ -229,6 +236,9 @@
     }
 
     if (event.pointerType === 'mouse') {
+      if (event.button === 0 && !isInteractiveTarget(event.target)) {
+        activateStage(event);
+      }
       if (event.button !== 2) return;
       event.preventDefault();
       mousePanPointerId = event.pointerId;
@@ -309,10 +319,7 @@
     }
 
     if (shouldActivate) {
-      const rect = imageElement?.getBoundingClientRect();
-      if (rect && rect.width > 0 && rect.height > 0) {
-        onstageclick?.(event, rect);
-      }
+      activateStage(event);
     }
   }
 
