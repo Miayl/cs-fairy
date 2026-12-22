@@ -174,10 +174,61 @@
     );
   }
 
-  function setGridWarpPoint(imageId: string, pointIndex: number, point: NormalizedPoint): void {
+  function addGridMajorLineWavePoint(
+    imageId: string,
+    axis: GridAxis,
+    lineIndex: number,
+    segmentIndex: number,
+    position: number,
+  ): void {
     editor.dispatch(
-      { type: 'setGridWarpPoint', imageId, pointIndex, point },
-      'Set grid warp point',
+      {
+        type: 'addGridMajorLineWavePoint',
+        imageId,
+        axis,
+        lineIndex,
+        segmentIndex,
+        position,
+      },
+      'Add major line wave point',
+    );
+  }
+
+  function setGridMajorLineWavePoint(
+    imageId: string,
+    axis: GridAxis,
+    lineIndex: number,
+    waveIndex: number,
+    offset: number,
+  ): void {
+    editor.dispatch(
+      {
+        type: 'setGridMajorLineWavePoint',
+        imageId,
+        axis,
+        lineIndex,
+        waveIndex,
+        offset,
+      },
+      'Set major line wave point',
+    );
+  }
+
+  function removeGridMajorLineWavePoint(
+    imageId: string,
+    axis: GridAxis,
+    lineIndex: number,
+    waveIndex: number,
+  ): void {
+    editor.dispatch(
+      {
+        type: 'removeGridMajorLineWavePoint',
+        imageId,
+        axis,
+        lineIndex,
+        waveIndex,
+      },
+      'Remove major line wave point',
     );
   }
 
@@ -339,7 +390,9 @@
             onRemoveGridMajorLine={removeGridMajorLine}
             onSetGridMajorLineCurvePoint={setGridMajorLineCurvePoint}
             onSetGridMajorLineIntersection={setGridMajorLineIntersection}
-            onSetGridWarpPoint={setGridWarpPoint}
+            onAddGridMajorLineWavePoint={addGridMajorLineWavePoint}
+            onSetGridMajorLineWavePoint={setGridMajorLineWavePoint}
+            onRemoveGridMajorLineWavePoint={removeGridMajorLineWavePoint}
             onResetGridWarp={resetGridWarp}
             onOpenImages={() => selectStep('images')}
           />
