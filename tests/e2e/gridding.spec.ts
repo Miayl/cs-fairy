@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 const chartFixture = fileURLToPath(new URL('./fixtures/chart.svg', import.meta.url));
 
@@ -27,6 +27,53 @@ async function placeFourCorners(page: Page): Promise<void> {
   for (const [nx, ny] of points) {
     await page.mouse.click(imageBox.x + imageBox.width * nx, imageBox.y + imageBox.height * ny);
   }
+}
+
+async function hoverMajorLine(page: Page, line: Locator): Promise<void> {
+  const point = await line.evaluate((element) => {
+    const points = (element.getAttribute('points') ?? '')
+      .trim()
+      .split(/\s+/)
+      .map((entry) => entry.split(',').map(Number))
+      .filter((entry) => entry.length === 2 && entry.every(Number.isFinite));
+    const stage = element.closest('.image-stage');
+    const rect = stage?.getBoundingClientRect();
+    if (points.length < 2 || !rect) return null;
+
+    const lengths: number[] = [];
+    let totalLength = 0;
+    for (let index = 1; index < points.length; index += 1) {
+      const previous = points[index - 1];
+      const current = points[index];
+      const length = Math.hypot(current[0] - previous[0], current[1] - previous[1]);
+      lengths.push(length);
+      totalLength += length;
+    }
+    let remaining = totalLength / 2;
+    let target = points[0];
+    for (let index = 1; index < points.length; index += 1) {
+      const length = lengths[index - 1] ?? 0;
+      if (remaining <= length) {
+        const previous = points[index - 1];
+        const current = points[index];
+        const ratio = length === 0 ? 0 : remaining / length;
+        target = [
+          previous[0] + (current[0] - previous[0]) * ratio,
+          previous[1] + (current[1] - previous[1]) * ratio,
+        ];
+        break;
+      }
+      remaining -= length;
+      target = points[index];
+    }
+    return {
+      x: rect.left + (target[0] ?? 0) * rect.width,
+      y: rect.top + (target[1] ?? 0) * rect.height,
+    };
+  });
+  expect(point).not.toBeNull();
+  if (!point) return;
+  await page.mouse.move(point.x, point.y);
 }
 
 test('sets grid corners and supports overlay, loupe, marker dragging and zoom in Raster', async ({
@@ -514,9 +561,11 @@ test('curves each thick side with two independent handles', async ({ page }) => 
 
   await page.getByRole('button', { name: 'Linien wellen' }).click();
   await page.getByRole('button', { name: 'Kurven (pro Seite)' }).click();
-  await expect(page.locator('.curve-handle')).toHaveCount(24);
+  await expect(page.locator('.curve-handle')).toHaveCount(0);
   await expect(page.locator('.warp-handle')).toHaveCount(0);
   await expect(page.locator('.intersection-handle')).toHaveCount(0);
+  await hoverMajorLine(page, firstLine);
+  await expect(page.locator('.curve-handle')).toHaveCount(2);
 
   const curveHandle = page.getByRole('button', {
     name: 'Kurvenpunkt vertikal 1 Abschnitt 2 Griff 1 verschieben',
@@ -757,9 +806,11 @@ test('shows the handle layers and resets mesh, intersection and curve changes to
   const afterIntersectionVertical = await firstVertical.getAttribute('points');
 
   await page.getByRole('button', { name: 'Kurven (pro Seite)' }).click();
-  await expect(page.locator('.curve-handle')).toHaveCount(24);
+  await expect(page.locator('.curve-handle')).toHaveCount(0);
   await expect(page.locator('.warp-handle')).toHaveCount(0);
   await expect(page.locator('.intersection-handle')).toHaveCount(0);
+  await hoverMajorLine(page, firstVertical);
+  await expect(page.locator('.curve-handle')).toHaveCount(2);
   await dragHandle(
     page.getByRole('button', { name: 'Kurvenpunkt vertikal 1 Abschnitt 2 Griff 1 verschieben' }),
     24,
@@ -774,7 +825,7 @@ test('shows the handle layers and resets mesh, intersection and curve changes to
     'aria-pressed',
     'true',
   );
-  await expect(page.locator('.curve-handle')).toHaveCount(24);
+  await expect(page.locator('.curve-handle')).toHaveCount(2);
 
   await page.getByRole('button', { name: 'Wellen zurücksetzen' }).click();
   await expect(centerGridLine).toHaveAttribute('points', initialGrid ?? '');
