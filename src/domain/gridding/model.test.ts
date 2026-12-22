@@ -322,9 +322,24 @@ describe('major grid lines', () => {
     const boundaryWaves = { ...boundary, top: [wave] };
     expect(isDefaultMajorLineBoundaryWaves(boundaryWaves)).toBe(false);
 
-    const topPoint = getGridBoundaryGridPoint('top', 0.3, [0.4], [0.5], undefined, boundaryWaves);
+    const topPoint = getGridBoundaryGridPoint(
+      'top',
+      0.3,
+      [0.4],
+      [0.5],
+      undefined,
+      boundaryWaves,
+      5,
+      5,
+    );
     expect(topPoint.u).toBeCloseTo(0.3);
     expect(topPoint.v).toBeCloseTo(0.1);
+    expect(
+      getGridBoundaryGridPoint('top', 0.25, [0.4], [0.5], undefined, boundaryWaves, 5, 5).v,
+    ).toBeCloseTo(0.05);
+    expect(
+      getGridBoundaryGridPoint('top', 0.5, [0.4], [0.5], undefined, boundaryWaves, 5, 5).v,
+    ).toBeCloseTo(0);
     expect(getGridBoundaryGridPoint('top', 0, [0.4], [0.5], undefined, boundaryWaves)).toEqual({
       u: 0,
       v: 0,
@@ -335,7 +350,16 @@ describe('major grid lines', () => {
     });
 
     const leftWave = { ...boundary, left: [{ segmentIndex: 0, position: 0.5, offset: -0.08 }] };
-    const leftPoint = getGridBoundaryGridPoint('left', 0.5, [0.4], [0.5], undefined, leftWave);
+    const leftPoint = getGridBoundaryGridPoint(
+      'left',
+      0.5,
+      [0.4],
+      [0.5],
+      undefined,
+      leftWave,
+      5,
+      5,
+    );
     expect(leftPoint.u).toBeCloseTo(-0.08);
     expect(leftPoint.v).toBeCloseTo(0.5);
 
@@ -344,7 +368,7 @@ describe('major grid lines', () => {
       0,
       0,
       0,
-      [0.4],
+      [0.35],
       [0.5],
       [],
       [],
@@ -353,13 +377,15 @@ describe('major grid lines', () => {
       [],
       undefined,
       boundaryWaves,
+      5,
+      5,
     );
-    expect(verticalStart?.u).toBeCloseTo(0.4);
-    expect(verticalStart?.v).toBeCloseTo(0.075);
+    expect(verticalStart?.u).toBeCloseTo(0.35);
+    expect(verticalStart?.v).toBeCloseTo(0.05);
 
     const segments = getMajorLineSegments(
       unitCorners,
-      [0.4],
+      [0.35],
       [0.5],
       undefined,
       [],
@@ -369,8 +395,10 @@ describe('major grid lines', () => {
       [],
       undefined,
       boundaryWaves,
+      5,
+      5,
     );
-    expect(segments[0]?.points[0]?.y).toBeCloseTo(0.075);
+    expect(segments[0]?.points[0]?.y).toBeCloseTo(0.05);
 
     const stored = { ...boundary, bottom: [{ segmentIndex: 0, position: 0.6, offset: -0.04 }] };
     expect(normalizeMajorLineBoundaryWaves(stored)).toBe(stored);
