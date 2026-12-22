@@ -229,7 +229,7 @@
     }
 
     if (event.pointerType === 'mouse') {
-      if (event.button !== 2) return;
+      if (event.button !== 2 || (event.buttons & 2) === 0) return;
       event.preventDefault();
       mousePanPointerId = event.pointerId;
       panLastX = event.clientX;
@@ -260,6 +260,11 @@
 
     if (event.pointerType === 'mouse') {
       if (mousePanPointerId !== event.pointerId) return;
+      if ((event.buttons & 2) === 0) {
+        mousePanPointerId = null;
+        panning = touchPointers.size > 0;
+        return;
+      }
       panTo(event.clientX, event.clientY);
       panMoved = true;
       return;
@@ -321,6 +326,10 @@
 
   function handleContextMenu(event: MouseEvent): void {
     event.preventDefault();
+    if (mousePanPointerId !== null && (event.buttons & 2) === 0) {
+      mousePanPointerId = null;
+      panning = touchPointers.size > 0;
+    }
   }
 
   function handleClickCapture(event: MouseEvent): void {
