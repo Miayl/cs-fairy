@@ -13,6 +13,7 @@
   let { src, alt, title, zoom = $bindable(1), overlay }: Props = $props();
 
   const VIEWPORT_GAP = 16;
+  const WHEEL_ZOOM_FACTOR = 1.2;
 
   let bodyElement: HTMLDivElement | undefined = $state();
   let imageElement: HTMLImageElement | undefined = $state();
@@ -142,6 +143,14 @@
     void setZoom(zoom > MIN_ZOOM ? MIN_ZOOM : 2, { clientX: event.clientX, clientY: event.clientY });
   }
 
+  function handleWheel(event: WheelEvent): void {
+    if (event.deltaY === 0) return;
+    event.preventDefault();
+    const nextZoom =
+      event.deltaY < 0 ? zoom * WHEEL_ZOOM_FACTOR : zoom / WHEEL_ZOOM_FACTOR;
+    void setZoom(nextZoom, { clientX: event.clientX, clientY: event.clientY });
+  }
+
   function getTouchCentroid(): { x: number; y: number } | null {
     if (touchPointers.size === 0) return null;
     let x = 0;
@@ -258,6 +267,7 @@
   onpointerdown={handlePointerDown}
   oncontextmenu={handleContextMenu}
   onclickcapture={handleClickCapture}
+  onwheel={handleWheel}
 >
   <div class="image-stage" style={`width: ${displayWidth}px; height: ${displayHeight}px;`}>
     <img
