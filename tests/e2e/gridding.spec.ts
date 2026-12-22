@@ -818,6 +818,48 @@ test('hides redundant grid lines when thick lines move off nominal positions', a
   await expect(page.locator('.grid-line')).toHaveCount(47);
 });
 
+test('keeps hint above buttons and image position stable when toggling wave mode', async ({
+  page,
+}) => {
+  await createProjectWithChart(page, 'E2E-Layout');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+  await placeFourCorners(page);
+
+  const imageStage = page.locator('.image-stage');
+  const hint = page.locator('.canvas-hint');
+  const actions = page.locator('.canvas-actions');
+  const initialImage = await imageStage.boundingBox();
+  const initialHint = await hint.boundingBox();
+  const initialActions = await actions.boundingBox();
+  expect(initialImage).not.toBeNull();
+  expect(initialHint).not.toBeNull();
+  expect(initialActions).not.toBeNull();
+  if (!initialImage || !initialHint || !initialActions) return;
+  expect(initialHint.y + initialHint.height).toBeLessThanOrEqual(initialActions.y + 1);
+
+  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await expect(page.locator('.layer-legend')).toBeVisible();
+  const activeImage = await imageStage.boundingBox();
+  const activeHint = await hint.boundingBox();
+  const activeActions = await actions.boundingBox();
+  expect(activeImage).not.toBeNull();
+  expect(activeHint).not.toBeNull();
+  expect(activeActions).not.toBeNull();
+  if (!activeImage || !activeHint || !activeActions) return;
+  expect(Math.abs(activeImage.y - initialImage.y)).toBeLessThan(0.5);
+  expect(activeHint.y + activeHint.height).toBeLessThanOrEqual(activeActions.y + 1);
+  await page.getByRole('button', { name: 'Kreuzungen (lokal)' }).click();
+  const layerImage = await imageStage.boundingBox();
+  expect(layerImage).not.toBeNull();
+  if (layerImage) expect(Math.abs(layerImage.y - initialImage.y)).toBeLessThan(0.5);
+
+  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  const afterImage = await imageStage.boundingBox();
+  expect(afterImage).not.toBeNull();
+  if (afterImage) expect(Math.abs(afterImage.y - initialImage.y)).toBeLessThan(0.5);
+});
+
 test('supports right-drag panning only while the right button is held', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Pan');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();

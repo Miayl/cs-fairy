@@ -2013,18 +2013,20 @@
           <Icon name="waves" />
           Linien wellen
         </button>
-        {#if warpMode}
-          <button
-            class="button button-small"
-            type="button"
-            onclick={resetWarp}
-            disabled={!canResetWarp}
-            title="Wellen zurücksetzen"
-          >
-            <Icon name="rotate-ccw" />
-            Wellen zurücksetzen
-          </button>
-        {/if}
+        <button
+          class={warpMode
+            ? 'button button-small'
+            : 'button button-small action-slot-hidden'}
+          type="button"
+          onclick={resetWarp}
+          disabled={!warpMode || !canResetWarp}
+          aria-hidden={!warpMode}
+          tabindex={warpMode ? 0 : -1}
+          title="Wellen zurücksetzen"
+        >
+          <Icon name="rotate-ccw" />
+          Wellen zurücksetzen
+        </button>
       {/if}
       <button
         class="button button-small"
@@ -2045,8 +2047,13 @@
     </div>
   </div>
 
-  {#if warpMode && !readOnly}
-    <div class="layer-legend" role="group" aria-label="Ebenen der Linienbearbeitung">
+  {#if !readOnly}
+    <div
+      class={warpMode ? 'layer-legend' : 'layer-legend layer-legend-hidden'}
+      role="group"
+      aria-label="Ebenen der Linienbearbeitung"
+      aria-hidden={!warpMode}
+    >
       <span class="layer-legend-title">Ebenen:</span>
       {#each WARP_LAYER_BUTTONS as layer (layer.id)}
         <button
@@ -2054,6 +2061,7 @@
           type="button"
           aria-pressed={activeWarpLayer === layer.id}
           onclick={() => selectWarpLayer(layer.id)}
+          tabindex={warpMode ? 0 : -1}
           title={`Nur ${layer.label} anzeigen`}
         >
           <span class={`layer-dot ${layer.dotClass}`}></span>
@@ -2099,10 +2107,7 @@
   }
 
   .canvas-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
+    display: grid;
     gap: 0.5rem;
   }
 
@@ -2111,6 +2116,12 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+  }
+
+  .layer-legend-hidden,
+  .action-slot-hidden {
+    visibility: hidden;
+    pointer-events: none;
   }
 
   .layer-legend {
