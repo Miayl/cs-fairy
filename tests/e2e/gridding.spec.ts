@@ -740,6 +740,11 @@ test('shows cell counts above vertical and left of horizontal thick lines', asyn
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '0.4');
+  await firstVerticalLine.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.major-line-count.vertical')).toHaveText(['10', '20']);
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '0.4');
 
   const placement = await page.evaluate(() => {
     const stageRect = document.querySelector('.image-stage')?.getBoundingClientRect();
