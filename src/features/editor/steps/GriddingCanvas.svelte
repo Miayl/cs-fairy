@@ -114,8 +114,8 @@
     label: string;
     dotClass: string;
   }> = [
-    { id: 'warp', label: 'Wellen (pro Linie)', dotClass: 'layer-warp' },
-    { id: 'intersections', label: 'Kreuzungen (lokal)', dotClass: 'layer-intersection' },
+    { id: 'warp', label: 'Wellen', dotClass: 'layer-warp' },
+    { id: 'intersections', label: 'Kreuzungen', dotClass: 'layer-intersection' },
   ];
 
   function loadLastWarpLayer(): WarpLayer {
@@ -740,9 +740,9 @@
     if (!showOverlay) return 'Overlay ist ausgeblendet.';
     if (warpMode) {
       if (activeWarpLayer === 'intersections') {
-        return 'Linien wellen · Kreuzungen: grüne Knoten ziehen (Esc beendet).';
+        return 'Wellenmodus · Kreuzungen: grüne Knoten ziehen (Esc beendet).';
       }
-      return 'Linien wellen · dicke Linie anklicken, um einen blauen Punkt zu setzen; Punkte ziehen (Doppelklick löscht, Esc beendet).';
+      return 'Wellenmodus · dicke Linie anklicken, um einen blauen Punkt zu setzen; Punkte ziehen (Doppelklick löscht, Esc beendet).';
     }
     if (deleteLineMode) {
       return 'Dicke Linie zum Löschen anklicken (Esc bricht ab).';
@@ -1974,7 +1974,7 @@
           title="Vertikale dicke Linie hinzufügen"
         >
           <Icon name="plus" />
-          Vertikale Linie
+          Vertikal
         </button>
         <button
           class={addLineMode === 'horizontal'
@@ -1987,7 +1987,7 @@
           title="Horizontale dicke Linie hinzufügen"
         >
           <Icon name="plus" />
-          Horizontale Linie
+          Horizontal
         </button>
         <button
           class={deleteLineMode
@@ -2000,7 +2000,7 @@
           title="Dicke Linie löschen"
         >
           <Icon name="trash" />
-          Linie löschen
+          Löschen
         </button>
         <button
           class={warpMode ? 'button button-small active-toggle' : 'button button-small'}
@@ -2011,7 +2011,7 @@
           title="Linien wellen"
         >
           <Icon name="waves" />
-          Linien wellen
+          Wellenmodus
         </button>
         <button
           class={warpMode
@@ -2025,7 +2025,7 @@
           title="Wellen zurücksetzen"
         >
           <Icon name="rotate-ccw" />
-          Wellen zurücksetzen
+          Zurücksetzen
         </button>
       {/if}
       <button
@@ -2036,7 +2036,7 @@
         title={showOverlay ? 'Overlay ausblenden' : 'Overlay einblenden'}
       >
         <Icon name={showOverlay ? 'eye-off' : 'eye'} />
-        {showOverlay ? 'Overlay ausblenden' : 'Overlay einblenden'}
+        {showOverlay ? 'Ausblenden' : 'Einblenden'}
       </button>
       <ZoomControls
         {zoom}
