@@ -424,6 +424,23 @@ describe('transitionProject', () => {
         position: 0.4001,
       }).patches,
     ).toHaveLength(0);
+
+    const removed = transitionProject(horizontal.project, {
+      type: 'removeGridMajorLine',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      lineIndex: 1,
+    });
+    expect(removed.project.grids[0].verticalMajorPositions).toEqual([0.4, 0.8]);
+
+    expect(
+      transitionProject(removed.project, {
+        type: 'removeGridMajorLine',
+        imageId: chartImage.id,
+        axis: 'horizontal',
+        lineIndex: 9,
+      }).patches,
+    ).toHaveLength(0);
   });
 
   it('removes the grid together with its image', () => {

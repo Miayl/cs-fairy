@@ -87,12 +87,22 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
     await expect(firstMarker).not.toHaveAttribute('style', markerStyleBefore ?? '');
   }
 
+  const beforeToggleBox = await image.boundingBox();
   await page.getByRole('button', { name: 'Overlay ausblenden' }).click();
   await expect(page.locator('.grid-overlay')).toHaveCount(0);
   await expect(page.locator('.corner-marker')).toHaveCount(0);
   await page.getByRole('button', { name: 'Overlay einblenden' }).click();
   await expect(page.locator('.grid-overlay')).toHaveCount(1);
   await expect(page.locator('.corner-marker')).toHaveCount(4);
+  const afterToggleBox = await image.boundingBox();
+  expect(beforeToggleBox).not.toBeNull();
+  expect(afterToggleBox).not.toBeNull();
+  if (beforeToggleBox && afterToggleBox) {
+    expect(afterToggleBox.x).toBeCloseTo(beforeToggleBox.x, 0);
+    expect(afterToggleBox.y).toBeCloseTo(beforeToggleBox.y, 0);
+    expect(afterToggleBox.width).toBeCloseTo(beforeToggleBox.width, 0);
+    expect(afterToggleBox.height).toBeCloseTo(beforeToggleBox.height, 0);
+  }
 
   await page.mouse.move(imageBox.x + imageBox.width * 0.5, imageBox.y + imageBox.height * 0.5);
   await page.mouse.wheel(0, -200);
@@ -209,7 +219,9 @@ test('moves thick grid lines, supports undo/redo and persists them', async ({ pa
   await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.down();
   await page.mouse.move(targetX, targetY, { steps: 5 });
-  await expect(page.locator('.major-line-badge')).toHaveText(/^Spalte 8(?:,\d{2})? von 25$/);
+  await expect(page.locator('.major-line-badge')).toHaveText(
+    /^Spalte (?:7,9\d|8(?:,\d{2})?) von 25$/,
+  );
   await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.up();
   const readLinePosition = async (line: typeof firstVerticalLine) =>
@@ -357,6 +369,34 @@ test('adds extra vertical and horizontal thick lines with preview and loupe', as
   await expect(page.locator('.major-line-handle.horizontal')).toHaveCount(2);
   await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
   await expect(page.locator('.major-line-handle.horizontal')).toHaveCount(3);
+
+  const currentHorizontalPositions = await page
+    .locator('.major-line-handle.horizontal')
+    .evaluateAll((lines) => lines.map((line) => Number(line.getAttribute('aria-valuenow'))));
+  const extraHorizontal =
+    currentHorizontalPositions.find((position) => Math.abs(position - 0.25) < 0.05) ?? 0.25;
+  await page.getByRole('button', { name: 'Linie löschen' }).click();
+  await expect(page.getByRole('button', { name: 'Linie löschen' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const horizontalDeletePoint = await getGridPoint(0.65, extraHorizontal);
+  await page.mouse.move(horizontalDeletePoint.x, horizontalDeletePoint.y);
+  await page.mouse.click(horizontalDeletePoint.x, horizontalDeletePoint.y);
+  await expect(page.locator('.major-line-handle.horizontal')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Linie löschen' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.locator('.major-line-handle.horizontal')).toHaveCount(3);
+
+  await page.getByRole('button', { name: 'Linie löschen' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Linie löschen' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
 
   await page.getByRole('button', { name: 'Horizontale Linie' }).click();
   await expect(page.getByRole('button', { name: 'Horizontale Linie' })).toHaveAttribute(

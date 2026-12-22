@@ -69,7 +69,8 @@ export type ProjectAction =
       lineIndex: number;
       position: number;
     }
-  | { type: 'addGridMajorLine'; imageId: string; axis: GridAxis; position: number };
+  | { type: 'addGridMajorLine'; imageId: string; axis: GridAxis; position: number }
+  | { type: 'removeGridMajorLine'; imageId: string; axis: GridAxis; lineIndex: number };
 
 export interface ProjectTransition {
   project: Project;
@@ -222,6 +223,22 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       } else {
         positions.splice(insertIndex, 0, position);
       }
+      break;
+    }
+    case 'removeGridMajorLine': {
+      const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
+      if (!grid) return;
+
+      const positions =
+        action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
+      if (
+        !Number.isInteger(action.lineIndex) ||
+        action.lineIndex < 0 ||
+        action.lineIndex >= positions.length
+      ) {
+        return;
+      }
+      positions.splice(action.lineIndex, 1);
       break;
     }
   }
