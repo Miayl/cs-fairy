@@ -69,6 +69,7 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   }
 
   await expect(page.locator('.corner-marker')).toHaveCount(4);
+  await expect(page.locator('.corner-bracket')).toHaveCount(4);
   await expect(page.locator('.canvas-hint')).toContainText('Alle 4 Ecken gesetzt');
   await expect(page.locator('.grid-line')).toHaveCount(22);
 

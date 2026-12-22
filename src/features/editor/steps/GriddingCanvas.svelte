@@ -59,6 +59,22 @@
 
   const LOUPE_SIZE = 144;
   const LOUPE_MAGNIFICATION = 6;
+  const CORNER_BRACKET_ARM_PX = 28;
+  const CORNER_ADJACENTS: Record<GridCornerId, { u: GridCornerId; v: GridCornerId }> = {
+    topLeft: { u: 'topRight', v: 'bottomLeft' },
+    topRight: { u: 'topLeft', v: 'bottomRight' },
+    bottomRight: { u: 'bottomLeft', v: 'topRight' },
+    bottomLeft: { u: 'bottomRight', v: 'topLeft' },
+  };
+  const CORNER_FALLBACK_DIRECTIONS: Record<
+    GridCornerId,
+    { u: NormalizedPoint; v: NormalizedPoint }
+  > = {
+    topLeft: { u: { x: 1, y: 0 }, v: { x: 0, y: 1 } },
+    topRight: { u: { x: -1, y: 0 }, v: { x: 0, y: 1 } },
+    bottomRight: { u: { x: -1, y: 0 }, v: { x: 0, y: -1 } },
+    bottomLeft: { u: { x: 1, y: 0 }, v: { x: 0, y: -1 } },
+  };
 
   let viewport = $state<ImageViewportHandle | undefined>();
   let overlayElement = $state<HTMLDivElement | undefined>();
@@ -89,6 +105,8 @@
     x2: number;
     y2: number;
   } | null>(null);
+  let stageWidth = $state(0);
+  let stageHeight = $state(0);
 
   const corners = $derived(grid?.corners ?? {});
   const nextCorner = $derived(getNextGridCorner(corners));
@@ -122,6 +140,48 @@
       return point ? [{ cornerId, index, point }] : [];
     }),
   );
+  const cornerBrackets = $derived.by(() => {
+    if (!showOverlay || stageWidth <= 0 || stageHeight <= 0) return [];
+    const points = new Map(cornerMarkers.map((marker) => [marker.cornerId, marker.point]));
+    const brackets: Array<{ cornerId: GridCornerId; points: string }> = [];
+
+    const armVector = (
+      point: NormalizedPoint,
+      neighbor: NormalizedPoint | undefined,
+      fallback: NormalizedPoint,
+    ): NormalizedPoint => {
+      const pixelVector = neighbor
+        ? {
+            x: (neighbor.x - point.x) * stageWidth,
+            y: (neighbor.y - point.y) * stageHeight,
+          }
+        : { x: fallback.x * stageWidth, y: fallback.y * stageHeight };
+      const length = Math.hypot(pixelVector.x, pixelVector.y);
+      if (length === 0) return { x: 0, y: 0 };
+      return {
+        x: (pixelVector.x / length) * (CORNER_BRACKET_ARM_PX / stageWidth),
+        y: (pixelVector.y / length) * (CORNER_BRACKET_ARM_PX / stageHeight),
+      };
+    };
+
+    for (const { cornerId } of cornerMarkers) {
+      const point = points.get(cornerId);
+      if (!point) continue;
+
+      const adjacent = CORNER_ADJACENTS[cornerId];
+      const fallback = CORNER_FALLBACK_DIRECTIONS[cornerId];
+      const uVector = armVector(point, points.get(adjacent.u), fallback.u);
+      const vVector = armVector(point, points.get(adjacent.v), fallback.v);
+      const uArm = { x: point.x + uVector.x, y: point.y + uVector.y };
+      const vArm = { x: point.x + vVector.x, y: point.y + vVector.y };
+      brackets.push({
+        cornerId,
+        points: `${uArm.x},${uArm.y} ${point.x},${point.y} ${vArm.x},${vArm.y}`,
+      });
+    }
+
+    return brackets;
+  });
   const lines = $derived(
     grid && isGridComplete(grid.corners)
       ? getGridLines(grid.corners, grid.rows, grid.columns)
@@ -472,6 +532,20 @@
 
   $effect(() => {
     const stage = overlayElement?.parentElement;
+    if (!stage) return;
+
+    const updateStageSize = () => {
+      stageWidth = stage.offsetWidth;
+      stageHeight = stage.offsetHeight;
+    };
+    updateStageSize();
+    const resizeObserver = new ResizeObserver(updateStageSize);
+    resizeObserver.observe(stage);
+    return () => resizeObserver.disconnect();
+  });
+
+  $effect(() => {
+    const stage = overlayElement?.parentElement;
     if (!stage || readOnly) return;
 
     const pointerDownListener = (event: PointerEvent) => handleStagePointerDown(event);
@@ -638,6 +712,22 @@
     <div bind:this={overlayElement} class="grid-overlay" aria-hidden="true">
       {@render gridArtwork()}
     </div>
+    {#if cornerBrackets.length > 0}
+      <svg class="corner-brackets" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+        {#each cornerBrackets as bracket (bracket.cornerId)}
+          <polyline
+            class="corner-bracket-halo"
+            points={bracket.points}
+            vector-effect="non-scaling-stroke"
+          />
+          <polyline
+            class="corner-bracket"
+            points={bracket.points}
+            vector-effect="non-scaling-stroke"
+          />
+        {/each}
+      </svg>
+    {/if}
     {#if majorLineSegments.length > 0 || (addLineMode && addLinePreview)}
       <svg
         class="major-line-handles"
@@ -888,6 +978,31 @@
     height: 100%;
     overflow: visible;
     pointer-events: none;
+  }
+
+  .corner-brackets {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .corner-bracket-halo {
+    fill: none;
+    stroke: rgb(255 255 255 / 95%);
+    stroke-width: 6;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+  }
+
+  .corner-bracket {
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 3;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
   }
 
   .major-line-visual,
