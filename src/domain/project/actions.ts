@@ -1,8 +1,11 @@
 import { type Draft, enablePatches, type Patch, produceWithPatches } from 'immer';
 import {
+  clampMajorLinePosition,
   clampPoint,
   createImageGrid,
+  type GridAxis,
   type GridCornerId,
+  getDefaultMajorLines,
   type ImageGrid,
   type NormalizedPoint,
   normalizeGridSize,
@@ -30,6 +33,12 @@ function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | 
     draft.grids.push(createImageGrid(imageId));
     grid = draft.grids[draft.grids.length - 1];
   }
+  if (!Array.isArray(grid.verticalMajorLines)) {
+    grid.verticalMajorLines = getDefaultMajorLines(grid.columns);
+  }
+  if (!Array.isArray(grid.horizontalMajorLines)) {
+    grid.horizontalMajorLines = getDefaultMajorLines(grid.rows);
+  }
   return grid;
 }
 
@@ -51,7 +60,14 @@ export type ProjectAction =
   | { type: 'moveImage'; imageId: string; toIndex: number }
   | { type: 'setGridCorner'; imageId: string; corner: GridCornerId; point: NormalizedPoint }
   | { type: 'resetGridCorners'; imageId: string }
-  | { type: 'setGridSize'; imageId: string; rows?: number; columns?: number };
+  | { type: 'setGridSize'; imageId: string; rows?: number; columns?: number }
+  | {
+      type: 'moveGridMajorLine';
+      imageId: string;
+      axis: GridAxis;
+      lineIndex: number;
+      position: number;
+    };
 
 export interface ProjectTransition {
   project: Project;
@@ -159,8 +175,35 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
 
       const grid = ensureGrid(draft, action.imageId);
       if (!grid) return;
-      if (rows !== undefined) grid.rows = rows;
-      if (columns !== undefined) grid.columns = columns;
+      if (rows !== undefined && rows !== grid.rows) {
+        grid.rows = rows;
+        grid.horizontalMajorLines = getDefaultMajorLines(rows);
+      }
+      if (columns !== undefined && columns !== grid.columns) {
+        grid.columns = columns;
+        grid.verticalMajorLines = getDefaultMajorLines(columns);
+      }
+      break;
+    }
+    case 'moveGridMajorLine': {
+      if (!Number.isFinite(action.position)) return;
+      const grid = ensureGrid(draft, action.imageId);
+      if (!grid) return;
+
+      const lines =
+        action.axis === 'vertical' ? grid.verticalMajorLines : grid.horizontalMajorLines;
+      if (
+        !Number.isInteger(action.lineIndex) ||
+        action.lineIndex < 0 ||
+        action.lineIndex >= lines.length
+      ) {
+        return;
+      }
+
+      const total = action.axis === 'vertical' ? grid.columns : grid.rows;
+      const position = clampMajorLinePosition(total, lines, action.lineIndex, action.position);
+      if (position === lines[action.lineIndex]) return;
+      lines[action.lineIndex] = position;
       break;
     }
   }

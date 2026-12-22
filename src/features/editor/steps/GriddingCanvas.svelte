@@ -2,14 +2,18 @@
   import {
     GRID_CORNERS,
     GRID_CORNER_LABELS,
+    type GridAxis,
     type GridCornerId,
     type ImageGrid,
     type NormalizedPoint,
+    clampMajorLinePosition,
     clampPoint,
     getGridLines,
+    getMajorLineSegments,
     getNextGridCorner,
     getPlacedCornerCount,
     isGridComplete,
+    unmapGridPoint,
   } from '../../../domain/gridding/model';
   import Icon from '../../../ui/Icon.svelte';
   import ImageViewport from '../../../ui/ImageViewport.svelte';
@@ -20,10 +24,18 @@
     fileName: string;
     grid: ImageGrid | undefined;
     onSetCorner?: (corner: GridCornerId, point: NormalizedPoint) => void;
+    onMoveMajorLine?: (axis: GridAxis, lineIndex: number, position: number) => void;
     readOnly?: boolean;
   }
 
-  let { src, fileName, grid, onSetCorner, readOnly = false }: Props = $props();
+  let {
+    src,
+    fileName,
+    grid,
+    onSetCorner,
+    onMoveMajorLine,
+    readOnly = false,
+  }: Props = $props();
 
   interface ImageViewportHandle {
     zoomIn: () => void;
@@ -53,10 +65,33 @@
     pointerId: number;
     point: NormalizedPoint;
   } | null>(null);
+  let draggingMajorLine = $state<{
+    axis: GridAxis;
+    lineIndex: number;
+    pointerId: number;
+    position: number;
+    original: number;
+  } | null>(null);
 
   const corners = $derived(grid?.corners ?? {});
   const nextCorner = $derived(getNextGridCorner(corners));
   const placedCount = $derived(getPlacedCornerCount(corners));
+  const verticalMajorLines = $derived(grid?.verticalMajorLines ?? []);
+  const horizontalMajorLines = $derived(grid?.horizontalMajorLines ?? []);
+  const displayedVerticalMajorLines = $derived(
+    verticalMajorLines.map((position, index) =>
+      draggingMajorLine?.axis === 'vertical' && draggingMajorLine.lineIndex === index
+        ? draggingMajorLine.position
+        : position,
+    ),
+  );
+  const displayedHorizontalMajorLines = $derived(
+    horizontalMajorLines.map((position, index) =>
+      draggingMajorLine?.axis === 'horizontal' && draggingMajorLine.lineIndex === index
+        ? draggingMajorLine.position
+        : position,
+    ),
+  );
   const placedPoints = $derived(
     GRID_CORNERS.flatMap((cornerId) => {
       const point = corners[cornerId];
@@ -72,7 +107,24 @@
   );
   const lines = $derived(
     grid && isGridComplete(grid.corners)
-      ? getGridLines(grid.corners, grid.rows, grid.columns)
+      ? getGridLines(
+          grid.corners,
+          grid.rows,
+          grid.columns,
+          displayedVerticalMajorLines,
+          displayedHorizontalMajorLines,
+        )
+      : [],
+  );
+  const majorLineSegments = $derived(
+    !readOnly && grid && isGridComplete(grid.corners) && showOverlay
+      ? getMajorLineSegments(
+          grid.corners,
+          grid.rows,
+          grid.columns,
+          displayedVerticalMajorLines,
+          displayedHorizontalMajorLines,
+        )
       : [],
   );
   const hintText = $derived.by(() => {
@@ -85,7 +137,10 @@
     if (nextCorner) {
       return `Ecke ${placedCount + 1} von 4: ${GRID_CORNER_LABELS[nextCorner]} im Bild anklicken.`;
     }
-    return 'Alle 4 Ecken gesetzt – Marker können verschoben werden.';
+    const hasMajorLines = verticalMajorLines.length > 0 || horizontalMajorLines.length > 0;
+    return hasMajorLines
+      ? 'Alle 4 Ecken gesetzt – Ecken und dicke Linien können verschoben werden.'
+      : 'Alle 4 Ecken gesetzt – Marker können verschoben werden.';
   });
   const loupeStyle = $derived.by(() => {
     if (!loupe) return '';
@@ -159,7 +214,78 @@
     updateLoupe(event.clientX, event.clientY, rect);
   }
 
+  function handleMajorLinePointerDown(
+    event: PointerEvent,
+    axis: GridAxis,
+    lineIndex: number,
+  ): void {
+    if (readOnly || !grid || !onMoveMajorLine) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+
+    const lines = axis === 'vertical' ? verticalMajorLines : horizontalMajorLines;
+    const original = lines[lineIndex];
+    if (original === undefined) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    draggingCorner = null;
+    loupe = null;
+    draggingMajorLine = {
+      axis,
+      lineIndex,
+      pointerId: event.pointerId,
+      position: original,
+      original,
+    };
+  }
+
+  function handleMajorLineKeyDown(
+    event: KeyboardEvent,
+    axis: GridAxis,
+    lineIndex: number,
+    position: number,
+  ): void {
+    if (readOnly || !grid || !onMoveMajorLine) return;
+
+    let delta = 0;
+    if (axis === 'vertical') {
+      if (event.key === 'ArrowLeft') delta = -1;
+      if (event.key === 'ArrowRight') delta = 1;
+    } else {
+      if (event.key === 'ArrowUp') delta = -1;
+      if (event.key === 'ArrowDown') delta = 1;
+    }
+    if (delta === 0) return;
+
+    event.preventDefault();
+    const lines = axis === 'vertical' ? verticalMajorLines : horizontalMajorLines;
+    const total = axis === 'vertical' ? grid.columns : grid.rows;
+    const next = clampMajorLinePosition(total, lines, lineIndex, position + delta);
+    if (next !== position) onMoveMajorLine(axis, lineIndex, next);
+  }
+
   function handleWindowPointerMove(event: PointerEvent): void {
+    if (draggingMajorLine && event.pointerId === draggingMajorLine.pointerId) {
+      if (!grid || !isGridComplete(grid.corners)) return;
+      const rect = getStageRect();
+      if (!rect) return;
+
+      const point = toNormalizedPoint(event.clientX, event.clientY, rect);
+      const { u, v } = unmapGridPoint(grid.corners, point);
+      const lines =
+        draggingMajorLine.axis === 'vertical' ? verticalMajorLines : horizontalMajorLines;
+      const total = draggingMajorLine.axis === 'vertical' ? grid.columns : grid.rows;
+      const rawPosition = (draggingMajorLine.axis === 'vertical' ? u : v) * total;
+      const position = clampMajorLinePosition(
+        total,
+        lines,
+        draggingMajorLine.lineIndex,
+        rawPosition,
+      );
+      draggingMajorLine = { ...draggingMajorLine, position };
+      return;
+    }
+
     if (!draggingCorner || event.pointerId !== draggingCorner.pointerId) return;
     const rect = getStageRect();
     if (!rect) return;
@@ -169,6 +295,15 @@
   }
 
   function handleWindowPointerEnd(event: PointerEvent): void {
+    if (draggingMajorLine && event.pointerId === draggingMajorLine.pointerId) {
+      const { axis, lineIndex, position, original } = draggingMajorLine;
+      draggingMajorLine = null;
+      if (event.type === 'pointerup' && position !== original) {
+        onMoveMajorLine?.(axis, lineIndex, position);
+      }
+      return;
+    }
+
     if (!draggingCorner || event.pointerId !== draggingCorner.pointerId) return;
 
     const { cornerId, point } = draggingCorner;
@@ -185,6 +320,7 @@
     if (!showOverlay) {
       loupe = null;
       draggingCorner = null;
+      draggingMajorLine = null;
     }
   }
 </script>
@@ -225,6 +361,36 @@
     <div bind:this={overlayElement} class="grid-overlay" aria-hidden="true">
       {@render gridArtwork()}
     </div>
+    {#if majorLineSegments.length > 0}
+      <svg class="major-line-handles" viewBox="0 0 1 1" preserveAspectRatio="none">
+        {#each majorLineSegments as segment (`${segment.axis}-${segment.lineIndex}`)}
+          <line
+            class={segment.axis === 'vertical'
+              ? 'major-line-handle vertical'
+              : 'major-line-handle horizontal'}
+            x1={segment.x1}
+            y1={segment.y1}
+            x2={segment.x2}
+            y2={segment.y2}
+            vector-effect="non-scaling-stroke"
+            role="slider"
+            aria-label={segment.axis === 'vertical'
+              ? 'Vertikale dicke Linie verschieben'
+              : 'Horizontale dicke Linie verschieben'}
+            aria-valuemin={1}
+            aria-valuemax={segment.axis === 'vertical'
+              ? (grid?.columns ?? 1)
+              : (grid?.rows ?? 1)}
+            aria-valuenow={segment.position}
+            tabindex="0"
+            onpointerdown={(event) =>
+              handleMajorLinePointerDown(event, segment.axis, segment.lineIndex)}
+            onkeydown={(event) =>
+              handleMajorLineKeyDown(event, segment.axis, segment.lineIndex, segment.position)}
+          />
+        {/each}
+      </svg>
+    {/if}
     {#each cornerMarkers as { cornerId, index, point } (cornerId)}
       {#if readOnly}
         <span
@@ -364,6 +530,33 @@
   .grid-line.major {
     stroke: #9d0208;
     stroke-width: 2.5;
+  }
+
+  .major-line-handles {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .major-line-handle {
+    stroke: rgb(157 2 8 / 0.001);
+    stroke-width: 18;
+    pointer-events: stroke;
+  }
+
+  .major-line-handle.vertical {
+    cursor: ew-resize;
+  }
+
+  .major-line-handle.horizontal {
+    cursor: ns-resize;
+  }
+
+  .major-line-handle:hover {
+    stroke: rgb(157 2 8 / 0.22);
   }
 
   .grid-outline {

@@ -155,6 +155,73 @@ test('normalizes legacy projects without grids', async ({ page }) => {
   await expect(page.locator('.corner-marker')).toHaveCount(1);
 });
 
+test('moves thick grid lines, supports undo/redo and persists them', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-MajorLines');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('25');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('25');
+  await rowsInput.press('Tab');
+
+  await placeFourCorners(page);
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+  await expect(page.locator('.major-line-handle.vertical')).toHaveCount(2);
+  await expect(page.locator('.major-line-handle.horizontal')).toHaveCount(2);
+
+  const imageBox = await page.locator('.image-stage img').boundingBox();
+  expect(imageBox).not.toBeNull();
+  if (!imageBox) return;
+
+  const firstVerticalLine = page.locator('.major-line-handle.vertical').first();
+  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '10');
+
+  const gridPoint = (u: number, v: number): { x: number; y: number } => {
+    const lerp = (
+      a: { x: number; y: number },
+      b: { x: number; y: number },
+      t: number,
+    ): { x: number; y: number } => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    const topLeft = { x: 0.2, y: 0.25 };
+    const topRight = { x: 0.8, y: 0.28 };
+    const bottomRight = { x: 0.78, y: 0.75 };
+    const bottomLeft = { x: 0.22, y: 0.72 };
+    const top = lerp(topLeft, topRight, u);
+    const bottom = lerp(bottomLeft, bottomRight, u);
+    return lerp(top, bottom, v);
+  };
+
+  const startPoint = gridPoint(10 / 25, 0.5);
+  const targetPoint = gridPoint(8 / 25, 0.5);
+  const startX = imageBox.x + imageBox.width * startPoint.x;
+  const startY = imageBox.y + imageBox.height * startPoint.y;
+  const targetX = imageBox.x + imageBox.width * targetPoint.x;
+  const targetY = imageBox.y + imageBox.height * targetPoint.y;
+
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(targetX, targetY, { steps: 5 });
+  await page.mouse.up();
+  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '8');
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '10');
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '8');
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+  await expect(page.locator('.major-line-handle.vertical').first()).toHaveAttribute(
+    'aria-valuenow',
+    '8',
+  );
+});
+
 test('supports right-drag panning only while the right button is held', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Pan');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
