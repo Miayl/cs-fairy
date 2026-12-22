@@ -3,6 +3,7 @@ import { openDB } from 'idb';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createDefaultMajorCurves,
+  createDefaultMajorLineBoundaryOffsets,
   createDefaultMajorLineIntersections,
   createDefaultMajorWaves,
   createDefaultWarpPoints,
@@ -157,6 +158,7 @@ describe('IndexedDbProjectRepository', () => {
       verticalMajorWaves: createDefaultMajorWaves(2),
       horizontalMajorWaves: createDefaultMajorWaves(2),
       majorLineIntersectionOffsets: createDefaultMajorLineIntersections(2, 2),
+      majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(2, 2),
       warpPoints: createDefaultWarpPoints(),
     });
   });
@@ -197,6 +199,9 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded?.grids[0].majorLineIntersectionOffsets).toEqual(
       createDefaultMajorLineIntersections(2, 2),
     );
+    expect(loaded?.grids[0].majorLineBoundaryOffsets).toEqual(
+      createDefaultMajorLineBoundaryOffsets(2, 2),
+    );
   });
 
   it('preserves stored major line intersection offsets', async () => {
@@ -215,6 +220,12 @@ describe('IndexedDbProjectRepository', () => {
         verticalMajorWaves: [[{ segmentIndex: 0, position: 0.5, offset: 0.03 }]],
         horizontalMajorWaves: createDefaultMajorWaves(1),
         majorLineIntersectionOffsets: [[{ u: 0.1, v: -0.05 }]],
+        majorLineBoundaryOffsets: {
+          verticalTop: [0.02],
+          verticalBottom: [0],
+          horizontalLeft: [0],
+          horizontalRight: [-0.03],
+        },
         warpPoints: createDefaultWarpPoints(),
       },
     ];
@@ -223,6 +234,12 @@ describe('IndexedDbProjectRepository', () => {
 
     const loaded = await repository.getProject(project.id);
     expect(loaded?.grids[0].majorLineIntersectionOffsets).toEqual([[{ u: 0.1, v: -0.05 }]]);
+    expect(loaded?.grids[0].majorLineBoundaryOffsets).toEqual({
+      verticalTop: [0.02],
+      verticalBottom: [0],
+      horizontalLeft: [0],
+      horizontalRight: [-0.03],
+    });
     expect(loaded?.grids[0].verticalMajorWaves).toEqual([
       [{ segmentIndex: 0, position: 0.5, offset: 0.03 }],
     ]);
