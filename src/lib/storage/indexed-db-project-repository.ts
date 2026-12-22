@@ -1,13 +1,35 @@
 import type { IDBPDatabase } from 'idb';
+import { getDefaultMajorLines, type ImageGrid } from '../../domain/gridding/model';
 import type { Floss, Project } from '../../domain/project/model';
 import type { ProjectHistory } from '../history/project-history';
 import { APP_DATABASE_NAME, type CsFairyDatabase, openAppDatabase } from './database';
 import type { ProjectRepository } from './project-repository';
 
 type StoredProject = Project & { threads?: Floss[] };
+type StoredGrid = ImageGrid & {
+  verticalMajorLines?: number[];
+  horizontalMajorLines?: number[];
+};
 
-// Projects stored by older versions may miss newer collections or use the
-// legacy "threads" field for floss entries.
+function normalizeGrid(grid: StoredGrid): ImageGrid {
+  const verticalMajorLines = Array.isArray(grid.verticalMajorLines)
+    ? grid.verticalMajorLines
+    : getDefaultMajorLines(grid.columns);
+  const horizontalMajorLines = Array.isArray(grid.horizontalMajorLines)
+    ? grid.horizontalMajorLines
+    : getDefaultMajorLines(grid.rows);
+
+  if (
+    grid.verticalMajorLines === verticalMajorLines &&
+    grid.horizontalMajorLines === horizontalMajorLines
+  ) {
+    return grid;
+  }
+  return { ...grid, verticalMajorLines, horizontalMajorLines };
+}
+
+// Projects stored by older versions may miss newer collections or fields and
+// may still use the legacy "threads" field for floss entries.
 function normalizeProject(project: Project): Project {
   const stored = project as StoredProject;
   const flosses = Array.isArray(stored.flosses)
@@ -15,13 +37,15 @@ function normalizeProject(project: Project): Project {
     : Array.isArray(stored.threads)
       ? stored.threads
       : [];
-  const grids = Array.isArray(stored.grids) ? stored.grids : [];
+  const grids = (Array.isArray(stored.grids) ? stored.grids : []) as StoredGrid[];
+  const normalizedGrids = grids.map(normalizeGrid);
+  const gridsChanged = normalizedGrids.some((grid, index) => grid !== grids[index]);
 
-  if (stored.flosses === flosses && stored.grids === grids && !('threads' in stored)) {
+  if (stored.flosses === flosses && !gridsChanged && !('threads' in stored)) {
     return project;
   }
 
-  const normalized: StoredProject = { ...stored, grids, flosses };
+  const normalized: StoredProject = { ...stored, grids: normalizedGrids, flosses };
   delete normalized.threads;
   return normalized;
 }

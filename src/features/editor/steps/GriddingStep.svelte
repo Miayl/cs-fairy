@@ -4,6 +4,7 @@
     DEFAULT_GRID_ROWS,
     MAX_GRID_SIZE,
     MIN_GRID_SIZE,
+    type GridAxis,
     type GridCornerId,
     type ImageGrid,
     type NormalizedPoint,
@@ -22,6 +23,12 @@
     onSetGridCorner: (imageId: string, corner: GridCornerId, point: NormalizedPoint) => void;
     onResetGridCorners: (imageId: string) => void;
     onSetGridSize: (imageId: string, size: { rows?: number; columns?: number }) => void;
+    onMoveGridMajorLine: (
+      imageId: string,
+      axis: GridAxis,
+      lineIndex: number,
+      position: number,
+    ) => void;
     onOpenImages: () => void;
   }
 
@@ -32,6 +39,7 @@
     onSetGridCorner,
     onResetGridCorners,
     onSetGridSize,
+    onMoveGridMajorLine,
     onOpenImages,
   }: Props = $props();
 
@@ -123,6 +131,10 @@
   function handleResetCorners(): void {
     if (selectedImage) onResetGridCorners(selectedImage.id);
   }
+
+  function handleMoveMajorLine(axis: GridAxis, lineIndex: number, position: number): void {
+    if (selectedImage) onMoveGridMajorLine(selectedImage.id, axis, lineIndex, position);
+  }
 </script>
 
 <section class="gridding-step" aria-labelledby="gridding-heading">
@@ -130,6 +142,7 @@
     <h2 id="gridding-heading">Raster</h2>
     <p class="hint">
       Vier Grid-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten festlegen.
+      Dicke Linien lassen sich im Raster verschieben.
     </p>
   </div>
 
@@ -200,6 +213,7 @@
         fileName={selectedImage.fileName}
         {grid}
         onSetCorner={handleSetCorner}
+        onMoveMajorLine={handleMoveMajorLine}
       />
     {/if}
   {/if}

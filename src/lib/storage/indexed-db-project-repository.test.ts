@@ -122,6 +122,29 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded && 'threads' in loaded).toBe(false);
   });
 
+  it('normalizes legacy grids without major line arrays', async () => {
+    const repository = createRepository();
+    const project = createProject('Legacy grid', { id: 'legacy-grid' });
+    project.grids = [
+      {
+        imageId: 'image-1',
+        corners: {},
+        rows: 25,
+        columns: 12,
+      } as (typeof project.grids)[number],
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.grids[0]).toMatchObject({
+      rows: 25,
+      columns: 12,
+      verticalMajorLines: [10],
+      horizontalMajorLines: [10, 20],
+    });
+  });
+
   it('migrates a version 1 database without losing projects', async () => {
     const databaseName = `cs-fairy-test-${crypto.randomUUID()}`;
     const legacyProject = createProject('Legacy', { id: 'legacy' });

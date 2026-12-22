@@ -17,11 +17,11 @@ cross-stitch charts.
 - The process steps in the UI are **Bilder**, **Raster**, **Zuordnung** and
   **Markieren**; they are freely switchable and repeatable. The Bilder step is
   implemented. Raster currently supports setting and moving the four grid
-  corners and rows/columns per chart image, with a toggleable overlay (corners
-  and grid) and a magnification loupe while placing corners; moving thick
-  lines, line warping and straightening follow later. Zuordnung and Markieren
-  show the chart with the toggleable grid overlay but their editing features
-  are still placeholders.
+  corners, rows/columns and the movable thick 10-step grid lines per chart
+  image, with a toggleable overlay (corners and grid) and a magnification
+  loupe while placing corners; line warping and straightening follow later.
+  Zuordnung and Markieren show the chart with the toggleable grid overlay but
+  their editing features are still placeholders.
 - Floss entries can already be added, edited and removed with a stitch type,
   brand and optional numeric number, shown in the sidebar.
 - Chart and key images can be imported (file picker or drag & drop), viewed
@@ -29,7 +29,7 @@ cross-stitch charts.
   right-click drag or two-finger drag), switched between chart/key, reordered,
   and removed. Key images are reference-only. HEIC/HEIF files are converted
   losslessly to PNG at full resolution on import using a lazy-loaded decoder.
-- Not implemented yet: thick grid lines, line warping, straightening, symbol
+- Not implemented yet: line warping, straightening, symbol
   assignment/recognition, marking and cloud sync.
 
 ## Installation

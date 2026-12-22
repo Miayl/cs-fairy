@@ -1,6 +1,10 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import type { GridCornerId, NormalizedPoint } from '../../domain/gridding/model';
+  import type {
+    GridAxis,
+    GridCornerId,
+    NormalizedPoint,
+  } from '../../domain/gridding/model';
   import type { FlossChanges } from '../../domain/project/actions';
   import {
     PROJECT_STEPS,
@@ -100,6 +104,18 @@
     editor.dispatch(
       { type: 'setGridSize', imageId, rows: size.rows, columns: size.columns },
       'Set grid size',
+    );
+  }
+
+  function moveGridMajorLine(
+    imageId: string,
+    axis: GridAxis,
+    lineIndex: number,
+    position: number,
+  ): void {
+    editor.dispatch(
+      { type: 'moveGridMajorLine', imageId, axis, lineIndex, position },
+      'Move major grid line',
     );
   }
 
@@ -252,6 +268,7 @@
             onSetGridCorner={setGridCorner}
             onResetGridCorners={resetGridCorners}
             onSetGridSize={setGridSize}
+            onMoveGridMajorLine={moveGridMajorLine}
             onOpenImages={() => selectStep('images')}
           />
         {:else if project.activeStep === 'tracing'}

@@ -235,6 +235,8 @@ describe('transitionProject', () => {
         corners: { topLeft: { x: 0, y: 1 } },
         rows: 10,
         columns: 10,
+        verticalMajorLines: [],
+        horizontalMajorLines: [],
       },
     ]);
   });
@@ -284,7 +286,9 @@ describe('transitionProject', () => {
     expect(resized.project.grids[0]).toMatchObject({
       rows: 25,
       columns: MAX_GRID_SIZE,
+      horizontalMajorLines: [10, 20],
     });
+    expect(resized.project.grids[0].verticalMajorLines).toHaveLength(49);
 
     const invalid = transitionProject(resized.project, {
       type: 'setGridSize',
@@ -306,6 +310,73 @@ describe('transitionProject', () => {
         imageId: chartImage.id,
       }).patches,
     ).toHaveLength(0);
+  });
+
+  it('moves major grid lines within bounds and resets them on size changes', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const resized = transitionProject(withImage, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 25,
+      columns: 25,
+    }).project;
+
+    const moved = transitionProject(resized, {
+      type: 'moveGridMajorLine',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      lineIndex: 0,
+      position: 12,
+    });
+    expect(moved.project.grids[0].verticalMajorLines).toEqual([12, 20]);
+
+    const clamped = transitionProject(moved.project, {
+      type: 'moveGridMajorLine',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      lineIndex: 0,
+      position: 25,
+    });
+    expect(clamped.project.grids[0].verticalMajorLines).toEqual([19, 20]);
+
+    const horizontal = transitionProject(clamped.project, {
+      type: 'moveGridMajorLine',
+      imageId: chartImage.id,
+      axis: 'horizontal',
+      lineIndex: 1,
+      position: 22,
+    });
+    expect(horizontal.project.grids[0].horizontalMajorLines).toEqual([10, 22]);
+
+    expect(
+      transitionProject(horizontal.project, {
+        type: 'moveGridMajorLine',
+        imageId: chartImage.id,
+        axis: 'vertical',
+        lineIndex: 5,
+        position: 5,
+      }).patches,
+    ).toHaveLength(0);
+    expect(
+      transitionProject(horizontal.project, {
+        type: 'moveGridMajorLine',
+        imageId: chartImage.id,
+        axis: 'horizontal',
+        lineIndex: 0,
+        position: Number.NaN,
+      }).patches,
+    ).toHaveLength(0);
+
+    const resizedAgain = transitionProject(horizontal.project, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      columns: 35,
+    });
+    expect(resizedAgain.project.grids[0].verticalMajorLines).toEqual([10, 20, 30]);
+    expect(resizedAgain.project.grids[0].horizontalMajorLines).toEqual([10, 22]);
   });
 
   it('removes the grid together with its image', () => {
