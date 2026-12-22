@@ -12,8 +12,10 @@
     type MajorLineBoundaryWaves,
     type MajorLineWavePoint,
     type NormalizedPoint,
+    clampBoundaryWavePosition,
     clampMajorLinePosition,
     clampPoint,
+    getBoundaryWaveStations,
     getGridBoundaryGridPoint,
     getGridLines,
     getInsertableMajorLinePosition,
@@ -172,7 +174,7 @@
   };
   const BOUNDARY_EDGES: readonly GridBoundaryEdge[] = ['top', 'bottom', 'left', 'right'];
   const BOUNDARY_WAVE_SAMPLES = 48;
-  const BOUNDARY_WAVE_SAMPLES_PER_CELL = 8;
+  const BOUNDARY_WAVE_SAMPLES_PER_SEGMENT = 32;
   const CORNER_ADJACENTS: Record<GridCornerId, { u: GridCornerId; v: GridCornerId }> = {
     topLeft: { u: 'topRight', v: 'bottomLeft' },
     topRight: { u: 'topLeft', v: 'bottomRight' },
@@ -465,8 +467,6 @@
           horizontalMajorPositions,
           displayedBoundaryOffsets,
           displayedBoundaryWaves,
-          grid.columns,
-          grid.rows,
         );
         return mapGridPoint(grid.corners, gridPoint.u, gridPoint.v, displayedWarpPoints);
       });
@@ -554,8 +554,6 @@
           displayedHorizontalMajorWaves,
           displayedBoundaryOffsets,
           displayedBoundaryWaves,
-          grid.columns,
-          grid.rows,
         )
       : [],
   );
@@ -601,8 +599,6 @@
             displayedIntersectionOffsets,
             displayedBoundaryOffsets,
             displayedBoundaryWaves,
-            grid.columns,
-            grid.rows,
           );
           if (!gridPoint) return;
           const imagePoint = mapGridPoint(
@@ -655,8 +651,6 @@
           horizontalMajorPositions,
           displayedBoundaryOffsets,
           displayedBoundaryWaves,
-          grid.columns,
-          grid.rows,
         );
         const imagePoint = mapGridPoint(
           grid.corners,
@@ -1054,8 +1048,6 @@
       grid.horizontalMajorWaves,
       boundaryOffsets,
       grid.majorLineBoundaryWaves,
-      grid.columns,
-      grid.rows,
     );
 
     let bestSegment: (typeof segments)[number] | null = null;
@@ -1119,8 +1111,6 @@
         intersectionOffsets,
         boundaryOffsets,
         boundaryWaves,
-        grid.columns,
-        grid.rows,
       );
       const end = getMajorLineSideBasePoint(
         hit.axis,
@@ -1132,8 +1122,6 @@
         intersectionOffsets,
         boundaryOffsets,
         boundaryWaves,
-        grid.columns,
-        grid.rows,
       );
       if (!start || !end) continue;
       const startAlong = hit.axis === 'vertical' ? start.v : start.u;
@@ -1182,8 +1170,6 @@
             horizontalMajorPositions,
             boundaryOffsets,
             boundaryWaves,
-            grid.columns,
-            grid.rows,
           );
           return [gridPoint.u, gridPoint.v] as const;
         })(),
@@ -1198,8 +1184,6 @@
           horizontalMajorPositions,
           boundaryOffsets,
           boundaryWaves,
-          grid.columns,
-          grid.rows,
         );
         const current = mapGridPoint(
           grid.corners,
@@ -1240,25 +1224,16 @@
     return { edge: bestEdge, t: bestT };
   }
 
-  function getBoundaryCellCount(edge: GridBoundaryEdge): number {
-    if (!grid) return 1;
-    return edge === 'top' || edge === 'bottom' ? grid.columns : grid.rows;
-  }
-
   function getBoundarySampleCount(
     edge: GridBoundaryEdge,
     waves: MajorLineBoundaryWaves,
   ): number {
     if (!grid || waves[edge].length === 0) return BOUNDARY_WAVE_SAMPLES;
-    return Math.max(BOUNDARY_WAVE_SAMPLES, getBoundaryCellCount(edge) * BOUNDARY_WAVE_SAMPLES_PER_CELL);
-  }
-
-  function clampBoundaryWavePosition(edge: GridBoundaryEdge, position: number): number {
-    const cellCount = Math.max(1, getBoundaryCellCount(edge));
-    const scaled = Math.min(1, Math.max(0, position)) * cellCount;
-    const cellIndex = Math.min(cellCount - 1, Math.floor(scaled));
-    const local = Math.min(0.95, Math.max(0.05, scaled - cellIndex));
-    return (cellIndex + local) / cellCount;
+    const segmentCount = Math.max(
+      1,
+      getBoundaryWaveStations(edge, verticalMajorPositions, horizontalMajorPositions).length - 1,
+    );
+    return Math.max(BOUNDARY_WAVE_SAMPLES, segmentCount * BOUNDARY_WAVE_SAMPLES_PER_SEGMENT);
   }
 
   function setStageCursor(cursor: string): void {
@@ -1364,8 +1339,6 @@
       grid.majorLineIntersectionOffsets,
       grid.majorLineBoundaryOffsets,
       grid.majorLineBoundaryWaves,
-      grid.columns,
-      grid.rows,
     );
     if (!gridPoint) return;
 
@@ -1562,8 +1535,6 @@
       horizontalMajorPositions,
       boundaryOffsets,
       boundaryWaves,
-      grid.columns,
-      grid.rows,
     );
 
     event.preventDefault();
@@ -1646,7 +1617,12 @@
         if (onAddGridBoundaryWavePoint) {
           const boundary = findGridBoundaryAt(event, rect);
           if (boundary) {
-            const position = clampBoundaryWavePosition(boundary.edge, boundary.t);
+            const position = clampBoundaryWavePosition(
+              boundary.edge,
+              boundary.t,
+              verticalMajorPositions,
+              horizontalMajorPositions,
+            );
             event.preventDefault();
             event.stopPropagation();
             onAddGridBoundaryWavePoint(boundary.edge, position);
@@ -1926,8 +1902,6 @@
         horizontalMajorPositions,
         boundaryOffsets,
         displayedBoundaryWaves,
-        grid.columns,
-        grid.rows,
       );
       const handlePosition = mapGridPoint(grid.corners, gridPoint.u, gridPoint.v, grid.warpPoints);
       updateLoupeAt(handlePosition, event.clientX, event.clientY, rect);
