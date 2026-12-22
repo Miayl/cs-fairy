@@ -24,10 +24,10 @@ cross-stitch charts.
 - Floss entries can already be added, edited and removed with a stitch type,
   brand and optional numeric number, shown in the sidebar.
 - Chart and key images can be imported (file picker or drag & drop), viewed
-  fullscreen with zoom (pan by right-click drag or two-finger drag), switched
-  between chart/key, reordered, and removed. Key images are reference-only.
-  HEIC/HEIF files are converted losslessly to PNG at full resolution on import
-  using a lazy-loaded decoder.
+  fullscreen with zoom (buttons, mouse wheel or double-click; pan by
+  right-click drag or two-finger drag), switched between chart/key, reordered,
+  and removed. Key images are reference-only. HEIC/HEIF files are converted
+  losslessly to PNG at full resolution on import using a lazy-loaded decoder.
 - Not implemented yet: thick grid lines, line warping, straightening, symbol
   recognition, marking and cloud sync.
 
