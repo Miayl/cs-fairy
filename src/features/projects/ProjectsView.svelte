@@ -3,6 +3,7 @@
   import { createProject, type Project } from '../../domain/project/model';
   import { createEmptyHistory } from '../../lib/history/project-history';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
+  import Icon from '../../ui/Icon.svelte';
 
   interface Props {
     repository: ProjectRepository;
@@ -83,7 +84,7 @@
 <div class="projects-page">
   <header class="page-header">
     <div>
-      <h1>cs-fairy</h1>
+      <h1>Cross Stitch Fairy</h1>
       <p class="subtitle">Cross-Stitch-Charts digitalisieren</p>
     </div>
   </header>
@@ -106,6 +107,7 @@
         type="submit"
         disabled={creating || newProjectName.trim().length === 0}
       >
+        <Icon name="plus" />
         {creating ? 'Wird angelegt …' : 'Projekt anlegen'}
       </button>
     </form>
@@ -138,12 +140,13 @@
                 Öffnen
               </button>
               <button
-                class="button button-danger"
+                class="button button-danger icon-button"
                 type="button"
                 onclick={() => deleteProject(project)}
                 aria-label={`Projekt ${project.name} löschen`}
+                title="Löschen"
               >
-                Löschen
+                <Icon name="trash" />
               </button>
             </div>
           </li>

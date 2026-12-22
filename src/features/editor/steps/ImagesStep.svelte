@@ -2,6 +2,7 @@
   import type { ImageKind, ProjectImage } from '../../../domain/project/model';
   import type { ImageImportResult } from '../../../lib/images/image-import';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
+  import Icon from '../../../ui/Icon.svelte';
   import ImageCard from './ImageCard.svelte';
   import ImageLightbox from './ImageLightbox.svelte';
 
@@ -107,6 +108,7 @@
     <h2 id="import-heading">Bilder importieren</h2>
     <p class="hint">
       Chart-Bilder werden bearbeitet und markiert. Key-Bilder dienen nur als Referenz.
+      HEIC/HEIF wird beim Import verlustfrei in voller Auflösung nach PNG konvertiert.
     </p>
   </div>
 
@@ -123,8 +125,8 @@
       <label class="field-label inline-field">
         Bildtyp
         <select class="input" bind:value={importKind} disabled={importing}>
-          <option value="chart">Chart-Bild</option>
-          <option value="key">Key-Bild</option>
+          <option value="chart">Chart</option>
+          <option value="key">Key</option>
         </select>
       </label>
       <button
@@ -133,13 +135,14 @@
         onclick={() => fileInput?.click()}
         disabled={importing}
       >
+        <Icon name="upload" />
         {importing ? 'Wird importiert …' : 'Dateien auswählen'}
       </button>
       <input
         bind:this={fileInput}
         class="sr-only"
         type="file"
-        accept="image/*"
+        accept="image/*,.heic,.heif,image/heic,image/heif"
         multiple
         onchange={handleFileChange}
         disabled={importing}

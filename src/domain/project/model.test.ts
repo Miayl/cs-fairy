@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createProject, createThread, normalizeThreadNumber } from './model';
+import {
+  createFloss,
+  createProject,
+  FLOSS_BRANDS,
+  getFlossBrandLabel,
+  normalizeFlossNumber,
+  resolveFlossBrand,
+} from './model';
 
 const fixedDate = new Date('2026-01-02T03:04:05.000Z');
 
@@ -16,7 +23,8 @@ describe('createProject', () => {
       revision: 1,
       activeStep: 'images',
       images: [],
-      threads: [],
+      grids: [],
+      flosses: [],
     });
   });
 
@@ -25,36 +33,73 @@ describe('createProject', () => {
   });
 });
 
-describe('createThread', () => {
-  it('defaults to the cross stitch type', () => {
-    const thread = createThread({}, { id: 'thread-1', now: fixedDate });
+describe('createFloss', () => {
+  it('defaults to the cross stitch type and Anchor brand', () => {
+    const floss = createFloss({}, { id: 'floss-1', now: fixedDate });
 
-    expect(thread).toEqual({
-      id: 'thread-1',
+    expect(floss).toEqual({
+      id: 'floss-1',
       stitchType: 'cross',
+      brand: 'anchor',
       createdAt: '2026-01-02T03:04:05.000Z',
     });
   });
 
-  it('stores a trimmed optional thread number', () => {
-    const thread = createThread(
-      { stitchType: 'half', number: '  DMC 310  ' },
-      { id: 'thread-2', now: fixedDate },
+  it('stores the selected brand and a numeric floss number', () => {
+    const floss = createFloss(
+      { stitchType: 'half', brand: 'anchor', number: ' 310 ' },
+      { id: 'floss-2', now: fixedDate },
     );
 
-    expect(thread.stitchType).toBe('half');
-    expect(thread.number).toBe('DMC 310');
+    expect(floss.stitchType).toBe('half');
+    expect(floss.brand).toBe('anchor');
+    expect(floss.number).toBe('310');
   });
 
-  it('omits blank thread numbers', () => {
-    expect(createThread({ number: '   ' }).number).toBeUndefined();
+  it('keeps leading zeros and strips non-digits from numbers', () => {
+    const floss = createFloss({ number: ' DMC 0310 ' });
+
+    expect(floss.number).toBe('0310');
+  });
+
+  it('omits blank or non-numeric floss numbers', () => {
+    expect(createFloss({ number: '   ' }).number).toBeUndefined();
+    expect(createFloss({ number: 'ABC' }).number).toBeUndefined();
   });
 });
 
-describe('normalizeThreadNumber', () => {
+describe('normalizeFlossNumber', () => {
   it('normalizes empty values to undefined', () => {
-    expect(normalizeThreadNumber(undefined)).toBeUndefined();
-    expect(normalizeThreadNumber('')).toBeUndefined();
-    expect(normalizeThreadNumber(' 42 ')).toBe('42');
+    expect(normalizeFlossNumber(undefined)).toBeUndefined();
+    expect(normalizeFlossNumber('')).toBeUndefined();
+    expect(normalizeFlossNumber(' 42 ')).toBe('42');
+    expect(normalizeFlossNumber('007')).toBe('007');
+    expect(normalizeFlossNumber('DMC 310')).toBe('310');
+    expect(normalizeFlossNumber('abc')).toBeUndefined();
+  });
+});
+
+describe('floss brands', () => {
+  it('offers Anchor, DMC, RIOLIS and a fallback', () => {
+    expect(FLOSS_BRANDS.map((brand) => brand.label)).toEqual([
+      'Anchor',
+      'DMC',
+      'RIOLIS',
+      'Sonstige',
+    ]);
+  });
+
+  it('resolves brand labels and falls back to Anchor for legacy floss without a brand', () => {
+    expect(getFlossBrandLabel('anchor')).toBe('Anchor');
+    expect(getFlossBrandLabel('dmc')).toBe('DMC');
+    expect(getFlossBrandLabel('riolis')).toBe('RIOLIS');
+    expect(getFlossBrandLabel('other')).toBe('Sonstige');
+    expect(getFlossBrandLabel(undefined)).toBe('Anchor');
+  });
+
+  it('maps removed legacy brands to Sonstige', () => {
+    expect(getFlossBrandLabel('ariadna')).toBe('Sonstige');
+    expect(resolveFlossBrand('ariadna')).toBe('other');
+    expect(resolveFlossBrand(undefined)).toBe('anchor');
   });
 });

@@ -1,3 +1,4 @@
+import type { ImageGrid } from '../gridding/model';
 import { createId } from '../id';
 
 export const PROJECT_STEPS = ['images', 'gridding', 'tracing', 'marking'] as const;
@@ -38,6 +39,35 @@ export function getStitchTypeLabel(stitchType: StitchTypeId): string {
   return STITCH_TYPES.find((candidate) => candidate.id === stitchType)?.label ?? stitchType;
 }
 
+export const FLOSS_BRANDS = [
+  { id: 'anchor', label: 'Anchor' },
+  { id: 'dmc', label: 'DMC' },
+  { id: 'riolis', label: 'RIOLIS' },
+  { id: 'other', label: 'Sonstige' },
+] as const;
+
+export type FlossBrandId = (typeof FLOSS_BRANDS)[number]['id'];
+
+export const DEFAULT_FLOSS_BRAND: FlossBrandId = 'anchor';
+
+const FLOSS_BRAND_IDS = new Set<string>(FLOSS_BRANDS.map((brand) => brand.id));
+
+export function isFlossBrandId(value: string): value is FlossBrandId {
+  return FLOSS_BRAND_IDS.has(value);
+}
+
+// Legacy floss entries have no brand (default to Anchor) or may reference
+// brands that were removed from the list (map to "Sonstige").
+export function resolveFlossBrand(brand: string | undefined): FlossBrandId {
+  if (brand === undefined) return DEFAULT_FLOSS_BRAND;
+  return isFlossBrandId(brand) ? brand : 'other';
+}
+
+export function getFlossBrandLabel(brand: string | undefined): string {
+  const brandId = resolveFlossBrand(brand);
+  return FLOSS_BRANDS.find((candidate) => candidate.id === brandId)?.label ?? 'Sonstige';
+}
+
 export interface ProjectImage {
   id: string;
   kind: ImageKind;
@@ -49,9 +79,10 @@ export interface ProjectImage {
   createdAt: string;
 }
 
-export interface Thread {
+export interface Floss {
   id: string;
   stitchType: StitchTypeId;
+  brand?: FlossBrandId;
   number?: string;
   createdAt: string;
 }
@@ -65,17 +96,19 @@ export interface Project {
   revision: number;
   activeStep: ProjectStep;
   images: ProjectImage[];
-  threads: Thread[];
+  grids: ImageGrid[];
+  flosses: Floss[];
 }
 
 export function normalizeProjectName(name: string): string {
   return name.trim();
 }
 
-export function normalizeThreadNumber(number: string | undefined): string | undefined {
+export function normalizeFlossNumber(number: string | undefined): string | undefined {
   if (number === undefined) return undefined;
-  const trimmed = number.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
+  // Floss numbers are numeric codes; keep leading zeros and drop non-digits.
+  const digits = number.replace(/\D/g, '');
+  return digits.length > 0 ? digits : undefined;
 }
 
 export interface CreateProjectOptions {
@@ -100,31 +133,34 @@ export function createProject(name: string, options: CreateProjectOptions = {}):
     revision: 1,
     activeStep: 'images',
     images: [],
-    threads: [],
+    grids: [],
+    flosses: [],
   };
 }
 
-export interface ThreadInput {
+export interface FlossInput {
   stitchType?: StitchTypeId;
+  brand?: FlossBrandId;
   number?: string;
 }
 
-export interface CreateThreadOptions {
+export interface CreateFlossOptions {
   id?: string;
   now?: Date;
 }
 
-export function createThread(input: ThreadInput = {}, options: CreateThreadOptions = {}): Thread {
-  const thread: Thread = {
+export function createFloss(input: FlossInput = {}, options: CreateFlossOptions = {}): Floss {
+  const floss: Floss = {
     id: options.id ?? createId(),
     stitchType: input.stitchType ?? DEFAULT_STITCH_TYPE,
+    brand: input.brand ?? DEFAULT_FLOSS_BRAND,
     createdAt: (options.now ?? new Date()).toISOString(),
   };
 
-  const number = normalizeThreadNumber(input.number);
+  const number = normalizeFlossNumber(input.number);
   if (number !== undefined) {
-    thread.number = number;
+    floss.number = number;
   }
 
-  return thread;
+  return floss;
 }

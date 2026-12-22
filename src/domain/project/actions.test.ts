@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_GRID_SIZE } from '../gridding/model';
 import { transitionProject } from './actions';
 import { createProject, type ProjectImage } from './model';
 
@@ -44,82 +45,83 @@ describe('transitionProject', () => {
     expect(transition.project.activeStep).toBe('tracing');
   });
 
-  it('adds and updates a thread', () => {
-    const thread = {
-      id: 'thread-1',
+  it('adds and updates a floss', () => {
+    const floss = {
+      id: 'floss-1',
       stitchType: 'cross' as const,
       createdAt: '2026-01-01T00:00:00.000Z',
     };
 
-    const added = transitionProject(baseProject, { type: 'addThread', thread });
-    expect(added.project.threads).toEqual([thread]);
+    const added = transitionProject(baseProject, { type: 'addFloss', floss });
+    expect(added.project.flosses).toEqual([floss]);
 
     const updated = transitionProject(added.project, {
-      type: 'updateThread',
-      threadId: 'thread-1',
-      changes: { stitchType: 'threeQuarter', number: '  DMC 310 ' },
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { stitchType: 'threeQuarter', brand: 'anchor', number: ' DMC 310 ' },
     });
 
-    expect(updated.project.threads[0]).toMatchObject({
+    expect(updated.project.flosses[0]).toMatchObject({
       stitchType: 'threeQuarter',
-      number: 'DMC 310',
+      brand: 'anchor',
+      number: '310',
     });
   });
 
-  it('clears a thread number when updated with an empty value', () => {
-    const withThread = transitionProject(baseProject, {
-      type: 'addThread',
-      thread: {
-        id: 'thread-1',
+  it('clears a floss number when updated with an empty value', () => {
+    const withFloss = transitionProject(baseProject, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
         stitchType: 'cross',
         number: '310',
         createdAt: '2026-01-01T00:00:00.000Z',
       },
     }).project;
 
-    const updated = transitionProject(withThread, {
-      type: 'updateThread',
-      threadId: 'thread-1',
+    const updated = transitionProject(withFloss, {
+      type: 'updateFloss',
+      flossId: 'floss-1',
       changes: { number: '' },
     });
 
-    expect(updated.project.threads[0].number).toBeUndefined();
+    expect(updated.project.flosses[0].number).toBeUndefined();
   });
 
-  it('ignores duplicate threads and unknown thread IDs', () => {
-    const thread = {
-      id: 'thread-1',
+  it('ignores duplicate floss and unknown floss IDs', () => {
+    const floss = {
+      id: 'floss-1',
       stitchType: 'cross' as const,
       createdAt: '2026-01-01T00:00:00.000Z',
     };
-    const withThread = transitionProject(baseProject, { type: 'addThread', thread }).project;
+    const withFloss = transitionProject(baseProject, { type: 'addFloss', floss }).project;
 
-    expect(transitionProject(withThread, { type: 'addThread', thread }).patches).toHaveLength(0);
+    expect(transitionProject(withFloss, { type: 'addFloss', floss }).patches).toHaveLength(0);
     expect(
-      transitionProject(withThread, {
-        type: 'updateThread',
-        threadId: 'missing',
+      transitionProject(withFloss, {
+        type: 'updateFloss',
+        flossId: 'missing',
         changes: { number: '1' },
       }).patches,
     ).toHaveLength(0);
   });
 
-  it('removes a thread', () => {
-    const withThread = transitionProject(baseProject, {
-      type: 'addThread',
-      thread: {
-        id: 'thread-1',
+  it('removes a floss', () => {
+    const withFloss = transitionProject(baseProject, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
         stitchType: 'cross',
         createdAt: '2026-01-01T00:00:00.000Z',
       },
     }).project;
 
-    const removed = transitionProject(withThread, {
-      type: 'removeThread',
-      threadId: 'thread-1',
+    const removed = transitionProject(withFloss, {
+      type: 'removeFloss',
+      flossId: 'floss-1',
     });
 
-    expect(removed.project.threads).toEqual([]);
+    expect(removed.project.flosses).toEqual([]);
   });
 
   it('adds and removes an image', () => {
@@ -212,5 +214,116 @@ describe('transitionProject', () => {
     expect(
       transitionProject(withImage, { type: 'moveImage', imageId: 'image-1', toIndex: 0 }).patches,
     ).toHaveLength(0);
+  });
+
+  it('sets grid corners only for chart images and clamps coordinates', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+
+    const withCorner = transitionProject(withImage, {
+      type: 'setGridCorner',
+      imageId: chartImage.id,
+      corner: 'topLeft',
+      point: { x: -0.2, y: 1.3 },
+    });
+
+    expect(withCorner.project.grids).toEqual([
+      {
+        imageId: chartImage.id,
+        corners: { topLeft: { x: 0, y: 1 } },
+        rows: 10,
+        columns: 10,
+      },
+    ]);
+  });
+
+  it('ignores grid changes for missing or key images', () => {
+    const withKey = transitionProject(baseProject, {
+      type: 'addImage',
+      image: { ...chartImage, kind: 'key' },
+    }).project;
+
+    expect(
+      transitionProject(withKey, {
+        type: 'setGridCorner',
+        imageId: chartImage.id,
+        corner: 'topLeft',
+        point: { x: 0.2, y: 0.2 },
+      }).patches,
+    ).toHaveLength(0);
+    expect(
+      transitionProject(withKey, {
+        type: 'setGridSize',
+        imageId: chartImage.id,
+        rows: 20,
+      }).patches,
+    ).toHaveLength(0);
+  });
+
+  it('updates grid size, clamps bounds and resets corners', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const withCorner = transitionProject(withImage, {
+      type: 'setGridCorner',
+      imageId: chartImage.id,
+      corner: 'topLeft',
+      point: { x: 0.1, y: 0.2 },
+    }).project;
+
+    const resized = transitionProject(withCorner, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 25.4,
+      columns: 1000,
+    });
+
+    expect(resized.project.grids[0]).toMatchObject({
+      rows: 25,
+      columns: MAX_GRID_SIZE,
+    });
+
+    const invalid = transitionProject(resized.project, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: Number.NaN,
+    });
+    expect(invalid.patches).toHaveLength(0);
+
+    const reset = transitionProject(resized.project, {
+      type: 'resetGridCorners',
+      imageId: chartImage.id,
+    });
+    expect(reset.project.grids[0].corners).toEqual({});
+    expect(reset.project.grids[0].rows).toBe(25);
+
+    expect(
+      transitionProject(reset.project, {
+        type: 'resetGridCorners',
+        imageId: chartImage.id,
+      }).patches,
+    ).toHaveLength(0);
+  });
+
+  it('removes the grid together with its image', () => {
+    const withCorner = transitionProject(
+      transitionProject(baseProject, { type: 'addImage', image: chartImage }).project,
+      {
+        type: 'setGridCorner',
+        imageId: chartImage.id,
+        corner: 'topLeft',
+        point: { x: 0.1, y: 0.2 },
+      },
+    ).project;
+
+    const removed = transitionProject(withCorner, {
+      type: 'removeImage',
+      imageId: chartImage.id,
+    });
+
+    expect(removed.project.grids).toEqual([]);
   });
 });
