@@ -1,0 +1,177 @@
+import { createId } from '../../domain/id';
+import { type ProjectAction, transitionProject } from '../../domain/project/actions';
+import type { ImageKind, Project, ProjectImage } from '../../domain/project/model';
+import {
+  createEmptyHistory,
+  createHistoryEntry,
+  type ProjectHistory,
+  recordHistoryEntry,
+  redoProject,
+  undoProject,
+} from '../../lib/history/project-history';
+import type { ImageImportResult } from '../../lib/images/image-import';
+import { readImageDimensions } from '../../lib/images/read-image-dimensions';
+import type { ProjectRepository } from '../../lib/storage/project-repository';
+
+export type EditorLoadStatus = 'loading' | 'ready' | 'not-found' | 'error';
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+
+export class ProjectEditorController {
+  project = $state.raw<Project | null>(null);
+  history = $state.raw<ProjectHistory | null>(null);
+  loadStatus = $state<EditorLoadStatus>('loading');
+  loadError = $state<string | null>(null);
+  saveStatus = $state<SaveStatus>('idle');
+
+  private readonly repository: ProjectRepository;
+  private pendingSaves = 0;
+  private saveQueue: Promise<void> = Promise.resolve();
+
+  constructor(repository: ProjectRepository) {
+    this.repository = repository;
+  }
+
+  get canUndo(): boolean {
+    return (this.history?.past.length ?? 0) > 0;
+  }
+
+  get canRedo(): boolean {
+    return (this.history?.future.length ?? 0) > 0;
+  }
+
+  async load(projectId: string): Promise<void> {
+    this.loadStatus = 'loading';
+    this.loadError = null;
+
+    try {
+      const [project, history] = await Promise.all([
+        this.repository.getProject(projectId),
+        this.repository.getHistory(projectId),
+      ]);
+
+      if (!project) {
+        this.project = null;
+        this.history = null;
+        this.loadStatus = 'not-found';
+        return;
+      }
+
+      this.project = project;
+      this.history = history ?? createEmptyHistory(projectId);
+      this.saveStatus = 'saved';
+      this.loadStatus = 'ready';
+    } catch (error) {
+      console.error('Failed to load project', error);
+      this.loadStatus = 'error';
+      this.loadError = error instanceof Error ? error.message : 'Unknown error';
+    }
+  }
+
+  async importImages(files: File[], kind: ImageKind): Promise<ImageImportResult> {
+    const errors: ImageImportResult['errors'] = [];
+    let importedCount = 0;
+
+    for (const file of files) {
+      try {
+        if (!this.project) {
+          throw new Error('No project is loaded.');
+        }
+
+        const dimensions = await readImageDimensions(file);
+        const image: ProjectImage = {
+          id: createId(),
+          kind,
+          fileName: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          size: file.size,
+          width: dimensions.width,
+          height: dimensions.height,
+          createdAt: new Date().toISOString(),
+        };
+
+        await this.repository.putImageBlob(image.id, this.project.id, file);
+        const added = this.dispatch({ type: 'addImage', image }, 'Add image');
+        if (!added) {
+          await this.repository.deleteImageBlob(image.id);
+          continue;
+        }
+
+        importedCount += 1;
+      } catch (error) {
+        errors.push({
+          fileName: file.name,
+          message: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    }
+
+    return { importedCount, errors };
+  }
+
+  dispatch(action: ProjectAction, label: string): boolean {
+    if (!this.project || !this.history) return false;
+
+    const transition = transitionProject(this.project, action);
+    if (transition.patches.length === 0) return false;
+
+    const entry = createHistoryEntry(label, transition.patches, transition.inversePatches);
+    const nextHistory = recordHistoryEntry(this.history, entry);
+    const nextProject = this.withUpdatedMetadata(transition.project, this.project);
+
+    this.commit(nextProject, nextHistory);
+    return true;
+  }
+
+  undo(): void {
+    if (!this.project || !this.history) return;
+
+    const result = undoProject(this.project, this.history);
+    if (!result) return;
+
+    this.commit(this.withUpdatedMetadata(result.project, this.project), result.history);
+  }
+
+  redo(): void {
+    if (!this.project || !this.history) return;
+
+    const result = redoProject(this.project, this.history);
+    if (!result) return;
+
+    this.commit(this.withUpdatedMetadata(result.project, this.project), result.history);
+  }
+
+  private withUpdatedMetadata(project: Project, previous: Project): Project {
+    return {
+      ...project,
+      updatedAt: new Date().toISOString(),
+      revision: previous.revision + 1,
+    };
+  }
+
+  private commit(project: Project, history: ProjectHistory): void {
+    this.project = project;
+    this.history = history;
+    this.queuePersist(project, history);
+  }
+
+  private queuePersist(project: Project, history: ProjectHistory): void {
+    this.pendingSaves += 1;
+    this.saveStatus = 'saving';
+
+    this.saveQueue = this.saveQueue.then(async () => {
+      try {
+        await this.repository.saveEditorState(project, history);
+        if (this.pendingSaves === 1) {
+          this.saveStatus = 'saved';
+        }
+      } catch (error) {
+        console.error('Failed to save project state', error);
+        if (this.pendingSaves === 1) {
+          this.saveStatus = 'error';
+        }
+      } finally {
+        this.pendingSaves -= 1;
+      }
+    });
+  }
+}

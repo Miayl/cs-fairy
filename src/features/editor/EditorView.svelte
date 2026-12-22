@@ -1,0 +1,356 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import type { ThreadChanges } from '../../domain/project/actions';
+  import {
+    PROJECT_STEPS,
+    PROJECT_STEP_LABELS,
+    type ImageKind,
+    type ProjectStep,
+    type ThreadInput,
+    createThread,
+  } from '../../domain/project/model';
+  import type { ProjectRepository } from '../../lib/storage/project-repository';
+  import { ProjectEditorController } from './ProjectEditorController.svelte.ts';
+  import SaveStatus from './SaveStatus.svelte';
+  import ThreadSidebar from './ThreadSidebar.svelte';
+  import GriddingStep from './steps/GriddingStep.svelte';
+  import ImagesStep from './steps/ImagesStep.svelte';
+  import MarkingStep from './steps/MarkingStep.svelte';
+  import TracingStep from './steps/TracingStep.svelte';
+
+  interface Props {
+    projectId: string;
+    repository: ProjectRepository;
+    onBack: () => void;
+  }
+
+  let { projectId, repository, onBack }: Props = $props();
+
+  // The repository dependency is stable for the lifetime of this editor view.
+  const editor = new ProjectEditorController(untrack(() => repository));
+  const project = $derived(editor.project);
+
+  let renaming = $state(false);
+  let renameValue = $state('');
+
+  onMount(() => {
+    void editor.load(projectId);
+  });
+
+  function startRename(): void {
+    renameValue = editor.project?.name ?? '';
+    renaming = true;
+  }
+
+  function submitRename(event: SubmitEvent): void {
+    event.preventDefault();
+    const name = renameValue.trim();
+    if (!name) return;
+    editor.dispatch({ type: 'renameProject', name }, 'Rename project');
+    renaming = false;
+  }
+
+  function selectStep(step: ProjectStep): void {
+    if (editor.project?.activeStep === step) return;
+    editor.dispatch({ type: 'setActiveStep', step }, 'Switch project step');
+  }
+
+  function addThread(input: ThreadInput): void {
+    editor.dispatch({ type: 'addThread', thread: createThread(input) }, 'Add thread');
+  }
+
+  function updateThread(threadId: string, changes: ThreadChanges): void {
+    editor.dispatch({ type: 'updateThread', threadId, changes }, 'Update thread');
+  }
+
+  function removeThread(threadId: string): void {
+    editor.dispatch({ type: 'removeThread', threadId }, 'Remove thread');
+  }
+
+  function importImages(files: File[], kind: ImageKind) {
+    return editor.importImages(files, kind);
+  }
+
+  function removeImage(imageId: string): void {
+    editor.dispatch({ type: 'removeImage', imageId }, 'Remove image');
+  }
+
+  function changeImageKind(imageId: string, kind: ImageKind): void {
+    editor.dispatch({ type: 'setImageKind', imageId, kind }, 'Change image kind');
+  }
+
+  function moveImage(imageId: string, toIndex: number): void {
+    editor.dispatch({ type: 'moveImage', imageId, toIndex }, 'Move image');
+  }
+
+  function isEditableTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) return false;
+    return (
+      target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+    );
+  }
+
+  function handleKeydown(event: KeyboardEvent): void {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || isEditableTarget(event.target)) {
+      return;
+    }
+
+    const key = event.key.toLowerCase();
+    if (key === 'z') {
+      event.preventDefault();
+      if (event.shiftKey) {
+        editor.redo();
+      } else {
+        editor.undo();
+      }
+    } else if (key === 'y') {
+      event.preventDefault();
+      editor.redo();
+    }
+  }
+</script>
+
+<svelte:window onkeydown={handleKeydown} />
+
+{#if editor.loadStatus === 'loading'}
+  <div class="editor-state">
+    <p>Projekt wird geladen …</p>
+  </div>
+{:else if editor.loadStatus === 'not-found'}
+  <div class="editor-state">
+    <p>Projekt nicht gefunden.</p>
+    <button class="button" type="button" onclick={onBack}>Zurück zu den Projekten</button>
+  </div>
+{:else if editor.loadStatus === 'error'}
+  <div class="editor-state">
+    <p>
+      Projekt konnte nicht geladen werden{editor.loadError ? `: ${editor.loadError}` : ''}.
+    </p>
+    <button class="button" type="button" onclick={onBack}>Zurück zu den Projekten</button>
+  </div>
+{:else if project}
+  <div class="editor-page">
+    <header class="editor-header">
+      <div class="header-row">
+        <button class="button button-ghost" type="button" onclick={onBack}>← Projekte</button>
+
+        <div class="project-title">
+          {#if renaming}
+            <form class="rename-form" onsubmit={submitRename}>
+              <label class="sr-only" for="rename-project">Projektname</label>
+              <input
+                id="rename-project"
+                class="input"
+                type="text"
+                maxlength="120"
+                autocomplete="off"
+                bind:value={renameValue}
+              />
+              <button
+                class="button button-primary"
+                type="submit"
+                disabled={renameValue.trim().length === 0}
+              >
+                Speichern
+              </button>
+              <button class="button" type="button" onclick={() => (renaming = false)}>
+                Abbrechen
+              </button>
+            </form>
+          {:else}
+            <h1>{project.name}</h1>
+            <button class="button button-ghost" type="button" onclick={startRename}>
+              Umbenennen
+            </button>
+          {/if}
+        </div>
+
+        <div class="history-controls">
+          <button
+            class="button"
+            type="button"
+            onclick={() => editor.undo()}
+            disabled={!editor.canUndo}
+            title="Rückgängig (Strg+Z)"
+            aria-label="Rückgängig"
+          >
+            ↶ Rückgängig
+          </button>
+          <button
+            class="button"
+            type="button"
+            onclick={() => editor.redo()}
+            disabled={!editor.canRedo}
+            title="Wiederholen (Strg+Shift+Z)"
+            aria-label="Wiederholen"
+          >
+            ↷ Wiederholen
+          </button>
+          <SaveStatus status={editor.saveStatus} />
+        </div>
+      </div>
+
+      <nav class="step-nav" aria-label="Prozessschritte">
+        {#each PROJECT_STEPS as step (step)}
+          <button
+            class={project.activeStep === step ? 'step-button active' : 'step-button'}
+            type="button"
+            aria-current={project.activeStep === step ? 'step' : undefined}
+            onclick={() => selectStep(step)}
+          >
+            {PROJECT_STEP_LABELS[step]}
+          </button>
+        {/each}
+      </nav>
+    </header>
+
+    <div class="editor-body">
+      <main class="step-content">
+        {#if project.activeStep === 'images'}
+          <ImagesStep
+            images={project.images}
+            {repository}
+            onImport={importImages}
+            onRemoveImage={removeImage}
+            onChangeImageKind={changeImageKind}
+            onMoveImage={moveImage}
+          />
+        {:else if project.activeStep === 'gridding'}
+          <GriddingStep />
+        {:else if project.activeStep === 'tracing'}
+          <TracingStep />
+        {:else}
+          <MarkingStep />
+        {/if}
+      </main>
+
+      <ThreadSidebar
+        threads={project.threads}
+        onAdd={addThread}
+        onUpdate={updateThread}
+        onRemove={removeThread}
+      />
+    </div>
+  </div>
+{:else}
+  <div class="editor-state">
+    <p>Projekt konnte nicht geladen werden.</p>
+    <button class="button" type="button" onclick={onBack}>Zurück zu den Projekten</button>
+  </div>
+{/if}
+
+<style>
+  .editor-state {
+    display: grid;
+    min-height: 60dvh;
+    place-content: center;
+    justify-items: center;
+    gap: 1rem;
+    padding: 2rem;
+    text-align: center;
+  }
+
+  .editor-page {
+    width: min(100% - 2rem, 80rem);
+    margin: 0 auto;
+    padding: 1.25rem 0 3rem;
+  }
+
+  .editor-header {
+    display: grid;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .header-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .project-title {
+    display: flex;
+    flex: 1 1 18rem;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .project-title h1 {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: clamp(1.35rem, 3vw, 1.8rem);
+  }
+
+  .rename-form {
+    display: flex;
+    flex: 1 1 20rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .rename-form .input {
+    flex: 1 1 12rem;
+  }
+
+  .history-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+
+  .step-nav {
+    display: flex;
+    gap: 0.35rem;
+    overflow-x: auto;
+    padding-bottom: 0.15rem;
+  }
+
+  .step-button {
+    flex: 0 0 auto;
+    min-height: 2.5rem;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-text-muted);
+    font-weight: 600;
+  }
+
+  .step-button:hover {
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+  }
+
+  .step-button.active {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
+
+  .editor-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem);
+    align-items: start;
+    gap: 1.25rem;
+    margin-top: 1.25rem;
+  }
+
+  .step-content {
+    min-width: 0;
+  }
+
+  @media (max-width: 900px) {
+    .editor-body {
+      grid-template-columns: 1fr;
+    }
+
+    .history-controls {
+      margin-left: 0;
+    }
+  }
+</style>
