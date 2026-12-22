@@ -1999,7 +1999,7 @@
           aria-pressed={deleteLineMode}
           title="Dicke Linie löschen"
         >
-          <Icon name="trash" />
+          <Icon name="trash-line" />
           Löschen
         </button>
         <button
@@ -2024,7 +2024,7 @@
           tabindex={warpMode ? 0 : -1}
           title="Wellen zurücksetzen"
         >
-          <Icon name="rotate-ccw" />
+          <Icon name="reset-waves" />
           Zurücksetzen
         </button>
       {/if}
