@@ -392,8 +392,77 @@
       }
       return false;
     };
-    return allLines.filter((_line, index) => {
+    const hasLeftBoundaryOffset = displayedBoundaryOffsets.horizontalLeft.some(
+      (offset) => Math.abs(offset.u) > 1e-9,
+    );
+    const hasRightBoundaryOffset = displayedBoundaryOffsets.horizontalRight.some(
+      (offset) => Math.abs(offset.u) > 1e-9,
+    );
+    const hasTopBoundaryOffset = displayedBoundaryOffsets.verticalTop.some(
+      (offset) => Math.abs(offset.v) > 1e-9,
+    );
+    const hasBottomBoundaryOffset = displayedBoundaryOffsets.verticalBottom.some(
+      (offset) => Math.abs(offset.v) > 1e-9,
+    );
+    const boundaryPoint = (u: number, v: number): NormalizedPoint =>
+      mapGridPoint(grid.corners, u, v, displayedWarpPoints);
+    const customBoundaryLines: Array<{ points: NormalizedPoint[]; major: boolean }> = [];
+    if (hasLeftBoundaryOffset) {
+      customBoundaryLines.push({
+        major: true,
+        points: [
+          boundaryPoint(0, 0),
+          ...horizontalMajorPositions.map((position, lineIndex) => {
+            const offset = displayedBoundaryOffsets.horizontalLeft[lineIndex] ?? { u: 0, v: 0 };
+            return boundaryPoint(offset.u, position + offset.v);
+          }),
+          boundaryPoint(0, 1),
+        ],
+      });
+    }
+    if (hasRightBoundaryOffset) {
+      customBoundaryLines.push({
+        major: true,
+        points: [
+          boundaryPoint(1, 0),
+          ...horizontalMajorPositions.map((position, lineIndex) => {
+            const offset = displayedBoundaryOffsets.horizontalRight[lineIndex] ?? { u: 0, v: 0 };
+            return boundaryPoint(1 + offset.u, position + offset.v);
+          }),
+          boundaryPoint(1, 1),
+        ],
+      });
+    }
+    if (hasTopBoundaryOffset) {
+      customBoundaryLines.push({
+        major: true,
+        points: [
+          boundaryPoint(0, 0),
+          ...verticalMajorPositions.map((position, lineIndex) => {
+            const offset = displayedBoundaryOffsets.verticalTop[lineIndex] ?? { u: 0, v: 0 };
+            return boundaryPoint(position + offset.u, offset.v);
+          }),
+          boundaryPoint(1, 0),
+        ],
+      });
+    }
+    if (hasBottomBoundaryOffset) {
+      customBoundaryLines.push({
+        major: true,
+        points: [
+          boundaryPoint(0, 1),
+          ...verticalMajorPositions.map((position, lineIndex) => {
+            const offset = displayedBoundaryOffsets.verticalBottom[lineIndex] ?? { u: 0, v: 0 };
+            return boundaryPoint(position + offset.u, 1 + offset.v);
+          }),
+          boundaryPoint(1, 1),
+        ],
+      });
+    }
+    const renderedLines = allLines.filter((_line, index) => {
       if (index < verticalCount) {
+        if (index === 0 && hasLeftBoundaryOffset) return false;
+        if (index === grid.columns && hasRightBoundaryOffset) return false;
         return !hideLine(
           verticalMajorPositions,
           index / grid.columns,
@@ -402,6 +471,8 @@
         );
       }
       const rowIndex = index - verticalCount;
+      if (rowIndex === 0 && hasTopBoundaryOffset) return false;
+      if (rowIndex === grid.rows && hasBottomBoundaryOffset) return false;
       return !hideLine(
         horizontalMajorPositions,
         rowIndex / grid.rows,
@@ -409,6 +480,7 @@
         rowIndex === 0 || rowIndex === grid.rows,
       );
     });
+    return [...renderedLines, ...customBoundaryLines];
   });
   const majorLineSegments = $derived(
     grid && isGridComplete(grid.corners) && showOverlay
