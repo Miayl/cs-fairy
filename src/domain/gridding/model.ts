@@ -32,6 +32,14 @@ export interface GridCoordinate {
   v: number;
 }
 
+export interface MajorLineWavePoint {
+  segmentIndex: number;
+  // Local position (0..1) along the thick side between two crossings.
+  position: number;
+  // Perpendicular grid offset at the wave point.
+  offset: number;
+}
+
 export interface ImageGrid {
   imageId: string;
   corners: GridCorners;
@@ -44,6 +52,9 @@ export interface ImageGrid {
   // side between perpendicular thick lines (flattened segment by segment).
   verticalMajorCurves: number[][];
   horizontalMajorCurves: number[][];
+  // Free local wave points per thick line.
+  verticalMajorWaves: MajorLineWavePoint[][];
+  horizontalMajorWaves: MajorLineWavePoint[][];
   // Offsets from the base crossing, indexed [vertical line][horizontal line].
   majorLineIntersectionOffsets: GridCoordinate[][];
   // 3x3 mesh of grid-coordinate positions, row-major from top-left.
@@ -176,6 +187,64 @@ export function normalizeMajorLineIntersections(
   });
 }
 
+export function createDefaultMajorWaves(lineCount: number): MajorLineWavePoint[][] {
+  return Array.from({ length: lineCount }, () => []);
+}
+
+function isValidMajorLineWavePoint(
+  point: MajorLineWavePoint | undefined,
+  segmentCount: number,
+): point is MajorLineWavePoint {
+  return (
+    point !== undefined &&
+    typeof point === 'object' &&
+    point !== null &&
+    Number.isInteger(point.segmentIndex) &&
+    point.segmentIndex >= 0 &&
+    point.segmentIndex < segmentCount &&
+    Number.isFinite(point.position) &&
+    point.position > 0 &&
+    point.position < 1 &&
+    Number.isFinite(point.offset)
+  );
+}
+
+export function normalizeMajorWaves(
+  waves: readonly (readonly (MajorLineWavePoint | undefined)[] | undefined)[] | undefined,
+  lineCount: number,
+  segmentCount: number,
+): MajorLineWavePoint[][] {
+  if (Array.isArray(waves) && waves.length === lineCount) {
+    const valid = waves.every(
+      (lineWaves) =>
+        Array.isArray(lineWaves) &&
+        lineWaves.every((point) => isValidMajorLineWavePoint(point, segmentCount)),
+    );
+    if (valid) return waves as MajorLineWavePoint[][];
+  }
+
+  const source = Array.isArray(waves) ? waves : [];
+  let changed = source.length !== lineCount;
+  const normalized = Array.from({ length: lineCount }, (_, lineIndex) => {
+    const existing = source[lineIndex];
+    if (!Array.isArray(existing)) {
+      changed = true;
+      return [];
+    }
+    const lineValid =
+      existing.length === 0 ||
+      existing.every((point) => isValidMajorLineWavePoint(point, segmentCount));
+    if (lineValid && Array.isArray(existing)) return existing as MajorLineWavePoint[];
+    changed = true;
+    return existing
+      .filter((point): point is MajorLineWavePoint =>
+        isValidMajorLineWavePoint(point, segmentCount),
+      )
+      .map((point) => ({ ...point }));
+  });
+  return changed ? normalized : (waves as MajorLineWavePoint[][]);
+}
+
 export function getMajorLineStations(perpendicularPositions: readonly number[]): number[] {
   return [0, ...perpendicularPositions, 1];
 }
@@ -263,6 +332,58 @@ export function evaluateMajorLineSegmentCurve(
   return base * (81 / 4) * (2 * first - second + 3 * (second - first) * clamped);
 }
 
+export function evaluateMajorLineWaves(
+  waves: readonly MajorLineWavePoint[],
+  segmentIndex: number,
+  localT: number,
+): number {
+  if (localT <= 0 || localT >= 1) return 0;
+  let total = 0;
+  for (const wave of waves) {
+    if (wave.segmentIndex !== segmentIndex) continue;
+    const radius = Math.min(wave.position, 1 - wave.position);
+    if (radius <= 1e-9) continue;
+    const distance = Math.abs(localT - wave.position);
+    if (distance >= radius) continue;
+    const factor = Math.cos((Math.PI / 2) * (distance / radius));
+    total += wave.offset * factor * factor;
+  }
+  return total;
+}
+
+export function getMajorLineGridPoint(
+  axis: GridAxis,
+  lineIndex: number,
+  segmentIndex: number,
+  localT: number,
+  verticalMajorPositions: readonly number[],
+  horizontalMajorPositions: readonly number[],
+  verticalMajorCurves: readonly (readonly number[])[] = [],
+  horizontalMajorCurves: readonly (readonly number[])[] = [],
+  verticalMajorWaves: readonly (readonly MajorLineWavePoint[])[] = [],
+  horizontalMajorWaves: readonly (readonly MajorLineWavePoint[])[] = [],
+  intersectionOffsets: readonly (readonly GridCoordinate[])[] = [],
+): GridCoordinate | null {
+  const base = getMajorLineSideBasePoint(
+    axis,
+    lineIndex,
+    segmentIndex,
+    localT,
+    verticalMajorPositions,
+    horizontalMajorPositions,
+    intersectionOffsets,
+  );
+  if (!base) return null;
+  const curves = axis === 'vertical' ? verticalMajorCurves : horizontalMajorCurves;
+  const waves = axis === 'vertical' ? verticalMajorWaves : horizontalMajorWaves;
+  const offset =
+    evaluateMajorLineSegmentCurve(curves[lineIndex] ?? [], segmentIndex, localT) +
+    evaluateMajorLineWaves(waves[lineIndex] ?? [], segmentIndex, localT);
+  return axis === 'vertical'
+    ? { u: base.u + offset, v: base.v }
+    : { u: base.u, v: base.v + offset };
+}
+
 // Every thick side has two handles at one third and two thirds of its length.
 // A degree-5 polynomial passes through both handles and meets adjacent sides
 // with zero slope at the crossings, keeping the whole line smooth.
@@ -347,6 +468,12 @@ export function createImageGrid(imageId: string): ImageGrid {
     horizontalMajorCurves: createDefaultMajorCurves(
       getDefaultMajorPositions(DEFAULT_GRID_ROWS).length,
       getDefaultMajorPositions(DEFAULT_GRID_COLUMNS).length + 1,
+    ),
+    verticalMajorWaves: createDefaultMajorWaves(
+      getDefaultMajorPositions(DEFAULT_GRID_COLUMNS).length,
+    ),
+    horizontalMajorWaves: createDefaultMajorWaves(
+      getDefaultMajorPositions(DEFAULT_GRID_ROWS).length,
     ),
     majorLineIntersectionOffsets: createDefaultMajorLineIntersections(
       getDefaultMajorPositions(DEFAULT_GRID_COLUMNS).length,
@@ -578,12 +705,14 @@ function sampleMajorLineWithIntersections(
   lineIndex: number,
   position: number,
   curve: readonly number[],
+  waves: readonly MajorLineWavePoint[],
   verticalMajorPositions: readonly number[],
   horizontalMajorPositions: readonly number[],
   intersectionOffsets: readonly (readonly GridCoordinate[])[],
   warpPoints: readonly NormalizedPoint[],
 ): NormalizedPoint[] {
   const hasCurve = curve.some((offset) => Math.abs(offset) > 1e-9);
+  const hasWaves = waves.some((wave) => Math.abs(wave.offset) > 1e-9);
   const lineIntersections =
     axis === 'vertical'
       ? (intersectionOffsets[lineIndex] ?? [])
@@ -594,7 +723,7 @@ function sampleMajorLineWithIntersections(
     (point) => Math.abs(point.u) > 1e-9 || Math.abs(point.v) > 1e-9,
   );
 
-  if (!hasCurve && !hasMovedNodes) {
+  if (!hasCurve && !hasWaves && !hasMovedNodes) {
     const segments = isDefaultWarpPoints(warpPoints) ? 1 : GRID_WARP_SAMPLE_SEGMENTS;
     const points: NormalizedPoint[] = [];
     for (let step = 0; step <= segments; step += 1) {
@@ -612,7 +741,7 @@ function sampleMajorLineWithIntersections(
     axis === 'vertical' ? horizontalMajorPositions.length + 1 : verticalMajorPositions.length + 1;
   const stepsPerSegment = Math.max(
     isDefaultWarpPoints(warpPoints) ? 1 : GRID_WARP_SAMPLE_SEGMENTS,
-    hasCurve ? MAJOR_LINE_CURVE_SAMPLE_SEGMENTS : 1,
+    hasCurve || hasWaves ? MAJOR_LINE_CURVE_SAMPLE_SEGMENTS : 1,
   );
   const points: NormalizedPoint[] = [];
   for (let segmentIndex = 0; segmentIndex < segmentCount; segmentIndex += 1) {
@@ -628,7 +757,9 @@ function sampleMajorLineWithIntersections(
         intersectionOffsets,
       );
       if (!base) continue;
-      const offset = evaluateMajorLineSegmentCurve(curve, segmentIndex, localT);
+      const offset =
+        evaluateMajorLineSegmentCurve(curve, segmentIndex, localT) +
+        evaluateMajorLineWaves(waves, segmentIndex, localT);
       const u = axis === 'vertical' ? base.u + offset : base.u;
       const v = axis === 'vertical' ? base.v : base.v + offset;
       points.push(mapGridPoint(corners, u, v, warpPoints));
@@ -645,6 +776,8 @@ export function getMajorLineSegments(
   verticalMajorCurves: readonly (readonly number[])[] = [],
   horizontalMajorCurves: readonly (readonly number[])[] = [],
   intersectionOffsets: readonly (readonly GridCoordinate[])[] = [],
+  verticalMajorWaves: readonly (readonly MajorLineWavePoint[])[] = [],
+  horizontalMajorWaves: readonly (readonly MajorLineWavePoint[])[] = [],
 ): MajorLineSegment[] {
   const segments: MajorLineSegment[] = [];
 
@@ -662,6 +795,7 @@ export function getMajorLineSegments(
         lineIndex,
         position,
         curve,
+        verticalMajorWaves[lineIndex] ?? [],
         verticalMajorPositions,
         horizontalMajorPositions,
         intersectionOffsets,
@@ -684,6 +818,7 @@ export function getMajorLineSegments(
         lineIndex,
         position,
         curve,
+        horizontalMajorWaves[lineIndex] ?? [],
         verticalMajorPositions,
         horizontalMajorPositions,
         intersectionOffsets,

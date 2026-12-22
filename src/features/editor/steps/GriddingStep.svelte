@@ -46,7 +46,26 @@
       horizontalLineIndex: number,
       offset: GridCoordinate,
     ) => void;
-    onSetGridWarpPoint: (imageId: string, pointIndex: number, point: NormalizedPoint) => void;
+    onAddGridMajorLineWavePoint: (
+      imageId: string,
+      axis: GridAxis,
+      lineIndex: number,
+      segmentIndex: number,
+      position: number,
+    ) => void;
+    onSetGridMajorLineWavePoint: (
+      imageId: string,
+      axis: GridAxis,
+      lineIndex: number,
+      waveIndex: number,
+      offset: number,
+    ) => void;
+    onRemoveGridMajorLineWavePoint: (
+      imageId: string,
+      axis: GridAxis,
+      lineIndex: number,
+      waveIndex: number,
+    ) => void;
     onResetGridWarp: (imageId: string) => void;
     onOpenImages: () => void;
   }
@@ -63,7 +82,9 @@
     onRemoveGridMajorLine,
     onSetGridMajorLineCurvePoint,
     onSetGridMajorLineIntersection,
-    onSetGridWarpPoint,
+    onAddGridMajorLineWavePoint,
+    onSetGridMajorLineWavePoint,
+    onRemoveGridMajorLineWavePoint,
     onResetGridWarp,
     onOpenImages,
   }: Props = $props();
@@ -203,8 +224,42 @@
     }
   }
 
-  function handleSetWarpPoint(pointIndex: number, point: NormalizedPoint): void {
-    if (selectedImage) onSetGridWarpPoint(selectedImage.id, pointIndex, point);
+  function handleAddMajorLineWavePoint(
+    axis: GridAxis,
+    lineIndex: number,
+    segmentIndex: number,
+    position: number,
+  ): void {
+    if (selectedImage) {
+      onAddGridMajorLineWavePoint(
+        selectedImage.id,
+        axis,
+        lineIndex,
+        segmentIndex,
+        position,
+      );
+    }
+  }
+
+  function handleSetMajorLineWavePoint(
+    axis: GridAxis,
+    lineIndex: number,
+    waveIndex: number,
+    offset: number,
+  ): void {
+    if (selectedImage) {
+      onSetGridMajorLineWavePoint(selectedImage.id, axis, lineIndex, waveIndex, offset);
+    }
+  }
+
+  function handleRemoveMajorLineWavePoint(
+    axis: GridAxis,
+    lineIndex: number,
+    waveIndex: number,
+  ): void {
+    if (selectedImage) {
+      onRemoveGridMajorLineWavePoint(selectedImage.id, axis, lineIndex, waveIndex);
+    }
   }
 
   function handleResetWarp(): void {
@@ -293,7 +348,9 @@
         onRemoveMajorLine={handleRemoveMajorLine}
         onSetMajorLineCurvePoint={handleSetMajorLineCurvePoint}
         onSetMajorLineIntersection={handleSetMajorLineIntersection}
-        onSetWarpPoint={handleSetWarpPoint}
+        onAddMajorLineWavePoint={handleAddMajorLineWavePoint}
+        onSetMajorLineWavePoint={handleSetMajorLineWavePoint}
+        onRemoveMajorLineWavePoint={handleRemoveMajorLineWavePoint}
         onResetWarp={handleResetWarp}
       />
     {/if}

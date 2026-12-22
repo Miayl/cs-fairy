@@ -7,8 +7,10 @@ import {
   type GridWarpPoints,
   getDefaultMajorPositions,
   type ImageGrid,
+  type MajorLineWavePoint,
   normalizeMajorCurves,
   normalizeMajorLineIntersections,
+  normalizeMajorWaves,
 } from '../../domain/gridding/model';
 import type { Floss, Project } from '../../domain/project/model';
 import type { ProjectHistory } from '../history/project-history';
@@ -27,6 +29,8 @@ type StoredGrid = {
   horizontalMajorLines?: number[];
   verticalMajorCurves?: number[][];
   horizontalMajorCurves?: number[][];
+  verticalMajorWaves?: MajorLineWavePoint[][];
+  horizontalMajorWaves?: MajorLineWavePoint[][];
   majorLineIntersectionOffsets?: GridCoordinate[][];
   warpPoints?: GridWarpPoints;
 };
@@ -73,6 +77,16 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     horizontalMajorPositions.length,
     verticalMajorPositions.length + 1,
   );
+  const verticalMajorWaves = normalizeMajorWaves(
+    grid.verticalMajorWaves,
+    verticalMajorPositions.length,
+    horizontalMajorPositions.length + 1,
+  );
+  const horizontalMajorWaves = normalizeMajorWaves(
+    grid.horizontalMajorWaves,
+    horizontalMajorPositions.length,
+    verticalMajorPositions.length + 1,
+  );
   const majorLineIntersectionOffsets = normalizeMajorLineIntersections(
     grid.majorLineIntersectionOffsets,
     verticalMajorPositions.length,
@@ -88,6 +102,8 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     horizontalMajorPositions,
     verticalMajorCurves,
     horizontalMajorCurves,
+    verticalMajorWaves,
+    horizontalMajorWaves,
     majorLineIntersectionOffsets,
     warpPoints,
   };
@@ -113,6 +129,8 @@ function normalizeProject(project: Project): Project {
       !Array.isArray((grids[index] as StoredGrid).horizontalMajorPositions) ||
       !Array.isArray((grids[index] as StoredGrid).verticalMajorCurves) ||
       !Array.isArray((grids[index] as StoredGrid).horizontalMajorCurves) ||
+      !Array.isArray((grids[index] as StoredGrid).verticalMajorWaves) ||
+      !Array.isArray((grids[index] as StoredGrid).horizontalMajorWaves) ||
       !Array.isArray((grids[index] as StoredGrid).majorLineIntersectionOffsets) ||
       !Array.isArray((grids[index] as StoredGrid).warpPoints),
   );

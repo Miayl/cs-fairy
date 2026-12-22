@@ -3,14 +3,17 @@ import {
   type CompleteGridCorners,
   clampMajorLinePosition,
   createDefaultMajorLineIntersections,
+  createDefaultMajorWaves,
   createDefaultWarpPoints,
   createImageGrid,
   evaluateMajorLineCurve,
+  evaluateMajorLineWaves,
   GRID_CORNERS,
   GRID_WARP_SAMPLE_SEGMENTS,
   getDefaultMajorPositions,
   getGridLines,
   getInsertableMajorLinePosition,
+  getMajorLineGridPoint,
   getMajorLineSegments,
   getNextGridCorner,
   getPlacedCornerCount,
@@ -23,6 +26,7 @@ import {
   normalizeGridSize,
   normalizeMajorCurve,
   normalizeMajorLineIntersections,
+  normalizeMajorWaves,
   sampleGridLine,
   sampleMajorLine,
   unmapGridPoint,
@@ -47,6 +51,8 @@ describe('grid corner helpers', () => {
       horizontalMajorPositions: [],
       verticalMajorCurves: [],
       horizontalMajorCurves: [],
+      verticalMajorWaves: [],
+      horizontalMajorWaves: [],
       majorLineIntersectionOffsets: [],
       warpPoints: createDefaultWarpPoints(),
     });
@@ -185,6 +191,55 @@ describe('major grid lines', () => {
     expect(curved[0]?.points[8]?.x).toBeCloseTo(0.5);
     expect(curved[0]?.points[8]?.y).toBeCloseTo(0.45);
     expect(curved[0]?.points[16]).toEqual({ x: 0.4, y: 1 });
+  });
+
+  it('adds local wave points to a thick side without moving crossings', () => {
+    const wave = { segmentIndex: 0, position: 0.25, offset: 0.1 };
+    const lineWaves = [wave];
+    expect(evaluateMajorLineWaves(lineWaves, 0, 0.25)).toBeCloseTo(0.1);
+    expect(evaluateMajorLineWaves(lineWaves, 0, 0)).toBe(0);
+    expect(evaluateMajorLineWaves(lineWaves, 0, 0.5)).toBe(0);
+    expect(evaluateMajorLineWaves(lineWaves, 0, 0.6)).toBe(0);
+
+    expect(normalizeMajorWaves(undefined, 1, 2)).toEqual([[]]);
+    const stored = [[wave]];
+    expect(normalizeMajorWaves(stored, 1, 2)).toBe(stored);
+    expect(normalizeMajorWaves([[{ segmentIndex: 4, position: 0.25, offset: 0.1 }]], 1, 2)).toEqual(
+      [[]],
+    );
+    expect(createDefaultMajorWaves(2)).toEqual([[], []]);
+
+    const gridPoint = getMajorLineGridPoint(
+      'vertical',
+      0,
+      0,
+      0.25,
+      [0.4],
+      [0.5],
+      [],
+      [],
+      [lineWaves],
+      [],
+      [],
+    );
+    expect(gridPoint?.u).toBeCloseTo(0.5);
+    expect(gridPoint?.v).toBeCloseTo(0.125);
+
+    const segments = getMajorLineSegments(
+      unitCorners,
+      [0.4],
+      [0.5],
+      undefined,
+      [],
+      [],
+      [],
+      [lineWaves],
+      [],
+    );
+    expect(segments[0]?.points).toHaveLength(17);
+    expect(segments[0]?.points[2]?.x).toBeCloseTo(0.5);
+    expect(segments[0]?.points[2]?.y).toBeCloseTo(0.125);
+    expect(segments[0]?.points[8]).toEqual({ x: 0.4, y: 0.5 });
   });
 
   it('creates draggable segments for internal major lines only', () => {

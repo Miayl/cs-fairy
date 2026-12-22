@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   createDefaultMajorCurves,
   createDefaultMajorLineIntersections,
+  createDefaultMajorWaves,
   createDefaultWarpPoints,
 } from '../../domain/gridding/model';
 import { createProject, type Project, type ProjectImage } from '../../domain/project/model';
@@ -153,6 +154,8 @@ describe('IndexedDbProjectRepository', () => {
       horizontalMajorPositions: [10 / 25, 20 / 25],
       verticalMajorCurves: createDefaultMajorCurves(2, 3),
       horizontalMajorCurves: createDefaultMajorCurves(2, 3),
+      verticalMajorWaves: createDefaultMajorWaves(2),
+      horizontalMajorWaves: createDefaultMajorWaves(2),
       majorLineIntersectionOffsets: createDefaultMajorLineIntersections(2, 2),
       warpPoints: createDefaultWarpPoints(),
     });
@@ -189,6 +192,8 @@ describe('IndexedDbProjectRepository', () => {
       [0, 0, 0, 0, 0, 0],
     ]);
     expect(loaded?.grids[0].horizontalMajorCurves).toEqual(createDefaultMajorCurves(2, 3));
+    expect(loaded?.grids[0].verticalMajorWaves).toEqual(createDefaultMajorWaves(2));
+    expect(loaded?.grids[0].horizontalMajorWaves).toEqual(createDefaultMajorWaves(2));
     expect(loaded?.grids[0].majorLineIntersectionOffsets).toEqual(
       createDefaultMajorLineIntersections(2, 2),
     );
@@ -207,6 +212,8 @@ describe('IndexedDbProjectRepository', () => {
         horizontalMajorPositions: [0.5],
         verticalMajorCurves: createDefaultMajorCurves(1, 2),
         horizontalMajorCurves: createDefaultMajorCurves(1, 2),
+        verticalMajorWaves: [[{ segmentIndex: 0, position: 0.5, offset: 0.03 }]],
+        horizontalMajorWaves: createDefaultMajorWaves(1),
         majorLineIntersectionOffsets: [[{ u: 0.1, v: -0.05 }]],
         warpPoints: createDefaultWarpPoints(),
       },
@@ -216,6 +223,9 @@ describe('IndexedDbProjectRepository', () => {
 
     const loaded = await repository.getProject(project.id);
     expect(loaded?.grids[0].majorLineIntersectionOffsets).toEqual([[{ u: 0.1, v: -0.05 }]]);
+    expect(loaded?.grids[0].verticalMajorWaves).toEqual([
+      [{ segmentIndex: 0, position: 0.5, offset: 0.03 }],
+    ]);
   });
 
   it('normalizes grids without major line positions', async () => {

@@ -5,14 +5,17 @@ import {
   createDefaultMajorCurve,
   createDefaultMajorCurves,
   createDefaultMajorLineIntersections,
+  createDefaultMajorWaves,
   createDefaultWarpPoints,
   createImageGrid,
+  evaluateMajorLineWaves,
   GRID_WARP_POINT_COUNT,
   type GridAxis,
   type GridCoordinate,
   type GridCornerId,
   getDefaultMajorPositions,
   getInsertableMajorLinePosition,
+  getMajorLineGridPoint,
   getMajorLineSideBasePoint,
   type ImageGrid,
   isDefaultMajorLineIntersections,
@@ -20,10 +23,12 @@ import {
   isMovableWarpPointIndex,
   MAJOR_LINE_CURVE_HANDLE_FRACTIONS,
   MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT,
+  type MajorLineWavePoint,
   type NormalizedPoint,
   normalizeGridSize,
   normalizeMajorCurves,
   normalizeMajorLineIntersections,
+  normalizeMajorWaves,
 } from '../gridding/model';
 import {
   type Floss,
@@ -55,6 +60,11 @@ function resetAllMajorLineIntersections(grid: Draft<ImageGrid>): void {
     grid.verticalMajorPositions.length,
     grid.horizontalMajorPositions.length,
   );
+}
+
+function resetAllMajorWaves(grid: Draft<ImageGrid>): void {
+  grid.verticalMajorWaves = createDefaultMajorWaves(grid.verticalMajorPositions.length);
+  grid.horizontalMajorWaves = createDefaultMajorWaves(grid.horizontalMajorPositions.length);
 }
 
 function resetIntersectionRow(grid: Draft<ImageGrid>, verticalLineIndex: number): void {
@@ -98,6 +108,16 @@ function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | 
   );
   grid.horizontalMajorCurves = normalizeMajorCurves(
     grid.horizontalMajorCurves,
+    grid.horizontalMajorPositions.length,
+    grid.verticalMajorPositions.length + 1,
+  );
+  grid.verticalMajorWaves = normalizeMajorWaves(
+    grid.verticalMajorWaves,
+    grid.verticalMajorPositions.length,
+    grid.horizontalMajorPositions.length + 1,
+  );
+  grid.horizontalMajorWaves = normalizeMajorWaves(
+    grid.horizontalMajorWaves,
     grid.horizontalMajorPositions.length,
     grid.verticalMajorPositions.length + 1,
   );
@@ -145,6 +165,29 @@ export type ProjectAction =
       segmentIndex: number;
       handleIndex: number;
       offset: number;
+    }
+  | {
+      type: 'addGridMajorLineWavePoint';
+      imageId: string;
+      axis: GridAxis;
+      lineIndex: number;
+      segmentIndex: number;
+      position: number;
+    }
+  | {
+      type: 'setGridMajorLineWavePoint';
+      imageId: string;
+      axis: GridAxis;
+      lineIndex: number;
+      waveIndex: number;
+      offset: number;
+    }
+  | {
+      type: 'removeGridMajorLineWavePoint';
+      imageId: string;
+      axis: GridAxis;
+      lineIndex: number;
+      waveIndex: number;
     }
   | {
       type: 'setGridMajorLineIntersection';
@@ -280,6 +323,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       }
       if (sizeChanged) {
         resetAllMajorCurves(grid);
+        resetAllMajorWaves(grid);
         resetAllMajorLineIntersections(grid);
       }
       break;
@@ -307,12 +351,14 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           grid.horizontalMajorPositions.length,
           grid.verticalMajorPositions.length + 1,
         );
+        grid.horizontalMajorWaves = createDefaultMajorWaves(grid.horizontalMajorPositions.length);
         resetIntersectionRow(grid, action.lineIndex);
       } else {
         grid.verticalMajorCurves = createDefaultMajorCurves(
           grid.verticalMajorPositions.length,
           grid.horizontalMajorPositions.length + 1,
         );
+        grid.verticalMajorWaves = createDefaultMajorWaves(grid.verticalMajorPositions.length);
         resetIntersectionColumn(grid, action.lineIndex);
       }
       break;
@@ -347,6 +393,8 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           grid.horizontalMajorPositions.length,
           grid.verticalMajorPositions.length + 1,
         );
+        grid.verticalMajorWaves.splice(targetIndex, 0, []);
+        grid.horizontalMajorWaves = createDefaultMajorWaves(grid.horizontalMajorPositions.length);
         const newRow = Array.from({ length: grid.horizontalMajorPositions.length }, () => ({
           u: 0,
           v: 0,
@@ -357,6 +405,8 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           grid.verticalMajorPositions.length,
           grid.horizontalMajorPositions.length + 1,
         );
+        grid.horizontalMajorWaves.splice(targetIndex, 0, []);
+        grid.verticalMajorWaves = createDefaultMajorWaves(grid.verticalMajorPositions.length);
         grid.majorLineIntersectionOffsets.forEach((row) => {
           row.splice(targetIndex, 0, { u: 0, v: 0 });
         });
@@ -385,12 +435,16 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           grid.horizontalMajorPositions.length,
           grid.verticalMajorPositions.length + 1,
         );
+        grid.verticalMajorWaves.splice(action.lineIndex, 1);
+        grid.horizontalMajorWaves = createDefaultMajorWaves(grid.horizontalMajorPositions.length);
         grid.majorLineIntersectionOffsets.splice(action.lineIndex, 1);
       } else {
         grid.verticalMajorCurves = createDefaultMajorCurves(
           grid.verticalMajorPositions.length,
           grid.horizontalMajorPositions.length + 1,
         );
+        grid.horizontalMajorWaves.splice(action.lineIndex, 1);
+        grid.verticalMajorWaves = createDefaultMajorWaves(grid.verticalMajorPositions.length);
         grid.majorLineIntersectionOffsets.forEach((row) => {
           row.splice(action.lineIndex, 1);
         });
@@ -433,10 +487,113 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       );
       if (!basePoint || !curve || curveIndex >= curve.length) return;
 
-      const anchor = action.axis === 'vertical' ? basePoint.u : basePoint.v;
+      const waveOffset = evaluateMajorLineWaves(
+        action.axis === 'vertical'
+          ? (grid.verticalMajorWaves[action.lineIndex] ?? [])
+          : (grid.horizontalMajorWaves[action.lineIndex] ?? []),
+        action.segmentIndex,
+        MAJOR_LINE_CURVE_HANDLE_FRACTIONS[action.handleIndex] ?? 0.5,
+      );
+      const anchor = (action.axis === 'vertical' ? basePoint.u : basePoint.v) + waveOffset;
       const offset = Math.min(1 - anchor, Math.max(-anchor, action.offset));
       if (curve[curveIndex] === offset) return;
       curve[curveIndex] = offset;
+      break;
+    }
+    case 'addGridMajorLineWavePoint': {
+      const grid = ensureGrid(draft, action.imageId);
+      if (!grid) return;
+      const positions =
+        action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
+      const waves =
+        action.axis === 'vertical' ? grid.verticalMajorWaves : grid.horizontalMajorWaves;
+      const segmentCount =
+        action.axis === 'vertical'
+          ? grid.horizontalMajorPositions.length + 1
+          : grid.verticalMajorPositions.length + 1;
+      if (
+        !Number.isInteger(action.lineIndex) ||
+        action.lineIndex < 0 ||
+        action.lineIndex >= positions.length ||
+        !Number.isInteger(action.segmentIndex) ||
+        action.segmentIndex < 0 ||
+        action.segmentIndex >= segmentCount ||
+        !Number.isFinite(action.position) ||
+        action.position <= 0 ||
+        action.position >= 1
+      ) {
+        return;
+      }
+      const lineWaves = waves[action.lineIndex];
+      if (!lineWaves) return;
+      const wave: MajorLineWavePoint = {
+        segmentIndex: action.segmentIndex,
+        position: action.position,
+        offset: 0,
+      };
+      lineWaves.push(wave);
+      break;
+    }
+    case 'setGridMajorLineWavePoint': {
+      const grid = ensureGrid(draft, action.imageId);
+      if (!grid) return;
+      const positions =
+        action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
+      const waves =
+        action.axis === 'vertical' ? grid.verticalMajorWaves : grid.horizontalMajorWaves;
+      if (
+        !Number.isInteger(action.lineIndex) ||
+        action.lineIndex < 0 ||
+        action.lineIndex >= positions.length ||
+        !Number.isInteger(action.waveIndex) ||
+        action.waveIndex < 0 ||
+        !Number.isFinite(action.offset)
+      ) {
+        return;
+      }
+      const lineWaves = waves[action.lineIndex];
+      const wave = lineWaves?.[action.waveIndex];
+      if (!lineWaves || !wave) return;
+      const currentPoint = getMajorLineGridPoint(
+        action.axis,
+        action.lineIndex,
+        wave.segmentIndex,
+        wave.position,
+        grid.verticalMajorPositions,
+        grid.horizontalMajorPositions,
+        grid.verticalMajorCurves,
+        grid.horizontalMajorCurves,
+        grid.verticalMajorWaves,
+        grid.horizontalMajorWaves,
+        grid.majorLineIntersectionOffsets,
+      );
+      if (!currentPoint) return;
+      const currentAxis = action.axis === 'vertical' ? currentPoint.u : currentPoint.v;
+      const anchor = currentAxis - wave.offset;
+      const offset = Math.min(1 - anchor, Math.max(-anchor, action.offset));
+      if (wave.offset === offset) return;
+      wave.offset = offset;
+      break;
+    }
+    case 'removeGridMajorLineWavePoint': {
+      const grid = ensureGrid(draft, action.imageId);
+      if (!grid) return;
+      const positions =
+        action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
+      const waves =
+        action.axis === 'vertical' ? grid.verticalMajorWaves : grid.horizontalMajorWaves;
+      if (
+        !Number.isInteger(action.lineIndex) ||
+        action.lineIndex < 0 ||
+        action.lineIndex >= positions.length ||
+        !Number.isInteger(action.waveIndex) ||
+        action.waveIndex < 0
+      ) {
+        return;
+      }
+      const lineWaves = waves[action.lineIndex];
+      if (!lineWaves || action.waveIndex >= lineWaves.length) return;
+      lineWaves.splice(action.waveIndex, 1);
       break;
     }
     case 'setGridMajorLineIntersection': {
@@ -492,11 +649,23 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       const intersectionsAreDefault =
         Array.isArray(grid.majorLineIntersectionOffsets) &&
         isDefaultMajorLineIntersections(grid.majorLineIntersectionOffsets);
-      if (isDefaultWarpPoints(grid.warpPoints) && curvesAreDefault && intersectionsAreDefault) {
+      const wavesAreDefault =
+        Array.isArray(grid.verticalMajorWaves) &&
+        Array.isArray(grid.horizontalMajorWaves) &&
+        [...grid.verticalMajorWaves, ...grid.horizontalMajorWaves].every(
+          (lineWaves) => lineWaves.length === 0,
+        );
+      if (
+        isDefaultWarpPoints(grid.warpPoints) &&
+        curvesAreDefault &&
+        intersectionsAreDefault &&
+        wavesAreDefault
+      ) {
         return;
       }
       grid.warpPoints = createDefaultWarpPoints();
       resetAllMajorCurves(grid);
+      resetAllMajorWaves(grid);
       resetAllMajorLineIntersections(grid);
       break;
     }

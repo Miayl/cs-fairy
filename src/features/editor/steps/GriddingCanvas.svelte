@@ -6,11 +6,14 @@
     type GridCoordinate,
     type GridCornerId,
     type ImageGrid,
+    type MajorLineWavePoint,
     type NormalizedPoint,
     clampMajorLinePosition,
     clampPoint,
+    evaluateMajorLineWaves,
     getGridLines,
     getInsertableMajorLinePosition,
+    getMajorLineGridPoint,
     getMajorLineSegments,
     getMajorLineSideBasePoint,
     getNextGridCorner,
@@ -25,7 +28,6 @@
     mapGridPoint,
     sampleGridLine,
     unmapGridPoint,
-    WARP_MOVABLE_INDICES,
   } from '../../../domain/gridding/model';
   import Icon from '../../../ui/Icon.svelte';
   import ImageViewport from '../../../ui/ImageViewport.svelte';
@@ -51,7 +53,19 @@
       horizontalLineIndex: number,
       offset: GridCoordinate,
     ) => void;
-    onSetWarpPoint?: (pointIndex: number, point: NormalizedPoint) => void;
+    onAddMajorLineWavePoint?: (
+      axis: GridAxis,
+      lineIndex: number,
+      segmentIndex: number,
+      position: number,
+    ) => void;
+    onSetMajorLineWavePoint?: (
+      axis: GridAxis,
+      lineIndex: number,
+      waveIndex: number,
+      offset: number,
+    ) => void;
+    onRemoveMajorLineWavePoint?: (axis: GridAxis, lineIndex: number, waveIndex: number) => void;
     onResetWarp?: () => void;
     readOnly?: boolean;
   }
@@ -66,7 +80,9 @@
     onRemoveMajorLine,
     onSetMajorLineCurvePoint,
     onSetMajorLineIntersection,
-    onSetWarpPoint,
+    onAddMajorLineWavePoint,
+    onSetMajorLineWavePoint,
+    onRemoveMajorLineWavePoint,
     onResetWarp,
     readOnly = false,
   }: Props = $props();
@@ -92,13 +108,16 @@
     lineIndex: number;
     segmentIndex: number;
   }
+  interface MajorLineSideLocation extends CurveSideSelection {
+    localT: number;
+  }
   const WARP_LAYER_STORAGE_KEY = 'cs-fairy.warp-layer';
   const WARP_LAYER_BUTTONS: ReadonlyArray<{
     id: WarpLayer;
     label: string;
     dotClass: string;
   }> = [
-    { id: 'warp', label: 'Wellen (global)', dotClass: 'layer-warp' },
+    { id: 'warp', label: 'Wellen (pro Linie)', dotClass: 'layer-warp' },
     { id: 'intersections', label: 'Kreuzungen (lokal)', dotClass: 'layer-intersection' },
     { id: 'curves', label: 'Kurven (pro Seite)', dotClass: 'layer-curve' },
   ];
@@ -129,13 +148,7 @@
   const LOUPE_MAGNIFICATION = 6;
   const CORNER_BRACKET_ARM_PX = 28;
   const CURVE_SIDE_INTERSECTION_DEAD_ZONE_PX = 14;
-  const WARP_HANDLE_LABELS: Record<number, string> = {
-    1: 'Wellenpunkt oben',
-    3: 'Wellenpunkt links',
-    4: 'Wellenpunkt Mitte',
-    5: 'Wellenpunkt rechts',
-    7: 'Wellenpunkt unten',
-  };
+  const WAVE_POINT_INTERSECTION_DEAD_ZONE_PX = 14;
   const CORNER_ADJACENTS: Record<GridCornerId, { u: GridCornerId; v: GridCornerId }> = {
     topLeft: { u: 'topRight', v: 'bottomLeft' },
     topRight: { u: 'topLeft', v: 'bottomRight' },
@@ -178,11 +191,16 @@
   let warpMode = $state(false);
   let activeWarpLayer = $state<WarpLayer>(loadLastWarpLayer());
   let activeCurveSide = $state<CurveSideSelection | null>(null);
-  let draggingWarpPoint = $state<{
-    index: number;
+  let draggingWavePoint = $state<{
+    axis: GridAxis;
+    lineIndex: number;
+    waveIndex: number;
     pointerId: number;
-    point: NormalizedPoint;
-    original: NormalizedPoint;
+    offset: number;
+    originalOffset: number;
+    startCoordinate: number;
+    anchorCoordinate: number;
+    otherCoordinate: number;
   } | null>(null);
   let draggingCurvePoint = $state<{
     axis: GridAxis;
@@ -213,13 +231,11 @@
   const verticalMajorPositions = $derived(grid?.verticalMajorPositions ?? []);
   const horizontalMajorPositions = $derived(grid?.horizontalMajorPositions ?? []);
   const warpPoints = $derived(grid?.warpPoints ?? DEFAULT_GRID_WARP_POINTS);
-  const displayedWarpPoints = $derived(
-    warpPoints.map((point, index) =>
-      draggingWarpPoint?.index === index ? draggingWarpPoint.point : point,
-    ),
-  );
+  const displayedWarpPoints = $derived(warpPoints);
   const verticalMajorCurves = $derived(grid?.verticalMajorCurves ?? []);
   const horizontalMajorCurves = $derived(grid?.horizontalMajorCurves ?? []);
+  const verticalMajorWaves = $derived(grid?.verticalMajorWaves ?? []);
+  const horizontalMajorWaves = $derived(grid?.horizontalMajorWaves ?? []);
   const intersectionOffsets = $derived(grid?.majorLineIntersectionOffsets ?? []);
   const displayedIntersectionOffsets = $derived(
     intersectionOffsets.map((row, verticalLineIndex) =>
@@ -261,6 +277,28 @@
           draggingCurvePoint.handleIndex;
         return curveIndex === draggedIndex ? draggingCurvePoint.offset : offset;
       }),
+    ),
+  );
+  const displayedVerticalMajorWaves = $derived(
+    verticalMajorWaves.map((lineWaves, lineIndex) =>
+      lineWaves.map((wave, waveIndex) =>
+        draggingWavePoint?.axis === 'vertical' &&
+        draggingWavePoint.lineIndex === lineIndex &&
+        draggingWavePoint.waveIndex === waveIndex
+          ? { ...wave, offset: draggingWavePoint.offset }
+          : wave,
+      ),
+    ),
+  );
+  const displayedHorizontalMajorWaves = $derived(
+    horizontalMajorWaves.map((lineWaves, lineIndex) =>
+      lineWaves.map((wave, waveIndex) =>
+        draggingWavePoint?.axis === 'horizontal' &&
+        draggingWavePoint.lineIndex === lineIndex &&
+        draggingWavePoint.waveIndex === waveIndex
+          ? { ...wave, offset: draggingWavePoint.offset }
+          : wave,
+      ),
     ),
   );
   const displayedVerticalMajorLines = $derived(
@@ -347,33 +385,73 @@
           displayedVerticalMajorCurves,
           displayedHorizontalMajorCurves,
           displayedIntersectionOffsets,
+          displayedVerticalMajorWaves,
+          displayedHorizontalMajorWaves,
         )
       : [],
   );
-  const warpHandles = $derived.by(() => {
+  const waveHandles = $derived.by(() => {
     if (
       !warpMode ||
       activeWarpLayer !== 'warp' ||
       readOnly ||
       !showOverlay ||
       !grid ||
-      !isGridComplete(grid.corners)
+      !isGridComplete(grid.corners) ||
+      !onSetMajorLineWavePoint
     ) {
       return [];
     }
-    return WARP_MOVABLE_INDICES.flatMap((index) => {
-      const point = displayedWarpPoints[index];
-      if (!point) return [];
-      const position = mapGridPoint(grid.corners, point.x, point.y);
-      return [
-        {
-          index,
-          label: WARP_HANDLE_LABELS[index] ?? 'Wellenpunkt',
-          x: position.x,
-          y: position.y,
-        },
-      ];
-    });
+
+    const handles: Array<{
+      axis: GridAxis;
+      lineIndex: number;
+      waveIndex: number;
+      label: string;
+      x: number;
+      y: number;
+    }> = [];
+    const addHandles = (
+      axis: GridAxis,
+      waves: readonly (readonly MajorLineWavePoint[])[],
+      axisLabel: string,
+    ) => {
+      waves.forEach((lineWaves, lineIndex) => {
+        lineWaves.forEach((wave, waveIndex) => {
+          const gridPoint = getMajorLineGridPoint(
+            axis,
+            lineIndex,
+            wave.segmentIndex,
+            wave.position,
+            verticalMajorPositions,
+            horizontalMajorPositions,
+            displayedVerticalMajorCurves,
+            displayedHorizontalMajorCurves,
+            displayedVerticalMajorWaves,
+            displayedHorizontalMajorWaves,
+            displayedIntersectionOffsets,
+          );
+          if (!gridPoint) return;
+          const imagePoint = mapGridPoint(
+            grid.corners,
+            gridPoint.u,
+            gridPoint.v,
+            displayedWarpPoints,
+          );
+          handles.push({
+            axis,
+            lineIndex,
+            waveIndex,
+            label: `Wellenpunkt ${axisLabel} ${lineIndex + 1} Nr. ${waveIndex + 1}`,
+            x: imagePoint.x,
+            y: imagePoint.y,
+          });
+        });
+      });
+    };
+    addHandles('vertical', displayedVerticalMajorWaves, 'vertikal');
+    addHandles('horizontal', displayedHorizontalMajorWaves, 'horizontal');
+    return handles;
   });
   const canEditLines = $derived(
     !readOnly && showOverlay && !!grid && isGridComplete(grid.corners),
@@ -447,8 +525,16 @@
       const curveIndex =
         segmentIndex * MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT + handleIndex;
       const offset = curves[lineIndex]?.[curveIndex] ?? 0;
-      const gridU = axis === 'vertical' ? basePoint.u + offset : basePoint.u;
-      const gridV = axis === 'vertical' ? basePoint.v : basePoint.v + offset;
+      const waveOffset = evaluateMajorLineWaves(
+        axis === 'vertical'
+          ? (displayedVerticalMajorWaves[lineIndex] ?? [])
+          : (displayedHorizontalMajorWaves[lineIndex] ?? []),
+        segmentIndex,
+        fraction,
+      );
+      const totalOffset = offset + waveOffset;
+      const gridU = axis === 'vertical' ? basePoint.u + totalOffset : basePoint.u;
+      const gridV = axis === 'vertical' ? basePoint.v : basePoint.v + totalOffset;
       const imagePoint = mapGridPoint(grid.corners, gridU, gridV, displayedWarpPoints);
       handles.push({
         axis,
@@ -507,7 +593,9 @@
   });
   const canWarpMode = $derived(
     canEditLines &&
-      (!!onSetWarpPoint || !!onSetMajorLineCurvePoint || !!onSetMajorLineIntersection),
+      (!!onAddMajorLineWavePoint ||
+        !!onSetMajorLineCurvePoint ||
+        !!onSetMajorLineIntersection),
   );
   const hasWarpChanges = $derived(
     !!grid &&
@@ -515,6 +603,9 @@
         !isDefaultMajorLineIntersections(intersectionOffsets) ||
         [...verticalMajorCurves, ...horizontalMajorCurves].some((curve) =>
           curve.some((offset) => Math.abs(offset) > 1e-9),
+        ) ||
+        [...verticalMajorWaves, ...horizontalMajorWaves].some(
+          (lineWaves) => lineWaves.length > 0,
         )),
   );
   const canResetWarp = $derived(canWarpMode && !!onResetWarp && hasWarpChanges);
@@ -529,7 +620,7 @@
       if (activeWarpLayer === 'intersections') {
         return 'Linien wellen · Kreuzungen: grüne Knoten ziehen (Esc beendet).';
       }
-      return 'Linien wellen · Wellen: blaue Punkte ziehen (Esc beendet).';
+      return 'Linien wellen · Wellen: dicke Linie anklicken, um einen blauen Punkt zu setzen; Punkte ziehen (Doppelklick löscht, Esc beendet).';
     }
     if (deleteLineMode) {
       return 'Dicke Linie zum Löschen anklicken (Esc bricht ab).';
@@ -721,6 +812,8 @@
       grid.verticalMajorCurves,
       grid.horizontalMajorCurves,
       grid.majorLineIntersectionOffsets,
+      grid.verticalMajorWaves,
+      grid.horizontalMajorWaves,
     );
 
     let bestSegment: (typeof segments)[number] | null = null;
@@ -754,10 +847,11 @@
     };
   }
 
-  function findCurveSideAt(
+  function findMajorLineSideAt(
     event: PointerEvent,
     rect: DOMRect,
-  ): CurveSideSelection | 'dead-zone' | null {
+    deadZonePx: number,
+  ): MajorLineSideLocation | 'dead-zone' | null {
     const hit = findMajorLineAt(event, rect);
     if (!hit || !grid) return null;
 
@@ -770,6 +864,7 @@
     const along = hit.axis === 'vertical' ? hit.coordinate.v : hit.coordinate.u;
     const stageExtent = hit.axis === 'vertical' ? rect.height : rect.width;
     let segmentIndex = 0;
+    let localT = 0.5;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (let candidate = 0; candidate < segmentCount; candidate += 1) {
       const start = getMajorLineSideBasePoint(
@@ -794,8 +889,9 @@
       const startAlong = hit.axis === 'vertical' ? start.v : start.u;
       const endAlong = hit.axis === 'vertical' ? end.v : end.u;
       if (
+        deadZonePx > 0 &&
         candidate > 0 &&
-        Math.abs(along - startAlong) * stageExtent < CURVE_SIDE_INTERSECTION_DEAD_ZONE_PX
+        Math.abs(along - startAlong) * stageExtent < deadZonePx
       ) {
         return 'dead-zone';
       }
@@ -805,9 +901,22 @@
       if (distance < bestDistance) {
         bestDistance = distance;
         segmentIndex = candidate;
+        const span = endAlong - startAlong;
+        const rawLocalT = Math.abs(span) < 1e-12 ? 0.5 : (along - startAlong) / span;
+        localT = Math.min(1, Math.max(0, rawLocalT));
       }
     }
-    return { axis: hit.axis, lineIndex: hit.lineIndex, segmentIndex };
+    return { axis: hit.axis, lineIndex: hit.lineIndex, segmentIndex, localT };
+  }
+
+  function findCurveSideAt(event: PointerEvent, rect: DOMRect): CurveSideSelection | 'dead-zone' | null {
+    const side = findMajorLineSideAt(event, rect, CURVE_SIDE_INTERSECTION_DEAD_ZONE_PX);
+    if (!side || side === 'dead-zone') return side;
+    return {
+      axis: side.axis,
+      lineIndex: side.lineIndex,
+      segmentIndex: side.segmentIndex,
+    };
   }
 
   function selectCurveSideAt(event: PointerEvent, rect: DOMRect): void {
@@ -835,7 +944,7 @@
     loupe = null;
     draggingCorner = null;
     draggingMajorLine = null;
-    draggingWarpPoint = null;
+    draggingWavePoint = null;
     draggingCurvePoint = null;
     draggingIntersection = null;
     setStageCursor(addLineMode ? 'crosshair' : '');
@@ -851,7 +960,7 @@
     loupe = null;
     draggingCorner = null;
     draggingMajorLine = null;
-    draggingWarpPoint = null;
+    draggingWavePoint = null;
     draggingCurvePoint = null;
     draggingIntersection = null;
     setStageCursor(deleteLineMode ? 'pointer' : '');
@@ -867,7 +976,7 @@
     loupe = null;
     draggingCorner = null;
     draggingMajorLine = null;
-    draggingWarpPoint = null;
+    draggingWavePoint = null;
     draggingCurvePoint = null;
     draggingIntersection = null;
     setStageCursor('');
@@ -884,36 +993,87 @@
     if (activeWarpLayer === layer) return;
     activeWarpLayer = layer;
     saveLastWarpLayer(layer);
-    draggingWarpPoint = null;
+    draggingWavePoint = null;
     draggingCurvePoint = null;
     draggingIntersection = null;
     loupe = null;
     setStageCursor('');
   }
 
-  function handleWarpPointerDown(event: PointerEvent, index: number): void {
-    if (readOnly || !grid || !onSetWarpPoint || !isGridComplete(grid.corners)) return;
+  function handleWavePointerDown(
+    event: PointerEvent,
+    axis: GridAxis,
+    lineIndex: number,
+    waveIndex: number,
+  ): void {
+    if (readOnly || !grid || !onSetMajorLineWavePoint || !isGridComplete(grid.corners)) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
 
-    const original = warpPoints[index];
-    if (!original) return;
+    const waves = axis === 'vertical' ? verticalMajorWaves : horizontalMajorWaves;
+    const wave = waves[lineIndex]?.[waveIndex];
+    const rect = getStageRect();
+    if (!wave || !rect) return;
+
+    const gridPoint = getMajorLineGridPoint(
+      axis,
+      lineIndex,
+      wave.segmentIndex,
+      wave.position,
+      verticalMajorPositions,
+      horizontalMajorPositions,
+      verticalMajorCurves,
+      horizontalMajorCurves,
+      verticalMajorWaves,
+      horizontalMajorWaves,
+      grid.majorLineIntersectionOffsets,
+    );
+    if (!gridPoint) return;
 
     event.preventDefault();
     event.stopPropagation();
+    const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
+    const pointerGrid = unmapGridPoint(grid.corners, pointer, grid.warpPoints);
+    const actualAxis = axis === 'vertical' ? gridPoint.u : gridPoint.v;
+    const otherCoordinate = axis === 'vertical' ? gridPoint.v : gridPoint.u;
     draggingCorner = null;
     draggingMajorLine = null;
+    draggingCurvePoint = null;
+    draggingIntersection = null;
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
     hoveredMajorLine = null;
-    draggingWarpPoint = { index, pointerId: event.pointerId, point: original, original };
-    draggingCurvePoint = null;
-    draggingIntersection = null;
-    const rect = getStageRect();
-    if (rect) {
-      const position = mapGridPoint(grid.corners, original.x, original.y);
-      updateLoupeAt(position, event.clientX, event.clientY, rect);
+    draggingWavePoint = {
+      axis,
+      lineIndex,
+      waveIndex,
+      pointerId: event.pointerId,
+      offset: wave.offset,
+      originalOffset: wave.offset,
+      startCoordinate: axis === 'vertical' ? pointerGrid.u : pointerGrid.v,
+      anchorCoordinate: actualAxis - wave.offset,
+      otherCoordinate,
+    };
+    updateLoupeAt(gridPoint, event.clientX, event.clientY, rect);
+  }
+
+  function handleWaveKeyDown(
+    event: KeyboardEvent,
+    axis: GridAxis,
+    lineIndex: number,
+    waveIndex: number,
+  ): void {
+    if ((event.key !== 'Delete' && event.key !== 'Backspace') || !onRemoveMajorLineWavePoint) {
+      return;
     }
+    event.preventDefault();
+    event.stopPropagation();
+    onRemoveMajorLineWavePoint(axis, lineIndex, waveIndex);
+  }
+
+  function removeWavePoint(axis: GridAxis, lineIndex: number, waveIndex: number): void {
+    if (!onRemoveMajorLineWavePoint) return;
+    onRemoveMajorLineWavePoint(axis, lineIndex, waveIndex);
   }
 
   function handleCurvePointerDown(
@@ -938,7 +1098,7 @@
     const base = unmapGridPoint(grid.corners, pointer, grid.warpPoints);
     draggingCorner = null;
     draggingMajorLine = null;
-    draggingWarpPoint = null;
+    draggingWavePoint = null;
     draggingIntersection = null;
     addLineMode = null;
     deleteLineMode = false;
@@ -980,7 +1140,7 @@
     const base = unmapGridPoint(grid.corners, pointer, grid.warpPoints);
     draggingCorner = null;
     draggingMajorLine = null;
-    draggingWarpPoint = null;
+    draggingWavePoint = null;
     draggingCurvePoint = null;
     addLineMode = null;
     deleteLineMode = false;
@@ -1012,7 +1172,7 @@
       addLinePreview = null;
       hoveredMajorLine = null;
       draggingCurvePoint = null;
-      draggingWarpPoint = null;
+      draggingWavePoint = null;
       draggingIntersection = null;
       loupe = null;
       setStageCursor('');
@@ -1026,7 +1186,17 @@
     if (event.target instanceof Element && event.target.closest('button')) return;
     if (warpMode) {
       const rect = getStageRect();
-      if (rect) selectCurveSideAt(event, rect);
+      if (!rect) return;
+      if (activeWarpLayer === 'curves') {
+        selectCurveSideAt(event, rect);
+      } else if (activeWarpLayer === 'warp' && onAddMajorLineWavePoint) {
+        const side = findMajorLineSideAt(event, rect, WAVE_POINT_INTERSECTION_DEAD_ZONE_PX);
+        if (side && side !== 'dead-zone' && side.localT > 0 && side.localT < 1) {
+          event.preventDefault();
+          event.stopPropagation();
+          onAddMajorLineWavePoint(side.axis, side.lineIndex, side.segmentIndex, side.localT);
+        }
+      }
       return;
     }
 
@@ -1093,7 +1263,7 @@
       readOnly ||
       draggingMajorLine ||
       draggingCorner ||
-      draggingWarpPoint ||
+      draggingWavePoint ||
       draggingCurvePoint ||
       draggingIntersection
     ) {
@@ -1191,7 +1361,12 @@
     const pointerDownListener = (event: PointerEvent) => handleStagePointerDown(event);
     const pointerMoveListener = (event: PointerEvent) => handleStagePointerHover(event);
     const pointerLeaveListener = () => {
-      if (draggingMajorLine || draggingWarpPoint || draggingCurvePoint || draggingIntersection) {
+      if (
+        draggingMajorLine ||
+        draggingWavePoint ||
+        draggingCurvePoint ||
+        draggingIntersection
+      ) {
         return;
       }
       hoveredMajorLine = null;
@@ -1247,6 +1422,35 @@
   }
 
   function handleWindowPointerMove(event: PointerEvent): void {
+    if (draggingWavePoint && event.pointerId === draggingWavePoint.pointerId) {
+      if (!grid || !isGridComplete(grid.corners)) return;
+      const rect = getStageRect();
+      if (!rect) return;
+
+      const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
+      const base = unmapGridPoint(grid.corners, pointer, grid.warpPoints);
+      const currentCoordinate = draggingWavePoint.axis === 'vertical' ? base.u : base.v;
+      const rawOffset =
+        draggingWavePoint.originalOffset +
+        (currentCoordinate - draggingWavePoint.startCoordinate);
+      const offset = Math.min(
+        1 - draggingWavePoint.anchorCoordinate,
+        Math.max(-draggingWavePoint.anchorCoordinate, rawOffset),
+      );
+      draggingWavePoint = { ...draggingWavePoint, offset };
+      const gridU =
+        draggingWavePoint.axis === 'vertical'
+          ? draggingWavePoint.anchorCoordinate + offset
+          : draggingWavePoint.otherCoordinate;
+      const gridV =
+        draggingWavePoint.axis === 'vertical'
+          ? draggingWavePoint.otherCoordinate
+          : draggingWavePoint.anchorCoordinate + offset;
+      const handlePosition = mapGridPoint(grid.corners, gridU, gridV, grid.warpPoints);
+      updateLoupeAt(handlePosition, event.clientX, event.clientY, rect);
+      return;
+    }
+
     if (draggingCurvePoint && event.pointerId === draggingCurvePoint.pointerId) {
       if (!grid || !isGridComplete(grid.corners)) return;
       const rect = getStageRect();
@@ -1270,12 +1474,26 @@
         grid.majorLineIntersectionOffsets,
       );
       if (!basePoint) return;
-      const anchor = draggingCurvePoint.axis === 'vertical' ? basePoint.u : basePoint.v;
+      const waveOffset = evaluateMajorLineWaves(
+        draggingCurvePoint.axis === 'vertical'
+          ? (grid.verticalMajorWaves[draggingCurvePoint.lineIndex] ?? [])
+          : (grid.horizontalMajorWaves[draggingCurvePoint.lineIndex] ?? []),
+        draggingCurvePoint.segmentIndex,
+        fraction,
+      );
+      const anchor =
+        (draggingCurvePoint.axis === 'vertical' ? basePoint.u : basePoint.v) + waveOffset;
       const offset = Math.min(1 - anchor, Math.max(-anchor, rawOffset));
       draggingCurvePoint = { ...draggingCurvePoint, offset };
 
-      const gridU = draggingCurvePoint.axis === 'vertical' ? basePoint.u + offset : basePoint.u;
-      const gridV = draggingCurvePoint.axis === 'vertical' ? basePoint.v : basePoint.v + offset;
+      const gridU =
+        draggingCurvePoint.axis === 'vertical'
+          ? basePoint.u + waveOffset + offset
+          : basePoint.u;
+      const gridV =
+        draggingCurvePoint.axis === 'vertical'
+          ? basePoint.v
+          : basePoint.v + waveOffset + offset;
       const handlePosition = mapGridPoint(grid.corners, gridU, gridV, grid.warpPoints);
       updateLoupeAt(handlePosition, event.clientX, event.clientY, rect);
       return;
@@ -1307,20 +1525,6 @@
         horizontalPosition + offset.v,
         grid.warpPoints,
       );
-      updateLoupeAt(handlePosition, event.clientX, event.clientY, rect);
-      return;
-    }
-
-    if (draggingWarpPoint && event.pointerId === draggingWarpPoint.pointerId) {
-      if (!grid || !isGridComplete(grid.corners)) return;
-      const rect = getStageRect();
-      if (!rect) return;
-
-      const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
-      const base = unmapGridPoint(grid.corners, pointer);
-      const point = clampPoint({ x: base.u, y: base.v });
-      draggingWarpPoint = { ...draggingWarpPoint, point };
-      const handlePosition = mapGridPoint(grid.corners, point.x, point.y);
       updateLoupeAt(handlePosition, event.clientX, event.clientY, rect);
       return;
     }
@@ -1366,6 +1570,17 @@
   }
 
   function handleWindowPointerEnd(event: PointerEvent): void {
+    if (draggingWavePoint && event.pointerId === draggingWavePoint.pointerId) {
+      const { axis, lineIndex, waveIndex, offset, originalOffset } = draggingWavePoint;
+      draggingWavePoint = null;
+      loupe = null;
+      setStageCursor('');
+      if (event.type === 'pointerup' && offset !== originalOffset) {
+        onSetMajorLineWavePoint?.(axis, lineIndex, waveIndex, offset);
+      }
+      return;
+    }
+
     if (draggingCurvePoint && event.pointerId === draggingCurvePoint.pointerId) {
       const { axis, lineIndex, segmentIndex, handleIndex, offset, originalOffset } =
         draggingCurvePoint;
@@ -1392,20 +1607,6 @@
           u: offset.u,
           v: offset.v,
         });
-      }
-      return;
-    }
-
-    if (draggingWarpPoint && event.pointerId === draggingWarpPoint.pointerId) {
-      const { index, point, original } = draggingWarpPoint;
-      draggingWarpPoint = null;
-      loupe = null;
-      setStageCursor('');
-      if (
-        event.type === 'pointerup' &&
-        (point.x !== original.x || point.y !== original.y)
-      ) {
-        onSetWarpPoint?.(index, point);
       }
       return;
     }
@@ -1439,7 +1640,7 @@
       loupe = null;
       draggingCorner = null;
       draggingMajorLine = null;
-      draggingWarpPoint = null;
+      draggingWavePoint = null;
       draggingCurvePoint = null;
       draggingIntersection = null;
       hoveredMajorLine = null;
@@ -1577,17 +1778,29 @@
       {/if}
     {/each}
     {#if warpMode}
-      {#each warpHandles as handle (handle.index)}
+      {#each waveHandles as handle (`${handle.axis}-${handle.lineIndex}-${handle.waveIndex}`)}
         <button
-          class={draggingWarpPoint?.index === handle.index ? 'warp-handle dragging' : 'warp-handle'}
+          class={draggingWavePoint?.axis === handle.axis &&
+          draggingWavePoint.lineIndex === handle.lineIndex &&
+          draggingWavePoint.waveIndex === handle.waveIndex
+            ? 'wave-handle dragging'
+            : 'wave-handle'}
           type="button"
           style={`left: ${handle.x * 100}%; top: ${handle.y * 100}%;`}
-          onpointerdown={(event) => handleWarpPointerDown(event, handle.index)}
+          onpointerdown={(event) =>
+            handleWavePointerDown(event, handle.axis, handle.lineIndex, handle.waveIndex)}
+          onkeydown={(event) =>
+            handleWaveKeyDown(event, handle.axis, handle.lineIndex, handle.waveIndex)}
+          ondblclick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            removeWavePoint(handle.axis, handle.lineIndex, handle.waveIndex);
+          }}
           onclick={(event) => event.stopPropagation()}
           aria-label={`${handle.label} verschieben`}
-          title={`${handle.label} verschieben`}
+          title={`${handle.label} verschieben (Doppelklick löscht)`}
         >
-          +
+          <span class="wave-handle-dot"></span>
         </button>
       {/each}
       {#each intersectionHandles as handle (`${handle.verticalLineIndex}-${handle.horizontalLineIndex}`)}
@@ -1970,31 +2183,34 @@
     pointer-events: none;
   }
 
-  .warp-handle {
+  .wave-handle {
     position: absolute;
     z-index: 31;
     display: grid;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 1.45rem;
+    height: 1.45rem;
     transform: translate(-50%, -50%);
     place-content: center;
     padding: 0;
     border: 2px solid #ffffff;
     border-radius: 999px;
     background: #0e7490;
-    color: #ffffff;
     box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
-    font-size: 1rem;
-    font-weight: 700;
-    line-height: 1;
     cursor: grab;
     pointer-events: auto;
     touch-action: none;
   }
 
-  .warp-handle.dragging {
+  .wave-handle.dragging {
     background: #155e75;
     cursor: grabbing;
+  }
+
+  .wave-handle-dot {
+    width: 0.35rem;
+    height: 0.35rem;
+    border-radius: 999px;
+    background: #ffffff;
   }
 
   .intersection-handle {

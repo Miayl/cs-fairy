@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createDefaultMajorCurves,
   createDefaultMajorLineIntersections,
+  createDefaultMajorWaves,
   createDefaultWarpPoints,
   isDefaultWarpPoints,
   MAX_GRID_SIZE,
@@ -245,6 +246,8 @@ describe('transitionProject', () => {
         horizontalMajorPositions: [],
         verticalMajorCurves: [],
         horizontalMajorCurves: [],
+        verticalMajorWaves: [],
+        horizontalMajorWaves: [],
         majorLineIntersectionOffsets: [],
         warpPoints: createDefaultWarpPoints(),
       },
@@ -488,6 +491,86 @@ describe('transitionProject', () => {
         lineIndex: 9,
       }).patches,
     ).toHaveLength(0);
+  });
+
+  it('adds, moves and removes local major line wave points', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const resized = transitionProject(withImage, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 25,
+      columns: 25,
+    }).project;
+
+    const added = transitionProject(resized, {
+      type: 'addGridMajorLineWavePoint',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      lineIndex: 0,
+      segmentIndex: 1,
+      position: 0.4,
+    });
+    expect(added.project.grids[0].verticalMajorWaves[0]).toEqual([
+      { segmentIndex: 1, position: 0.4, offset: 0 },
+    ]);
+    expect(added.project.grids[0].horizontalMajorWaves).toEqual(createDefaultMajorWaves(2));
+
+    const moved = transitionProject(added.project, {
+      type: 'setGridMajorLineWavePoint',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      lineIndex: 0,
+      waveIndex: 0,
+      offset: 0.05,
+    });
+    expect(moved.project.grids[0].verticalMajorWaves[0]?.[0]?.offset).toBeCloseTo(0.05);
+
+    const clamped = transitionProject(moved.project, {
+      type: 'setGridMajorLineWavePoint',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      lineIndex: 0,
+      waveIndex: 0,
+      offset: 2,
+    });
+    expect(clamped.project.grids[0].verticalMajorWaves[0]?.[0]?.offset).toBeCloseTo(0.6);
+
+    const invalidAdd = transitionProject(clamped.project, {
+      type: 'addGridMajorLineWavePoint',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      lineIndex: 0,
+      segmentIndex: 5,
+      position: 0.5,
+    });
+    expect(invalidAdd.patches).toHaveLength(0);
+    const invalidMove = transitionProject(clamped.project, {
+      type: 'setGridMajorLineWavePoint',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      lineIndex: 0,
+      waveIndex: 4,
+      offset: 0.1,
+    });
+    expect(invalidMove.patches).toHaveLength(0);
+
+    const reset = transitionProject(clamped.project, {
+      type: 'resetGridWarp',
+      imageId: chartImage.id,
+    });
+    expect(reset.project.grids[0].verticalMajorWaves).toEqual(createDefaultMajorWaves(2));
+
+    const removed = transitionProject(clamped.project, {
+      type: 'removeGridMajorLineWavePoint',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      lineIndex: 0,
+      waveIndex: 0,
+    });
+    expect(removed.project.grids[0].verticalMajorWaves[0]).toEqual([]);
   });
 
   it('moves shared major line intersections and resets them with the warp mesh', () => {
