@@ -492,6 +492,59 @@ test('warps grid lines with mesh handles, supports undo/redo, reset and persiste
   await expect(page.locator('.warp-handle')).toHaveCount(0);
 });
 
+test('curves individual thick lines independently', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-LineCurves');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('25');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('25');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+
+  const verticalLines = page.locator('.major-line-handle.vertical');
+  await expect(verticalLines).toHaveCount(2);
+  const firstLine = verticalLines.nth(0);
+  const secondLine = verticalLines.nth(1);
+  const initialFirst = await firstLine.getAttribute('points');
+  const initialSecond = await secondLine.getAttribute('points');
+
+  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await expect(page.locator('.warp-handle')).toHaveCount(5);
+  await expect(page.locator('.curve-handle')).toHaveCount(12);
+
+  const curveHandle = page.getByRole('button', {
+    name: 'Kurvenpunkt vertikal 1 bei 50 % verschieben',
+  });
+  const handleBox = await curveHandle.boundingBox();
+  expect(handleBox).not.toBeNull();
+  if (!handleBox) return;
+  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    handleBox.x + handleBox.width / 2 + 28,
+    handleBox.y + handleBox.height / 2,
+    { steps: 5 },
+  );
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  await page.mouse.up();
+
+  await expect(firstLine).not.toHaveAttribute('points', initialFirst ?? '');
+  await expect(secondLine).toHaveAttribute('points', initialSecond ?? '');
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(firstLine).toHaveAttribute('points', initialFirst ?? '');
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(firstLine).not.toHaveAttribute('points', initialFirst ?? '');
+
+  await page.getByRole('button', { name: 'Wellen zurücksetzen' }).click();
+  await expect(firstLine).toHaveAttribute('points', initialFirst ?? '');
+  await expect(page.getByRole('button', { name: 'Wellen zurücksetzen' })).toBeDisabled();
+});
+
 test('supports right-drag panning only while the right button is held', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Pan');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();

@@ -237,6 +237,8 @@ describe('transitionProject', () => {
         columns: 10,
         verticalMajorPositions: [],
         horizontalMajorPositions: [],
+        verticalMajorCurves: [],
+        horizontalMajorCurves: [],
         warpPoints: createDefaultWarpPoints(),
       },
     ]);
@@ -408,6 +410,11 @@ describe('transitionProject', () => {
       position: 0.62,
     });
     expect(vertical.project.grids[0].verticalMajorPositions).toEqual([0.4, 0.62, 0.8]);
+    expect(vertical.project.grids[0].verticalMajorCurves).toEqual([
+      [0, 0, 0],
+      [0, 0, 0],
+      [0, 0, 0],
+    ]);
 
     const horizontal = transitionProject(vertical.project, {
       type: 'addGridMajorLine',
@@ -416,6 +423,7 @@ describe('transitionProject', () => {
       position: 0.15,
     });
     expect(horizontal.project.grids[0].horizontalMajorPositions).toEqual([0.15, 0.4, 0.8]);
+    expect(horizontal.project.grids[0].horizontalMajorCurves).toHaveLength(3);
 
     expect(
       transitionProject(horizontal.project, {
@@ -426,13 +434,46 @@ describe('transitionProject', () => {
       }).patches,
     ).toHaveLength(0);
 
-    const removed = transitionProject(horizontal.project, {
+    const curved = transitionProject(horizontal.project, {
+      type: 'setGridMajorLineCurvePoint',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      lineIndex: 1,
+      controlIndex: 1,
+      offset: 0.05,
+    });
+    expect(curved.project.grids[0].verticalMajorCurves[1]).toEqual([0, 0.05, 0]);
+    const clampedCurve = transitionProject(curved.project, {
+      type: 'setGridMajorLineCurvePoint',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      lineIndex: 1,
+      controlIndex: 2,
+      offset: 0.9,
+    });
+    expect(clampedCurve.project.grids[0].verticalMajorCurves[1]?.[2]).toBeCloseTo(0.38);
+    expect(
+      transitionProject(clampedCurve.project, {
+        type: 'setGridMajorLineCurvePoint',
+        imageId: chartImage.id,
+        axis: 'vertical',
+        lineIndex: 1,
+        controlIndex: 5,
+        offset: 0.1,
+      }).patches,
+    ).toHaveLength(0);
+
+    const removed = transitionProject(clampedCurve.project, {
       type: 'removeGridMajorLine',
       imageId: chartImage.id,
       axis: 'vertical',
       lineIndex: 1,
     });
     expect(removed.project.grids[0].verticalMajorPositions).toEqual([0.4, 0.8]);
+    expect(removed.project.grids[0].verticalMajorCurves).toEqual([
+      [0, 0, 0],
+      [0, 0, 0],
+    ]);
 
     expect(
       transitionProject(removed.project, {

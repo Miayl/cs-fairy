@@ -2,6 +2,8 @@ import { type Draft, enablePatches, type Patch, produceWithPatches } from 'immer
 import {
   clampMajorLinePosition,
   clampPoint,
+  createDefaultMajorCurve,
+  createDefaultMajorCurves,
   createDefaultWarpPoints,
   createImageGrid,
   GRID_WARP_POINT_COUNT,
@@ -12,6 +14,7 @@ import {
   type ImageGrid,
   isDefaultWarpPoints,
   isMovableWarpPointIndex,
+  MAJOR_LINE_CURVE_CONTROL_POINTS,
   type NormalizedPoint,
   normalizeGridSize,
 } from '../gridding/model';
@@ -28,6 +31,25 @@ import {
 } from './model';
 
 enablePatches();
+
+function normalizeMajorCurves(curves: readonly number[][] | undefined, count: number): number[][] {
+  if (
+    Array.isArray(curves) &&
+    curves.length === count &&
+    curves.every(
+      (curve) => Array.isArray(curve) && curve.length === MAJOR_LINE_CURVE_CONTROL_POINTS.length,
+    )
+  ) {
+    return curves as number[][];
+  }
+
+  return Array.from({ length: count }, (_, index) => {
+    const existing = Array.isArray(curves) ? curves[index] : undefined;
+    return Array.isArray(existing) && existing.length === MAJOR_LINE_CURVE_CONTROL_POINTS.length
+      ? [...existing]
+      : createDefaultMajorCurve();
+  });
+}
 
 function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | undefined {
   const image = draft.images.find((candidate) => candidate.id === imageId);
@@ -47,6 +69,14 @@ function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | 
   if (!Array.isArray(grid.warpPoints) || grid.warpPoints.length !== GRID_WARP_POINT_COUNT) {
     grid.warpPoints = createDefaultWarpPoints();
   }
+  grid.verticalMajorCurves = normalizeMajorCurves(
+    grid.verticalMajorCurves,
+    grid.verticalMajorPositions.length,
+  );
+  grid.horizontalMajorCurves = normalizeMajorCurves(
+    grid.horizontalMajorCurves,
+    grid.horizontalMajorPositions.length,
+  );
   return grid;
 }
 
@@ -78,6 +108,14 @@ export type ProjectAction =
     }
   | { type: 'addGridMajorLine'; imageId: string; axis: GridAxis; position: number }
   | { type: 'removeGridMajorLine'; imageId: string; axis: GridAxis; lineIndex: number }
+  | {
+      type: 'setGridMajorLineCurvePoint';
+      imageId: string;
+      axis: GridAxis;
+      lineIndex: number;
+      controlIndex: number;
+      offset: number;
+    }
   | {
       type: 'setGridWarpPoint';
       imageId: string;
@@ -195,10 +233,12 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       if (rows !== undefined && rows !== grid.rows) {
         grid.rows = rows;
         grid.horizontalMajorPositions = getDefaultMajorPositions(rows);
+        grid.horizontalMajorCurves = createDefaultMajorCurves(grid.horizontalMajorPositions.length);
       }
       if (columns !== undefined && columns !== grid.columns) {
         grid.columns = columns;
         grid.verticalMajorPositions = getDefaultMajorPositions(columns);
+        grid.verticalMajorCurves = createDefaultMajorCurves(grid.verticalMajorPositions.length);
       }
       break;
     }
@@ -231,16 +271,20 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       const position = getInsertableMajorLinePosition(positions, action.position);
       if (position === null) return;
 
+      const curves =
+        action.axis === 'vertical' ? grid.verticalMajorCurves : grid.horizontalMajorCurves;
       const insertIndex = positions.findIndex((existing) => existing > position);
       if (insertIndex === -1) {
         positions.push(position);
+        curves.push(createDefaultMajorCurve());
       } else {
         positions.splice(insertIndex, 0, position);
+        curves.splice(insertIndex, 0, createDefaultMajorCurve());
       }
       break;
     }
     case 'removeGridMajorLine': {
-      const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
+      const grid = ensureGrid(draft, action.imageId);
       if (!grid) return;
 
       const positions =
@@ -252,7 +296,39 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       ) {
         return;
       }
+      const curves =
+        action.axis === 'vertical' ? grid.verticalMajorCurves : grid.horizontalMajorCurves;
       positions.splice(action.lineIndex, 1);
+      curves.splice(action.lineIndex, 1);
+      break;
+    }
+    case 'setGridMajorLineCurvePoint': {
+      const grid = ensureGrid(draft, action.imageId);
+      if (!grid) return;
+
+      const positions =
+        action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
+      const curves =
+        action.axis === 'vertical' ? grid.verticalMajorCurves : grid.horizontalMajorCurves;
+      if (
+        !Number.isInteger(action.lineIndex) ||
+        action.lineIndex < 0 ||
+        action.lineIndex >= positions.length ||
+        !Number.isInteger(action.controlIndex) ||
+        action.controlIndex < 0 ||
+        action.controlIndex >= MAJOR_LINE_CURVE_CONTROL_POINTS.length ||
+        !Number.isFinite(action.offset)
+      ) {
+        return;
+      }
+
+      const position = positions[action.lineIndex];
+      const curve = curves[action.lineIndex];
+      if (position === undefined || !curve) return;
+
+      const offset = Math.min(1 - position, Math.max(-position, action.offset));
+      if (curve[action.controlIndex] === offset) return;
+      curve[action.controlIndex] = offset;
       break;
     }
     case 'setGridWarpPoint': {
@@ -268,8 +344,17 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
     }
     case 'resetGridWarp': {
       const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
-      if (!grid || isDefaultWarpPoints(grid.warpPoints)) return;
+      if (!grid) return;
+      const curvesAreDefault =
+        Array.isArray(grid.verticalMajorCurves) &&
+        Array.isArray(grid.horizontalMajorCurves) &&
+        [...grid.verticalMajorCurves, ...grid.horizontalMajorCurves].every((curve) =>
+          curve.every((offset) => Math.abs(offset) < 1e-9),
+        );
+      if (isDefaultWarpPoints(grid.warpPoints) && curvesAreDefault) return;
       grid.warpPoints = createDefaultWarpPoints();
+      grid.verticalMajorCurves = createDefaultMajorCurves(grid.verticalMajorPositions.length);
+      grid.horizontalMajorCurves = createDefaultMajorCurves(grid.horizontalMajorPositions.length);
       break;
     }
   }

@@ -31,6 +31,13 @@
     ) => void;
     onAddGridMajorLine: (imageId: string, axis: GridAxis, position: number) => void;
     onRemoveGridMajorLine: (imageId: string, axis: GridAxis, lineIndex: number) => void;
+    onSetGridMajorLineCurvePoint: (
+      imageId: string,
+      axis: GridAxis,
+      lineIndex: number,
+      controlIndex: number,
+      offset: number,
+    ) => void;
     onSetGridWarpPoint: (imageId: string, pointIndex: number, point: NormalizedPoint) => void;
     onResetGridWarp: (imageId: string) => void;
     onOpenImages: () => void;
@@ -46,6 +53,7 @@
     onMoveGridMajorLine,
     onAddGridMajorLine,
     onRemoveGridMajorLine,
+    onSetGridMajorLineCurvePoint,
     onSetGridWarpPoint,
     onResetGridWarp,
     onOpenImages,
@@ -152,6 +160,17 @@
     if (selectedImage) onRemoveGridMajorLine(selectedImage.id, axis, lineIndex);
   }
 
+  function handleSetMajorLineCurvePoint(
+    axis: GridAxis,
+    lineIndex: number,
+    controlIndex: number,
+    offset: number,
+  ): void {
+    if (selectedImage) {
+      onSetGridMajorLineCurvePoint(selectedImage.id, axis, lineIndex, controlIndex, offset);
+    }
+  }
+
   function handleSetWarpPoint(pointIndex: number, point: NormalizedPoint): void {
     if (selectedImage) onSetGridWarpPoint(selectedImage.id, pointIndex, point);
   }
@@ -240,6 +259,7 @@
         onMoveMajorLine={handleMoveMajorLine}
         onAddMajorLine={handleAddMajorLine}
         onRemoveMajorLine={handleRemoveMajorLine}
+        onSetMajorLineCurvePoint={handleSetMajorLineCurvePoint}
         onSetWarpPoint={handleSetWarpPoint}
         onResetWarp={handleResetWarp}
       />

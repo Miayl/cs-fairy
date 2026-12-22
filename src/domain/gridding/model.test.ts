@@ -4,6 +4,7 @@ import {
   clampMajorLinePosition,
   createDefaultWarpPoints,
   createImageGrid,
+  evaluateMajorLineCurve,
   GRID_CORNERS,
   GRID_WARP_SAMPLE_SEGMENTS,
   getDefaultMajorPositions,
@@ -19,6 +20,7 @@ import {
   mapGridPoint,
   normalizeGridSize,
   sampleGridLine,
+  sampleMajorLine,
   unmapGridPoint,
   warpGridPoint,
 } from './model';
@@ -39,6 +41,8 @@ describe('grid corner helpers', () => {
       columns: 10,
       verticalMajorPositions: [],
       horizontalMajorPositions: [],
+      verticalMajorCurves: [],
+      horizontalMajorCurves: [],
       warpPoints: createDefaultWarpPoints(),
     });
   });
@@ -98,6 +102,20 @@ describe('major grid lines', () => {
     expect(getInsertableMajorLinePosition(positions, 1)).toBe(1 - MIN_MAJOR_LINE_GAP);
     expect(getInsertableMajorLinePosition(positions, 0.4001)).toBeNull();
     expect(getInsertableMajorLinePosition(positions, Number.NaN)).toBeNull();
+  });
+
+  it('evaluates individual major line curves through their control offsets', () => {
+    const curve = [0.1, 0.2, -0.05];
+    expect(evaluateMajorLineCurve(curve, 0)).toBe(0);
+    expect(evaluateMajorLineCurve(curve, 0.25)).toBeCloseTo(0.1);
+    expect(evaluateMajorLineCurve(curve, 0.5)).toBeCloseTo(0.2);
+    expect(evaluateMajorLineCurve(curve, 0.75)).toBeCloseTo(-0.05);
+    expect(evaluateMajorLineCurve(curve, 1)).toBe(0);
+    expect(evaluateMajorLineCurve([0, 0, 0], 0.4)).toBe(0);
+
+    const points = sampleMajorLine(unitCorners, 'vertical', 0.4, curve);
+    expect(points).toHaveLength(GRID_WARP_SAMPLE_SEGMENTS + 1);
+    expect(points[GRID_WARP_SAMPLE_SEGMENTS / 2]?.x).toBeCloseTo(0.6);
   });
 
   it('creates draggable segments for internal major lines only', () => {
