@@ -4,13 +4,14 @@ import {
   clampMajorLinePosition,
   createImageGrid,
   GRID_CORNERS,
-  getDefaultMajorLines,
+  getDefaultMajorPositions,
   getGridLines,
   getMajorLineSegments,
   getNextGridCorner,
   getPlacedCornerCount,
   isGridComplete,
   MAX_GRID_SIZE,
+  MIN_MAJOR_LINE_GAP,
   mapGridPoint,
   normalizeGridSize,
   unmapGridPoint,
@@ -30,8 +31,8 @@ describe('grid corner helpers', () => {
       corners: {},
       rows: 10,
       columns: 10,
-      verticalMajorLines: [],
-      horizontalMajorLines: [],
+      verticalMajorPositions: [],
+      horizontalMajorPositions: [],
     });
   });
 
@@ -67,30 +68,30 @@ describe('normalizeGridSize', () => {
 });
 
 describe('major grid lines', () => {
-  it('creates default major lines every 10 cells', () => {
-    expect(getDefaultMajorLines(10)).toEqual([]);
-    expect(getDefaultMajorLines(12)).toEqual([10]);
-    expect(getDefaultMajorLines(25)).toEqual([10, 20]);
-    expect(getDefaultMajorLines(100)).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90]);
+  it('creates default normalized positions every 10 cells', () => {
+    expect(getDefaultMajorPositions(10)).toEqual([]);
+    expect(getDefaultMajorPositions(12)).toEqual([10 / 12]);
+    expect(getDefaultMajorPositions(25)).toEqual([0.4, 0.8]);
+    expect(getDefaultMajorPositions(100)).toEqual([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]);
   });
 
-  it('clamps moved major lines between their neighbours and boundaries', () => {
-    const lines = [10, 20];
-    expect(clampMajorLinePosition(25, lines, 0, 2)).toBe(2);
-    expect(clampMajorLinePosition(25, lines, 0, 0)).toBe(1);
-    expect(clampMajorLinePosition(25, lines, 0, 30)).toBe(19);
-    expect(clampMajorLinePosition(25, lines, 1, 5)).toBe(11);
-    expect(clampMajorLinePosition(25, lines, 1, 30)).toBe(24);
+  it('clamps moved major lines between neighbours and boundaries without snapping', () => {
+    const positions = [0.4, 0.8];
+    expect(clampMajorLinePosition(positions, 0, 0.123456)).toBe(0.123456);
+    expect(clampMajorLinePosition(positions, 0, 0)).toBe(MIN_MAJOR_LINE_GAP);
+    expect(clampMajorLinePosition(positions, 0, 0.9)).toBe(0.8 - MIN_MAJOR_LINE_GAP);
+    expect(clampMajorLinePosition(positions, 1, 0.1)).toBe(0.4 + MIN_MAJOR_LINE_GAP);
+    expect(clampMajorLinePosition(positions, 1, 1.2)).toBe(1 - MIN_MAJOR_LINE_GAP);
   });
 
   it('creates draggable segments for internal major lines only', () => {
-    const segments = getMajorLineSegments(unitCorners, 25, 12, [3, 12], [4, 25]);
+    const segments = getMajorLineSegments(unitCorners, [0.25, 1], [0.16, 1]);
 
     expect(segments).toHaveLength(2);
     expect(segments[0]).toMatchObject({
       axis: 'vertical',
       lineIndex: 0,
-      position: 3,
+      position: 0.25,
       x1: 0.25,
       x2: 0.25,
       y1: 0,
@@ -99,11 +100,11 @@ describe('major grid lines', () => {
     expect(segments[1]).toMatchObject({
       axis: 'horizontal',
       lineIndex: 0,
-      position: 4,
+      position: 0.16,
       x1: 0,
       x2: 1,
-      y1: 4 / 25,
-      y2: 4 / 25,
+      y1: 0.16,
+      y2: 0.16,
     });
   });
 });
@@ -150,32 +151,22 @@ describe('mapGridPoint', () => {
 });
 
 describe('getGridLines', () => {
-  it('creates all horizontal and vertical lines and marks 10-step lines', () => {
+  it('creates all horizontal and vertical cell lines and marks outer boundaries', () => {
     const lines = getGridLines(unitCorners, 25, 12);
 
     expect(lines).toHaveLength(13 + 26);
 
     const verticalLines = lines.slice(0, 13);
-    expect(verticalLines.filter((line) => line.major)).toHaveLength(3);
+    expect(verticalLines.filter((line) => line.major)).toHaveLength(2);
     expect(verticalLines[0].x1).toBe(0);
     expect(verticalLines[1].x1).toBeCloseTo(1 / 12);
-
-    const horizontalLines = lines.slice(13);
-    expect(horizontalLines.filter((line) => line.major)).toHaveLength(4);
-    expect(horizontalLines[1].y1).toBeCloseTo(1 / 25);
-  });
-
-  it('uses moved major lines for the major styling', () => {
-    const lines = getGridLines(unitCorners, 25, 12, [3], [4, 15]);
-    const verticalLines = lines.slice(0, 13);
-    const horizontalLines = lines.slice(13);
-
-    expect(verticalLines.filter((line) => line.major)).toHaveLength(3);
-    expect(verticalLines[3].major).toBe(true);
     expect(verticalLines[10].major).toBe(false);
-    expect(horizontalLines.filter((line) => line.major)).toHaveLength(4);
-    expect(horizontalLines[4].major).toBe(true);
-    expect(horizontalLines[15].major).toBe(true);
+    expect(verticalLines[12].major).toBe(true);
+
+    const horizontalLines = lines.slice(13);
+    expect(horizontalLines.filter((line) => line.major)).toHaveLength(2);
+    expect(horizontalLines[1].y1).toBeCloseTo(1 / 25);
     expect(horizontalLines[10].major).toBe(false);
+    expect(horizontalLines[25].major).toBe(true);
   });
 });

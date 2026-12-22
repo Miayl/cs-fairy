@@ -177,7 +177,7 @@ test('moves thick grid lines, supports undo/redo and persists them', async ({ pa
   if (!imageBox) return;
 
   const firstVerticalLine = page.locator('.major-line-handle.vertical').first();
-  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '10');
+  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '0.4');
 
   const gridPoint = (u: number, v: number): { x: number; y: number } => {
     const lerp = (
@@ -205,25 +205,34 @@ test('moves thick grid lines, supports undo/redo and persists them', async ({ pa
   const targetY = imageBox.y + imageBox.height * targetPoint.y;
 
   await page.mouse.move(startX, startY);
+  await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.down();
   await page.mouse.move(targetX, targetY, { steps: 5 });
   await expect(page.locator('.major-line-badge')).toHaveText('Spalte 8 von 25');
+  await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.up();
-  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '8');
+  const readLinePosition = async (line: typeof firstVerticalLine) =>
+    Number(await line.getAttribute('aria-valuenow'));
+  const expectLineNear = async (line: typeof firstVerticalLine, expected: number) => {
+    await expect
+      .poll(async () => {
+        const position = await readLinePosition(line);
+        return Math.abs(position - expected) < 0.01;
+      })
+      .toBe(true);
+  };
+  await expectLineNear(firstVerticalLine, 8 / 25);
 
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
-  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '10');
+  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '0.4');
   await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
-  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '8');
+  await expectLineNear(firstVerticalLine, 8 / 25);
 
   await page.reload();
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   await expect(page.locator('.image-stage img')).toBeVisible();
-  await expect(page.locator('.major-line-handle.vertical').first()).toHaveAttribute(
-    'aria-valuenow',
-    '8',
-  );
+  await expectLineNear(page.locator('.major-line-handle.vertical').first(), 8 / 25);
 
   // Lines stay draggable when zoomed in.
   const zoomBox = await page.locator('.image-stage img').boundingBox();
@@ -269,13 +278,18 @@ test('moves thick grid lines, supports undo/redo and persists them', async ({ pa
   const stepX = (linePoints.first.x - linePoints.second.x) / 10;
   const stepY = (linePoints.first.y - linePoints.second.y) / 10;
   await page.mouse.move(linePoints.second.x, linePoints.second.y);
+  await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.down();
   await page.mouse.move(linePoints.second.x + stepX, linePoints.second.y + stepY, { steps: 4 });
   await page.mouse.up();
-  await expect(page.locator('.major-line-handle.vertical').nth(1)).toHaveAttribute(
-    'aria-valuenow',
-    '19',
-  );
+  await expect
+    .poll(async () => {
+      const position = Number(
+        await page.locator('.major-line-handle.vertical').nth(1).getAttribute('aria-valuenow'),
+      );
+      return Math.abs(position - 19 / 25) < 0.01;
+    })
+    .toBe(true);
 });
 
 test('supports right-drag panning only while the right button is held', async ({ page }) => {

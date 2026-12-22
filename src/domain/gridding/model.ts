@@ -30,8 +30,9 @@ export interface ImageGrid {
   corners: GridCorners;
   rows: number;
   columns: number;
-  verticalMajorLines: number[];
-  horizontalMajorLines: number[];
+  // Normalized positions (0..1) along the grid axes.
+  verticalMajorPositions: number[];
+  horizontalMajorPositions: number[];
 }
 
 export interface GridCoordinate {
@@ -62,18 +63,19 @@ export const DEFAULT_GRID_COLUMNS = 10;
 export const MIN_GRID_SIZE = 1;
 export const MAX_GRID_SIZE = 500;
 export const MAJOR_GRID_LINE_INTERVAL = 10;
+export const MIN_MAJOR_LINE_GAP = 0.0005;
 
-export function getDefaultMajorLines(total: number): number[] {
+export function getDefaultMajorPositions(total: number): number[] {
   if (total <= MAJOR_GRID_LINE_INTERVAL) return [];
-  const lines: number[] = [];
+  const positions: number[] = [];
   for (
     let position = MAJOR_GRID_LINE_INTERVAL;
     position < total;
     position += MAJOR_GRID_LINE_INTERVAL
   ) {
-    lines.push(position);
+    positions.push(position / total);
   }
-  return lines;
+  return positions;
 }
 
 export function createImageGrid(imageId: string): ImageGrid {
@@ -82,27 +84,26 @@ export function createImageGrid(imageId: string): ImageGrid {
     corners: {},
     rows: DEFAULT_GRID_ROWS,
     columns: DEFAULT_GRID_COLUMNS,
-    verticalMajorLines: getDefaultMajorLines(DEFAULT_GRID_COLUMNS),
-    horizontalMajorLines: getDefaultMajorLines(DEFAULT_GRID_ROWS),
+    verticalMajorPositions: getDefaultMajorPositions(DEFAULT_GRID_COLUMNS),
+    horizontalMajorPositions: getDefaultMajorPositions(DEFAULT_GRID_ROWS),
   };
 }
 
 export function clampMajorLinePosition(
-  total: number,
-  lines: number[],
+  positions: number[],
   lineIndex: number,
   position: number,
 ): number {
-  const current = lines[lineIndex];
-  if (current === undefined) return Math.round(position);
+  const current = positions[lineIndex];
+  if (current === undefined) return position;
 
-  const previous = lineIndex > 0 ? lines[lineIndex - 1] : 0;
-  const next = lineIndex < lines.length - 1 ? lines[lineIndex + 1] : total;
-  const minimum = previous + 1;
-  const maximum = next - 1;
+  const previous = lineIndex > 0 ? positions[lineIndex - 1] : 0;
+  const next = lineIndex < positions.length - 1 ? positions[lineIndex + 1] : 1;
+  const minimum = previous + MIN_MAJOR_LINE_GAP;
+  const maximum = next - MIN_MAJOR_LINE_GAP;
   if (minimum > maximum) return current;
 
-  return Math.min(maximum, Math.max(minimum, Math.round(position)));
+  return Math.min(maximum, Math.max(minimum, position));
 }
 
 export function clampPoint(point: NormalizedPoint): NormalizedPoint {
@@ -184,18 +185,15 @@ export function unmapGridPoint(
 
 export function getMajorLineSegments(
   corners: CompleteGridCorners,
-  rows: number,
-  columns: number,
-  verticalMajorLines: number[],
-  horizontalMajorLines: number[],
+  verticalMajorPositions: number[],
+  horizontalMajorPositions: number[],
 ): MajorLineSegment[] {
   const segments: MajorLineSegment[] = [];
 
-  verticalMajorLines.forEach((position, lineIndex) => {
-    if (position <= 0 || position >= columns) return;
-    const u = position / columns;
-    const start = mapGridPoint(corners, u, 0);
-    const end = mapGridPoint(corners, u, 1);
+  verticalMajorPositions.forEach((position, lineIndex) => {
+    if (position <= 0 || position >= 1) return;
+    const start = mapGridPoint(corners, position, 0);
+    const end = mapGridPoint(corners, position, 1);
     segments.push({
       axis: 'vertical',
       lineIndex,
@@ -207,11 +205,10 @@ export function getMajorLineSegments(
     });
   });
 
-  horizontalMajorLines.forEach((position, lineIndex) => {
-    if (position <= 0 || position >= rows) return;
-    const v = position / rows;
-    const start = mapGridPoint(corners, 0, v);
-    const end = mapGridPoint(corners, 1, v);
+  horizontalMajorPositions.forEach((position, lineIndex) => {
+    if (position <= 0 || position >= 1) return;
+    const start = mapGridPoint(corners, 0, position);
+    const end = mapGridPoint(corners, 1, position);
     segments.push({
       axis: 'horizontal',
       lineIndex,
@@ -230,12 +227,8 @@ export function getGridLines(
   corners: CompleteGridCorners,
   rows: number,
   columns: number,
-  verticalMajorLines: number[] = getDefaultMajorLines(columns),
-  horizontalMajorLines: number[] = getDefaultMajorLines(rows),
 ): GridLine[] {
   const lines: GridLine[] = [];
-  const verticalMajor = new Set(verticalMajorLines);
-  const horizontalMajor = new Set(horizontalMajorLines);
 
   for (let column = 0; column <= columns; column += 1) {
     const u = column / columns;
@@ -246,7 +239,7 @@ export function getGridLines(
       y1: start.y,
       x2: end.x,
       y2: end.y,
-      major: column === 0 || column === columns || verticalMajor.has(column),
+      major: column === 0 || column === columns,
     });
   }
 
@@ -259,7 +252,7 @@ export function getGridLines(
       y1: start.y,
       x2: end.x,
       y2: end.y,
-      major: row === 0 || row === rows || horizontalMajor.has(row),
+      major: row === 0 || row === rows,
     });
   }
 

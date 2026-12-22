@@ -5,7 +5,7 @@ import {
   createImageGrid,
   type GridAxis,
   type GridCornerId,
-  getDefaultMajorLines,
+  getDefaultMajorPositions,
   type ImageGrid,
   type NormalizedPoint,
   normalizeGridSize,
@@ -33,11 +33,11 @@ function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | 
     draft.grids.push(createImageGrid(imageId));
     grid = draft.grids[draft.grids.length - 1];
   }
-  if (!Array.isArray(grid.verticalMajorLines)) {
-    grid.verticalMajorLines = getDefaultMajorLines(grid.columns);
+  if (!Array.isArray(grid.verticalMajorPositions)) {
+    grid.verticalMajorPositions = getDefaultMajorPositions(grid.columns);
   }
-  if (!Array.isArray(grid.horizontalMajorLines)) {
-    grid.horizontalMajorLines = getDefaultMajorLines(grid.rows);
+  if (!Array.isArray(grid.horizontalMajorPositions)) {
+    grid.horizontalMajorPositions = getDefaultMajorPositions(grid.rows);
   }
   return grid;
 }
@@ -177,11 +177,11 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       if (!grid) return;
       if (rows !== undefined && rows !== grid.rows) {
         grid.rows = rows;
-        grid.horizontalMajorLines = getDefaultMajorLines(rows);
+        grid.horizontalMajorPositions = getDefaultMajorPositions(rows);
       }
       if (columns !== undefined && columns !== grid.columns) {
         grid.columns = columns;
-        grid.verticalMajorLines = getDefaultMajorLines(columns);
+        grid.verticalMajorPositions = getDefaultMajorPositions(columns);
       }
       break;
     }
@@ -190,20 +190,19 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       const grid = ensureGrid(draft, action.imageId);
       if (!grid) return;
 
-      const lines =
-        action.axis === 'vertical' ? grid.verticalMajorLines : grid.horizontalMajorLines;
+      const positions =
+        action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
       if (
         !Number.isInteger(action.lineIndex) ||
         action.lineIndex < 0 ||
-        action.lineIndex >= lines.length
+        action.lineIndex >= positions.length
       ) {
         return;
       }
 
-      const total = action.axis === 'vertical' ? grid.columns : grid.rows;
-      const position = clampMajorLinePosition(total, lines, action.lineIndex, action.position);
-      if (position === lines[action.lineIndex]) return;
-      lines[action.lineIndex] = position;
+      const position = clampMajorLinePosition(positions, action.lineIndex, action.position);
+      if (position === positions[action.lineIndex]) return;
+      positions[action.lineIndex] = position;
       break;
     }
   }
