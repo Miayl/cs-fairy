@@ -479,6 +479,7 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
 
   const verticalLines = page.locator('.major-line-handle.vertical');
   await expect(verticalLines).toHaveCount(2);
+  await expect(page.locator('.grid-line')).toHaveCount(48);
   const firstLine = verticalLines.nth(0);
   const secondLine = verticalLines.nth(1);
   const initialFirst = await firstLine.getAttribute('points');
@@ -524,6 +525,7 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
 
   await expect(firstLine).not.toHaveAttribute('points', initialFirst ?? '');
   await expect(secondLine).toHaveAttribute('points', initialSecond ?? '');
+  await expect(page.locator('.grid-line')).toHaveCount(48);
   const wavedPoints = await firstLine.getAttribute('points');
 
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();

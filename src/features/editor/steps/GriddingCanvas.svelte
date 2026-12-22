@@ -311,11 +311,27 @@
 
     return brackets;
   });
-  const lines = $derived(
-    grid && isGridComplete(grid.corners)
-      ? getGridLines(grid.corners, grid.rows, grid.columns, displayedWarpPoints)
-      : [],
-  );
+  const lines = $derived.by(() => {
+    if (!grid || !isGridComplete(grid.corners)) return [];
+    const allLines = getGridLines(grid.corners, grid.rows, grid.columns, displayedWarpPoints);
+    const verticalCount = grid.columns + 1;
+    const matchesMajorLine = (majorPositions: number[], position: number): boolean =>
+      majorPositions.some(
+        (majorPosition) =>
+          Math.abs(majorPosition - position) <= MIN_MAJOR_LINE_GAP + 1e-9,
+      );
+    return allLines.filter((line, index) => {
+      if (index < verticalCount) {
+        const position = index / grid.columns;
+        if (matchesMajorLine(verticalMajorPositions, position)) return false;
+        return true;
+      }
+      const rowIndex = index - verticalCount;
+      const position = rowIndex / grid.rows;
+      if (matchesMajorLine(horizontalMajorPositions, position)) return false;
+      return true;
+    });
+  });
   const majorLineSegments = $derived(
     grid && isGridComplete(grid.corners) && showOverlay
       ? getMajorLineSegments(
