@@ -19,12 +19,14 @@ cross-stitch charts.
   implemented. Raster currently supports setting and moving the four grid
   corners, rows/columns and continuously movable thick 10-step grid lines per
   chart image (including adding and removing vertical or horizontal thick lines
-  as needed) with local wave editing: clicking a thick line places a blue
-  wave handle (multiple per line are possible; each bends only that line
-  locally and double-click removes one). Existing 3×3 mesh, curve and
-  intersection data from older projects is still loaded and rendered; all of
-  it is cleared together with the wave points by the reset action. Raster also
-  offers a toggleable overlay
+  as needed) in two color-coded layers: placing local blue wave handles on a
+  clicked thick line (multiple per line are possible; each bends only that line
+  locally and double-click removes one) or moving shared intersections of
+  perpendicular thick lines with green node handles. The layer switcher shows
+  only one layer at a time and remembers the last used layer locally. Existing
+  3×3 mesh and curve data from older projects is still loaded and rendered; all
+  of it is cleared together with the wave points and intersections by the reset
+  action. Raster also offers a toggleable overlay
   (corners and grid) and a magnification loupe while placing corners or
   aligning grid lines; straightening follows later. Zuordnung and Markieren
   show the chart with the toggleable grid overlay but their editing features
