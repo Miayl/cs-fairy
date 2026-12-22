@@ -567,6 +567,52 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
   );
 });
 
+test('adds wave points on horizontal lines including the bottommost', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-HorizontalWaves');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('25');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('25');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+
+  const horizontalLines = page.locator('.major-line-handle.horizontal');
+  await expect(horizontalLines).toHaveCount(2);
+  const bottomLine = horizontalLines.nth(1);
+  const initialBottom = await bottomLine.getAttribute('points');
+
+  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await clickMajorLine(page, bottomLine);
+  await expect(page.locator('.wave-handle')).toHaveCount(1);
+  const waveHandle = page.getByRole('button', {
+    name: 'Wellenpunkt horizontal 2 Nr. 1 verschieben',
+  });
+  const box = await waveHandle.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
+  await page.mouse.move(centerX, centerY);
+  await page.mouse.down();
+  await page.mouse.move(centerX, centerY + 22, { steps: 5 });
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  await page.mouse.up();
+  await expect(bottomLine).not.toHaveAttribute('points', initialBottom ?? '');
+
+  await page.getByRole('button', { name: 'Wellen zurücksetzen' }).click();
+  await bottomLine.focus();
+  for (let step = 0; step < 5; step += 1) {
+    await page.keyboard.press('Shift+ArrowDown');
+  }
+  await expect(bottomLine).toHaveAttribute('aria-valuenow', '0.9995');
+  await clickMajorLine(page, bottomLine);
+  await expect(page.locator('.wave-handle')).toHaveCount(1);
+});
+
 test('moves shared thick line intersections and persists them', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Intersections');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
