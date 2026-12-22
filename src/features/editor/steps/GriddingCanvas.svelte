@@ -49,7 +49,7 @@
     onSetMajorLineBoundaryPoint?: (
       edge: 'top' | 'bottom' | 'left' | 'right',
       lineIndex: number,
-      offset: number,
+      offset: GridCoordinate,
     ) => void;
     onAddMajorLineWavePoint?: (
       axis: GridAxis,
@@ -213,9 +213,10 @@
     edge: 'top' | 'bottom' | 'left' | 'right';
     lineIndex: number;
     pointerId: number;
-    offset: number;
-    originalOffset: number;
-    startCoordinate: number;
+    offset: GridCoordinate;
+    originalOffset: GridCoordinate;
+    startU: number;
+    startV: number;
   } | null>(null);
   let addLinePreview = $state<{ axis: GridAxis; points: NormalizedPoint[] } | null>(null);
   let stageWidth = $state(0);
@@ -567,8 +568,13 @@
 
     verticalMajorPositions.forEach((verticalPosition, lineIndex) => {
       if (!nearTopBoundary) {
-        const u = verticalPosition + (displayedBoundaryOffsets.verticalTop[lineIndex] ?? 0);
-        const point = mapGridPoint(grid.corners, u, 0, displayedWarpPoints);
+        const offset = displayedBoundaryOffsets.verticalTop[lineIndex] ?? { u: 0, v: 0 };
+        const point = mapGridPoint(
+          grid.corners,
+          verticalPosition + offset.u,
+          offset.v,
+          displayedWarpPoints,
+        );
         handles.push({
           edge: 'top',
           lineIndex,
@@ -578,8 +584,13 @@
         });
       }
       if (!nearBottomBoundary) {
-        const u = verticalPosition + (displayedBoundaryOffsets.verticalBottom[lineIndex] ?? 0);
-        const point = mapGridPoint(grid.corners, u, 1, displayedWarpPoints);
+        const offset = displayedBoundaryOffsets.verticalBottom[lineIndex] ?? { u: 0, v: 0 };
+        const point = mapGridPoint(
+          grid.corners,
+          verticalPosition + offset.u,
+          1 + offset.v,
+          displayedWarpPoints,
+        );
         handles.push({
           edge: 'bottom',
           lineIndex,
@@ -592,9 +603,13 @@
 
     horizontalMajorPositions.forEach((horizontalPosition, lineIndex) => {
       if (!nearLeftBoundary) {
-        const v =
-          horizontalPosition + (displayedBoundaryOffsets.horizontalLeft[lineIndex] ?? 0);
-        const point = mapGridPoint(grid.corners, 0, v, displayedWarpPoints);
+        const offset = displayedBoundaryOffsets.horizontalLeft[lineIndex] ?? { u: 0, v: 0 };
+        const point = mapGridPoint(
+          grid.corners,
+          offset.u,
+          horizontalPosition + offset.v,
+          displayedWarpPoints,
+        );
         handles.push({
           edge: 'left',
           lineIndex,
@@ -604,9 +619,13 @@
         });
       }
       if (!nearRightBoundary) {
-        const v =
-          horizontalPosition + (displayedBoundaryOffsets.horizontalRight[lineIndex] ?? 0);
-        const point = mapGridPoint(grid.corners, 1, v, displayedWarpPoints);
+        const offset = displayedBoundaryOffsets.horizontalRight[lineIndex] ?? { u: 0, v: 0 };
+        const point = mapGridPoint(
+          grid.corners,
+          1 + offset.u,
+          horizontalPosition + offset.v,
+          displayedWarpPoints,
+        );
         handles.push({
           edge: 'right',
           lineIndex,
@@ -1158,35 +1177,37 @@
     const rect = getStageRect();
     if (!rect) return;
     let node: GridCoordinate;
-    let initialOffset: number;
+    let initialOffset: GridCoordinate;
     if (edge === 'top' || edge === 'bottom') {
       const verticalPosition = verticalMajorPositions[lineIndex];
       if (verticalPosition === undefined) return;
-      initialOffset = boundaryOffsets.verticalTop[lineIndex] ?? 0;
-      if (edge === 'bottom') {
-        initialOffset = boundaryOffsets.verticalBottom[lineIndex] ?? 0;
-      }
+      const storedOffset =
+        edge === 'top'
+          ? boundaryOffsets.verticalTop[lineIndex]
+          : boundaryOffsets.verticalBottom[lineIndex];
+      initialOffset = { u: storedOffset?.u ?? 0, v: storedOffset?.v ?? 0 };
       node = {
-        u: verticalPosition + initialOffset,
-        v: edge === 'top' ? 0 : 1,
+        u: verticalPosition + initialOffset.u,
+        v: (edge === 'top' ? 0 : 1) + initialOffset.v,
       };
     } else {
       const horizontalPosition = horizontalMajorPositions[lineIndex];
       if (horizontalPosition === undefined) return;
-      initialOffset = boundaryOffsets.horizontalLeft[lineIndex] ?? 0;
-      if (edge === 'right') {
-        initialOffset = boundaryOffsets.horizontalRight[lineIndex] ?? 0;
-      }
+      const storedOffset =
+        edge === 'left'
+          ? boundaryOffsets.horizontalLeft[lineIndex]
+          : boundaryOffsets.horizontalRight[lineIndex];
+      initialOffset = { u: storedOffset?.u ?? 0, v: storedOffset?.v ?? 0 };
       node = {
-        u: edge === 'left' ? 0 : 1,
-        v: horizontalPosition + initialOffset,
+        u: (edge === 'left' ? 0 : 1) + initialOffset.u,
+        v: horizontalPosition + initialOffset.v,
       };
     }
 
     event.preventDefault();
     event.stopPropagation();
     const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
-    const pointerGrid = unmapGridPoint(grid.corners, pointer, grid.warpPoints);
+    const pointerGrid = unmapGridPoint(grid.corners, pointer, grid.warpPoints, false);
     draggingCorner = null;
     draggingMajorLine = null;
     draggingWavePoint = null;
@@ -1199,10 +1220,10 @@
       edge,
       lineIndex,
       pointerId: event.pointerId,
-      offset: initialOffset,
-      originalOffset: initialOffset,
-      startCoordinate:
-        edge === 'top' || edge === 'bottom' ? pointerGrid.u : pointerGrid.v,
+      offset: { u: initialOffset.u, v: initialOffset.v },
+      originalOffset: { u: initialOffset.u, v: initialOffset.v },
+      startU: pointerGrid.u,
+      startV: pointerGrid.v,
     };
     const nodePoint = mapGridPoint(grid.corners, node.u, node.v, grid.warpPoints);
     updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
@@ -1520,26 +1541,29 @@
       if (!grid || !isGridComplete(grid.corners)) return;
       const rect = getStageRect();
       if (!rect) return;
-      const { edge, lineIndex } = draggingBoundaryPoint;
+      const { edge, lineIndex, originalOffset } = draggingBoundaryPoint;
       const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
-      const current = unmapGridPoint(grid.corners, pointer, grid.warpPoints);
-      const currentCoordinate =
-        edge === 'top' || edge === 'bottom' ? current.u : current.v;
-      const rawOffset =
-        draggingBoundaryPoint.originalOffset +
-        (currentCoordinate - draggingBoundaryPoint.startCoordinate);
+      const current = unmapGridPoint(grid.corners, pointer, grid.warpPoints, false);
+      const rawU = originalOffset.u + (current.u - draggingBoundaryPoint.startU);
+      const rawV = originalOffset.v + (current.v - draggingBoundaryPoint.startV);
       let node: GridCoordinate;
-      let offset: number;
+      let offset: GridCoordinate;
       if (edge === 'top' || edge === 'bottom') {
         const verticalPosition = verticalMajorPositions[lineIndex];
         if (verticalPosition === undefined) return;
-        offset = Math.min(1 - verticalPosition, Math.max(-verticalPosition, rawOffset));
-        node = { u: verticalPosition + offset, v: edge === 'top' ? 0 : 1 };
+        const baseV = edge === 'top' ? 0 : 1;
+        const offsetU = Math.min(1, Math.max(-1, rawU));
+        const offsetV = Math.min(1, Math.max(-1, rawV));
+        offset = { u: offsetU, v: offsetV };
+        node = { u: verticalPosition + offsetU, v: baseV + offsetV };
       } else {
         const horizontalPosition = horizontalMajorPositions[lineIndex];
         if (horizontalPosition === undefined) return;
-        offset = Math.min(1 - horizontalPosition, Math.max(-horizontalPosition, rawOffset));
-        node = { u: edge === 'left' ? 0 : 1, v: horizontalPosition + offset };
+        const baseU = edge === 'left' ? 0 : 1;
+        const offsetU = Math.min(1, Math.max(-1, rawU));
+        const offsetV = Math.min(1, Math.max(-1, rawV));
+        offset = { u: offsetU, v: offsetV };
+        node = { u: baseU + offsetU, v: horizontalPosition + offsetV };
       }
       draggingBoundaryPoint = { ...draggingBoundaryPoint, offset };
       const handlePosition = mapGridPoint(grid.corners, node.u, node.v, grid.warpPoints);

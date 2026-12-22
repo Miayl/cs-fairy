@@ -679,7 +679,7 @@ test('moves shared thick line intersections and persists them', async ({ page })
   await expect(page.getByRole('button', { name: 'Wellen zurücksetzen' })).toBeDisabled();
 });
 
-test('shows and moves intersection handles along grid boundaries', async ({ page }) => {
+test('shows and moves boundary intersection handles freely', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-BoundaryIntersections');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   await expect(page.locator('.image-stage img')).toBeVisible();
@@ -730,7 +730,7 @@ test('shows and moves intersection handles along grid boundaries', async ({ page
 
   await dragHandle(
     page.getByRole('button', { name: 'Kreuzung links horizontal 1 verschieben' }),
-    0,
+    -18,
     24,
   );
   await expect(firstHorizontal).not.toHaveAttribute('points', initialHorizontal ?? '');
@@ -741,7 +741,7 @@ test('shows and moves intersection handles along grid boundaries', async ({ page
   await dragHandle(
     page.getByRole('button', { name: 'Kreuzung unten vertikal 1 verschieben' }),
     24,
-    0,
+    -18,
   );
   await expect(firstVertical).not.toHaveAttribute('points', initialVertical ?? '');
   await expect(secondVertical).toHaveAttribute('points', initialSecondVertical ?? '');

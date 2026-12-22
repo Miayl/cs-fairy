@@ -592,18 +592,38 @@ describe('transitionProject', () => {
       imageId: chartImage.id,
       edge: 'top',
       lineIndex: 0,
-      offset: 0.05,
+      offset: { u: 0.05, v: 0.02 },
     });
-    expect(top.project.grids[0].majorLineBoundaryOffsets.verticalTop[0]).toBeCloseTo(0.05);
+    expect(top.project.grids[0].majorLineBoundaryOffsets.verticalTop[0]).toEqual({
+      u: 0.05,
+      v: 0.02,
+    });
 
     const clamped = transitionProject(top.project, {
       type: 'setGridMajorLineBoundaryPoint',
       imageId: chartImage.id,
       edge: 'left',
       lineIndex: 1,
-      offset: -0.9,
+      offset: { u: 0.03, v: -0.9 },
     });
-    expect(clamped.project.grids[0].majorLineBoundaryOffsets.horizontalLeft[1]).toBeCloseTo(-0.8);
+    expect(clamped.project.grids[0].majorLineBoundaryOffsets.horizontalLeft[1]?.u).toBeCloseTo(
+      0.03,
+    );
+    expect(clamped.project.grids[0].majorLineBoundaryOffsets.horizontalLeft[1]?.v).toBeCloseTo(
+      -0.9,
+    );
+
+    const boundaryClamped = transitionProject(clamped.project, {
+      type: 'setGridMajorLineBoundaryPoint',
+      imageId: chartImage.id,
+      edge: 'bottom',
+      lineIndex: 0,
+      offset: { u: 2, v: -2 },
+    });
+    expect(boundaryClamped.project.grids[0].majorLineBoundaryOffsets.verticalBottom[0]).toEqual({
+      u: 1,
+      v: -1,
+    });
 
     expect(
       transitionProject(clamped.project, {
@@ -611,7 +631,7 @@ describe('transitionProject', () => {
         imageId: chartImage.id,
         edge: 'right',
         lineIndex: 9,
-        offset: 0.1,
+        offset: { u: 0.1, v: 0.1 },
       }).patches,
     ).toHaveLength(0);
 

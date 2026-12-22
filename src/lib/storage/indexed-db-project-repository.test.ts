@@ -221,10 +221,10 @@ describe('IndexedDbProjectRepository', () => {
         horizontalMajorWaves: createDefaultMajorWaves(1),
         majorLineIntersectionOffsets: [[{ u: 0.1, v: -0.05 }]],
         majorLineBoundaryOffsets: {
-          verticalTop: [0.02],
-          verticalBottom: [0],
-          horizontalLeft: [0],
-          horizontalRight: [-0.03],
+          verticalTop: [{ u: 0.02, v: -0.01 }],
+          verticalBottom: [{ u: 0, v: 0 }],
+          horizontalLeft: [{ u: 0, v: 0 }],
+          horizontalRight: [{ u: 0.01, v: -0.03 }],
         },
         warpPoints: createDefaultWarpPoints(),
       },
@@ -235,10 +235,10 @@ describe('IndexedDbProjectRepository', () => {
     const loaded = await repository.getProject(project.id);
     expect(loaded?.grids[0].majorLineIntersectionOffsets).toEqual([[{ u: 0.1, v: -0.05 }]]);
     expect(loaded?.grids[0].majorLineBoundaryOffsets).toEqual({
-      verticalTop: [0.02],
-      verticalBottom: [0],
-      horizontalLeft: [0],
-      horizontalRight: [-0.03],
+      verticalTop: [{ u: 0.02, v: -0.01 }],
+      verticalBottom: [{ u: 0, v: 0 }],
+      horizontalLeft: [{ u: 0, v: 0 }],
+      horizontalRight: [{ u: 0.01, v: -0.03 }],
     });
     expect(loaded?.grids[0].verticalMajorWaves).toEqual([
       [{ segmentIndex: 0, position: 0.5, offset: 0.03 }],

@@ -22,8 +22,8 @@ cross-stitch charts.
   as needed) in two color-coded layers: placing local blue wave handles on a
   clicked thick line (multiple per line are possible; each bends only that line
   locally and double-click removes one) or moving shared intersections of
-  perpendicular thick lines (including their endpoints along the outer grid
-  edges) with green node handles. The layer switcher shows
+  perpendicular thick lines and their free endpoint nodes at the grid border
+  with green node handles. The layer switcher shows
   only one layer at a time and remembers the last used layer locally. Existing
   3×3 mesh and curve data from older projects is still loaded and rendered; all
   of it is cleared together with the wave points and intersections by the reset

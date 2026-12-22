@@ -151,7 +151,7 @@
     imageId: string,
     edge: 'top' | 'bottom' | 'left' | 'right',
     lineIndex: number,
-    offset: number,
+    offset: GridCoordinate,
   ): void {
     editor.dispatch(
       {

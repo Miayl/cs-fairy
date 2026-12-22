@@ -210,7 +210,7 @@ export type ProjectAction =
       imageId: string;
       edge: 'top' | 'bottom' | 'left' | 'right';
       lineIndex: number;
-      offset: number;
+      offset: GridCoordinate;
     }
   | {
       type: 'setGridMajorLineIntersection';
@@ -376,8 +376,8 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         );
         grid.horizontalMajorWaves = createDefaultMajorWaves(grid.horizontalMajorPositions.length);
         resetIntersectionRow(grid, action.lineIndex);
-        grid.majorLineBoundaryOffsets.verticalTop[action.lineIndex] = 0;
-        grid.majorLineBoundaryOffsets.verticalBottom[action.lineIndex] = 0;
+        grid.majorLineBoundaryOffsets.verticalTop[action.lineIndex] = { u: 0, v: 0 };
+        grid.majorLineBoundaryOffsets.verticalBottom[action.lineIndex] = { u: 0, v: 0 };
       } else {
         grid.verticalMajorCurves = createDefaultMajorCurves(
           grid.verticalMajorPositions.length,
@@ -385,8 +385,8 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         );
         grid.verticalMajorWaves = createDefaultMajorWaves(grid.verticalMajorPositions.length);
         resetIntersectionColumn(grid, action.lineIndex);
-        grid.majorLineBoundaryOffsets.horizontalLeft[action.lineIndex] = 0;
-        grid.majorLineBoundaryOffsets.horizontalRight[action.lineIndex] = 0;
+        grid.majorLineBoundaryOffsets.horizontalLeft[action.lineIndex] = { u: 0, v: 0 };
+        grid.majorLineBoundaryOffsets.horizontalRight[action.lineIndex] = { u: 0, v: 0 };
       }
       break;
     }
@@ -421,8 +421,8 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           grid.verticalMajorPositions.length + 1,
         );
         grid.verticalMajorWaves.splice(targetIndex, 0, []);
-        grid.majorLineBoundaryOffsets.verticalTop.splice(targetIndex, 0, 0);
-        grid.majorLineBoundaryOffsets.verticalBottom.splice(targetIndex, 0, 0);
+        grid.majorLineBoundaryOffsets.verticalTop.splice(targetIndex, 0, { u: 0, v: 0 });
+        grid.majorLineBoundaryOffsets.verticalBottom.splice(targetIndex, 0, { u: 0, v: 0 });
         grid.horizontalMajorWaves = createDefaultMajorWaves(grid.horizontalMajorPositions.length);
         const newRow = Array.from({ length: grid.horizontalMajorPositions.length }, () => ({
           u: 0,
@@ -435,8 +435,8 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           grid.horizontalMajorPositions.length + 1,
         );
         grid.horizontalMajorWaves.splice(targetIndex, 0, []);
-        grid.majorLineBoundaryOffsets.horizontalLeft.splice(targetIndex, 0, 0);
-        grid.majorLineBoundaryOffsets.horizontalRight.splice(targetIndex, 0, 0);
+        grid.majorLineBoundaryOffsets.horizontalLeft.splice(targetIndex, 0, { u: 0, v: 0 });
+        grid.majorLineBoundaryOffsets.horizontalRight.splice(targetIndex, 0, { u: 0, v: 0 });
         grid.verticalMajorWaves = createDefaultMajorWaves(grid.verticalMajorPositions.length);
         grid.majorLineIntersectionOffsets.forEach((row) => {
           row.splice(targetIndex, 0, { u: 0, v: 0 });
@@ -636,7 +636,13 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
     case 'setGridMajorLineBoundaryPoint': {
       const grid = ensureGrid(draft, action.imageId);
       if (!grid) return;
-      if (!Number.isFinite(action.offset)) return;
+      if (
+        !action.offset ||
+        !Number.isFinite(action.offset.u) ||
+        !Number.isFinite(action.offset.v)
+      ) {
+        return;
+      }
 
       if (action.edge === 'top' || action.edge === 'bottom') {
         if (
@@ -646,15 +652,18 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         ) {
           return;
         }
-        const position = grid.verticalMajorPositions[action.lineIndex];
-        if (position === undefined) return;
-        const offset = Math.min(1 - position, Math.max(-position, action.offset));
         const target =
           action.edge === 'top'
             ? grid.majorLineBoundaryOffsets.verticalTop
             : grid.majorLineBoundaryOffsets.verticalBottom;
-        if (target[action.lineIndex] === offset) return;
-        target[action.lineIndex] = offset;
+        const current = target[action.lineIndex];
+        if (!current) return;
+        const uOffset = Math.min(1, Math.max(-1, action.offset.u));
+        const vOffset = Math.min(1, Math.max(-1, action.offset.v));
+        const offset = { u: uOffset, v: vOffset };
+        if (current.u === offset.u && current.v === offset.v) return;
+        current.u = offset.u;
+        current.v = offset.v;
         break;
       }
 
@@ -666,15 +675,18 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         ) {
           return;
         }
-        const position = grid.horizontalMajorPositions[action.lineIndex];
-        if (position === undefined) return;
-        const offset = Math.min(1 - position, Math.max(-position, action.offset));
         const target =
           action.edge === 'left'
             ? grid.majorLineBoundaryOffsets.horizontalLeft
             : grid.majorLineBoundaryOffsets.horizontalRight;
-        if (target[action.lineIndex] === offset) return;
-        target[action.lineIndex] = offset;
+        const current = target[action.lineIndex];
+        if (!current) return;
+        const uOffset = Math.min(1, Math.max(-1, action.offset.u));
+        const vOffset = Math.min(1, Math.max(-1, action.offset.v));
+        const offset = { u: uOffset, v: vOffset };
+        if (current.u === offset.u && current.v === offset.v) return;
+        current.u = offset.u;
+        current.v = offset.v;
         break;
       }
       break;
