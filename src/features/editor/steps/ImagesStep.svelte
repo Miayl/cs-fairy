@@ -1,0 +1,353 @@
+<script lang="ts">
+  import type { ImageKind, ProjectImage } from '../../../domain/project/model';
+  import type { ImageImportResult } from '../../../lib/images/image-import';
+  import type { ProjectRepository } from '../../../lib/storage/project-repository';
+  import Icon from '../../../ui/Icon.svelte';
+  import ImageCard from './ImageCard.svelte';
+  import ImageLightbox from './ImageLightbox.svelte';
+
+  interface Props {
+    images: ProjectImage[];
+    repository: ProjectRepository;
+    onImport: (files: File[], kind: ImageKind) => Promise<ImageImportResult>;
+    onRemoveImage: (imageId: string) => void;
+    onChangeImageKind: (imageId: string, kind: ImageKind) => void;
+    onMoveImage: (imageId: string, toIndex: number) => void;
+  }
+
+  let { images, repository, onImport, onRemoveImage, onChangeImageKind, onMoveImage }: Props =
+    $props();
+
+  let importKind = $state<ImageKind>('chart');
+  let importing = $state(false);
+  let statusMessage = $state<string | null>(null);
+  let importErrors = $state<string[]>([]);
+  let dragActive = $state(false);
+  let fileInput: HTMLInputElement | undefined = $state();
+  let viewing = $state<{ image: ProjectImage; url: string } | null>(null);
+
+  const chartImages = $derived(images.filter((image) => image.kind === 'chart'));
+  const keyImages = $derived(images.filter((image) => image.kind === 'key'));
+
+  async function importFiles(files: File[]): Promise<void> {
+    if (files.length === 0 || importing) return;
+
+    importing = true;
+    statusMessage = null;
+    importErrors = [];
+
+    try {
+      const result = await onImport(files, importKind);
+      if (result.importedCount > 0) {
+        statusMessage =
+          result.importedCount === 1
+            ? '1 Bild importiert.'
+            : `${result.importedCount} Bilder importiert.`;
+      }
+      importErrors = result.errors.map(
+        (error) => `${error.fileName} konnte nicht importiert werden.`,
+      );
+    } catch (error) {
+      console.error('Failed to import images', error);
+      importErrors = ['Bilder konnten nicht importiert werden.'];
+    } finally {
+      importing = false;
+      if (fileInput) fileInput.value = '';
+    }
+  }
+
+  function handleFileChange(event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    const files = input.files ? Array.from(input.files) : [];
+    void importFiles(files);
+  }
+
+  function handleDragOver(event: DragEvent): void {
+    event.preventDefault();
+    dragActive = true;
+  }
+
+  function handleDragLeave(event: DragEvent): void {
+    const zone = event.currentTarget as HTMLElement;
+    if (!zone.contains(event.relatedTarget as Node | null)) {
+      dragActive = false;
+    }
+  }
+
+  function handleDrop(event: DragEvent): void {
+    event.preventDefault();
+    dragActive = false;
+    const files = event.dataTransfer?.files ? Array.from(event.dataTransfer.files) : [];
+    void importFiles(files);
+  }
+
+  function moveImage(imageId: string, direction: 'up' | 'down'): void {
+    const image = images.find((candidate) => candidate.id === imageId);
+    if (!image) return;
+
+    const sameKind = images.filter((candidate) => candidate.kind === image.kind);
+    const position = sameKind.findIndex((candidate) => candidate.id === imageId);
+    const neighbor = sameKind[position + (direction === 'up' ? -1 : 1)];
+    if (!neighbor) return;
+
+    const toIndex = images.findIndex((candidate) => candidate.id === neighbor.id);
+    if (toIndex >= 0) onMoveImage(imageId, toIndex);
+  }
+
+  function openLightbox(image: ProjectImage, url: string): void {
+    viewing = { image, url };
+  }
+
+  function closeLightbox(): void {
+    viewing = null;
+  }
+</script>
+
+<section class="import-panel" aria-labelledby="import-heading">
+  <div class="section-title">
+    <h2 id="import-heading">Bilder importieren</h2>
+    <p class="hint">
+      Chart-Bilder dienen als Grundlage für Raster, Zuordnung und Markieren. Key-Bilder dienen
+      nur als Referenz.
+    </p>
+  </div>
+
+  <div
+    class={dragActive ? 'drop-zone drag-active' : 'drop-zone'}
+    role="group"
+    aria-label="Bilder per Drag and Drop importieren"
+    ondragover={handleDragOver}
+    ondragleave={handleDragLeave}
+    ondrop={handleDrop}
+  >
+    <p class="drop-hint">Bilder hierher ziehen oder auswählen</p>
+    <div class="import-controls">
+      <label class="field-label inline-field">
+        Bildtyp
+        <select class="input" bind:value={importKind} disabled={importing}>
+          <option value="chart">Chart</option>
+          <option value="key">Key</option>
+        </select>
+      </label>
+      <button
+        class="button button-primary"
+        type="button"
+        onclick={() => fileInput?.click()}
+        disabled={importing}
+      >
+        <Icon name="upload" />
+        {importing ? 'Wird importiert …' : 'Dateien auswählen'}
+      </button>
+      <input
+        bind:this={fileInput}
+        class="sr-only"
+        type="file"
+        accept="image/*,.heic,.heif,image/heic,image/heif"
+        multiple
+        onchange={handleFileChange}
+        disabled={importing}
+        aria-label="Bilddateien auswählen"
+      />
+    </div>
+  </div>
+
+  {#if statusMessage}
+    <p class="status-message" role="status">{statusMessage}</p>
+  {/if}
+  {#if importErrors.length > 0}
+    <ul class="import-errors" role="alert">
+      {#each importErrors as message, index (index)}
+        <li>{message}</li>
+      {/each}
+    </ul>
+  {/if}
+</section>
+
+{#if images.length === 0}
+  <p class="empty-state">Noch keine Bilder importiert.</p>
+{:else}
+  <section class="image-section" aria-labelledby="chart-images-heading">
+    <div class="section-title row">
+      <div>
+        <h2 id="chart-images-heading">Chart-Bilder</h2>
+        <p class="hint">Werden für Raster, Zuordnung und Markieren verwendet.</p>
+      </div>
+      <span class="count-badge">{chartImages.length}</span>
+    </div>
+
+    {#if chartImages.length === 0}
+      <p class="empty-section">Keine Chart-Bilder vorhanden.</p>
+    {:else}
+      <ul class="image-list">
+        {#each chartImages as image, index (image.id)}
+          <li>
+            <ImageCard
+              {image}
+              {repository}
+              canMoveUp={index > 0}
+              canMoveDown={index < chartImages.length - 1}
+              onOpen={openLightbox}
+              onKindChange={onChangeImageKind}
+              onMove={moveImage}
+              onRemove={onRemoveImage}
+            />
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+
+  <section class="image-section" aria-labelledby="key-images-heading">
+    <div class="section-title row">
+      <div>
+        <h2 id="key-images-heading">Key-Bilder</h2>
+        <p class="hint">Nur als Referenz (z. B. Originallegende) – werden weder markiert noch bearbeitet.</p>
+      </div>
+      <span class="count-badge">{keyImages.length}</span>
+    </div>
+
+    {#if keyImages.length === 0}
+      <p class="empty-section">Keine Key-Bilder vorhanden.</p>
+    {:else}
+      <ul class="image-list">
+        {#each keyImages as image, index (image.id)}
+          <li>
+            <ImageCard
+              {image}
+              {repository}
+              canMoveUp={index > 0}
+              canMoveDown={index < keyImages.length - 1}
+              onOpen={openLightbox}
+              onKindChange={onChangeImageKind}
+              onMove={moveImage}
+              onRemove={onRemoveImage}
+            />
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+{/if}
+
+{#if viewing}
+  <ImageLightbox src={viewing.url} title={viewing.image.fileName} onClose={closeLightbox} />
+{/if}
+
+<style>
+  .import-panel {
+    display: grid;
+    gap: 0.85rem;
+    padding: 1.1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .section-title h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  .section-title.row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .hint {
+    margin: 0.2rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+  }
+
+  .drop-zone {
+    display: grid;
+    justify-items: center;
+    gap: 0.7rem;
+    padding: 1.25rem;
+    border: 2px dashed var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    text-align: center;
+    transition:
+      border-color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  .drop-zone.drag-active {
+    border-color: var(--color-accent);
+    background: var(--color-surface-muted);
+  }
+
+  .drop-hint {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.92rem;
+  }
+
+  .import-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0.65rem;
+  }
+
+  .inline-field {
+    min-width: 9rem;
+  }
+
+  .status-message {
+    margin: 0;
+    color: var(--color-success);
+    font-size: 0.9rem;
+  }
+
+  .import-errors {
+    margin: 0;
+    padding-left: 1.2rem;
+    color: var(--color-danger);
+    font-size: 0.9rem;
+  }
+
+  .empty-state,
+  .empty-section {
+    margin: 0;
+    padding: 1rem;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-md);
+    color: var(--color-text-muted);
+  }
+
+  .empty-state {
+    margin-top: 1.1rem;
+  }
+
+  .image-section {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1.1rem;
+  }
+
+  .count-badge {
+    display: inline-grid;
+    flex: 0 0 auto;
+    min-width: 1.8rem;
+    height: 1.8rem;
+    place-content: center;
+    border-radius: 999px;
+    background: var(--color-surface-muted);
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+  }
+
+  .image-list {
+    display: grid;
+    gap: 0.65rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+</style>

@@ -1,0 +1,179 @@
+import { type Draft, enablePatches, type Patch, produceWithPatches } from 'immer';
+import {
+  clampPoint,
+  createImageGrid,
+  type GridCornerId,
+  type ImageGrid,
+  type NormalizedPoint,
+  normalizeGridSize,
+} from '../gridding/model';
+import {
+  type Floss,
+  type FlossBrandId,
+  type ImageKind,
+  normalizeFlossNumber,
+  normalizeProjectName,
+  type Project,
+  type ProjectImage,
+  type ProjectStep,
+  type StitchTypeId,
+} from './model';
+
+enablePatches();
+
+function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | undefined {
+  const image = draft.images.find((candidate) => candidate.id === imageId);
+  if (image?.kind !== 'chart') return undefined;
+
+  let grid = draft.grids.find((candidate) => candidate.imageId === imageId);
+  if (!grid) {
+    draft.grids.push(createImageGrid(imageId));
+    grid = draft.grids[draft.grids.length - 1];
+  }
+  return grid;
+}
+
+export interface FlossChanges {
+  stitchType?: StitchTypeId;
+  brand?: FlossBrandId;
+  number?: string;
+}
+
+export type ProjectAction =
+  | { type: 'renameProject'; name: string }
+  | { type: 'setActiveStep'; step: ProjectStep }
+  | { type: 'addFloss'; floss: Floss }
+  | { type: 'updateFloss'; flossId: string; changes: FlossChanges }
+  | { type: 'removeFloss'; flossId: string }
+  | { type: 'addImage'; image: ProjectImage }
+  | { type: 'removeImage'; imageId: string }
+  | { type: 'setImageKind'; imageId: string; kind: ImageKind }
+  | { type: 'moveImage'; imageId: string; toIndex: number }
+  | { type: 'setGridCorner'; imageId: string; corner: GridCornerId; point: NormalizedPoint }
+  | { type: 'resetGridCorners'; imageId: string }
+  | { type: 'setGridSize'; imageId: string; rows?: number; columns?: number };
+
+export interface ProjectTransition {
+  project: Project;
+  patches: Patch[];
+  inversePatches: Patch[];
+}
+
+export function applyProjectAction(draft: Draft<Project>, action: ProjectAction): void {
+  switch (action.type) {
+    case 'renameProject': {
+      const name = normalizeProjectName(action.name);
+      if (name) {
+        draft.name = name;
+      }
+      break;
+    }
+    case 'setActiveStep': {
+      draft.activeStep = action.step;
+      break;
+    }
+    case 'addFloss': {
+      if (draft.flosses.some((floss) => floss.id === action.floss.id)) return;
+      draft.flosses.push(action.floss);
+      break;
+    }
+    case 'updateFloss': {
+      const floss = draft.flosses.find((candidate) => candidate.id === action.flossId);
+      if (!floss) return;
+
+      if (action.changes.stitchType !== undefined) {
+        floss.stitchType = action.changes.stitchType;
+      }
+
+      if (action.changes.brand !== undefined) {
+        floss.brand = action.changes.brand;
+      }
+
+      if ('number' in action.changes) {
+        const number = normalizeFlossNumber(action.changes.number);
+        if (number === undefined) {
+          delete floss.number;
+        } else {
+          floss.number = number;
+        }
+      }
+      break;
+    }
+    case 'removeFloss': {
+      const index = draft.flosses.findIndex((floss) => floss.id === action.flossId);
+      if (index >= 0) {
+        draft.flosses.splice(index, 1);
+      }
+      break;
+    }
+    case 'addImage': {
+      if (draft.images.some((image) => image.id === action.image.id)) return;
+      draft.images.push(action.image);
+      break;
+    }
+    case 'removeImage': {
+      const index = draft.images.findIndex((image) => image.id === action.imageId);
+      if (index >= 0) {
+        draft.images.splice(index, 1);
+      }
+      for (let gridIndex = draft.grids.length - 1; gridIndex >= 0; gridIndex -= 1) {
+        if (draft.grids[gridIndex].imageId === action.imageId) {
+          draft.grids.splice(gridIndex, 1);
+        }
+      }
+      break;
+    }
+    case 'setImageKind': {
+      const image = draft.images.find((candidate) => candidate.id === action.imageId);
+      if (!image || image.kind === action.kind) return;
+      image.kind = action.kind;
+      break;
+    }
+    case 'moveImage': {
+      const fromIndex = draft.images.findIndex((image) => image.id === action.imageId);
+      if (fromIndex < 0) return;
+
+      const toIndex = Math.max(0, Math.min(action.toIndex, draft.images.length - 1));
+      if (fromIndex === toIndex) return;
+
+      const [image] = draft.images.splice(fromIndex, 1);
+      draft.images.splice(toIndex, 0, image);
+      break;
+    }
+    case 'setGridCorner': {
+      const grid = ensureGrid(draft, action.imageId);
+      if (!grid) return;
+      grid.corners[action.corner] = clampPoint(action.point);
+      break;
+    }
+    case 'resetGridCorners': {
+      const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
+      if (!grid || Object.keys(grid.corners).length === 0) return;
+      grid.corners = {};
+      break;
+    }
+    case 'setGridSize': {
+      const rows = action.rows === undefined ? undefined : normalizeGridSize(action.rows);
+      const columns = action.columns === undefined ? undefined : normalizeGridSize(action.columns);
+      if (rows === undefined && columns === undefined) return;
+
+      const grid = ensureGrid(draft, action.imageId);
+      if (!grid) return;
+      if (rows !== undefined) grid.rows = rows;
+      if (columns !== undefined) grid.columns = columns;
+      break;
+    }
+  }
+}
+
+export function transitionProject(project: Project, action: ProjectAction): ProjectTransition {
+  const [nextProject, patches, inversePatches] = produceWithPatches(project, (draft) => {
+    applyProjectAction(draft, action);
+  });
+
+  return {
+    project: nextProject as Project,
+    patches: patches as Patch[],
+    inversePatches: inversePatches as Patch[],
+  };
+}

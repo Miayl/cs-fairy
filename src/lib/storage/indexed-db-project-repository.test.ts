@@ -1,0 +1,163 @@
+import 'fake-indexeddb/auto';
+import { openDB } from 'idb';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createProject, type Project, type ProjectImage } from '../../domain/project/model';
+import { createEmptyHistory, createHistoryEntry } from '../history/project-history';
+import { IndexedDbProjectRepository } from './indexed-db-project-repository';
+
+const repositories: IndexedDbProjectRepository[] = [];
+
+function createRepository(): IndexedDbProjectRepository {
+  const repository = new IndexedDbProjectRepository(`cs-fairy-test-${crypto.randomUUID()}`);
+  repositories.push(repository);
+  return repository;
+}
+
+afterEach(async () => {
+  await Promise.all(repositories.splice(0).map((repository) => repository.close()));
+});
+
+describe('IndexedDbProjectRepository', () => {
+  it('saves and loads project state and history', async () => {
+    const repository = createRepository();
+    const project = createProject('Chart', { id: 'project-1' });
+    const history = createEmptyHistory(project.id);
+    history.past.push(createHistoryEntry('Rename', [], []));
+
+    await repository.saveEditorState(project, history);
+
+    expect(await repository.getProject(project.id)).toEqual(project);
+    expect(await repository.getHistory(project.id)).toEqual(history);
+  });
+
+  it('lists projects sorted by most recent update', async () => {
+    const repository = createRepository();
+    const older = createProject('Older', { id: 'older' });
+    const newer = createProject('Newer', { id: 'newer' });
+    newer.updatedAt = '2026-02-01T00:00:00.000Z';
+    older.updatedAt = '2026-01-01T00:00:00.000Z';
+
+    await repository.saveEditorState(older, createEmptyHistory(older.id));
+    await repository.saveEditorState(newer, createEmptyHistory(newer.id));
+
+    const projects = await repository.listProjects();
+    expect(projects.map((project) => project.id)).toEqual(['newer', 'older']);
+  });
+
+  it('deletes a project together with history and image blobs', async () => {
+    const repository = createRepository();
+    const project = createProject('Chart', { id: 'project-1' });
+    const chartImage: ProjectImage = {
+      id: 'image-chart',
+      kind: 'chart',
+      fileName: 'chart.png',
+      mimeType: 'image/png',
+      size: 3,
+      width: 10,
+      height: 10,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const keyImage: ProjectImage = {
+      ...chartImage,
+      id: 'image-key',
+      kind: 'key',
+      fileName: 'key.png',
+    };
+    project.images = [chartImage, keyImage];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+    await repository.putImageBlob(
+      chartImage.id,
+      project.id,
+      new Blob(['abc'], { type: 'image/png' }),
+    );
+    await repository.putImageBlob(
+      keyImage.id,
+      project.id,
+      new Blob(['def'], { type: 'image/png' }),
+    );
+    // Simulate an orphaned blob (e.g. from an undone import) of the same project.
+    await repository.putImageBlob(
+      'orphan',
+      project.id,
+      new Blob(['orphan'], { type: 'image/png' }),
+    );
+    await repository.putImageBlob(
+      'unrelated',
+      'other-project',
+      new Blob(['ghi'], { type: 'image/png' }),
+    );
+
+    await repository.deleteProject(project.id);
+
+    expect(await repository.getProject(project.id)).toBeUndefined();
+    expect(await repository.getHistory(project.id)).toBeUndefined();
+    expect(await repository.getImageBlob(chartImage.id)).toBeUndefined();
+    expect(await repository.getImageBlob(keyImage.id)).toBeUndefined();
+    expect(await repository.getImageBlob('orphan')).toBeUndefined();
+    expect(await repository.getImageBlob('unrelated')).toBeDefined();
+  });
+
+  it('normalizes legacy projects without grids and with legacy floss entries', async () => {
+    const repository = createRepository();
+    const legacy = createProject('Legacy', { id: 'legacy' }) as Project & {
+      threads?: unknown[];
+    };
+    const legacyFloss = {
+      id: 'floss-1',
+      stitchType: 'cross',
+      brand: 'dmc',
+      number: '310',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    delete (legacy as Partial<Project>).grids;
+    delete (legacy as Partial<Project>).flosses;
+    legacy.threads = [legacyFloss];
+
+    await repository.saveEditorState(legacy, createEmptyHistory(legacy.id));
+
+    const loaded = await repository.getProject(legacy.id);
+    expect(loaded?.grids).toEqual([]);
+    expect(loaded?.flosses).toEqual([legacyFloss]);
+    expect(loaded && 'threads' in loaded).toBe(false);
+  });
+
+  it('migrates a version 1 database without losing projects', async () => {
+    const databaseName = `cs-fairy-test-${crypto.randomUUID()}`;
+    const legacyProject = createProject('Legacy', { id: 'legacy' });
+    const legacyDatabase = await openDB<{
+      projects: { key: string; value: Project };
+      projectHistory: { key: string; value: unknown };
+    }>(databaseName, 1, {
+      upgrade(database) {
+        database.createObjectStore('projects', { keyPath: 'id' });
+        database.createObjectStore('projectHistory', { keyPath: 'projectId' });
+      },
+    });
+    await legacyDatabase.put('projects', legacyProject);
+    legacyDatabase.close();
+
+    const repository = new IndexedDbProjectRepository(databaseName);
+    repositories.push(repository);
+
+    expect(await repository.getProject(legacyProject.id)).toEqual(legacyProject);
+
+    await repository.putImageBlob('image-1', legacyProject.id, new Blob(['image-data']));
+    expect(await repository.getImageBlob('image-1')).toBeDefined();
+  });
+
+  it('stores, loads and deletes image blobs', async () => {
+    const repository = createRepository();
+    const blob = new Blob(['image-data'], { type: 'image/png' });
+
+    await repository.putImageBlob('image-1', 'project-1', blob);
+    const stored = await repository.getImageBlob('image-1');
+
+    expect(stored).toBeDefined();
+    expect(stored?.type).toBe('image/png');
+    expect(await stored?.text()).toBe('image-data');
+
+    await repository.deleteImageBlob('image-1');
+    expect(await repository.getImageBlob('image-1')).toBeUndefined();
+  });
+});
