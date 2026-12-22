@@ -593,7 +593,7 @@ test('moves shared thick line intersections and persists them', async ({ page })
 
   await page.getByRole('button', { name: 'Linien wellen' }).click();
   await page.getByRole('button', { name: 'Kreuzungen (lokal)' }).click();
-  await expect(page.locator('.intersection-handle')).toHaveCount(4);
+  await expect(page.locator('.intersection-handle')).toHaveCount(12);
   await expect(page.locator('.wave-handle')).toHaveCount(0);
   await expect(page.locator('.curve-handle')).toHaveCount(0);
 
@@ -665,7 +665,7 @@ test('moves shared thick line intersections and persists them', async ({ page })
     'aria-pressed',
     'true',
   );
-  await expect(page.locator('.intersection-handle')).toHaveCount(4);
+  await expect(page.locator('.intersection-handle')).toHaveCount(12);
   await expect(page.locator('.wave-handle')).toHaveCount(0);
   await page.getByRole('button', { name: 'Wellen zurücksetzen' }).click();
   await expect(page.locator('.major-line-handle.vertical').nth(0)).toHaveAttribute(
@@ -677,6 +677,76 @@ test('moves shared thick line intersections and persists them', async ({ page })
     initialHorizontal ?? '',
   );
   await expect(page.getByRole('button', { name: 'Wellen zurücksetzen' })).toBeDisabled();
+});
+
+test('shows and moves intersection handles along grid boundaries', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-BoundaryIntersections');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('25');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('25');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+
+  const verticalLines = page.locator('.major-line-handle.vertical');
+  const horizontalLines = page.locator('.major-line-handle.horizontal');
+  const firstVertical = verticalLines.nth(0);
+  const secondVertical = verticalLines.nth(1);
+  const firstHorizontal = horizontalLines.nth(0);
+  const secondHorizontal = horizontalLines.nth(1);
+  const initialVertical = await firstVertical.getAttribute('points');
+  const initialSecondVertical = await secondVertical.getAttribute('points');
+  const initialHorizontal = await firstHorizontal.getAttribute('points');
+  const initialSecondHorizontal = await secondHorizontal.getAttribute('points');
+
+  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await page.getByRole('button', { name: 'Kreuzungen (lokal)' }).click();
+  await expect(page.locator('.intersection-handle')).toHaveCount(12);
+  for (const name of [
+    'Kreuzung oben vertikal 1 verschieben',
+    'Kreuzung unten vertikal 1 verschieben',
+    'Kreuzung links horizontal 1 verschieben',
+    'Kreuzung rechts horizontal 1 verschieben',
+  ]) {
+    await expect(page.getByRole('button', { name })).toBeVisible();
+  }
+
+  const dragHandle = async (handle: ReturnType<typeof page.getByRole>, dx: number, dy: number) => {
+    const box = await handle.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    const centerX = box.x + box.width / 2;
+    const centerY = box.y + box.height / 2;
+    await page.mouse.move(centerX, centerY);
+    await page.mouse.down();
+    await page.mouse.move(centerX + dx, centerY + dy, { steps: 5 });
+    await expect(page.locator('.corner-loupe')).toBeVisible();
+    await page.mouse.up();
+  };
+
+  await dragHandle(
+    page.getByRole('button', { name: 'Kreuzung links horizontal 1 verschieben' }),
+    0,
+    24,
+  );
+  await expect(firstHorizontal).not.toHaveAttribute('points', initialHorizontal ?? '');
+  await expect(secondHorizontal).toHaveAttribute('points', initialSecondHorizontal ?? '');
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(firstHorizontal).toHaveAttribute('points', initialHorizontal ?? '');
+
+  await dragHandle(
+    page.getByRole('button', { name: 'Kreuzung unten vertikal 1 verschieben' }),
+    24,
+    0,
+  );
+  await expect(firstVertical).not.toHaveAttribute('points', initialVertical ?? '');
+  await expect(secondVertical).toHaveAttribute('points', initialSecondVertical ?? '');
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(firstVertical).toHaveAttribute('points', initialVertical ?? '');
 });
 
 test('hides redundant grid lines when thick lines move off nominal positions', async ({ page }) => {

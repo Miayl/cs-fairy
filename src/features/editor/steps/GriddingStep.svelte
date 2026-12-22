@@ -38,6 +38,12 @@
       horizontalLineIndex: number,
       offset: GridCoordinate,
     ) => void;
+    onSetGridMajorLineBoundaryPoint: (
+      imageId: string,
+      edge: 'top' | 'bottom' | 'left' | 'right',
+      lineIndex: number,
+      offset: number,
+    ) => void;
     onAddGridMajorLineWavePoint: (
       imageId: string,
       axis: GridAxis,
@@ -73,6 +79,7 @@
     onAddGridMajorLine,
     onRemoveGridMajorLine,
     onSetGridMajorLineIntersection,
+    onSetGridMajorLineBoundaryPoint,
     onAddGridMajorLineWavePoint,
     onSetGridMajorLineWavePoint,
     onRemoveGridMajorLineWavePoint,
@@ -193,6 +200,16 @@
         horizontalLineIndex,
         offset,
       );
+    }
+  }
+
+  function handleSetMajorLineBoundaryPoint(
+    edge: 'top' | 'bottom' | 'left' | 'right',
+    lineIndex: number,
+    offset: number,
+  ): void {
+    if (selectedImage) {
+      onSetGridMajorLineBoundaryPoint(selectedImage.id, edge, lineIndex, offset);
     }
   }
 
@@ -319,6 +336,7 @@
         onAddMajorLine={handleAddMajorLine}
         onRemoveMajorLine={handleRemoveMajorLine}
         onSetMajorLineIntersection={handleSetMajorLineIntersection}
+        onSetMajorLineBoundaryPoint={handleSetMajorLineBoundaryPoint}
         onAddMajorLineWavePoint={handleAddMajorLineWavePoint}
         onSetMajorLineWavePoint={handleSetMajorLineWavePoint}
         onRemoveMajorLineWavePoint={handleRemoveMajorLineWavePoint}

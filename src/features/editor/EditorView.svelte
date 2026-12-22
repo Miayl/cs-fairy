@@ -147,6 +147,24 @@
     );
   }
 
+  function setGridMajorLineBoundaryPoint(
+    imageId: string,
+    edge: 'top' | 'bottom' | 'left' | 'right',
+    lineIndex: number,
+    offset: number,
+  ): void {
+    editor.dispatch(
+      {
+        type: 'setGridMajorLineBoundaryPoint',
+        imageId,
+        edge,
+        lineIndex,
+        offset,
+      },
+      'Set major line boundary point',
+    );
+  }
+
   function addGridMajorLineWavePoint(
     imageId: string,
     axis: GridAxis,
@@ -362,6 +380,7 @@
             onAddGridMajorLine={addGridMajorLine}
             onRemoveGridMajorLine={removeGridMajorLine}
             onSetGridMajorLineIntersection={setGridMajorLineIntersection}
+            onSetGridMajorLineBoundaryPoint={setGridMajorLineBoundaryPoint}
             onAddGridMajorLineWavePoint={addGridMajorLineWavePoint}
             onSetGridMajorLineWavePoint={setGridMajorLineWavePoint}
             onRemoveGridMajorLineWavePoint={removeGridMajorLineWavePoint}

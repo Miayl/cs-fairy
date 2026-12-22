@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createDefaultMajorCurves,
+  createDefaultMajorLineBoundaryOffsets,
   createDefaultMajorLineIntersections,
   createDefaultMajorWaves,
   createDefaultWarpPoints,
@@ -249,6 +250,7 @@ describe('transitionProject', () => {
         verticalMajorWaves: [],
         horizontalMajorWaves: [],
         majorLineIntersectionOffsets: [],
+        majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(0, 0),
         warpPoints: createDefaultWarpPoints(),
       },
     ]);
@@ -571,6 +573,55 @@ describe('transitionProject', () => {
       waveIndex: 0,
     });
     expect(removed.project.grids[0].verticalMajorWaves[0]).toEqual([]);
+  });
+
+  it('moves thick line endpoints along the grid boundary edges', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const resized = transitionProject(withImage, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 25,
+      columns: 25,
+    }).project;
+
+    const top = transitionProject(resized, {
+      type: 'setGridMajorLineBoundaryPoint',
+      imageId: chartImage.id,
+      edge: 'top',
+      lineIndex: 0,
+      offset: 0.05,
+    });
+    expect(top.project.grids[0].majorLineBoundaryOffsets.verticalTop[0]).toBeCloseTo(0.05);
+
+    const clamped = transitionProject(top.project, {
+      type: 'setGridMajorLineBoundaryPoint',
+      imageId: chartImage.id,
+      edge: 'left',
+      lineIndex: 1,
+      offset: -0.9,
+    });
+    expect(clamped.project.grids[0].majorLineBoundaryOffsets.horizontalLeft[1]).toBeCloseTo(-0.8);
+
+    expect(
+      transitionProject(clamped.project, {
+        type: 'setGridMajorLineBoundaryPoint',
+        imageId: chartImage.id,
+        edge: 'right',
+        lineIndex: 9,
+        offset: 0.1,
+      }).patches,
+    ).toHaveLength(0);
+
+    const reset = transitionProject(clamped.project, {
+      type: 'resetGridWarp',
+      imageId: chartImage.id,
+    });
+    expect(reset.project.grids[0].majorLineBoundaryOffsets).toEqual(
+      createDefaultMajorLineBoundaryOffsets(2, 2),
+    );
   });
 
   it('moves shared major line intersections and resets them with the warp mesh', () => {

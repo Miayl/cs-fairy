@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type CompleteGridCorners,
   clampMajorLinePosition,
+  createDefaultMajorLineBoundaryOffsets,
   createDefaultMajorLineIntersections,
   createDefaultMajorWaves,
   createDefaultWarpPoints,
@@ -17,6 +18,7 @@ import {
   getMajorLineSegments,
   getNextGridCorner,
   getPlacedCornerCount,
+  isDefaultMajorLineBoundaryOffsets,
   isDefaultMajorLineIntersections,
   isDefaultWarpPoints,
   isGridComplete,
@@ -25,6 +27,7 @@ import {
   mapGridPoint,
   normalizeGridSize,
   normalizeMajorCurve,
+  normalizeMajorLineBoundaryOffsets,
   normalizeMajorLineIntersections,
   normalizeMajorWaves,
   sampleGridLine,
@@ -54,6 +57,7 @@ describe('grid corner helpers', () => {
       verticalMajorWaves: [],
       horizontalMajorWaves: [],
       majorLineIntersectionOffsets: [],
+      majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(0, 0),
       warpPoints: createDefaultWarpPoints(),
     });
   });
@@ -240,6 +244,50 @@ describe('major grid lines', () => {
     expect(segments[0]?.points[2]?.x).toBeCloseTo(0.5);
     expect(segments[0]?.points[2]?.y).toBeCloseTo(0.125);
     expect(segments[0]?.points[8]).toEqual({ x: 0.4, y: 0.5 });
+  });
+
+  it('moves thick line endpoints along the grid boundary edges', () => {
+    const boundary = createDefaultMajorLineBoundaryOffsets(1, 1);
+    expect(isDefaultMajorLineBoundaryOffsets(boundary)).toBe(true);
+    boundary.verticalTop[0] = 0.05;
+    boundary.verticalBottom[0] = -0.02;
+    boundary.horizontalLeft[0] = 0.03;
+    boundary.horizontalRight[0] = -0.04;
+    expect(isDefaultMajorLineBoundaryOffsets(boundary)).toBe(false);
+
+    const segments = getMajorLineSegments(
+      unitCorners,
+      [0.4],
+      [0.5],
+      undefined,
+      [],
+      [],
+      [],
+      [],
+      [],
+      boundary,
+    );
+    const vertical = segments[0];
+    const horizontal = segments[1];
+    expect(vertical?.points[0]?.x).toBeCloseTo(0.45);
+    expect(vertical?.points[0]?.y).toBe(0);
+    expect(vertical?.points.at(-1)?.x).toBeCloseTo(0.38);
+    expect(vertical?.points.at(-1)?.y).toBe(1);
+    expect(horizontal?.points[0]?.x).toBe(0);
+    expect(horizontal?.points[0]?.y).toBeCloseTo(0.53);
+    expect(horizontal?.points.at(-1)?.x).toBe(1);
+    expect(horizontal?.points.at(-1)?.y).toBeCloseTo(0.46);
+
+    expect(normalizeMajorLineBoundaryOffsets(undefined, 1, 1)).toEqual(
+      createDefaultMajorLineBoundaryOffsets(1, 1),
+    );
+    const stored = {
+      verticalTop: [0.1],
+      verticalBottom: [0],
+      horizontalLeft: [0],
+      horizontalRight: [0],
+    };
+    expect(normalizeMajorLineBoundaryOffsets(stored, 1, 1)).toBe(stored);
   });
 
   it('creates draggable segments for internal major lines only', () => {
