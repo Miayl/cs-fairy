@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type CompleteGridCorners,
   clampMajorLinePosition,
+  createDefaultMajorLineIntersections,
   createDefaultWarpPoints,
   createImageGrid,
   evaluateMajorLineCurve,
@@ -13,6 +14,7 @@ import {
   getMajorLineSegments,
   getNextGridCorner,
   getPlacedCornerCount,
+  isDefaultMajorLineIntersections,
   isDefaultWarpPoints,
   isGridComplete,
   MAX_GRID_SIZE,
@@ -20,6 +22,7 @@ import {
   mapGridPoint,
   normalizeGridSize,
   normalizeMajorCurve,
+  normalizeMajorLineIntersections,
   sampleGridLine,
   sampleMajorLine,
   unmapGridPoint,
@@ -44,6 +47,7 @@ describe('grid corner helpers', () => {
       horizontalMajorPositions: [],
       verticalMajorCurves: [],
       horizontalMajorCurves: [],
+      majorLineIntersectionOffsets: [],
       warpPoints: createDefaultWarpPoints(),
     });
   });
@@ -121,6 +125,66 @@ describe('major grid lines', () => {
     const points = sampleMajorLine(unitCorners, 'vertical', 0.4, [0.2, 0.2], [0, 1]);
     expect(points).toHaveLength(GRID_WARP_SAMPLE_SEGMENTS + 1);
     expect(points[GRID_WARP_SAMPLE_SEGMENTS / 2]?.x).toBeCloseTo(0.653125);
+  });
+
+  it('normalizes stored intersection offsets while preserving valid arrays', () => {
+    const defaults = createDefaultMajorLineIntersections(2, 2);
+    expect(defaults).toEqual([
+      [
+        { u: 0, v: 0 },
+        { u: 0, v: 0 },
+      ],
+      [
+        { u: 0, v: 0 },
+        { u: 0, v: 0 },
+      ],
+    ]);
+    expect(isDefaultMajorLineIntersections(defaults)).toBe(true);
+    const stored = [[{ u: 0.1, v: -0.05 }]];
+    expect(normalizeMajorLineIntersections(stored, 1, 1)).toBe(stored);
+    expect(normalizeMajorLineIntersections(undefined, 1, 1)).toEqual([[{ u: 0, v: 0 }]]);
+    expect(normalizeMajorLineIntersections([[{ u: Number.NaN, v: 0 }]], 1, 1)).toEqual([
+      [{ u: 0, v: 0 }],
+    ]);
+  });
+
+  it('moves shared intersections so all four adjacent thick sides meet there', () => {
+    const intersectionOffsets = [[{ u: 0.1, v: -0.05 }]];
+    const segments = getMajorLineSegments(
+      unitCorners,
+      [0.4],
+      [0.5],
+      undefined,
+      [],
+      [],
+      intersectionOffsets,
+    );
+
+    expect(segments).toHaveLength(2);
+    const vertical = segments[0];
+    const horizontal = segments[1];
+    expect(vertical?.points[0]).toEqual({ x: 0.4, y: 0 });
+    expect(vertical?.points[1]?.x).toBeCloseTo(0.5);
+    expect(vertical?.points[1]?.y).toBeCloseTo(0.45);
+    expect(vertical?.points[2]).toEqual({ x: 0.4, y: 1 });
+    expect(horizontal?.points[0]).toEqual({ x: 0, y: 0.5 });
+    expect(horizontal?.points[1]?.x).toBeCloseTo(0.5);
+    expect(horizontal?.points[1]?.y).toBeCloseTo(0.45);
+    expect(horizontal?.points[2]).toEqual({ x: 1, y: 0.5 });
+
+    const curved = getMajorLineSegments(
+      unitCorners,
+      [0.4],
+      [0.5],
+      undefined,
+      [[0.1, 0.1, 0, 0]],
+      [],
+      intersectionOffsets,
+    );
+    expect(curved[0]?.points).toHaveLength(17);
+    expect(curved[0]?.points[8]?.x).toBeCloseTo(0.5);
+    expect(curved[0]?.points[8]?.y).toBeCloseTo(0.45);
+    expect(curved[0]?.points[16]).toEqual({ x: 0.4, y: 1 });
   });
 
   it('creates draggable segments for internal major lines only', () => {

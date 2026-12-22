@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import type {
     GridAxis,
+    GridCoordinate,
     GridCornerId,
     NormalizedPoint,
   } from '../../domain/gridding/model';
@@ -152,6 +153,24 @@
         offset,
       },
       'Set major line curve point',
+    );
+  }
+
+  function setGridMajorLineIntersection(
+    imageId: string,
+    verticalLineIndex: number,
+    horizontalLineIndex: number,
+    offset: GridCoordinate,
+  ): void {
+    editor.dispatch(
+      {
+        type: 'setGridMajorLineIntersection',
+        imageId,
+        verticalLineIndex,
+        horizontalLineIndex,
+        offset,
+      },
+      'Set major line intersection',
     );
   }
 
@@ -319,6 +338,7 @@
             onAddGridMajorLine={addGridMajorLine}
             onRemoveGridMajorLine={removeGridMajorLine}
             onSetGridMajorLineCurvePoint={setGridMajorLineCurvePoint}
+            onSetGridMajorLineIntersection={setGridMajorLineIntersection}
             onSetGridWarpPoint={setGridWarpPoint}
             onResetGridWarp={resetGridWarp}
             onOpenImages={() => selectStep('images')}

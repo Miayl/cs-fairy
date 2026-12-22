@@ -570,6 +570,109 @@ test('curves each thick side with two independent handles', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Wellen zurücksetzen' })).toBeDisabled();
 });
 
+test('moves shared thick line intersections and persists them', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-Intersections');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('25');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('25');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+
+  const verticalLines = page.locator('.major-line-handle.vertical');
+  const horizontalLines = page.locator('.major-line-handle.horizontal');
+  const firstVertical = verticalLines.nth(0);
+  const secondVertical = verticalLines.nth(1);
+  const firstHorizontal = horizontalLines.nth(0);
+  const secondHorizontal = horizontalLines.nth(1);
+  const initialVertical = await firstVertical.getAttribute('points');
+  const initialSecondVertical = await secondVertical.getAttribute('points');
+  const initialHorizontal = await firstHorizontal.getAttribute('points');
+  const initialSecondHorizontal = await secondHorizontal.getAttribute('points');
+
+  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await expect(page.locator('.intersection-handle')).toHaveCount(4);
+
+  const intersection = page.getByRole('button', {
+    name: 'Kreuzung vertikal 1 horizontal 1 verschieben',
+  });
+  const intersectionBox = await intersection.boundingBox();
+  expect(intersectionBox).not.toBeNull();
+  if (!intersectionBox) return;
+  await page.mouse.move(
+    intersectionBox.x + intersectionBox.width / 2,
+    intersectionBox.y + intersectionBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    intersectionBox.x + intersectionBox.width / 2 + 32,
+    intersectionBox.y + intersectionBox.height / 2 + 22,
+    { steps: 5 },
+  );
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  await page.mouse.up();
+
+  await expect(firstVertical).not.toHaveAttribute('points', initialVertical ?? '');
+  await expect(firstHorizontal).not.toHaveAttribute('points', initialHorizontal ?? '');
+  await expect(secondVertical).toHaveAttribute('points', initialSecondVertical ?? '');
+  await expect(secondHorizontal).toHaveAttribute('points', initialSecondHorizontal ?? '');
+
+  const sharedNode = await page.evaluate(() => {
+    const parse = (points: string | null) =>
+      (points ?? '')
+        .trim()
+        .split(/\s+/)
+        .map((point) => point.split(',').map(Number));
+    const vertical = parse(
+      document.querySelector('.major-line-handle.vertical')?.getAttribute('points') ?? null,
+    );
+    const horizontal = parse(
+      document.querySelector('.major-line-handle.horizontal')?.getAttribute('points') ?? null,
+    );
+    return { verticalNode: vertical[1], horizontalNode: horizontal[1] };
+  });
+  expect(sharedNode.verticalNode).toEqual(sharedNode.horizontalNode);
+
+  const movedVertical = await firstVertical.getAttribute('points');
+  const movedHorizontal = await firstHorizontal.getAttribute('points');
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(firstVertical).toHaveAttribute('points', initialVertical ?? '');
+  await expect(firstHorizontal).toHaveAttribute('points', initialHorizontal ?? '');
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(firstVertical).toHaveAttribute('points', movedVertical ?? '');
+  await expect(firstHorizontal).toHaveAttribute('points', movedHorizontal ?? '');
+
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+  await expect(page.locator('.major-line-handle.vertical').nth(0)).toHaveAttribute(
+    'points',
+    movedVertical ?? '',
+  );
+  await expect(page.locator('.major-line-handle.horizontal').nth(0)).toHaveAttribute(
+    'points',
+    movedHorizontal ?? '',
+  );
+
+  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await page.getByRole('button', { name: 'Wellen zurücksetzen' }).click();
+  await expect(page.locator('.major-line-handle.vertical').nth(0)).toHaveAttribute(
+    'points',
+    initialVertical ?? '',
+  );
+  await expect(page.locator('.major-line-handle.horizontal').nth(0)).toHaveAttribute(
+    'points',
+    initialHorizontal ?? '',
+  );
+  await expect(page.getByRole('button', { name: 'Wellen zurücksetzen' })).toBeDisabled();
+});
+
 test('supports right-drag panning only while the right button is held', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Pan');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();

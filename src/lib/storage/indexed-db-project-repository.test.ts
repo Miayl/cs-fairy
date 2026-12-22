@@ -1,7 +1,11 @@
 import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDefaultMajorCurves, createDefaultWarpPoints } from '../../domain/gridding/model';
+import {
+  createDefaultMajorCurves,
+  createDefaultMajorLineIntersections,
+  createDefaultWarpPoints,
+} from '../../domain/gridding/model';
 import { createProject, type Project, type ProjectImage } from '../../domain/project/model';
 import { createEmptyHistory, createHistoryEntry } from '../history/project-history';
 import { IndexedDbProjectRepository } from './indexed-db-project-repository';
@@ -149,6 +153,7 @@ describe('IndexedDbProjectRepository', () => {
       horizontalMajorPositions: [10 / 25, 20 / 25],
       verticalMajorCurves: createDefaultMajorCurves(2, 3),
       horizontalMajorCurves: createDefaultMajorCurves(2, 3),
+      majorLineIntersectionOffsets: createDefaultMajorLineIntersections(2, 2),
       warpPoints: createDefaultWarpPoints(),
     });
   });
@@ -184,6 +189,33 @@ describe('IndexedDbProjectRepository', () => {
       [0, 0, 0, 0, 0, 0],
     ]);
     expect(loaded?.grids[0].horizontalMajorCurves).toEqual(createDefaultMajorCurves(2, 3));
+    expect(loaded?.grids[0].majorLineIntersectionOffsets).toEqual(
+      createDefaultMajorLineIntersections(2, 2),
+    );
+  });
+
+  it('preserves stored major line intersection offsets', async () => {
+    const repository = createRepository();
+    const project = createProject('Moved intersections', { id: 'moved-intersections' });
+    project.grids = [
+      {
+        imageId: 'image-1',
+        corners: {},
+        rows: 25,
+        columns: 25,
+        verticalMajorPositions: [0.4],
+        horizontalMajorPositions: [0.5],
+        verticalMajorCurves: createDefaultMajorCurves(1, 2),
+        horizontalMajorCurves: createDefaultMajorCurves(1, 2),
+        majorLineIntersectionOffsets: [[{ u: 0.1, v: -0.05 }]],
+        warpPoints: createDefaultWarpPoints(),
+      },
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.grids[0].majorLineIntersectionOffsets).toEqual([[{ u: 0.1, v: -0.05 }]]);
   });
 
   it('normalizes grids without major line positions', async () => {

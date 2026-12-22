@@ -5,6 +5,7 @@
     MAX_GRID_SIZE,
     MIN_GRID_SIZE,
     type GridAxis,
+    type GridCoordinate,
     type GridCornerId,
     type ImageGrid,
     type NormalizedPoint,
@@ -39,6 +40,12 @@
       handleIndex: number,
       offset: number,
     ) => void;
+    onSetGridMajorLineIntersection: (
+      imageId: string,
+      verticalLineIndex: number,
+      horizontalLineIndex: number,
+      offset: GridCoordinate,
+    ) => void;
     onSetGridWarpPoint: (imageId: string, pointIndex: number, point: NormalizedPoint) => void;
     onResetGridWarp: (imageId: string) => void;
     onOpenImages: () => void;
@@ -55,6 +62,7 @@
     onAddGridMajorLine,
     onRemoveGridMajorLine,
     onSetGridMajorLineCurvePoint,
+    onSetGridMajorLineIntersection,
     onSetGridWarpPoint,
     onResetGridWarp,
     onOpenImages,
@@ -180,6 +188,21 @@
     }
   }
 
+  function handleSetMajorLineIntersection(
+    verticalLineIndex: number,
+    horizontalLineIndex: number,
+    offset: GridCoordinate,
+  ): void {
+    if (selectedImage) {
+      onSetGridMajorLineIntersection(
+        selectedImage.id,
+        verticalLineIndex,
+        horizontalLineIndex,
+        offset,
+      );
+    }
+  }
+
   function handleSetWarpPoint(pointIndex: number, point: NormalizedPoint): void {
     if (selectedImage) onSetGridWarpPoint(selectedImage.id, pointIndex, point);
   }
@@ -269,6 +292,7 @@
         onAddMajorLine={handleAddMajorLine}
         onRemoveMajorLine={handleRemoveMajorLine}
         onSetMajorLineCurvePoint={handleSetMajorLineCurvePoint}
+        onSetMajorLineIntersection={handleSetMajorLineIntersection}
         onSetWarpPoint={handleSetWarpPoint}
         onResetWarp={handleResetWarp}
       />

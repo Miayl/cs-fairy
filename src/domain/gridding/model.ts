@@ -27,6 +27,11 @@ export type GridAxis = 'vertical' | 'horizontal';
 
 export type GridWarpPoints = NormalizedPoint[];
 
+export interface GridCoordinate {
+  u: number;
+  v: number;
+}
+
 export interface ImageGrid {
   imageId: string;
   corners: GridCorners;
@@ -39,13 +44,10 @@ export interface ImageGrid {
   // side between perpendicular thick lines (flattened segment by segment).
   verticalMajorCurves: number[][];
   horizontalMajorCurves: number[][];
+  // Offsets from the base crossing, indexed [vertical line][horizontal line].
+  majorLineIntersectionOffsets: GridCoordinate[][];
   // 3x3 mesh of grid-coordinate positions, row-major from top-left.
   warpPoints: GridWarpPoints;
-}
-
-export interface GridCoordinate {
-  u: number;
-  v: number;
 }
 
 export interface GridLine {
@@ -120,8 +122,145 @@ export function normalizeMajorCurves(
   return changed ? normalized : (curves as number[][]);
 }
 
+export function createDefaultMajorLineIntersections(
+  verticalLineCount: number,
+  horizontalLineCount: number,
+): GridCoordinate[][] {
+  return Array.from({ length: verticalLineCount }, () =>
+    Array.from({ length: horizontalLineCount }, () => ({ u: 0, v: 0 })),
+  );
+}
+
+export function isDefaultMajorLineIntersections(
+  intersections: readonly (readonly GridCoordinate[])[],
+): boolean {
+  return intersections.every((row) =>
+    row.every((point) => Math.abs(point.u) < 1e-9 && Math.abs(point.v) < 1e-9),
+  );
+}
+
+export function normalizeMajorLineIntersections(
+  intersections: readonly (readonly (GridCoordinate | undefined)[] | undefined)[] | undefined,
+  verticalLineCount: number,
+  horizontalLineCount: number,
+): GridCoordinate[][] {
+  const isFinitePoint = (point: GridCoordinate | undefined): point is GridCoordinate =>
+    point !== undefined &&
+    typeof point === 'object' &&
+    point !== null &&
+    Number.isFinite(point.u) &&
+    Number.isFinite(point.v);
+
+  if (Array.isArray(intersections) && intersections.length === verticalLineCount) {
+    const valid = intersections.every(
+      (row) =>
+        Array.isArray(row) &&
+        row.length === horizontalLineCount &&
+        row.every((point) => isFinitePoint(point)),
+    );
+    if (valid) return intersections as GridCoordinate[][];
+  }
+
+  const source = Array.isArray(intersections) ? intersections : [];
+  const sanitize = (value: number | undefined): number =>
+    typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  return Array.from({ length: verticalLineCount }, (_, verticalIndex) => {
+    const row = source[verticalIndex];
+    return Array.from({ length: horizontalLineCount }, (_, horizontalIndex) => {
+      const point = Array.isArray(row) ? row[horizontalIndex] : undefined;
+      return {
+        u: sanitize(point?.u),
+        v: sanitize(point?.v),
+      };
+    });
+  });
+}
+
 export function getMajorLineStations(perpendicularPositions: readonly number[]): number[] {
   return [0, ...perpendicularPositions, 1];
+}
+
+export function getMajorLineSideBasePoint(
+  axis: GridAxis,
+  lineIndex: number,
+  segmentIndex: number,
+  localT: number,
+  verticalMajorPositions: readonly number[],
+  horizontalMajorPositions: readonly number[],
+  intersectionOffsets: readonly (readonly GridCoordinate[])[] = [],
+): GridCoordinate | null {
+  const t = Math.min(1, Math.max(0, localT));
+
+  if (axis === 'vertical') {
+    const position = verticalMajorPositions[lineIndex];
+    const segmentCount = horizontalMajorPositions.length + 1;
+    if (
+      position === undefined ||
+      !Number.isInteger(segmentIndex) ||
+      segmentIndex < 0 ||
+      segmentIndex >= segmentCount
+    ) {
+      return null;
+    }
+    const getNode = (nodeIndex: number): GridCoordinate | null => {
+      if (nodeIndex === 0) return { u: position, v: 0 };
+      if (nodeIndex === segmentCount) return { u: position, v: 1 };
+      const horizontalIndex = nodeIndex - 1;
+      const horizontalPosition = horizontalMajorPositions[horizontalIndex];
+      if (horizontalPosition === undefined) return null;
+      const offset = intersectionOffsets[lineIndex]?.[horizontalIndex] ?? { u: 0, v: 0 };
+      return { u: position + offset.u, v: horizontalPosition + offset.v };
+    };
+    const start = getNode(segmentIndex);
+    const end = getNode(segmentIndex + 1);
+    if (!start || !end) return null;
+    return {
+      u: start.u + (end.u - start.u) * t,
+      v: start.v + (end.v - start.v) * t,
+    };
+  }
+
+  const position = horizontalMajorPositions[lineIndex];
+  const segmentCount = verticalMajorPositions.length + 1;
+  if (
+    position === undefined ||
+    !Number.isInteger(segmentIndex) ||
+    segmentIndex < 0 ||
+    segmentIndex >= segmentCount
+  ) {
+    return null;
+  }
+  const getNode = (nodeIndex: number): GridCoordinate | null => {
+    if (nodeIndex === 0) return { u: 0, v: position };
+    if (nodeIndex === segmentCount) return { u: 1, v: position };
+    const verticalIndex = nodeIndex - 1;
+    const verticalPosition = verticalMajorPositions[verticalIndex];
+    if (verticalPosition === undefined) return null;
+    const offset = intersectionOffsets[verticalIndex]?.[lineIndex] ?? { u: 0, v: 0 };
+    return { u: verticalPosition + offset.u, v: position + offset.v };
+  };
+  const start = getNode(segmentIndex);
+  const end = getNode(segmentIndex + 1);
+  if (!start || !end) return null;
+  return {
+    u: start.u + (end.u - start.u) * t,
+    v: start.v + (end.v - start.v) * t,
+  };
+}
+
+export function evaluateMajorLineSegmentCurve(
+  curve: readonly number[],
+  segmentIndex: number,
+  localT: number,
+): number {
+  const clamped = Math.min(1, Math.max(0, localT));
+  if (clamped <= 0 || clamped >= 1) return 0;
+
+  const handleOffset = segmentIndex * MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT;
+  const first = curve[handleOffset] ?? 0;
+  const second = curve[handleOffset + 1] ?? 0;
+  const base = clamped * clamped * (1 - clamped) * (1 - clamped);
+  return base * (81 / 4) * (2 * first - second + 3 * (second - first) * clamped);
 }
 
 // Every thick side has two handles at one third and two thirds of its length.
@@ -145,13 +284,7 @@ export function evaluateMajorLineCurve(
   if (start === undefined || end === undefined || end <= start) return 0;
 
   const localT = (clamped - start) / (end - start);
-  if (localT <= 0 || localT >= 1) return 0;
-
-  const handleOffset = segment * MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT;
-  const first = curve[handleOffset] ?? 0;
-  const second = curve[handleOffset + 1] ?? 0;
-  const base = localT * localT * (1 - localT) * (1 - localT);
-  return base * (81 / 4) * (2 * first - second + 3 * (second - first) * localT);
+  return evaluateMajorLineSegmentCurve(curve, segment, localT);
 }
 
 export const DEFAULT_GRID_WARP_POINTS: readonly NormalizedPoint[] = [
@@ -214,6 +347,10 @@ export function createImageGrid(imageId: string): ImageGrid {
     horizontalMajorCurves: createDefaultMajorCurves(
       getDefaultMajorPositions(DEFAULT_GRID_ROWS).length,
       getDefaultMajorPositions(DEFAULT_GRID_COLUMNS).length + 1,
+    ),
+    majorLineIntersectionOffsets: createDefaultMajorLineIntersections(
+      getDefaultMajorPositions(DEFAULT_GRID_COLUMNS).length,
+      getDefaultMajorPositions(DEFAULT_GRID_ROWS).length,
     ),
     warpPoints: createDefaultWarpPoints(),
   };
@@ -435,6 +572,71 @@ export function sampleMajorLine(
   return points;
 }
 
+function sampleMajorLineWithIntersections(
+  corners: CompleteGridCorners,
+  axis: GridAxis,
+  lineIndex: number,
+  position: number,
+  curve: readonly number[],
+  verticalMajorPositions: readonly number[],
+  horizontalMajorPositions: readonly number[],
+  intersectionOffsets: readonly (readonly GridCoordinate[])[],
+  warpPoints: readonly NormalizedPoint[],
+): NormalizedPoint[] {
+  const hasCurve = curve.some((offset) => Math.abs(offset) > 1e-9);
+  const lineIntersections =
+    axis === 'vertical'
+      ? (intersectionOffsets[lineIndex] ?? [])
+      : intersectionOffsets.flatMap((row) =>
+          row[lineIndex] === undefined ? [] : [row[lineIndex]],
+        );
+  const hasMovedNodes = lineIntersections.some(
+    (point) => Math.abs(point.u) > 1e-9 || Math.abs(point.v) > 1e-9,
+  );
+
+  if (!hasCurve && !hasMovedNodes) {
+    const segments = isDefaultWarpPoints(warpPoints) ? 1 : GRID_WARP_SAMPLE_SEGMENTS;
+    const points: NormalizedPoint[] = [];
+    for (let step = 0; step <= segments; step += 1) {
+      const t = step / segments;
+      points.push(
+        axis === 'vertical'
+          ? mapGridPoint(corners, position, t, warpPoints)
+          : mapGridPoint(corners, t, position, warpPoints),
+      );
+    }
+    return points;
+  }
+
+  const segmentCount =
+    axis === 'vertical' ? horizontalMajorPositions.length + 1 : verticalMajorPositions.length + 1;
+  const stepsPerSegment = Math.max(
+    isDefaultWarpPoints(warpPoints) ? 1 : GRID_WARP_SAMPLE_SEGMENTS,
+    hasCurve ? MAJOR_LINE_CURVE_SAMPLE_SEGMENTS : 1,
+  );
+  const points: NormalizedPoint[] = [];
+  for (let segmentIndex = 0; segmentIndex < segmentCount; segmentIndex += 1) {
+    for (let step = segmentIndex === 0 ? 0 : 1; step <= stepsPerSegment; step += 1) {
+      const localT = step / stepsPerSegment;
+      const base = getMajorLineSideBasePoint(
+        axis,
+        lineIndex,
+        segmentIndex,
+        localT,
+        verticalMajorPositions,
+        horizontalMajorPositions,
+        intersectionOffsets,
+      );
+      if (!base) continue;
+      const offset = evaluateMajorLineSegmentCurve(curve, segmentIndex, localT);
+      const u = axis === 'vertical' ? base.u + offset : base.u;
+      const v = axis === 'vertical' ? base.v : base.v + offset;
+      points.push(mapGridPoint(corners, u, v, warpPoints));
+    }
+  }
+  return points;
+}
+
 export function getMajorLineSegments(
   corners: CompleteGridCorners,
   verticalMajorPositions: number[],
@@ -442,10 +644,9 @@ export function getMajorLineSegments(
   warpPoints: readonly NormalizedPoint[] = DEFAULT_GRID_WARP_POINTS,
   verticalMajorCurves: readonly (readonly number[])[] = [],
   horizontalMajorCurves: readonly (readonly number[])[] = [],
+  intersectionOffsets: readonly (readonly GridCoordinate[])[] = [],
 ): MajorLineSegment[] {
   const segments: MajorLineSegment[] = [];
-  const verticalStations = getMajorLineStations(horizontalMajorPositions);
-  const horizontalStations = getMajorLineStations(verticalMajorPositions);
 
   verticalMajorPositions.forEach((position, lineIndex) => {
     if (position <= 0 || position >= 1) return;
@@ -455,7 +656,17 @@ export function getMajorLineSegments(
       lineIndex,
       position,
       curve,
-      points: sampleMajorLine(corners, 'vertical', position, curve, verticalStations, warpPoints),
+      points: sampleMajorLineWithIntersections(
+        corners,
+        'vertical',
+        lineIndex,
+        position,
+        curve,
+        verticalMajorPositions,
+        horizontalMajorPositions,
+        intersectionOffsets,
+        warpPoints,
+      ),
     });
   });
 
@@ -467,12 +678,15 @@ export function getMajorLineSegments(
       lineIndex,
       position,
       curve,
-      points: sampleMajorLine(
+      points: sampleMajorLineWithIntersections(
         corners,
         'horizontal',
+        lineIndex,
         position,
         curve,
-        horizontalStations,
+        verticalMajorPositions,
+        horizontalMajorPositions,
+        intersectionOffsets,
         warpPoints,
       ),
     });

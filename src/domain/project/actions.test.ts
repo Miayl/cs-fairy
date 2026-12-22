@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createDefaultMajorCurves,
+  createDefaultMajorLineIntersections,
   createDefaultWarpPoints,
   isDefaultWarpPoints,
   MAX_GRID_SIZE,
@@ -244,6 +245,7 @@ describe('transitionProject', () => {
         horizontalMajorPositions: [],
         verticalMajorCurves: [],
         horizontalMajorCurves: [],
+        majorLineIntersectionOffsets: [],
         warpPoints: createDefaultWarpPoints(),
       },
     ]);
@@ -486,6 +488,106 @@ describe('transitionProject', () => {
         lineIndex: 9,
       }).patches,
     ).toHaveLength(0);
+  });
+
+  it('moves shared major line intersections and resets them on warp or line changes', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const resized = transitionProject(withImage, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 25,
+      columns: 25,
+    }).project;
+    expect(resized.grids[0].majorLineIntersectionOffsets).toEqual(
+      createDefaultMajorLineIntersections(2, 2),
+    );
+
+    const moved = transitionProject(resized, {
+      type: 'setGridMajorLineIntersection',
+      imageId: chartImage.id,
+      verticalLineIndex: 1,
+      horizontalLineIndex: 0,
+      offset: { u: 0.05, v: -0.03 },
+    });
+    expect(moved.project.grids[0].majorLineIntersectionOffsets[1]?.[0]).toEqual({
+      u: 0.05,
+      v: -0.03,
+    });
+
+    const clamped = transitionProject(moved.project, {
+      type: 'setGridMajorLineIntersection',
+      imageId: chartImage.id,
+      verticalLineIndex: 1,
+      horizontalLineIndex: 1,
+      offset: { u: 0.9, v: -0.9 },
+    });
+    expect(clamped.project.grids[0].majorLineIntersectionOffsets[1]?.[1]?.u).toBeCloseTo(0.2);
+    expect(clamped.project.grids[0].majorLineIntersectionOffsets[1]?.[1]?.v).toBeCloseTo(-0.8);
+
+    expect(
+      transitionProject(clamped.project, {
+        type: 'setGridMajorLineIntersection',
+        imageId: chartImage.id,
+        verticalLineIndex: 5,
+        horizontalLineIndex: 0,
+        offset: { u: 0.1, v: 0.1 },
+      }).patches,
+    ).toHaveLength(0);
+    expect(
+      transitionProject(clamped.project, {
+        type: 'setGridMajorLineIntersection',
+        imageId: chartImage.id,
+        verticalLineIndex: 0,
+        horizontalLineIndex: 0,
+        offset: { u: Number.NaN, v: 0 },
+      }).patches,
+    ).toHaveLength(0);
+
+    const reset = transitionProject(clamped.project, {
+      type: 'resetGridWarp',
+      imageId: chartImage.id,
+    });
+    expect(reset.project.grids[0].majorLineIntersectionOffsets).toEqual(
+      createDefaultMajorLineIntersections(2, 2),
+    );
+
+    const movedAgain = transitionProject(reset.project, {
+      type: 'setGridMajorLineIntersection',
+      imageId: chartImage.id,
+      verticalLineIndex: 1,
+      horizontalLineIndex: 0,
+      offset: { u: 0.02, v: 0.02 },
+    });
+    const movedLine = transitionProject(movedAgain.project, {
+      type: 'moveGridMajorLine',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      lineIndex: 0,
+      position: 0.35,
+    });
+    expect(movedLine.project.grids[0].majorLineIntersectionOffsets).toEqual(
+      createDefaultMajorLineIntersections(2, 2),
+    );
+
+    const movedAgainAfterLine = transitionProject(movedLine.project, {
+      type: 'setGridMajorLineIntersection',
+      imageId: chartImage.id,
+      verticalLineIndex: 1,
+      horizontalLineIndex: 0,
+      offset: { u: 0.02, v: 0.02 },
+    });
+    const removedLine = transitionProject(movedAgainAfterLine.project, {
+      type: 'removeGridMajorLine',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      lineIndex: 0,
+    });
+    expect(removedLine.project.grids[0].majorLineIntersectionOffsets).toEqual(
+      createDefaultMajorLineIntersections(1, 2),
+    );
   });
 
   it('moves and resets warp points and keeps fixed corner nodes', () => {
