@@ -44,7 +44,7 @@
   const LOUPE_MAGNIFICATION = 6;
 
   let viewport = $state<ImageViewportHandle | undefined>();
-  let overlayElement = $state<HTMLButtonElement | undefined>();
+  let overlayElement = $state<HTMLDivElement | undefined>();
   let zoom = $state(1);
   let showOverlay = $state(true);
   let loupe = $state<LoupeState | null>(null);
@@ -123,25 +123,24 @@
     return point;
   }
 
-  function handleOverlayClick(event: MouseEvent): void {
-    if (readOnly || !onSetCorner || !nextCorner) return;
-    if (event.detail === 0 && event.clientX === 0 && event.clientY === 0) return;
+  function handleStageClick(event: MouseEvent): void {
+    if (readOnly || !onSetCorner || !nextCorner || !showOverlay) return;
 
-    const overlay = event.currentTarget as HTMLElement;
-    const rect = overlay.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+    const rect = overlayElement?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
 
     onSetCorner(nextCorner, toNormalizedPoint(event.clientX, event.clientY, rect));
   }
 
-  function handleOverlayPointerMove(event: PointerEvent): void {
-    if (readOnly || !onSetCorner || !nextCorner || draggingCorner) return;
+  function handleStagePointerMove(event: PointerEvent): void {
+    if (readOnly || !onSetCorner || !nextCorner || draggingCorner || !showOverlay) return;
+    if (event.pointerType === 'mouse' && event.buttons !== 0) return;
     const rect = overlayElement?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return;
     updateLoupe(event.clientX, event.clientY, rect);
   }
 
-  function handleOverlayPointerLeave(): void {
+  function handleStagePointerLeave(): void {
     if (!draggingCorner) loupe = null;
   }
 
@@ -223,11 +222,11 @@
 
 {#snippet overlay()}
   {#if showOverlay}
-    {#if readOnly}
-      <div class="grid-overlay passive" aria-hidden="true">
-        {@render gridArtwork()}
-      </div>
-      {#each cornerMarkers as { cornerId, index, point } (cornerId)}
+    <div bind:this={overlayElement} class="grid-overlay" aria-hidden="true">
+      {@render gridArtwork()}
+    </div>
+    {#each cornerMarkers as { cornerId, index, point } (cornerId)}
+      {#if readOnly}
         <span
           class="corner-marker"
           style={`left: ${point.x * 100}%; top: ${point.y * 100}%;`}
@@ -235,22 +234,7 @@
         >
           {index + 1}
         </span>
-      {/each}
-    {:else}
-      <button
-        bind:this={overlayElement}
-        class="grid-overlay"
-        type="button"
-        onclick={handleOverlayClick}
-        onpointermove={handleOverlayPointerMove}
-        onpointerleave={handleOverlayPointerLeave}
-        aria-label={nextCorner
-          ? `Grid-Ecke ${placedCount + 1} (${GRID_CORNER_LABELS[nextCorner]}) setzen`
-          : 'Grid-Overlay'}
-      >
-        {@render gridArtwork()}
-      </button>
-      {#each cornerMarkers as { cornerId, index, point } (cornerId)}
+      {:else}
         <button
           class={draggingCorner?.cornerId === cornerId
             ? 'corner-marker interactive dragging'
@@ -258,13 +242,14 @@
           type="button"
           style={`left: ${point.x * 100}%; top: ${point.y * 100}%;`}
           onpointerdown={(event) => handleMarkerPointerDown(event, cornerId)}
+          onclick={(event) => event.stopPropagation()}
           aria-label={`Ecke ${index + 1} (${GRID_CORNER_LABELS[cornerId]}) verschieben`}
           title={`Ecke ${index + 1} verschieben`}
         >
           {index + 1}
         </button>
-      {/each}
-    {/if}
+      {/if}
+    {/each}
   {/if}
 {/snippet}
 
@@ -299,6 +284,9 @@
       alt={fileName}
       title="Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben"
       {overlay}
+      onstageclick={handleStageClick}
+      onstagepointermove={handleStagePointerMove}
+      onstagepointerleave={handleStagePointerLeave}
     />
   </div>
 </div>
@@ -353,16 +341,7 @@
   .grid-overlay {
     position: absolute;
     inset: 0;
-    display: block;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    cursor: crosshair;
-  }
-
-  .grid-overlay.passive {
     pointer-events: none;
-    cursor: default;
   }
 
   .grid-svg {
