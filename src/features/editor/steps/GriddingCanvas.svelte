@@ -9,10 +9,12 @@
     clampMajorLinePosition,
     clampPoint,
     getGridLines,
+    getInsertableMajorLinePosition,
     getMajorLineSegments,
     getNextGridCorner,
     getPlacedCornerCount,
     isGridComplete,
+    MIN_MAJOR_LINE_GAP,
     mapGridPoint,
     unmapGridPoint,
   } from '../../../domain/gridding/model';
@@ -26,6 +28,7 @@
     grid: ImageGrid | undefined;
     onSetCorner?: (corner: GridCornerId, point: NormalizedPoint) => void;
     onMoveMajorLine?: (axis: GridAxis, lineIndex: number, position: number) => void;
+    onAddMajorLine?: (axis: GridAxis, position: number) => void;
     readOnly?: boolean;
   }
 
@@ -35,6 +38,7 @@
     grid,
     onSetCorner,
     onMoveMajorLine,
+    onAddMajorLine,
     readOnly = false,
   }: Props = $props();
 
@@ -77,6 +81,14 @@
     clientY: number;
   } | null>(null);
   let hoveredMajorLine = $state<{ axis: GridAxis; lineIndex: number } | null>(null);
+  let addLineMode = $state<GridAxis | null>(null);
+  let addLinePreview = $state<{
+    axis: GridAxis;
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+  } | null>(null);
 
   const corners = $derived(grid?.corners ?? {});
   const nextCorner = $derived(getNextGridCorner(corners));
@@ -124,8 +136,14 @@
         )
       : [],
   );
+  const canAddLine = $derived(
+    !readOnly && showOverlay && !!grid && isGridComplete(grid.corners) && !!onAddMajorLine,
+  );
   const hintText = $derived.by(() => {
     if (!showOverlay) return 'Overlay ist ausgeblendet.';
+    if (addLineMode) {
+      return `${addLineMode === 'vertical' ? 'Vertikale' : 'Horizontale'} dicke Linie: Position im Bild anklicken (Esc bricht ab).`;
+    }
     if (readOnly) {
       return grid && isGridComplete(grid.corners)
         ? `Raster: ${grid.rows} × ${grid.columns} Kästchen.`
@@ -321,14 +339,57 @@
     if (image) image.style.cursor = cursor;
   }
 
+  function toggleAddLineMode(axis: GridAxis): void {
+    if (!canAddLine) return;
+    addLineMode = addLineMode === axis ? null : axis;
+    addLinePreview = null;
+    hoveredMajorLine = null;
+    loupe = null;
+    draggingCorner = null;
+    draggingMajorLine = null;
+    setStageCursor(addLineMode ? 'crosshair' : '');
+  }
+
+  function handleWindowKeyDown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && addLineMode) {
+      addLineMode = null;
+      addLinePreview = null;
+      loupe = null;
+      setStageCursor('');
+    }
+  }
+
   function handleStagePointerDown(event: PointerEvent): void {
-    if (readOnly || !onMoveMajorLine || !showOverlay) return;
+    if (readOnly || !showOverlay) return;
     if (nextCorner) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     if (event.target instanceof Element && event.target.closest('button')) return;
 
     const rect = getStageRect();
     if (!rect) return;
+
+    if (addLineMode) {
+      if (!grid || !isGridComplete(grid.corners) || !onAddMajorLine) return;
+      const point = toNormalizedPoint(event.clientX, event.clientY, rect);
+      const coordinate = unmapGridPoint(grid.corners, point);
+      const rawPosition = addLineMode === 'vertical' ? coordinate.u : coordinate.v;
+      const positions =
+        addLineMode === 'vertical' ? verticalMajorPositions : horizontalMajorPositions;
+      const position = getInsertableMajorLinePosition(positions, rawPosition);
+      if (position === null) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      onAddMajorLine(addLineMode, position);
+      addLineMode = null;
+      addLinePreview = null;
+      hoveredMajorLine = null;
+      loupe = null;
+      setStageCursor('');
+      return;
+    }
+
+    if (!onMoveMajorLine) return;
     const hit = findMajorLineAt(event, rect);
     if (!hit) return;
 
@@ -352,6 +413,46 @@
 
   function handleStagePointerHover(event: PointerEvent): void {
     if (readOnly || draggingMajorLine || draggingCorner) return;
+
+    if (addLineMode) {
+      if (!grid || !isGridComplete(grid.corners)) return;
+      if (event.pointerType === 'mouse' && event.buttons !== 0) return;
+      const rect = getStageRect();
+      if (!rect) return;
+
+      const point = toNormalizedPoint(event.clientX, event.clientY, rect);
+      const coordinate = unmapGridPoint(grid.corners, point);
+      const rawPosition = addLineMode === 'vertical' ? coordinate.u : coordinate.v;
+      const position = Math.min(
+        1 - MIN_MAJOR_LINE_GAP,
+        Math.max(MIN_MAJOR_LINE_GAP, rawPosition),
+      );
+      const start =
+        addLineMode === 'vertical'
+          ? mapGridPoint(grid.corners, position, 0)
+          : mapGridPoint(grid.corners, 0, position);
+      const end =
+        addLineMode === 'vertical'
+          ? mapGridPoint(grid.corners, position, 1)
+          : mapGridPoint(grid.corners, 1, position);
+      const linePoint =
+        addLineMode === 'vertical'
+          ? mapGridPoint(grid.corners, position, coordinate.v)
+          : mapGridPoint(grid.corners, coordinate.u, position);
+
+      addLinePreview = {
+        axis: addLineMode,
+        x1: start.x,
+        y1: start.y,
+        x2: end.x,
+        y2: end.y,
+      };
+      hoveredMajorLine = null;
+      updateLoupeAt(linePoint, event.clientX, event.clientY, rect);
+      setStageCursor('crosshair');
+      return;
+    }
+
     if (nextCorner) {
       hoveredMajorLine = null;
       setStageCursor('');
@@ -378,7 +479,8 @@
     const pointerLeaveListener = () => {
       if (draggingMajorLine) return;
       hoveredMajorLine = null;
-      setStageCursor('');
+      addLinePreview = null;
+      setStageCursor(addLineMode ? 'crosshair' : '');
       if (!draggingCorner) loupe = null;
     };
 
@@ -492,6 +594,8 @@
       draggingCorner = null;
       draggingMajorLine = null;
       hoveredMajorLine = null;
+      addLineMode = null;
+      addLinePreview = null;
       setStageCursor('');
     }
   }
@@ -501,6 +605,7 @@
   onpointermove={handleWindowPointerMove}
   onpointerup={handleWindowPointerEnd}
   onpointercancel={handleWindowPointerEnd}
+  onkeydown={handleWindowKeyDown}
 />
 
 {#snippet gridArtwork()}
@@ -533,7 +638,7 @@
     <div bind:this={overlayElement} class="grid-overlay" aria-hidden="true">
       {@render gridArtwork()}
     </div>
-    {#if majorLineSegments.length > 0}
+    {#if majorLineSegments.length > 0 || (addLineMode && addLinePreview)}
       <svg
         class="major-line-handles"
         viewBox="0 0 1 1"
@@ -579,6 +684,16 @@
             />
           {/if}
         {/each}
+        {#if !readOnly && addLineMode && addLinePreview}
+          <line
+            class="major-line-preview"
+            x1={addLinePreview.x1}
+            y1={addLinePreview.y1}
+            x2={addLinePreview.x2}
+            y2={addLinePreview.y2}
+            vector-effect="non-scaling-stroke"
+          />
+        {/if}
       </svg>
     {/if}
     {#each cornerMarkers as { cornerId, index, point } (cornerId)}
@@ -613,6 +728,34 @@
   <div class="canvas-toolbar">
     <p class="canvas-hint">{hintText}</p>
     <div class="canvas-actions">
+      {#if !readOnly}
+        <button
+          class={addLineMode === 'vertical'
+            ? 'button button-small active-toggle'
+            : 'button button-small'}
+          type="button"
+          onclick={() => toggleAddLineMode('vertical')}
+          disabled={!canAddLine}
+          aria-pressed={addLineMode === 'vertical'}
+          title="Vertikale dicke Linie hinzufügen"
+        >
+          <Icon name="plus" />
+          Vertikale Linie
+        </button>
+        <button
+          class={addLineMode === 'horizontal'
+            ? 'button button-small active-toggle'
+            : 'button button-small'}
+          type="button"
+          onclick={() => toggleAddLineMode('horizontal')}
+          disabled={!canAddLine}
+          aria-pressed={addLineMode === 'horizontal'}
+          title="Horizontale dicke Linie hinzufügen"
+        >
+          <Icon name="plus" />
+          Horizontale Linie
+        </button>
+      {/if}
       <button
         class="button button-small"
         type="button"
@@ -685,6 +828,12 @@
     gap: 0.5rem;
   }
 
+  .active-toggle {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
+
   .canvas-hint {
     margin: 0;
     color: var(--color-text-muted);
@@ -754,6 +903,13 @@
     stroke: #d62828;
     stroke-width: 4;
     outline: none;
+  }
+
+  .major-line-preview {
+    stroke: #d62828;
+    stroke-width: 2.5;
+    stroke-dasharray: 8 5;
+    pointer-events: none;
   }
 
   .major-line-badge {

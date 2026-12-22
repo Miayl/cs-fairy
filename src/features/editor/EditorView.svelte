@@ -119,6 +119,13 @@
     );
   }
 
+  function addGridMajorLine(imageId: string, axis: GridAxis, position: number): void {
+    editor.dispatch(
+      { type: 'addGridMajorLine', imageId, axis, position },
+      'Add major grid line',
+    );
+  }
+
   function isEditableTarget(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) return false;
     return (
@@ -269,6 +276,7 @@
             onResetGridCorners={resetGridCorners}
             onSetGridSize={setGridSize}
             onMoveGridMajorLine={moveGridMajorLine}
+            onAddGridMajorLine={addGridMajorLine}
             onOpenImages={() => selectStep('images')}
           />
         {:else if project.activeStep === 'tracing'}

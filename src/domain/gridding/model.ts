@@ -106,6 +106,18 @@ export function clampMajorLinePosition(
   return Math.min(maximum, Math.max(minimum, position));
 }
 
+export function getInsertableMajorLinePosition(
+  positions: number[],
+  position: number,
+): number | null {
+  if (!Number.isFinite(position)) return null;
+  const clamped = Math.min(1 - MIN_MAJOR_LINE_GAP, Math.max(MIN_MAJOR_LINE_GAP, position));
+  if (positions.some((existing) => Math.abs(existing - clamped) < MIN_MAJOR_LINE_GAP)) {
+    return null;
+  }
+  return clamped;
+}
+
 export function clampPoint(point: NormalizedPoint): NormalizedPoint {
   return {
     x: Math.min(1, Math.max(0, point.x)),

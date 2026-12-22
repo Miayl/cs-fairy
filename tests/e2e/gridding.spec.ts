@@ -208,7 +208,7 @@ test('moves thick grid lines, supports undo/redo and persists them', async ({ pa
   await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.down();
   await page.mouse.move(targetX, targetY, { steps: 5 });
-  await expect(page.locator('.major-line-badge')).toHaveText('Spalte 8 von 25');
+  await expect(page.locator('.major-line-badge')).toHaveText(/^Spalte 8(?:,\d{2})? von 25$/);
   await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.up();
   const readLinePosition = async (line: typeof firstVerticalLine) =>
@@ -290,6 +290,83 @@ test('moves thick grid lines, supports undo/redo and persists them', async ({ pa
       return Math.abs(position - 19 / 25) < 0.01;
     })
     .toBe(true);
+});
+
+test('adds extra vertical and horizontal thick lines with preview and loupe', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-AddMajorLines');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('25');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('25');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+  await expect(page.locator('.major-line-handle.vertical')).toHaveCount(2);
+  await expect(page.locator('.major-line-handle.horizontal')).toHaveCount(2);
+
+  const getGridPoint = async (u: number, v: number): Promise<{ x: number; y: number }> => {
+    const imageBox = await page.locator('.image-stage img').boundingBox();
+    if (!imageBox) throw new Error('Image is not visible');
+    const lerp = (
+      a: { x: number; y: number },
+      b: { x: number; y: number },
+      t: number,
+    ): { x: number; y: number } => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    const top = lerp({ x: 0.2, y: 0.25 }, { x: 0.8, y: 0.28 }, u);
+    const bottom = lerp({ x: 0.22, y: 0.72 }, { x: 0.78, y: 0.75 }, u);
+    const point = lerp(top, bottom, v);
+    return {
+      x: imageBox.x + imageBox.width * point.x,
+      y: imageBox.y + imageBox.height * point.y,
+    };
+  };
+
+  await page.getByRole('button', { name: 'Vertikale Linie' }).click();
+  await expect(page.getByRole('button', { name: 'Vertikale Linie' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const verticalPoint = await getGridPoint(0.5, 0.5);
+  await page.mouse.move(verticalPoint.x, verticalPoint.y);
+  await expect(page.locator('.major-line-preview')).toBeVisible();
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  await page.mouse.click(verticalPoint.x, verticalPoint.y);
+  await expect(page.locator('.major-line-handle.vertical')).toHaveCount(3);
+  await expect(page.locator('.major-line-preview')).toHaveCount(0);
+  const verticalPositions = await page
+    .locator('.major-line-handle.vertical')
+    .evaluateAll((lines) => lines.map((line) => Number(line.getAttribute('aria-valuenow'))));
+  expect(verticalPositions.some((position) => Math.abs(position - 0.5) < 0.01)).toBe(true);
+
+  await page.getByRole('button', { name: 'Horizontale Linie' }).click();
+  const horizontalPoint = await getGridPoint(0.5, 0.25);
+  await page.mouse.move(horizontalPoint.x, horizontalPoint.y);
+  await expect(page.locator('.major-line-preview')).toBeVisible();
+  await page.mouse.click(horizontalPoint.x, horizontalPoint.y);
+  await expect(page.locator('.major-line-handle.horizontal')).toHaveCount(3);
+  const horizontalPositions = await page
+    .locator('.major-line-handle.horizontal')
+    .evaluateAll((lines) => lines.map((line) => Number(line.getAttribute('aria-valuenow'))));
+  expect(horizontalPositions.some((position) => Math.abs(position - 0.25) < 0.01)).toBe(true);
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.locator('.major-line-handle.horizontal')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(page.locator('.major-line-handle.horizontal')).toHaveCount(3);
+
+  await page.getByRole('button', { name: 'Horizontale Linie' }).click();
+  await expect(page.getByRole('button', { name: 'Horizontale Linie' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Horizontale Linie' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
 });
 
 test('supports right-drag panning only while the right button is held', async ({ page }) => {

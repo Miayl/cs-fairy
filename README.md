@@ -18,7 +18,8 @@ cross-stitch charts.
   **Markieren**; they are freely switchable and repeatable. The Bilder step is
   implemented. Raster currently supports setting and moving the four grid
   corners, rows/columns and continuously movable thick 10-step grid lines per
-  chart image, with a toggleable overlay (corners and grid) and a magnification
+  chart image (including adding extra vertical or horizontal thick lines as
+  needed), with a toggleable overlay (corners and grid) and a magnification
   loupe while placing corners or aligning grid lines; line warping and
   straightening follow later. Zuordnung and Markieren show the chart with the
   toggleable grid overlay but their editing features are still placeholders.

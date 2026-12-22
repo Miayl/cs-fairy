@@ -6,6 +6,7 @@ import {
   GRID_CORNERS,
   getDefaultMajorPositions,
   getGridLines,
+  getInsertableMajorLinePosition,
   getMajorLineSegments,
   getNextGridCorner,
   getPlacedCornerCount,
@@ -82,6 +83,15 @@ describe('major grid lines', () => {
     expect(clampMajorLinePosition(positions, 0, 0.9)).toBe(0.8 - MIN_MAJOR_LINE_GAP);
     expect(clampMajorLinePosition(positions, 1, 0.1)).toBe(0.4 + MIN_MAJOR_LINE_GAP);
     expect(clampMajorLinePosition(positions, 1, 1.2)).toBe(1 - MIN_MAJOR_LINE_GAP);
+  });
+
+  it('accepts new major line positions inside the grid with a small gap', () => {
+    const positions = [0.4, 0.8];
+    expect(getInsertableMajorLinePosition(positions, 0.6)).toBe(0.6);
+    expect(getInsertableMajorLinePosition(positions, 0)).toBe(MIN_MAJOR_LINE_GAP);
+    expect(getInsertableMajorLinePosition(positions, 1)).toBe(1 - MIN_MAJOR_LINE_GAP);
+    expect(getInsertableMajorLinePosition(positions, 0.4001)).toBeNull();
+    expect(getInsertableMajorLinePosition(positions, Number.NaN)).toBeNull();
   });
 
   it('creates draggable segments for internal major lines only', () => {
