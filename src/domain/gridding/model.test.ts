@@ -13,9 +13,11 @@ import {
   evaluateMajorLineWaves,
   GRID_CORNERS,
   GRID_WARP_SAMPLE_SEGMENTS,
+  getDefaultMajorLineIndexes,
   getDefaultMajorPositions,
   getGridBoundaryGridPoint,
   getGridLines,
+  getInsertableMajorLineIndex,
   getInsertableMajorLinePosition,
   getMajorLineGridPoint,
   getMajorLineSegments,
@@ -28,11 +30,13 @@ import {
   isGridComplete,
   MAX_GRID_SIZE,
   MIN_MAJOR_LINE_GAP,
+  mapGridCellBoundaryToPosition,
   mapGridPoint,
   normalizeGridSize,
   normalizeMajorCurve,
   normalizeMajorLineBoundaryOffsets,
   normalizeMajorLineBoundaryWaves,
+  normalizeMajorLineIndexes,
   normalizeMajorLineIntersections,
   normalizeMajorWaves,
   sampleGridLine,
@@ -57,6 +61,8 @@ describe('grid corner helpers', () => {
       columns: 10,
       verticalMajorPositions: [],
       horizontalMajorPositions: [],
+      verticalMajorIndexes: [],
+      horizontalMajorIndexes: [],
       verticalMajorCurves: [],
       horizontalMajorCurves: [],
       verticalMajorWaves: [],
@@ -410,6 +416,41 @@ describe('major grid lines', () => {
       left: [],
       right: [],
     });
+  });
+
+  it('redistributes thin grid lines proportionally between thick line anchors', () => {
+    expect(getDefaultMajorLineIndexes(10)).toEqual([]);
+    expect(getDefaultMajorLineIndexes(25)).toEqual([10, 20]);
+    expect(getDefaultMajorLineIndexes(45)).toEqual([10, 20, 30, 40]);
+
+    const positions = [0.3, 0.8];
+    const indexes = [10, 20];
+    expect(mapGridCellBoundaryToPosition(0, 25, positions, indexes)).toBeCloseTo(0);
+    expect(mapGridCellBoundaryToPosition(5, 25, positions, indexes)).toBeCloseTo(0.15);
+    expect(mapGridCellBoundaryToPosition(10, 25, positions, indexes)).toBeCloseTo(0.3);
+    expect(mapGridCellBoundaryToPosition(12, 25, positions, indexes)).toBeCloseTo(0.4);
+    expect(mapGridCellBoundaryToPosition(20, 25, positions, indexes)).toBeCloseTo(0.8);
+    expect(mapGridCellBoundaryToPosition(25, 25, positions, indexes)).toBeCloseTo(1);
+    expect(mapGridCellBoundaryToPosition(12, 25)).toBeCloseTo(12 / 25);
+
+    expect(getInsertableMajorLineIndex(0.4, 25, positions, indexes)).toBe(12);
+    expect(getInsertableMajorLineIndex(0.05, 25, positions, indexes)).toBe(2);
+    expect(getInsertableMajorLineIndex(0.95, 25, positions, indexes)).toBe(24);
+    expect(getInsertableMajorLineIndex(0.55, 25, [0.5, 0.6], [10, 11])).toBeNull();
+    expect(getInsertableMajorLineIndex(0.5, 25, [0.5, 0.6], [10, 11])).toBeNull();
+
+    const lines = getGridLines(unitCorners, 25, 25, undefined, positions, [0.6], indexes, [15]);
+    const verticalLines = lines.slice(0, 26);
+    const horizontalLines = lines.slice(26);
+    expect(verticalLines[5]?.points[0]?.x).toBeCloseTo(0.15);
+    expect(verticalLines[12]?.points[0]?.x).toBeCloseTo(0.4);
+    expect(horizontalLines[5]?.points[0]?.y).toBeCloseTo(0.2);
+    expect(horizontalLines[20]?.points[0]?.y).toBeCloseTo(0.8);
+
+    const stored = [8, 17];
+    expect(normalizeMajorLineIndexes(stored, [0.31, 0.84], 25)).toBe(stored);
+    expect(normalizeMajorLineIndexes(undefined, [0.31, 0.84], 25)).toEqual([10, 20]);
+    expect(normalizeMajorLineIndexes([8, 8], [0.2, 0.6], 40)).toEqual([8, 24]);
   });
 
   it('creates draggable segments for internal major lines only', () => {

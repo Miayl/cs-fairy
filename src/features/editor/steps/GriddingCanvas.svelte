@@ -30,7 +30,6 @@
     isDefaultMajorLineIntersections,
     isDefaultWarpPoints,
     isGridComplete,
-    MAJOR_GRID_LINE_INTERVAL,
     MIN_MAJOR_LINE_GAP,
     mapGridPoint,
     sampleGridLine,
@@ -263,6 +262,8 @@
   const placedCount = $derived(getPlacedCornerCount(corners));
   const verticalMajorPositions = $derived(grid?.verticalMajorPositions ?? []);
   const horizontalMajorPositions = $derived(grid?.horizontalMajorPositions ?? []);
+  const verticalMajorIndexes = $derived(grid?.verticalMajorIndexes ?? []);
+  const horizontalMajorIndexes = $derived(grid?.horizontalMajorIndexes ?? []);
   const warpPoints = $derived(grid?.warpPoints ?? DEFAULT_GRID_WARP_POINTS);
   const displayedWarpPoints = $derived(warpPoints);
   const verticalMajorCurves = $derived(grid?.verticalMajorCurves ?? []);
@@ -449,7 +450,11 @@
       );
       if (!base) return;
       const point = mapGridPoint(grid.corners, base.u, base.v, displayedWarpPoints);
-      const text = formatGridCellCount(position, grid.columns);
+      const majorIndex = verticalMajorIndexes[lineIndex];
+      const text =
+        majorIndex === undefined
+          ? formatGridCellCount(position, grid.columns)
+          : String(majorIndex);
       labels.push({
         axis: 'vertical',
         lineIndex,
@@ -473,7 +478,9 @@
       );
       if (!base) return;
       const point = mapGridPoint(grid.corners, base.u, base.v, displayedWarpPoints);
-      const text = formatGridCellCount(position, grid.rows);
+      const majorIndex = horizontalMajorIndexes[lineIndex];
+      const text =
+        majorIndex === undefined ? formatGridCellCount(position, grid.rows) : String(majorIndex);
       labels.push({
         axis: 'horizontal',
         lineIndex,
@@ -487,36 +494,29 @@
   });
   const lines = $derived.by(() => {
     if (!grid || !isGridComplete(grid.corners)) return [];
-    const allLines = getGridLines(grid.corners, grid.rows, grid.columns, displayedWarpPoints);
+    const allLines = getGridLines(
+      grid.corners,
+      grid.rows,
+      grid.columns,
+      displayedWarpPoints,
+      displayedVerticalMajorLines,
+      displayedHorizontalMajorLines,
+      verticalMajorIndexes,
+      horizontalMajorIndexes,
+    );
     const verticalCount = grid.columns + 1;
-    const hideLine = (
-      majorPositions: number[],
-      position: number,
-      total: number,
-      isBoundary: boolean,
-    ): boolean => {
-      const tolerance = isBoundary ? 0.5 / total + 1e-9 : MIN_MAJOR_LINE_GAP + 1e-9;
-      if (
-        majorPositions.some(
-          (majorPosition) => Math.abs(majorPosition - position) <= tolerance,
-        )
-      ) {
-        return true;
+    const verticalMajorIndexSet = new Set(verticalMajorIndexes);
+    displayedVerticalMajorLines.forEach((position, lineIndex) => {
+      if (verticalMajorIndexes[lineIndex] === undefined) {
+        verticalMajorIndexSet.add(Math.round(position * grid.columns));
       }
-      if (!isBoundary && majorPositions.length > 0) {
-        const cell = position * total;
-        const rounded = Math.round(cell);
-        if (
-          rounded > 0 &&
-          rounded < total &&
-          rounded % MAJOR_GRID_LINE_INTERVAL === 0 &&
-          Math.abs(cell - rounded) < 1e-6
-        ) {
-          return true;
-        }
+    });
+    const horizontalMajorIndexSet = new Set(horizontalMajorIndexes);
+    displayedHorizontalMajorLines.forEach((position, lineIndex) => {
+      if (horizontalMajorIndexes[lineIndex] === undefined) {
+        horizontalMajorIndexSet.add(Math.round(position * grid.rows));
       }
-      return false;
-    };
+    });
     const buildBoundaryPoints = (edge: GridBoundaryEdge): NormalizedPoint[] => {
       const sampleCount = getBoundarySampleCount(edge, displayedBoundaryWaves);
       return Array.from({ length: sampleCount + 1 }, (_unused, step) => {
@@ -581,21 +581,11 @@
       (_line, index) => {
         if (index < verticalCount) {
           if (index === 0 || index === grid.columns) return false;
-          return !hideLine(
-            verticalMajorPositions,
-            index / grid.columns,
-            grid.columns,
-            false,
-          );
+          return !verticalMajorIndexSet.has(index);
         }
         const rowIndex = index - verticalCount;
         if (rowIndex === 0 || rowIndex === grid.rows) return false;
-        return !hideLine(
-          horizontalMajorPositions,
-          rowIndex / grid.rows,
-          grid.rows,
-          false,
-        );
+        return !horizontalMajorIndexSet.has(rowIndex);
       },
     );
     return [...renderedLines, ...customBoundaryLines];

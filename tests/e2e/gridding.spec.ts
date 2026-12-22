@@ -711,6 +711,36 @@ test('shows cell counts above vertical and left of horizontal thick lines', asyn
     'title',
     '20 Kästchen von oben',
   );
+
+  const firstVerticalLine = page.locator('.major-line-handle.vertical').first();
+  await firstVerticalLine.focus();
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '0.48');
+  await expect(page.locator('.major-line-count.vertical')).toHaveText(['10', '20']);
+  const linePositions = await page.evaluate(() => {
+    const parseFirstX = (element: Element | null) => {
+      const point = (element?.getAttribute('points') ?? '').trim().split(/\s+/)[0] ?? '';
+      return Number(point.split(',')[0]);
+    };
+    const topBoundary = document.querySelectorAll('.grid-line.major')[2] ?? null;
+    const topPoints = (topBoundary?.getAttribute('points') ?? '')
+      .trim()
+      .split(/\s+/)
+      .map((entry) => entry.split(',').map(Number))
+      .filter((entry) => entry.length === 2 && entry.every(Number.isFinite));
+    const left = topPoints[0]?.[0] ?? 0;
+    const right = topPoints.at(-1)?.[0] ?? 0;
+    return {
+      actual: parseFirstX(document.querySelectorAll('.grid-line')[4] ?? null),
+      expected: left + 0.24 * (right - left),
+    };
+  });
+  expect(linePositions.actual).toBeCloseTo(linePositions.expected, 4);
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '0.4');
+
   const placement = await page.evaluate(() => {
     const stageRect = document.querySelector('.image-stage')?.getBoundingClientRect();
     const parseStart = (selector: string) => {

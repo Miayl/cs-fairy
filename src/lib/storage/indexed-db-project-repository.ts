@@ -13,6 +13,7 @@ import {
   normalizeMajorCurves,
   normalizeMajorLineBoundaryOffsets,
   normalizeMajorLineBoundaryWaves,
+  normalizeMajorLineIndexes,
   normalizeMajorLineIntersections,
   normalizeMajorWaves,
 } from '../../domain/gridding/model';
@@ -29,6 +30,8 @@ type StoredGrid = {
   columns: number;
   verticalMajorPositions?: number[];
   horizontalMajorPositions?: number[];
+  verticalMajorIndexes?: number[];
+  horizontalMajorIndexes?: number[];
   verticalMajorLines?: number[];
   horizontalMajorLines?: number[];
   verticalMajorCurves?: number[][];
@@ -69,6 +72,16 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     grid.rows,
   );
 
+  const verticalMajorIndexes = normalizeMajorLineIndexes(
+    grid.verticalMajorIndexes,
+    verticalMajorPositions,
+    grid.columns,
+  );
+  const horizontalMajorIndexes = normalizeMajorLineIndexes(
+    grid.horizontalMajorIndexes,
+    horizontalMajorPositions,
+    grid.rows,
+  );
   const warpPoints =
     Array.isArray(grid.warpPoints) && grid.warpPoints.length === GRID_WARP_POINT_COUNT
       ? grid.warpPoints
@@ -112,6 +125,8 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     columns: grid.columns,
     verticalMajorPositions,
     horizontalMajorPositions,
+    verticalMajorIndexes,
+    horizontalMajorIndexes,
     verticalMajorCurves,
     horizontalMajorCurves,
     verticalMajorWaves,
@@ -141,6 +156,8 @@ function normalizeProject(project: Project): Project {
       'horizontalMajorLines' in (grids[index] as object) ||
       !Array.isArray((grids[index] as StoredGrid).verticalMajorPositions) ||
       !Array.isArray((grids[index] as StoredGrid).horizontalMajorPositions) ||
+      !Array.isArray((grids[index] as StoredGrid).verticalMajorIndexes) ||
+      !Array.isArray((grids[index] as StoredGrid).horizontalMajorIndexes) ||
       !Array.isArray((grids[index] as StoredGrid).verticalMajorCurves) ||
       !Array.isArray((grids[index] as StoredGrid).horizontalMajorCurves) ||
       !Array.isArray((grids[index] as StoredGrid).verticalMajorWaves) ||

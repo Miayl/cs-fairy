@@ -154,6 +154,8 @@ describe('IndexedDbProjectRepository', () => {
       columns: 12,
       verticalMajorPositions: [5 / 12, 10 / 12],
       horizontalMajorPositions: [10 / 25, 20 / 25],
+      verticalMajorIndexes: [5, 10],
+      horizontalMajorIndexes: [10, 20],
       verticalMajorCurves: createDefaultMajorCurves(2, 3),
       horizontalMajorCurves: createDefaultMajorCurves(2, 3),
       verticalMajorWaves: createDefaultMajorWaves(2),
@@ -218,6 +220,8 @@ describe('IndexedDbProjectRepository', () => {
         columns: 25,
         verticalMajorPositions: [0.4],
         horizontalMajorPositions: [0.5],
+        verticalMajorIndexes: [12],
+        horizontalMajorIndexes: [15],
         verticalMajorCurves: createDefaultMajorCurves(1, 2),
         horizontalMajorCurves: createDefaultMajorCurves(1, 2),
         verticalMajorWaves: [[{ segmentIndex: 0, position: 0.5, offset: 0.03 }]],
@@ -258,6 +262,37 @@ describe('IndexedDbProjectRepository', () => {
       left: [{ segmentIndex: 0, position: 0.4, offset: -0.02 }],
       right: [],
     });
+    expect(loaded?.grids[0].verticalMajorIndexes).toEqual([12]);
+    expect(loaded?.grids[0].horizontalMajorIndexes).toEqual([15]);
+  });
+
+  it('derives 10-step cell indexes for legacy moved thick lines', async () => {
+    const repository = createRepository();
+    const project = createProject('Moved legacy lines', { id: 'moved-legacy-lines' });
+    project.grids = [
+      {
+        imageId: 'image-1',
+        corners: {},
+        rows: 25,
+        columns: 25,
+        verticalMajorPositions: [0.31, 0.84],
+        horizontalMajorPositions: [0.33, 0.78],
+        verticalMajorCurves: createDefaultMajorCurves(2, 3),
+        horizontalMajorCurves: createDefaultMajorCurves(2, 3),
+        verticalMajorWaves: createDefaultMajorWaves(2),
+        horizontalMajorWaves: createDefaultMajorWaves(2),
+        majorLineIntersectionOffsets: createDefaultMajorLineIntersections(2, 2),
+        majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(2, 2),
+        warpPoints: createDefaultWarpPoints(),
+      } as unknown as (typeof project.grids)[number],
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.grids[0].verticalMajorPositions).toEqual([0.31, 0.84]);
+    expect(loaded?.grids[0].verticalMajorIndexes).toEqual([10, 20]);
+    expect(loaded?.grids[0].horizontalMajorIndexes).toEqual([10, 20]);
   });
 
   it('normalizes grids without major line positions', async () => {
