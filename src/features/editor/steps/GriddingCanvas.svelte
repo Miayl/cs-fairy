@@ -1962,88 +1962,92 @@
   <div class="canvas-toolbar">
     <p class="canvas-hint">{hintText}</p>
     <div class="canvas-actions">
-      {#if !readOnly}
+      <div class="canvas-actions-primary">
+        {#if !readOnly}
+          <button
+            class={addLineMode === 'vertical'
+              ? 'button button-small active-toggle'
+              : 'button button-small'}
+            type="button"
+            onclick={() => toggleAddLineMode('vertical')}
+            disabled={!canAddLine}
+            aria-pressed={addLineMode === 'vertical'}
+            title="Vertikale dicke Linie hinzufügen"
+          >
+            <Icon name="plus" />
+            Vertikal
+          </button>
+          <button
+            class={addLineMode === 'horizontal'
+              ? 'button button-small active-toggle'
+              : 'button button-small'}
+            type="button"
+            onclick={() => toggleAddLineMode('horizontal')}
+            disabled={!canAddLine}
+            aria-pressed={addLineMode === 'horizontal'}
+            title="Horizontale dicke Linie hinzufügen"
+          >
+            <Icon name="plus" />
+            Horizontal
+          </button>
+          <button
+            class={deleteLineMode
+              ? 'button button-small active-toggle'
+              : 'button button-small'}
+            type="button"
+            onclick={toggleDeleteLineMode}
+            disabled={!canDeleteLine}
+            aria-pressed={deleteLineMode}
+            title="Dicke Linie löschen"
+          >
+            <Icon name="trash-line" />
+            Löschen
+          </button>
+          <button
+            class={warpMode ? 'button button-small active-toggle' : 'button button-small'}
+            type="button"
+            onclick={toggleWarpMode}
+            disabled={!canWarpMode && !warpMode}
+            aria-pressed={warpMode}
+            title="Linien wellen"
+          >
+            <Icon name="waves" />
+            Wellenmodus
+          </button>
+          <button
+            class={warpMode
+              ? 'button button-small'
+              : 'button button-small action-slot-hidden'}
+            type="button"
+            onclick={resetWarp}
+            disabled={!warpMode || !canResetWarp}
+            aria-hidden={!warpMode}
+            tabindex={warpMode ? 0 : -1}
+            title="Wellen zurücksetzen"
+          >
+            <Icon name="reset-waves" />
+            Zurücksetzen
+          </button>
+        {/if}
+      </div>
+      <div class="canvas-actions-secondary">
         <button
-          class={addLineMode === 'vertical'
-            ? 'button button-small active-toggle'
-            : 'button button-small'}
+          class="button button-small"
           type="button"
-          onclick={() => toggleAddLineMode('vertical')}
-          disabled={!canAddLine}
-          aria-pressed={addLineMode === 'vertical'}
-          title="Vertikale dicke Linie hinzufügen"
+          onclick={toggleOverlay}
+          aria-pressed={showOverlay}
+          title={showOverlay ? 'Overlay ausblenden' : 'Overlay einblenden'}
         >
-          <Icon name="plus" />
-          Vertikal
+          <Icon name={showOverlay ? 'eye-off' : 'eye'} />
+          {showOverlay ? 'Ausblenden' : 'Einblenden'}
         </button>
-        <button
-          class={addLineMode === 'horizontal'
-            ? 'button button-small active-toggle'
-            : 'button button-small'}
-          type="button"
-          onclick={() => toggleAddLineMode('horizontal')}
-          disabled={!canAddLine}
-          aria-pressed={addLineMode === 'horizontal'}
-          title="Horizontale dicke Linie hinzufügen"
-        >
-          <Icon name="plus" />
-          Horizontal
-        </button>
-        <button
-          class={deleteLineMode
-            ? 'button button-small active-toggle'
-            : 'button button-small'}
-          type="button"
-          onclick={toggleDeleteLineMode}
-          disabled={!canDeleteLine}
-          aria-pressed={deleteLineMode}
-          title="Dicke Linie löschen"
-        >
-          <Icon name="trash-line" />
-          Löschen
-        </button>
-        <button
-          class={warpMode ? 'button button-small active-toggle' : 'button button-small'}
-          type="button"
-          onclick={toggleWarpMode}
-          disabled={!canWarpMode && !warpMode}
-          aria-pressed={warpMode}
-          title="Linien wellen"
-        >
-          <Icon name="waves" />
-          Wellenmodus
-        </button>
-        <button
-          class={warpMode
-            ? 'button button-small'
-            : 'button button-small action-slot-hidden'}
-          type="button"
-          onclick={resetWarp}
-          disabled={!warpMode || !canResetWarp}
-          aria-hidden={!warpMode}
-          tabindex={warpMode ? 0 : -1}
-          title="Wellen zurücksetzen"
-        >
-          <Icon name="reset-waves" />
-          Zurücksetzen
-        </button>
-      {/if}
-      <button
-        class="button button-small"
-        type="button"
-        onclick={toggleOverlay}
-        aria-pressed={showOverlay}
-        title={showOverlay ? 'Overlay ausblenden' : 'Overlay einblenden'}
-      >
-        <Icon name={showOverlay ? 'eye-off' : 'eye'} />
-        {showOverlay ? 'Ausblenden' : 'Einblenden'}
-      </button>
-      <ZoomControls
-        {zoom}
-        onZoomIn={() => viewport?.zoomIn()}
-        onZoomOut={() => viewport?.zoomOut()}
-        onReset={() => viewport?.resetZoom()}
-      />
+        <ZoomControls
+          {zoom}
+          onZoomIn={() => viewport?.zoomIn()}
+          onZoomOut={() => viewport?.zoomOut()}
+          onReset={() => viewport?.resetZoom()}
+        />
+      </div>
     </div>
   </div>
 
@@ -2116,6 +2120,18 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+  }
+
+  .canvas-actions-primary,
+  .canvas-actions-secondary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .canvas-actions-secondary {
+    margin-left: auto;
   }
 
   .layer-legend-hidden,
