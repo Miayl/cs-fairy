@@ -8,9 +8,21 @@
     title?: string;
     zoom?: number;
     overlay?: Snippet;
+    onstageclick?: (event: MouseEvent) => void;
+    onstagepointermove?: (event: PointerEvent) => void;
+    onstagepointerleave?: () => void;
   }
 
-  let { src, alt, title, zoom = $bindable(1), overlay }: Props = $props();
+  let {
+    src,
+    alt,
+    title,
+    zoom = $bindable(1),
+    overlay,
+    onstageclick,
+    onstagepointermove,
+    onstagepointerleave,
+  }: Props = $props();
 
   const VIEWPORT_GAP = 16;
   const WHEEL_ZOOM_FACTOR = 1.2;
@@ -48,6 +60,25 @@
 
   const displayWidth = $derived(Math.max(1, Math.round(naturalWidth * fitScale * zoom)));
   const displayHeight = $derived(Math.max(1, Math.round(naturalHeight * fitScale * zoom)));
+
+  $effect(() => {
+    const image = imageElement;
+    if (!image) return;
+
+    const handleClick = (event: MouseEvent) => onstageclick?.(event);
+    const handlePointerMove = (event: PointerEvent) => onstagepointermove?.(event);
+    const handlePointerLeave = () => onstagepointerleave?.();
+
+    image.addEventListener('click', handleClick);
+    image.addEventListener('pointermove', handlePointerMove);
+    image.addEventListener('pointerleave', handlePointerLeave);
+
+    return () => {
+      image.removeEventListener('click', handleClick);
+      image.removeEventListener('pointermove', handlePointerMove);
+      image.removeEventListener('pointerleave', handlePointerLeave);
+    };
+  });
 
   $effect(() => {
     const body = bodyElement;
