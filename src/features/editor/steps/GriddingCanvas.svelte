@@ -87,6 +87,11 @@
   }
 
   type WarpLayer = 'warp' | 'intersections' | 'curves';
+  interface CurveSideSelection {
+    axis: GridAxis;
+    lineIndex: number;
+    segmentIndex: number;
+  }
   const WARP_LAYER_STORAGE_KEY = 'cs-fairy.warp-layer';
   const WARP_LAYER_BUTTONS: ReadonlyArray<{
     id: WarpLayer;
@@ -171,6 +176,7 @@
   let deleteLineMode = $state(false);
   let warpMode = $state(false);
   let activeWarpLayer = $state<WarpLayer>(loadLastWarpLayer());
+  let activeCurveSide = $state<CurveSideSelection | null>(null);
   let draggingWarpPoint = $state<{
     index: number;
     pointerId: number;
@@ -385,11 +391,32 @@
       !showOverlay ||
       !grid ||
       !isGridComplete(grid.corners) ||
-      !onSetMajorLineCurvePoint
+      !onSetMajorLineCurvePoint ||
+      !activeCurveSide
     ) {
       return [];
     }
 
+    const { axis, lineIndex, segmentIndex } = activeCurveSide;
+    const positions =
+      axis === 'vertical' ? verticalMajorPositions : horizontalMajorPositions;
+    const segmentCount =
+      axis === 'vertical'
+        ? horizontalMajorPositions.length + 1
+        : verticalMajorPositions.length + 1;
+    if (
+      !Number.isInteger(lineIndex) ||
+      lineIndex < 0 ||
+      lineIndex >= positions.length ||
+      !Number.isInteger(segmentIndex) ||
+      segmentIndex < 0 ||
+      segmentIndex >= segmentCount
+    ) {
+      return [];
+    }
+
+    const axisLabel = axis === 'vertical' ? 'vertikal' : 'horizontal';
+    const curves = axis === 'vertical' ? displayedVerticalMajorCurves : displayedHorizontalMajorCurves;
     const handles: Array<{
       axis: GridAxis;
       lineIndex: number;
@@ -400,61 +427,38 @@
       y: number;
     }> = [];
 
-    const addHandles = (
-      axis: GridAxis,
-      positions: number[],
-      curves: number[][],
-      axisLabel: string,
-    ) => {
-      const segmentCount =
-        axis === 'vertical'
-          ? horizontalMajorPositions.length + 1
-          : verticalMajorPositions.length + 1;
-      positions.forEach((_position, lineIndex) => {
-        for (let segmentIndex = 0; segmentIndex < segmentCount; segmentIndex += 1) {
-          for (
-            let handleIndex = 0;
-            handleIndex < MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT;
-            handleIndex += 1
-          ) {
-            const fraction = MAJOR_LINE_CURVE_HANDLE_FRACTIONS[handleIndex] ?? 0.5;
-            const basePoint = getMajorLineSideBasePoint(
-              axis,
-              lineIndex,
-              segmentIndex,
-              fraction,
-              verticalMajorPositions,
-              horizontalMajorPositions,
-              displayedIntersectionOffsets,
-            );
-            if (!basePoint) continue;
-            const curveIndex =
-              segmentIndex * MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT + handleIndex;
-            const offset = curves[lineIndex]?.[curveIndex] ?? 0;
-            const gridU = axis === 'vertical' ? basePoint.u + offset : basePoint.u;
-            const gridV = axis === 'vertical' ? basePoint.v : basePoint.v + offset;
-            const imagePoint = mapGridPoint(grid.corners, gridU, gridV, displayedWarpPoints);
-            handles.push({
-              axis,
-              lineIndex,
-              segmentIndex,
-              handleIndex,
-              label: `Kurvenpunkt ${axisLabel} ${lineIndex + 1} Abschnitt ${segmentIndex + 1} Griff ${handleIndex + 1}`,
-              x: imagePoint.x,
-              y: imagePoint.y,
-            });
-          }
-        }
+    for (
+      let handleIndex = 0;
+      handleIndex < MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT;
+      handleIndex += 1
+    ) {
+      const fraction = MAJOR_LINE_CURVE_HANDLE_FRACTIONS[handleIndex] ?? 0.5;
+      const basePoint = getMajorLineSideBasePoint(
+        axis,
+        lineIndex,
+        segmentIndex,
+        fraction,
+        verticalMajorPositions,
+        horizontalMajorPositions,
+        displayedIntersectionOffsets,
+      );
+      if (!basePoint) continue;
+      const curveIndex =
+        segmentIndex * MAJOR_LINE_CURVE_HANDLES_PER_SEGMENT + handleIndex;
+      const offset = curves[lineIndex]?.[curveIndex] ?? 0;
+      const gridU = axis === 'vertical' ? basePoint.u + offset : basePoint.u;
+      const gridV = axis === 'vertical' ? basePoint.v : basePoint.v + offset;
+      const imagePoint = mapGridPoint(grid.corners, gridU, gridV, displayedWarpPoints);
+      handles.push({
+        axis,
+        lineIndex,
+        segmentIndex,
+        handleIndex,
+        label: `Kurvenpunkt ${axisLabel} ${lineIndex + 1} Abschnitt ${segmentIndex + 1} Griff ${handleIndex + 1}`,
+        x: imagePoint.x,
+        y: imagePoint.y,
       });
-    };
-
-    addHandles('vertical', verticalMajorPositions, displayedVerticalMajorCurves, 'vertikal');
-    addHandles(
-      'horizontal',
-      horizontalMajorPositions,
-      displayedHorizontalMajorCurves,
-      'horizontal',
-    );
+    }
     return handles;
   });
   const intersectionHandles = $derived.by(() => {
@@ -516,13 +520,15 @@
   const hintText = $derived.by(() => {
     if (!showOverlay) return 'Overlay ist ausgeblendet.';
     if (warpMode) {
-      const layerHint =
-        activeWarpLayer === 'warp'
-          ? 'Wellen: blaue Punkte ziehen'
-          : activeWarpLayer === 'intersections'
-            ? 'Kreuzungen: grüne Punkte ziehen'
-            : 'Kurven: orange Punkte ziehen';
-      return `Linien wellen · ${layerHint} (Esc beendet).`;
+      if (activeWarpLayer === 'curves') {
+        return activeCurveSide
+          ? 'Linien wellen · Kurven: orange Griffe der gewählten Seite ziehen (Esc beendet).'
+          : 'Linien wellen · Kurven: dicke Seite anklicken oder darüberfahren, dann Griffe ziehen (Esc beendet).';
+      }
+      if (activeWarpLayer === 'intersections') {
+        return 'Linien wellen · Kreuzungen: grüne Knoten ziehen (Esc beendet).';
+      }
+      return 'Linien wellen · Wellen: blaue Punkte ziehen (Esc beendet).';
     }
     if (deleteLineMode) {
       return 'Dicke Linie zum Löschen anklicken (Esc bricht ab).';
@@ -699,6 +705,7 @@
     original: number;
     startCoordinate: number;
     linePoint: NormalizedPoint;
+    coordinate: GridCoordinate;
   } | null {
     if (!grid || !isGridComplete(grid.corners)) return null;
 
@@ -742,7 +749,60 @@
       original,
       startCoordinate: bestSegment.axis === 'vertical' ? coordinate.u : coordinate.v,
       linePoint,
+      coordinate,
     };
+  }
+
+  function findCurveSideAt(event: PointerEvent, rect: DOMRect): CurveSideSelection | null {
+    const hit = findMajorLineAt(event, rect);
+    if (!hit || !grid) return null;
+
+    const segmentCount =
+      hit.axis === 'vertical'
+        ? horizontalMajorPositions.length + 1
+        : verticalMajorPositions.length + 1;
+    if (segmentCount <= 0) return null;
+
+    const along = hit.axis === 'vertical' ? hit.coordinate.v : hit.coordinate.u;
+    let segmentIndex = 0;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (let candidate = 0; candidate < segmentCount; candidate += 1) {
+      const start = getMajorLineSideBasePoint(
+        hit.axis,
+        hit.lineIndex,
+        candidate,
+        0,
+        verticalMajorPositions,
+        horizontalMajorPositions,
+        displayedIntersectionOffsets,
+      );
+      const end = getMajorLineSideBasePoint(
+        hit.axis,
+        hit.lineIndex,
+        candidate,
+        1,
+        verticalMajorPositions,
+        horizontalMajorPositions,
+        displayedIntersectionOffsets,
+      );
+      if (!start || !end) continue;
+      const startAlong = hit.axis === 'vertical' ? start.v : start.u;
+      const endAlong = hit.axis === 'vertical' ? end.v : end.u;
+      const low = Math.min(startAlong, endAlong);
+      const high = Math.max(startAlong, endAlong);
+      const distance = along < low ? low - along : along > high ? along - high : 0;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        segmentIndex = candidate;
+      }
+    }
+    return { axis: hit.axis, lineIndex: hit.lineIndex, segmentIndex };
+  }
+
+  function selectCurveSideAt(event: PointerEvent, rect: DOMRect): void {
+    if (activeWarpLayer !== 'curves' || !warpMode) return;
+    const side = findCurveSideAt(event, rect);
+    if (side) activeCurveSide = side;
   }
 
   function setStageCursor(cursor: string): void {
@@ -949,7 +1009,11 @@
     if (nextCorner) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     if (event.target instanceof Element && event.target.closest('button')) return;
-    if (warpMode) return;
+    if (warpMode) {
+      const rect = getStageRect();
+      if (rect) selectCurveSideAt(event, rect);
+      return;
+    }
 
     const rect = getStageRect();
     if (!rect) return;
@@ -1022,6 +1086,13 @@
     }
 
     if (warpMode) {
+      if (
+        activeWarpLayer === 'curves' &&
+        !(event.target instanceof Element && event.target.closest('button'))
+      ) {
+        const rect = getStageRect();
+        if (rect) selectCurveSideAt(event, rect);
+      }
       hoveredMajorLine = null;
       addLinePreview = null;
       loupe = null;
