@@ -30,6 +30,7 @@
       position: number,
     ) => void;
     onAddGridMajorLine: (imageId: string, axis: GridAxis, position: number) => void;
+    onRemoveGridMajorLine: (imageId: string, axis: GridAxis, lineIndex: number) => void;
     onOpenImages: () => void;
   }
 
@@ -42,6 +43,7 @@
     onSetGridSize,
     onMoveGridMajorLine,
     onAddGridMajorLine,
+    onRemoveGridMajorLine,
     onOpenImages,
   }: Props = $props();
 
@@ -141,6 +143,10 @@
   function handleAddMajorLine(axis: GridAxis, position: number): void {
     if (selectedImage) onAddGridMajorLine(selectedImage.id, axis, position);
   }
+
+  function handleRemoveMajorLine(axis: GridAxis, lineIndex: number): void {
+    if (selectedImage) onRemoveGridMajorLine(selectedImage.id, axis, lineIndex);
+  }
 </script>
 
 <section class="gridding-step" aria-labelledby="gridding-heading">
@@ -221,6 +227,7 @@
         onSetCorner={handleSetCorner}
         onMoveMajorLine={handleMoveMajorLine}
         onAddMajorLine={handleAddMajorLine}
+        onRemoveMajorLine={handleRemoveMajorLine}
       />
     {/if}
   {/if}

@@ -29,6 +29,7 @@
     onSetCorner?: (corner: GridCornerId, point: NormalizedPoint) => void;
     onMoveMajorLine?: (axis: GridAxis, lineIndex: number, position: number) => void;
     onAddMajorLine?: (axis: GridAxis, position: number) => void;
+    onRemoveMajorLine?: (axis: GridAxis, lineIndex: number) => void;
     readOnly?: boolean;
   }
 
@@ -39,6 +40,7 @@
     onSetCorner,
     onMoveMajorLine,
     onAddMajorLine,
+    onRemoveMajorLine,
     readOnly = false,
   }: Props = $props();
 
@@ -98,6 +100,7 @@
   } | null>(null);
   let hoveredMajorLine = $state<{ axis: GridAxis; lineIndex: number } | null>(null);
   let addLineMode = $state<GridAxis | null>(null);
+  let deleteLineMode = $state(false);
   let addLinePreview = $state<{
     axis: GridAxis;
     x1: number;
@@ -196,11 +199,20 @@
         )
       : [],
   );
-  const canAddLine = $derived(
-    !readOnly && showOverlay && !!grid && isGridComplete(grid.corners) && !!onAddMajorLine,
+  const canEditLines = $derived(
+    !readOnly && showOverlay && !!grid && isGridComplete(grid.corners),
+  );
+  const canAddLine = $derived(canEditLines && !!onAddMajorLine);
+  const canDeleteLine = $derived(
+    canEditLines &&
+      !!onRemoveMajorLine &&
+      (verticalMajorPositions.length > 0 || horizontalMajorPositions.length > 0),
   );
   const hintText = $derived.by(() => {
     if (!showOverlay) return 'Overlay ist ausgeblendet.';
+    if (deleteLineMode) {
+      return 'Dicke Linie zum Löschen anklicken (Esc bricht ab).';
+    }
     if (addLineMode) {
       return `${addLineMode === 'vertical' ? 'Vertikale' : 'Horizontale'} dicke Linie: Position im Bild anklicken (Esc bricht ab).`;
     }
@@ -402,6 +414,7 @@
   function toggleAddLineMode(axis: GridAxis): void {
     if (!canAddLine) return;
     addLineMode = addLineMode === axis ? null : axis;
+    deleteLineMode = false;
     addLinePreview = null;
     hoveredMajorLine = null;
     loupe = null;
@@ -410,10 +423,24 @@
     setStageCursor(addLineMode ? 'crosshair' : '');
   }
 
+  function toggleDeleteLineMode(): void {
+    if (!canDeleteLine) return;
+    deleteLineMode = !deleteLineMode;
+    addLineMode = null;
+    addLinePreview = null;
+    hoveredMajorLine = null;
+    loupe = null;
+    draggingCorner = null;
+    draggingMajorLine = null;
+    setStageCursor(deleteLineMode ? 'pointer' : '');
+  }
+
   function handleWindowKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && addLineMode) {
+    if (event.key === 'Escape' && (addLineMode || deleteLineMode)) {
       addLineMode = null;
+      deleteLineMode = false;
       addLinePreview = null;
+      hoveredMajorLine = null;
       loupe = null;
       setStageCursor('');
     }
@@ -449,9 +476,21 @@
       return;
     }
 
-    if (!onMoveMajorLine) return;
     const hit = findMajorLineAt(event, rect);
-    if (!hit) return;
+
+    if (deleteLineMode) {
+      if (!hit || !onRemoveMajorLine) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onRemoveMajorLine(hit.axis, hit.lineIndex);
+      deleteLineMode = false;
+      hoveredMajorLine = null;
+      loupe = null;
+      setStageCursor('');
+      return;
+    }
+
+    if (!onMoveMajorLine || !hit) return;
 
     event.preventDefault();
     event.stopPropagation();
@@ -473,6 +512,16 @@
 
   function handleStagePointerHover(event: PointerEvent): void {
     if (readOnly || draggingMajorLine || draggingCorner) return;
+
+    if (deleteLineMode) {
+      const rect = getStageRect();
+      const hit = rect ? findMajorLineAt(event, rect) : null;
+      hoveredMajorLine = hit ? { axis: hit.axis, lineIndex: hit.lineIndex } : null;
+      addLinePreview = null;
+      loupe = null;
+      setStageCursor(hit ? 'pointer' : 'default');
+      return;
+    }
 
     if (addLineMode) {
       if (!grid || !isGridComplete(grid.corners)) return;
@@ -554,7 +603,7 @@
       if (draggingMajorLine) return;
       hoveredMajorLine = null;
       addLinePreview = null;
-      setStageCursor(addLineMode ? 'crosshair' : '');
+      setStageCursor(addLineMode ? 'crosshair' : deleteLineMode ? 'pointer' : '');
       if (!draggingCorner) loupe = null;
     };
 
@@ -575,7 +624,15 @@
     lineIndex: number,
     position: number,
   ): void {
-    if (readOnly || !grid || !onMoveMajorLine) return;
+    if (readOnly || !grid) return;
+
+    if ((event.key === 'Delete' || event.key === 'Backspace') && onRemoveMajorLine) {
+      event.preventDefault();
+      onRemoveMajorLine(axis, lineIndex);
+      return;
+    }
+
+    if (!onMoveMajorLine) return;
 
     let delta = 0;
     if (axis === 'vertical') {
@@ -669,6 +726,7 @@
       draggingMajorLine = null;
       hoveredMajorLine = null;
       addLineMode = null;
+      deleteLineMode = false;
       addLinePreview = null;
       setStageCursor('');
     }
@@ -845,6 +903,19 @@
           <Icon name="plus" />
           Horizontale Linie
         </button>
+        <button
+          class={deleteLineMode
+            ? 'button button-small active-toggle'
+            : 'button button-small'}
+          type="button"
+          onclick={toggleDeleteLineMode}
+          disabled={!canDeleteLine}
+          aria-pressed={deleteLineMode}
+          title="Dicke Linie löschen"
+        >
+          <Icon name="trash" />
+          Linie löschen
+        </button>
       {/if}
       <button
         class="button button-small"
@@ -897,10 +968,7 @@
 <style>
   .gridding-canvas {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
     gap: 0.5rem;
-    height: min(68dvh, 42rem);
-    min-height: 22rem;
   }
 
   .canvas-toolbar {
@@ -932,7 +1000,8 @@
 
   .canvas-viewport {
     display: flex;
-    min-height: 0;
+    height: min(64dvh, 39rem);
+    min-height: 20rem;
     overflow: hidden;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);

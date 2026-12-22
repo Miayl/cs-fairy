@@ -126,6 +126,13 @@
     );
   }
 
+  function removeGridMajorLine(imageId: string, axis: GridAxis, lineIndex: number): void {
+    editor.dispatch(
+      { type: 'removeGridMajorLine', imageId, axis, lineIndex },
+      'Remove major grid line',
+    );
+  }
+
   function isEditableTarget(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) return false;
     return (
@@ -277,6 +284,7 @@
             onSetGridSize={setGridSize}
             onMoveGridMajorLine={moveGridMajorLine}
             onAddGridMajorLine={addGridMajorLine}
+            onRemoveGridMajorLine={removeGridMajorLine}
             onOpenImages={() => selectStep('images')}
           />
         {:else if project.activeStep === 'tracing'}
