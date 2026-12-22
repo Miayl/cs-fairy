@@ -140,10 +140,10 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   }
 
   const beforeToggleBox = await image.boundingBox();
-  await page.getByRole('button', { name: 'Overlay ausblenden' }).click();
+  await page.getByRole('button', { name: 'Ausblenden' }).click();
   await expect(page.locator('.grid-overlay')).toHaveCount(0);
   await expect(page.locator('.corner-marker')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Overlay einblenden' }).click();
+  await page.getByRole('button', { name: 'Einblenden' }).click();
   await expect(page.locator('.grid-overlay')).toHaveCount(1);
   await expect(page.locator('.corner-marker')).toHaveCount(4);
   const afterToggleBox = await image.boundingBox();
@@ -172,9 +172,9 @@ test('shows the grid overlay and sidebar in Zuordnung and Markieren', async ({ p
   await expect(page.locator('.chart-overlay-viewer')).toBeVisible();
   await expect(page.locator('.floss-sidebar')).toBeVisible();
   await expect(page.locator('.corner-marker')).toHaveCount(4);
-  await page.getByRole('button', { name: 'Overlay ausblenden' }).click();
+  await page.getByRole('button', { name: 'Ausblenden' }).click();
   await expect(page.locator('.corner-marker')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Overlay einblenden' }).click();
+  await page.getByRole('button', { name: 'Einblenden' }).click();
   await expect(page.locator('.corner-marker')).toHaveCount(4);
 
   await page.getByRole('button', { name: 'Markieren', exact: true }).click();
@@ -389,8 +389,8 @@ test('adds extra vertical and horizontal thick lines with preview and loupe', as
     };
   };
 
-  await page.getByRole('button', { name: 'Vertikale Linie' }).click();
-  await expect(page.getByRole('button', { name: 'Vertikale Linie' })).toHaveAttribute(
+  await page.getByRole('button', { name: 'Vertikal' }).click();
+  await expect(page.getByRole('button', { name: 'Vertikal' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -406,7 +406,7 @@ test('adds extra vertical and horizontal thick lines with preview and loupe', as
     .evaluateAll((lines) => lines.map((line) => Number(line.getAttribute('aria-valuenow'))));
   expect(verticalPositions.some((position) => Math.abs(position - 0.5) < 0.01)).toBe(true);
 
-  await page.getByRole('button', { name: 'Horizontale Linie' }).click();
+  await page.getByRole('button', { name: 'Horizontal' }).click();
   const horizontalPoint = await getGridPoint(0.5, 0.25);
   await page.mouse.move(horizontalPoint.x, horizontalPoint.y);
   await expect(page.locator('.major-line-preview')).toBeVisible();
@@ -427,8 +427,8 @@ test('adds extra vertical and horizontal thick lines with preview and loupe', as
     .evaluateAll((lines) => lines.map((line) => Number(line.getAttribute('aria-valuenow'))));
   const extraHorizontal =
     currentHorizontalPositions.find((position) => Math.abs(position - 0.25) < 0.05) ?? 0.25;
-  await page.getByRole('button', { name: 'Linie löschen' }).click();
-  await expect(page.getByRole('button', { name: 'Linie löschen' })).toHaveAttribute(
+  await page.getByRole('button', { name: 'Löschen' }).click();
+  await expect(page.getByRole('button', { name: 'Löschen' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -436,27 +436,27 @@ test('adds extra vertical and horizontal thick lines with preview and loupe', as
   await page.mouse.move(horizontalDeletePoint.x, horizontalDeletePoint.y);
   await page.mouse.click(horizontalDeletePoint.x, horizontalDeletePoint.y);
   await expect(page.locator('.major-line-handle.horizontal')).toHaveCount(2);
-  await expect(page.getByRole('button', { name: 'Linie löschen' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Löschen' })).toHaveAttribute(
     'aria-pressed',
     'false',
   );
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(page.locator('.major-line-handle.horizontal')).toHaveCount(3);
 
-  await page.getByRole('button', { name: 'Linie löschen' }).click();
+  await page.getByRole('button', { name: 'Löschen' }).click();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Linie löschen' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Löschen' })).toHaveAttribute(
     'aria-pressed',
     'false',
   );
 
-  await page.getByRole('button', { name: 'Horizontale Linie' }).click();
-  await expect(page.getByRole('button', { name: 'Horizontale Linie' })).toHaveAttribute(
+  await page.getByRole('button', { name: 'Horizontal' }).click();
+  await expect(page.getByRole('button', { name: 'Horizontal' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Horizontale Linie' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Horizontal' })).toHaveAttribute(
     'aria-pressed',
     'false',
   );
@@ -485,17 +485,17 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
   const initialFirst = await firstLine.getAttribute('points');
   const initialSecond = await secondLine.getAttribute('points');
 
-  await page.getByRole('button', { name: 'Linien wellen' }).click();
-  await expect(page.getByRole('button', { name: 'Linien wellen' })).toHaveAttribute(
+  await page.getByRole('button', { name: 'Wellenmodus' }).click();
+  await expect(page.getByRole('button', { name: 'Wellenmodus' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   await expect(page.locator('.layer-legend')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Wellen (pro Linie)' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Wellen', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await expect(page.getByRole('button', { name: 'Kreuzungen (lokal)' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Kreuzungen', exact: true })).toHaveAttribute(
     'aria-pressed',
     'false',
   );
@@ -549,19 +549,19 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
     'points',
     wavedPoints ?? '',
   );
-  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await page.getByRole('button', { name: 'Wellenmodus' }).click();
   await expect(page.locator('.wave-handle')).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Wellen zurücksetzen' }).click();
+  await page.getByRole('button', { name: 'Zurücksetzen', exact: true }).click();
   await expect(page.locator('.wave-handle')).toHaveCount(0);
   await expect(page.locator('.major-line-handle.vertical').nth(0)).toHaveAttribute(
     'points',
     initialFirst ?? '',
   );
-  await expect(page.getByRole('button', { name: 'Wellen zurücksetzen' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toBeDisabled();
 
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Linien wellen' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Wellenmodus' })).toHaveAttribute(
     'aria-pressed',
     'false',
   );
@@ -585,7 +585,7 @@ test('adds wave points on horizontal lines including the bottommost', async ({ p
   const bottomLine = horizontalLines.nth(1);
   const initialBottom = await bottomLine.getAttribute('points');
 
-  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await page.getByRole('button', { name: 'Wellenmodus' }).click();
   await clickMajorLine(page, bottomLine);
   await expect(page.locator('.wave-handle')).toHaveCount(1);
   const waveHandle = page.getByRole('button', {
@@ -603,7 +603,7 @@ test('adds wave points on horizontal lines including the bottommost', async ({ p
   await page.mouse.up();
   await expect(bottomLine).not.toHaveAttribute('points', initialBottom ?? '');
 
-  await page.getByRole('button', { name: 'Wellen zurücksetzen' }).click();
+  await page.getByRole('button', { name: 'Zurücksetzen', exact: true }).click();
   await bottomLine.focus();
   for (let step = 0; step < 5; step += 1) {
     await page.keyboard.press('Shift+ArrowDown');
@@ -637,8 +637,8 @@ test('moves shared thick line intersections and persists them', async ({ page })
   const initialHorizontal = await firstHorizontal.getAttribute('points');
   const initialSecondHorizontal = await secondHorizontal.getAttribute('points');
 
-  await page.getByRole('button', { name: 'Linien wellen' }).click();
-  await page.getByRole('button', { name: 'Kreuzungen (lokal)' }).click();
+  await page.getByRole('button', { name: 'Wellenmodus' }).click();
+  await page.getByRole('button', { name: 'Kreuzungen', exact: true }).click();
   await expect(page.locator('.intersection-handle')).toHaveCount(12);
   await expect(page.locator('.wave-handle')).toHaveCount(0);
   await expect(page.locator('.curve-handle')).toHaveCount(0);
@@ -706,14 +706,14 @@ test('moves shared thick line intersections and persists them', async ({ page })
     movedHorizontal ?? '',
   );
 
-  await page.getByRole('button', { name: 'Linien wellen' }).click();
-  await expect(page.getByRole('button', { name: 'Kreuzungen (lokal)' })).toHaveAttribute(
+  await page.getByRole('button', { name: 'Wellenmodus' }).click();
+  await expect(page.getByRole('button', { name: 'Kreuzungen', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   await expect(page.locator('.intersection-handle')).toHaveCount(12);
   await expect(page.locator('.wave-handle')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Wellen zurücksetzen' }).click();
+  await page.getByRole('button', { name: 'Zurücksetzen', exact: true }).click();
   await expect(page.locator('.major-line-handle.vertical').nth(0)).toHaveAttribute(
     'points',
     initialVertical ?? '',
@@ -722,7 +722,7 @@ test('moves shared thick line intersections and persists them', async ({ page })
     'points',
     initialHorizontal ?? '',
   );
-  await expect(page.getByRole('button', { name: 'Wellen zurücksetzen' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toBeDisabled();
 });
 
 test('shows and moves boundary intersection handles freely', async ({ page }) => {
@@ -749,8 +749,8 @@ test('shows and moves boundary intersection handles freely', async ({ page }) =>
   const initialHorizontal = await firstHorizontal.getAttribute('points');
   const initialSecondHorizontal = await secondHorizontal.getAttribute('points');
 
-  await page.getByRole('button', { name: 'Linien wellen' }).click();
-  await page.getByRole('button', { name: 'Kreuzungen (lokal)' }).click();
+  await page.getByRole('button', { name: 'Wellenmodus' }).click();
+  await page.getByRole('button', { name: 'Kreuzungen', exact: true }).click();
   await expect(page.locator('.intersection-handle')).toHaveCount(12);
   for (const name of [
     'Kreuzung oben vertikal 1 verschieben',
@@ -838,7 +838,7 @@ test('keeps hint above buttons and image position stable when toggling wave mode
   if (!initialImage || !initialHint || !initialActions) return;
   expect(initialHint.y + initialHint.height).toBeLessThanOrEqual(initialActions.y + 1);
 
-  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await page.getByRole('button', { name: 'Wellenmodus' }).click();
   await expect(page.locator('.layer-legend')).toBeVisible();
   const activeImage = await imageStage.boundingBox();
   const activeHint = await hint.boundingBox();
@@ -849,12 +849,12 @@ test('keeps hint above buttons and image position stable when toggling wave mode
   if (!activeImage || !activeHint || !activeActions) return;
   expect(Math.abs(activeImage.y - initialImage.y)).toBeLessThan(0.5);
   expect(activeHint.y + activeHint.height).toBeLessThanOrEqual(activeActions.y + 1);
-  await page.getByRole('button', { name: 'Kreuzungen (lokal)' }).click();
+  await page.getByRole('button', { name: 'Kreuzungen', exact: true }).click();
   const layerImage = await imageStage.boundingBox();
   expect(layerImage).not.toBeNull();
   if (layerImage) expect(Math.abs(layerImage.y - initialImage.y)).toBeLessThan(0.5);
 
-  await page.getByRole('button', { name: 'Linien wellen' }).click();
+  await page.getByRole('button', { name: 'Wellenmodus' }).click();
   const afterImage = await imageStage.boundingBox();
   expect(afterImage).not.toBeNull();
   if (afterImage) expect(Math.abs(afterImage.y - initialImage.y)).toBeLessThan(0.5);
