@@ -604,10 +604,10 @@ describe('transitionProject', () => {
       type: 'addGridBoundaryWavePoint',
       imageId: chartImage.id,
       edge: 'top',
-      position: 0.4,
+      position: 0.405,
     });
     expect(clampedPosition.project.grids[0].majorLineBoundaryWaves.top[0]?.position).toBeCloseTo(
-      0.402,
+      0.42,
     );
 
     const moved = transitionProject(added.project, {

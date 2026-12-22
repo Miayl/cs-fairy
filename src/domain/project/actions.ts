@@ -1,5 +1,6 @@
 import { type Draft, enablePatches, type Patch, produceWithPatches } from 'immer';
 import {
+  clampBoundaryWavePosition,
   clampMajorLinePosition,
   clampPoint,
   createDefaultMajorCurve,
@@ -149,18 +150,6 @@ function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | 
   );
   grid.majorLineBoundaryWaves = normalizeMajorLineBoundaryWaves(grid.majorLineBoundaryWaves);
   return grid;
-}
-
-function clampBoundaryWavePosition(
-  grid: ImageGrid,
-  edge: GridBoundaryEdge,
-  position: number,
-): number {
-  const cellCount = Math.max(1, edge === 'top' || edge === 'bottom' ? grid.columns : grid.rows);
-  const scaled = Math.min(1, Math.max(0, position)) * cellCount;
-  const cellIndex = Math.min(cellCount - 1, Math.floor(scaled));
-  const local = Math.min(0.95, Math.max(0.05, scaled - cellIndex));
-  return (cellIndex + local) / cellCount;
 }
 
 export interface FlossChanges {
@@ -558,8 +547,6 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         grid.majorLineIntersectionOffsets,
         grid.majorLineBoundaryOffsets,
         grid.majorLineBoundaryWaves,
-        grid.columns,
-        grid.rows,
       );
       if (!basePoint || !curve || curveIndex >= curve.length) return;
 
@@ -590,7 +577,12 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       }
       waves.push({
         segmentIndex: 0,
-        position: clampBoundaryWavePosition(grid, action.edge, action.position),
+        position: clampBoundaryWavePosition(
+          action.edge,
+          action.position,
+          grid.verticalMajorPositions,
+          grid.horizontalMajorPositions,
+        ),
         offset: 0,
       });
       break;
@@ -697,8 +689,6 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         grid.majorLineIntersectionOffsets,
         grid.majorLineBoundaryOffsets,
         grid.majorLineBoundaryWaves,
-        grid.columns,
-        grid.rows,
       );
       if (!currentPoint) return;
       const currentAxis = action.axis === 'vertical' ? currentPoint.u : currentPoint.v;

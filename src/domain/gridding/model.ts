@@ -404,6 +404,57 @@ export function getMajorLineStations(perpendicularPositions: readonly number[]):
   return [0, ...perpendicularPositions, 1];
 }
 
+export function getBoundaryWaveStations(
+  edge: GridBoundaryEdge,
+  verticalMajorPositions: readonly number[],
+  horizontalMajorPositions: readonly number[],
+): number[] {
+  const positions =
+    edge === 'top' || edge === 'bottom' ? verticalMajorPositions : horizontalMajorPositions;
+  return [0, ...positions.filter((position) => position > 0 && position < 1), 1];
+}
+
+interface BoundaryWaveSegment {
+  index: number;
+  start: number;
+  end: number;
+}
+
+function findBoundaryWaveSegment(
+  stations: readonly number[],
+  position: number,
+): BoundaryWaveSegment {
+  const fallback: BoundaryWaveSegment = { index: 0, start: 0, end: 1 };
+  if (stations.length < 2) return fallback;
+  const s = Math.min(1, Math.max(0, position));
+  let result: BoundaryWaveSegment | null = null;
+  for (let index = 0; index < stations.length - 1; index += 1) {
+    const start = stations[index] ?? 0;
+    const end = stations[index + 1] ?? 1;
+    if (end - start <= 1e-12) continue;
+    result = { index, start, end };
+    if (s <= end) break;
+  }
+  return result ?? fallback;
+}
+
+export function clampBoundaryWavePosition(
+  edge: GridBoundaryEdge,
+  position: number,
+  verticalMajorPositions: readonly number[],
+  horizontalMajorPositions: readonly number[],
+): number {
+  const stations = getBoundaryWaveStations(edge, verticalMajorPositions, horizontalMajorPositions);
+  const s = Math.min(1, Math.max(0, position));
+  const segment = findBoundaryWaveSegment(stations, s);
+  const span = segment.end - segment.start;
+  if (span <= 1e-12) return s;
+  const local = (s - segment.start) / span;
+  if (local >= 0.05 - 1e-9 && local <= 0.95 + 1e-9) return s;
+  const limited = Math.min(0.95, Math.max(0.05, local));
+  return segment.start + limited * span;
+}
+
 export function getMajorLineSideBasePoint(
   axis: GridAxis,
   lineIndex: number,
@@ -414,8 +465,6 @@ export function getMajorLineSideBasePoint(
   intersectionOffsets: readonly (readonly GridCoordinate[])[] = [],
   boundaryOffsets: MajorLineBoundaryOffsets = DEFAULT_MAJOR_LINE_BOUNDARY_OFFSETS,
   boundaryWaves: MajorLineBoundaryWaves = DEFAULT_GRID_BOUNDARY_WAVES,
-  columns = 1,
-  rows = 1,
 ): GridCoordinate | null {
   const t = Math.min(1, Math.max(0, localT));
 
@@ -433,12 +482,20 @@ export function getMajorLineSideBasePoint(
     const getNode = (nodeIndex: number): GridCoordinate | null => {
       if (nodeIndex === 0) {
         const offset = boundaryOffsets.verticalTop[lineIndex] ?? { u: 0, v: 0 };
-        const wave = evaluateBoundaryWave(boundaryWaves.top, position, columns);
+        const wave = evaluateBoundaryWave(
+          boundaryWaves.top,
+          position,
+          getBoundaryWaveStations('top', verticalMajorPositions, horizontalMajorPositions),
+        );
         return { u: position + offset.u, v: offset.v + wave };
       }
       if (nodeIndex === segmentCount) {
         const offset = boundaryOffsets.verticalBottom[lineIndex] ?? { u: 0, v: 0 };
-        const wave = evaluateBoundaryWave(boundaryWaves.bottom, position, columns);
+        const wave = evaluateBoundaryWave(
+          boundaryWaves.bottom,
+          position,
+          getBoundaryWaveStations('bottom', verticalMajorPositions, horizontalMajorPositions),
+        );
         return { u: position + offset.u, v: 1 + offset.v + wave };
       }
       const horizontalIndex = nodeIndex - 1;
@@ -469,12 +526,20 @@ export function getMajorLineSideBasePoint(
   const getNode = (nodeIndex: number): GridCoordinate | null => {
     if (nodeIndex === 0) {
       const offset = boundaryOffsets.horizontalLeft[lineIndex] ?? { u: 0, v: 0 };
-      const wave = evaluateBoundaryWave(boundaryWaves.left, position, rows);
+      const wave = evaluateBoundaryWave(
+        boundaryWaves.left,
+        position,
+        getBoundaryWaveStations('left', verticalMajorPositions, horizontalMajorPositions),
+      );
       return { u: offset.u + wave, v: position + offset.v };
     }
     if (nodeIndex === segmentCount) {
       const offset = boundaryOffsets.horizontalRight[lineIndex] ?? { u: 0, v: 0 };
-      const wave = evaluateBoundaryWave(boundaryWaves.right, position, rows);
+      const wave = evaluateBoundaryWave(
+        boundaryWaves.right,
+        position,
+        getBoundaryWaveStations('right', verticalMajorPositions, horizontalMajorPositions),
+      );
       return { u: 1 + offset.u + wave, v: position + offset.v };
     }
     const verticalIndex = nodeIndex - 1;
@@ -529,19 +594,20 @@ export function evaluateMajorLineWaves(
 export function evaluateBoundaryWave(
   waves: readonly MajorLineWavePoint[],
   position: number,
-  cellCount = 1,
+  stations: readonly number[] = [0, 1],
 ): number {
-  const count = Number.isFinite(cellCount) ? Math.max(1, Math.floor(cellCount)) : 1;
   const s = Math.min(1, Math.max(0, position));
-  const scaled = s * count;
-  const cellIndex = Math.min(count - 1, Math.floor(scaled));
-  const localT = scaled - cellIndex;
+  const segment = findBoundaryWaveSegment(stations, s);
+  const span = segment.end - segment.start;
+  if (span <= 1e-12) return 0;
+  const localT = (s - segment.start) / span;
+  if (localT <= 0 || localT >= 1) return 0;
   let total = 0;
   for (const wave of waves) {
-    const waveScaled = Math.min(1, Math.max(0, wave.position)) * count;
-    const waveCell = Math.min(count - 1, Math.floor(waveScaled));
-    if (waveCell !== cellIndex) continue;
-    const localPosition = waveScaled - waveCell;
+    const wavePosition = Math.min(1, Math.max(0, wave.position));
+    const waveSegment = findBoundaryWaveSegment(stations, wavePosition);
+    if (waveSegment.index !== segment.index) continue;
+    const localPosition = (wavePosition - waveSegment.start) / span;
     const radius = Math.min(localPosition, 1 - localPosition);
     if (radius <= 1e-9) continue;
     const distance = Math.abs(localT - localPosition);
@@ -559,8 +625,6 @@ export function getGridBoundaryGridPoint(
   horizontalMajorPositions: readonly number[],
   boundaryOffsets: MajorLineBoundaryOffsets = DEFAULT_MAJOR_LINE_BOUNDARY_OFFSETS,
   boundaryWaves: MajorLineBoundaryWaves = DEFAULT_GRID_BOUNDARY_WAVES,
-  columns = 1,
-  rows = 1,
 ): GridCoordinate {
   const s = Math.min(1, Math.max(0, t));
   const anchors: Array<{ position: number; point: GridCoordinate }> = [];
@@ -620,7 +684,7 @@ export function getGridBoundaryGridPoint(
           ? boundaryWaves.left
           : boundaryWaves.right,
     s,
-    edge === 'top' || edge === 'bottom' ? columns : rows,
+    getBoundaryWaveStations(edge, verticalMajorPositions, horizontalMajorPositions),
   );
   return edge === 'top' || edge === 'bottom'
     ? { u: point.u, v: point.v + wave }
@@ -641,8 +705,6 @@ export function getMajorLineGridPoint(
   intersectionOffsets: readonly (readonly GridCoordinate[])[] = [],
   boundaryOffsets: MajorLineBoundaryOffsets = DEFAULT_MAJOR_LINE_BOUNDARY_OFFSETS,
   boundaryWaves: MajorLineBoundaryWaves = DEFAULT_GRID_BOUNDARY_WAVES,
-  columns = 1,
-  rows = 1,
 ): GridCoordinate | null {
   const base = getMajorLineSideBasePoint(
     axis,
@@ -654,8 +716,6 @@ export function getMajorLineGridPoint(
     intersectionOffsets,
     boundaryOffsets,
     boundaryWaves,
-    columns,
-    rows,
   );
   if (!base) return null;
   const curves = axis === 'vertical' ? verticalMajorCurves : horizontalMajorCurves;
@@ -1002,8 +1062,6 @@ function sampleMajorLineWithIntersections(
   boundaryOffsets: MajorLineBoundaryOffsets,
   boundaryWaves: MajorLineBoundaryWaves,
   warpPoints: readonly NormalizedPoint[],
-  columns: number,
-  rows: number,
 ): NormalizedPoint[] {
   const hasCurve = curve.some((offset) => Math.abs(offset) > 1e-9);
   const hasWaves = waves.some((wave) => Math.abs(wave.offset) > 1e-9);
@@ -1033,14 +1091,22 @@ function sampleMajorLineWithIntersections(
       evaluateBoundaryWave(
         axis === 'vertical' ? boundaryWaves.top : boundaryWaves.left,
         position,
-        axis === 'vertical' ? columns : rows,
+        getBoundaryWaveStations(
+          axis === 'vertical' ? 'top' : 'left',
+          verticalMajorPositions,
+          horizontalMajorPositions,
+        ),
       ),
     ) > 1e-9 ||
     Math.abs(
       evaluateBoundaryWave(
         axis === 'vertical' ? boundaryWaves.bottom : boundaryWaves.right,
         position,
-        axis === 'vertical' ? columns : rows,
+        getBoundaryWaveStations(
+          axis === 'vertical' ? 'bottom' : 'right',
+          verticalMajorPositions,
+          horizontalMajorPositions,
+        ),
       ),
     ) > 1e-9;
 
@@ -1078,8 +1144,6 @@ function sampleMajorLineWithIntersections(
         intersectionOffsets,
         boundaryOffsets,
         boundaryWaves,
-        columns,
-        rows,
       );
       if (!base) continue;
       const offset =
@@ -1105,8 +1169,6 @@ export function getMajorLineSegments(
   horizontalMajorWaves: readonly (readonly MajorLineWavePoint[])[] = [],
   boundaryOffsets: MajorLineBoundaryOffsets = DEFAULT_MAJOR_LINE_BOUNDARY_OFFSETS,
   boundaryWaves: MajorLineBoundaryWaves = DEFAULT_GRID_BOUNDARY_WAVES,
-  columns = 1,
-  rows = 1,
 ): MajorLineSegment[] {
   const segments: MajorLineSegment[] = [];
 
@@ -1131,8 +1193,6 @@ export function getMajorLineSegments(
         boundaryOffsets,
         boundaryWaves,
         warpPoints,
-        columns,
-        rows,
       ),
     });
   });
@@ -1158,8 +1218,6 @@ export function getMajorLineSegments(
         boundaryOffsets,
         boundaryWaves,
         warpPoints,
-        columns,
-        rows,
       ),
     });
   });
