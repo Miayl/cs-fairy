@@ -23,11 +23,12 @@ cross-stitch charts.
   blue wave handles, moving shared intersections of perpendicular thick lines
   with green node handles and curving each thick side of a block between
   perpendicular thick lines individually via two orange curve handles shown for
-  the hovered or selected thick side. The layer switcher shows only one layer
-  at a time and remembers the last used layer locally. All layers use the
-  magnification loupe while dragging, commit one undo step per drag and reset
-  together; moving, adding or removing a thick line resets only the local curve
-  and intersection data affected by that change. Raster also
+  the hovered or selected thick side, with a small dead zone around crossings.
+  The layer switcher shows only one layer at a time and remembers the last used
+  layer locally. All layers use the magnification loupe while dragging, commit
+  one undo step per drag and reset together; moving, adding or removing a thick
+  line resets only the local curve and intersection data affected by that
+  change. Raster also
   offers a toggleable overlay (corners and grid) and a magnification loupe
   while placing corners or aligning grid lines; straightening follows later.
   Zuordnung and Markieren show the chart with the toggleable grid overlay but

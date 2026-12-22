@@ -128,6 +128,7 @@
   const LOUPE_SIZE = 144;
   const LOUPE_MAGNIFICATION = 6;
   const CORNER_BRACKET_ARM_PX = 28;
+  const CURVE_SIDE_INTERSECTION_DEAD_ZONE_PX = 14;
   const WARP_HANDLE_LABELS: Record<number, string> = {
     1: 'Wellenpunkt oben',
     3: 'Wellenpunkt links',
@@ -753,7 +754,10 @@
     };
   }
 
-  function findCurveSideAt(event: PointerEvent, rect: DOMRect): CurveSideSelection | null {
+  function findCurveSideAt(
+    event: PointerEvent,
+    rect: DOMRect,
+  ): CurveSideSelection | 'dead-zone' | null {
     const hit = findMajorLineAt(event, rect);
     if (!hit || !grid) return null;
 
@@ -764,6 +768,7 @@
     if (segmentCount <= 0) return null;
 
     const along = hit.axis === 'vertical' ? hit.coordinate.v : hit.coordinate.u;
+    const stageExtent = hit.axis === 'vertical' ? rect.height : rect.width;
     let segmentIndex = 0;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (let candidate = 0; candidate < segmentCount; candidate += 1) {
@@ -788,6 +793,12 @@
       if (!start || !end) continue;
       const startAlong = hit.axis === 'vertical' ? start.v : start.u;
       const endAlong = hit.axis === 'vertical' ? end.v : end.u;
+      if (
+        candidate > 0 &&
+        Math.abs(along - startAlong) * stageExtent < CURVE_SIDE_INTERSECTION_DEAD_ZONE_PX
+      ) {
+        return 'dead-zone';
+      }
       const low = Math.min(startAlong, endAlong);
       const high = Math.max(startAlong, endAlong);
       const distance = along < low ? low - along : along > high ? along - high : 0;
@@ -802,6 +813,10 @@
   function selectCurveSideAt(event: PointerEvent, rect: DOMRect): void {
     if (activeWarpLayer !== 'curves' || !warpMode) return;
     const side = findCurveSideAt(event, rect);
+    if (side === 'dead-zone') {
+      activeCurveSide = null;
+      return;
+    }
     if (side) activeCurveSide = side;
   }
 
