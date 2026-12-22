@@ -1,11 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import type {
-    GridAxis,
-    GridCoordinate,
-    GridCornerId,
-    NormalizedPoint,
-  } from '../../domain/gridding/model';
+  import type { GridAxis, GridCornerId, NormalizedPoint } from '../../domain/gridding/model';
   import type { FlossChanges } from '../../domain/project/actions';
   import {
     PROJECT_STEPS,
@@ -131,46 +126,6 @@
     editor.dispatch(
       { type: 'removeGridMajorLine', imageId, axis, lineIndex },
       'Remove major grid line',
-    );
-  }
-
-  function setGridMajorLineCurvePoint(
-    imageId: string,
-    axis: GridAxis,
-    lineIndex: number,
-    segmentIndex: number,
-    handleIndex: number,
-    offset: number,
-  ): void {
-    editor.dispatch(
-      {
-        type: 'setGridMajorLineCurvePoint',
-        imageId,
-        axis,
-        lineIndex,
-        segmentIndex,
-        handleIndex,
-        offset,
-      },
-      'Set major line curve point',
-    );
-  }
-
-  function setGridMajorLineIntersection(
-    imageId: string,
-    verticalLineIndex: number,
-    horizontalLineIndex: number,
-    offset: GridCoordinate,
-  ): void {
-    editor.dispatch(
-      {
-        type: 'setGridMajorLineIntersection',
-        imageId,
-        verticalLineIndex,
-        horizontalLineIndex,
-        offset,
-      },
-      'Set major line intersection',
     );
   }
 
@@ -388,8 +343,6 @@
             onMoveGridMajorLine={moveGridMajorLine}
             onAddGridMajorLine={addGridMajorLine}
             onRemoveGridMajorLine={removeGridMajorLine}
-            onSetGridMajorLineCurvePoint={setGridMajorLineCurvePoint}
-            onSetGridMajorLineIntersection={setGridMajorLineIntersection}
             onAddGridMajorLineWavePoint={addGridMajorLineWavePoint}
             onSetGridMajorLineWavePoint={setGridMajorLineWavePoint}
             onRemoveGridMajorLineWavePoint={removeGridMajorLineWavePoint}
