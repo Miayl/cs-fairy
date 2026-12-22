@@ -613,6 +613,68 @@ test('adds wave points on horizontal lines including the bottommost', async ({ p
   await expect(page.locator('.wave-handle')).toHaveCount(1);
 });
 
+test('adds blue wave points on the outer grid boundary and supports undo/redo, delete and reset', async ({
+  page,
+}) => {
+  await createProjectWithChart(page, 'E2E-BoundaryWaves');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('25');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('25');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+
+  await expect(page.locator('.grid-line')).toHaveCount(48);
+  const bottomBoundary = page.locator('.grid-line').last();
+  const initialBoundary = await bottomBoundary.getAttribute('points');
+
+  await page.getByRole('button', { name: 'Wellenmodus' }).click();
+  const imageBox = await page.locator('.image-stage img').boundingBox();
+  expect(imageBox).not.toBeNull();
+  if (!imageBox) return;
+  await page.mouse.click(imageBox.x + imageBox.width * 0.5, imageBox.y + imageBox.height * 0.735);
+
+  const waveHandle = page.getByRole('button', {
+    name: 'Wellenpunkt Rahmen unten Nr. 1 verschieben',
+  });
+  await expect(waveHandle).toBeVisible();
+  await expect(bottomBoundary).toHaveAttribute('points', initialBoundary ?? '');
+
+  const box = await waveHandle.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
+  await page.mouse.move(centerX, centerY);
+  await page.mouse.down();
+  await page.mouse.move(centerX, centerY - 24, { steps: 5 });
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  await page.mouse.up();
+  await expect(bottomBoundary).not.toHaveAttribute('points', initialBoundary ?? '');
+  const draggedBoundary = await bottomBoundary.getAttribute('points');
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(bottomBoundary).toHaveAttribute('points', initialBoundary ?? '');
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(bottomBoundary).toHaveAttribute('points', draggedBoundary ?? '');
+
+  await waveHandle.dblclick();
+  await expect(page.locator('.wave-handle')).toHaveCount(0);
+  await expect(bottomBoundary).toHaveAttribute('points', initialBoundary ?? '');
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(waveHandle).toBeVisible();
+  await expect(bottomBoundary).toHaveAttribute('points', draggedBoundary ?? '');
+
+  await page.getByRole('button', { name: 'Zurücksetzen', exact: true }).click();
+  await expect(page.locator('.wave-handle')).toHaveCount(0);
+  await expect(bottomBoundary).toHaveAttribute('points', initialBoundary ?? '');
+  await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toBeDisabled();
+});
+
 test('moves shared thick line intersections and persists them', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Intersections');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();

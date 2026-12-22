@@ -3,6 +3,7 @@ import {
   type CompleteGridCorners,
   clampMajorLinePosition,
   createDefaultMajorLineBoundaryOffsets,
+  createDefaultMajorLineBoundaryWaves,
   createDefaultMajorLineIntersections,
   createDefaultMajorWaves,
   createDefaultWarpPoints,
@@ -12,6 +13,7 @@ import {
   GRID_CORNERS,
   GRID_WARP_SAMPLE_SEGMENTS,
   getDefaultMajorPositions,
+  getGridBoundaryGridPoint,
   getGridLines,
   getInsertableMajorLinePosition,
   getMajorLineGridPoint,
@@ -19,6 +21,7 @@ import {
   getNextGridCorner,
   getPlacedCornerCount,
   isDefaultMajorLineBoundaryOffsets,
+  isDefaultMajorLineBoundaryWaves,
   isDefaultMajorLineIntersections,
   isDefaultWarpPoints,
   isGridComplete,
@@ -28,6 +31,7 @@ import {
   normalizeGridSize,
   normalizeMajorCurve,
   normalizeMajorLineBoundaryOffsets,
+  normalizeMajorLineBoundaryWaves,
   normalizeMajorLineIntersections,
   normalizeMajorWaves,
   sampleGridLine,
@@ -58,6 +62,7 @@ describe('grid corner helpers', () => {
       horizontalMajorWaves: [],
       majorLineIntersectionOffsets: [],
       majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(0, 0),
+      majorLineBoundaryWaves: createDefaultMajorLineBoundaryWaves(),
       warpPoints: createDefaultWarpPoints(),
     });
   });
@@ -307,6 +312,84 @@ describe('major grid lines', () => {
     const outsideCoordinate = unmapGridPoint(unitCorners, outside, undefined, false);
     expect(outsideCoordinate.u).toBeCloseTo(-0.1);
     expect(outsideCoordinate.v).toBeCloseTo(1.1);
+  });
+
+  it('waves the outer grid boundary edges independently of major lines', () => {
+    const boundary = createDefaultMajorLineBoundaryWaves();
+    expect(isDefaultMajorLineBoundaryWaves(boundary)).toBe(true);
+
+    const wave = { segmentIndex: 0, position: 0.3, offset: 0.1 };
+    const boundaryWaves = { ...boundary, top: [wave] };
+    expect(isDefaultMajorLineBoundaryWaves(boundaryWaves)).toBe(false);
+
+    const topPoint = getGridBoundaryGridPoint('top', 0.3, [0.4], [0.5], undefined, boundaryWaves);
+    expect(topPoint.u).toBeCloseTo(0.3);
+    expect(topPoint.v).toBeCloseTo(0.1);
+    expect(getGridBoundaryGridPoint('top', 0, [0.4], [0.5], undefined, boundaryWaves)).toEqual({
+      u: 0,
+      v: 0,
+    });
+    expect(getGridBoundaryGridPoint('top', 1, [0.4], [0.5], undefined, boundaryWaves)).toEqual({
+      u: 1,
+      v: 0,
+    });
+
+    const leftWave = { ...boundary, left: [{ segmentIndex: 0, position: 0.5, offset: -0.08 }] };
+    const leftPoint = getGridBoundaryGridPoint('left', 0.5, [0.4], [0.5], undefined, leftWave);
+    expect(leftPoint.u).toBeCloseTo(-0.08);
+    expect(leftPoint.v).toBeCloseTo(0.5);
+
+    const verticalStart = getMajorLineGridPoint(
+      'vertical',
+      0,
+      0,
+      0,
+      [0.4],
+      [0.5],
+      [],
+      [],
+      [],
+      [],
+      [],
+      undefined,
+      boundaryWaves,
+    );
+    expect(verticalStart?.u).toBeCloseTo(0.4);
+    expect(verticalStart?.v).toBeCloseTo(0.075);
+
+    const segments = getMajorLineSegments(
+      unitCorners,
+      [0.4],
+      [0.5],
+      undefined,
+      [],
+      [],
+      [],
+      [],
+      [],
+      undefined,
+      boundaryWaves,
+    );
+    expect(segments[0]?.points[0]?.y).toBeCloseTo(0.075);
+
+    const stored = { ...boundary, bottom: [{ segmentIndex: 0, position: 0.6, offset: -0.04 }] };
+    expect(normalizeMajorLineBoundaryWaves(stored)).toBe(stored);
+    expect(normalizeMajorLineBoundaryWaves(undefined)).toEqual(
+      createDefaultMajorLineBoundaryWaves(),
+    );
+    expect(
+      normalizeMajorLineBoundaryWaves({
+        top: [
+          { segmentIndex: 0, position: 0, offset: 0.1 },
+          { segmentIndex: 0, position: 0.5, offset: 0.2 },
+        ],
+      }),
+    ).toEqual({
+      top: [{ segmentIndex: 0, position: 0.5, offset: 0.2 }],
+      bottom: [],
+      left: [],
+      right: [],
+    });
   });
 
   it('creates draggable segments for internal major lines only', () => {

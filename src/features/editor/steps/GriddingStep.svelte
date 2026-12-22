@@ -5,6 +5,7 @@
     MAX_GRID_SIZE,
     MIN_GRID_SIZE,
     type GridAxis,
+    type GridBoundaryEdge,
     type GridCoordinate,
     type GridCornerId,
     type ImageGrid,
@@ -40,9 +41,25 @@
     ) => void;
     onSetGridMajorLineBoundaryPoint: (
       imageId: string,
-      edge: 'top' | 'bottom' | 'left' | 'right',
+      edge: GridBoundaryEdge,
       lineIndex: number,
       offset: GridCoordinate,
+    ) => void;
+    onAddGridBoundaryWavePoint: (
+      imageId: string,
+      edge: GridBoundaryEdge,
+      position: number,
+    ) => void;
+    onSetGridBoundaryWavePoint: (
+      imageId: string,
+      edge: GridBoundaryEdge,
+      waveIndex: number,
+      offset: number,
+    ) => void;
+    onRemoveGridBoundaryWavePoint: (
+      imageId: string,
+      edge: GridBoundaryEdge,
+      waveIndex: number,
     ) => void;
     onAddGridMajorLineWavePoint: (
       imageId: string,
@@ -80,6 +97,9 @@
     onRemoveGridMajorLine,
     onSetGridMajorLineIntersection,
     onSetGridMajorLineBoundaryPoint,
+    onAddGridBoundaryWavePoint,
+    onSetGridBoundaryWavePoint,
+    onRemoveGridBoundaryWavePoint,
     onAddGridMajorLineWavePoint,
     onSetGridMajorLineWavePoint,
     onRemoveGridMajorLineWavePoint,
@@ -204,12 +224,34 @@
   }
 
   function handleSetMajorLineBoundaryPoint(
-    edge: 'top' | 'bottom' | 'left' | 'right',
+    edge: GridBoundaryEdge,
     lineIndex: number,
     offset: GridCoordinate,
   ): void {
     if (selectedImage) {
       onSetGridMajorLineBoundaryPoint(selectedImage.id, edge, lineIndex, offset);
+    }
+  }
+
+  function handleAddBoundaryWavePoint(edge: GridBoundaryEdge, position: number): void {
+    if (selectedImage) {
+      onAddGridBoundaryWavePoint(selectedImage.id, edge, position);
+    }
+  }
+
+  function handleSetBoundaryWavePoint(
+    edge: GridBoundaryEdge,
+    waveIndex: number,
+    offset: number,
+  ): void {
+    if (selectedImage) {
+      onSetGridBoundaryWavePoint(selectedImage.id, edge, waveIndex, offset);
+    }
+  }
+
+  function handleRemoveBoundaryWavePoint(edge: GridBoundaryEdge, waveIndex: number): void {
+    if (selectedImage) {
+      onRemoveGridBoundaryWavePoint(selectedImage.id, edge, waveIndex);
     }
   }
 
@@ -337,6 +379,9 @@
         onRemoveMajorLine={handleRemoveMajorLine}
         onSetMajorLineIntersection={handleSetMajorLineIntersection}
         onSetMajorLineBoundaryPoint={handleSetMajorLineBoundaryPoint}
+        onAddGridBoundaryWavePoint={handleAddBoundaryWavePoint}
+        onSetGridBoundaryWavePoint={handleSetBoundaryWavePoint}
+        onRemoveGridBoundaryWavePoint={handleRemoveBoundaryWavePoint}
         onAddMajorLineWavePoint={handleAddMajorLineWavePoint}
         onSetMajorLineWavePoint={handleSetMajorLineWavePoint}
         onRemoveMajorLineWavePoint={handleRemoveMajorLineWavePoint}

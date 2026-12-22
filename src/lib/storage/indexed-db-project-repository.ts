@@ -8,9 +8,11 @@ import {
   getDefaultMajorPositions,
   type ImageGrid,
   type MajorLineBoundaryOffsets,
+  type MajorLineBoundaryWaves,
   type MajorLineWavePoint,
   normalizeMajorCurves,
   normalizeMajorLineBoundaryOffsets,
+  normalizeMajorLineBoundaryWaves,
   normalizeMajorLineIntersections,
   normalizeMajorWaves,
 } from '../../domain/gridding/model';
@@ -35,6 +37,7 @@ type StoredGrid = {
   horizontalMajorWaves?: MajorLineWavePoint[][];
   majorLineIntersectionOffsets?: GridCoordinate[][];
   majorLineBoundaryOffsets?: MajorLineBoundaryOffsets;
+  majorLineBoundaryWaves?: MajorLineBoundaryWaves;
   warpPoints?: GridWarpPoints;
 };
 
@@ -100,6 +103,7 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     verticalMajorPositions.length,
     horizontalMajorPositions.length,
   );
+  const majorLineBoundaryWaves = normalizeMajorLineBoundaryWaves(grid.majorLineBoundaryWaves);
 
   return {
     imageId: grid.imageId,
@@ -114,6 +118,7 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     horizontalMajorWaves,
     majorLineIntersectionOffsets,
     majorLineBoundaryOffsets,
+    majorLineBoundaryWaves,
     warpPoints,
   };
 }
@@ -142,6 +147,7 @@ function normalizeProject(project: Project): Project {
       !Array.isArray((grids[index] as StoredGrid).horizontalMajorWaves) ||
       !Array.isArray((grids[index] as StoredGrid).majorLineIntersectionOffsets) ||
       !(grids[index] as StoredGrid).majorLineBoundaryOffsets ||
+      !(grids[index] as StoredGrid).majorLineBoundaryWaves ||
       !Array.isArray((grids[index] as StoredGrid).warpPoints),
   );
 

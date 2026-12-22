@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createDefaultMajorCurves,
   createDefaultMajorLineBoundaryOffsets,
+  createDefaultMajorLineBoundaryWaves,
   createDefaultMajorLineIntersections,
   createDefaultMajorWaves,
   createDefaultWarpPoints,
@@ -251,6 +252,7 @@ describe('transitionProject', () => {
         horizontalMajorWaves: [],
         majorLineIntersectionOffsets: [],
         majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(0, 0),
+        majorLineBoundaryWaves: createDefaultMajorLineBoundaryWaves(),
         warpPoints: createDefaultWarpPoints(),
       },
     ]);
@@ -573,6 +575,82 @@ describe('transitionProject', () => {
       waveIndex: 0,
     });
     expect(removed.project.grids[0].verticalMajorWaves[0]).toEqual([]);
+  });
+
+  it('adds, moves and removes wave points on grid boundary edges', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const resized = transitionProject(withImage, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 25,
+      columns: 25,
+    }).project;
+
+    const added = transitionProject(resized, {
+      type: 'addGridBoundaryWavePoint',
+      imageId: chartImage.id,
+      edge: 'bottom',
+      position: 0.4,
+    });
+    expect(added.project.grids[0].majorLineBoundaryWaves.bottom).toEqual([
+      { segmentIndex: 0, position: 0.4, offset: 0 },
+    ]);
+    expect(added.project.grids[0].majorLineBoundaryWaves.top).toEqual([]);
+
+    const moved = transitionProject(added.project, {
+      type: 'setGridBoundaryWavePoint',
+      imageId: chartImage.id,
+      edge: 'bottom',
+      waveIndex: 0,
+      offset: 0.08,
+    });
+    expect(moved.project.grids[0].majorLineBoundaryWaves.bottom[0]?.offset).toBeCloseTo(0.08);
+
+    const clamped = transitionProject(moved.project, {
+      type: 'setGridBoundaryWavePoint',
+      imageId: chartImage.id,
+      edge: 'bottom',
+      waveIndex: 0,
+      offset: -4,
+    });
+    expect(clamped.project.grids[0].majorLineBoundaryWaves.bottom[0]?.offset).toBe(-1);
+
+    expect(
+      transitionProject(clamped.project, {
+        type: 'addGridBoundaryWavePoint',
+        imageId: chartImage.id,
+        edge: 'top',
+        position: 1,
+      }).patches,
+    ).toHaveLength(0);
+    expect(
+      transitionProject(clamped.project, {
+        type: 'setGridBoundaryWavePoint',
+        imageId: chartImage.id,
+        edge: 'bottom',
+        waveIndex: 3,
+        offset: 0.1,
+      }).patches,
+    ).toHaveLength(0);
+
+    const removed = transitionProject(clamped.project, {
+      type: 'removeGridBoundaryWavePoint',
+      imageId: chartImage.id,
+      edge: 'bottom',
+      waveIndex: 0,
+    });
+    expect(removed.project.grids[0].majorLineBoundaryWaves.bottom).toEqual([]);
+
+    const reset = transitionProject(clamped.project, {
+      type: 'resetGridWarp',
+      imageId: chartImage.id,
+    });
+    expect(reset.project.grids[0].majorLineBoundaryWaves).toEqual(
+      createDefaultMajorLineBoundaryWaves(),
+    );
   });
 
   it('moves thick line endpoints along the grid boundary edges', () => {

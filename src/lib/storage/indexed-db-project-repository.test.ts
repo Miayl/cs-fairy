@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   createDefaultMajorCurves,
   createDefaultMajorLineBoundaryOffsets,
+  createDefaultMajorLineBoundaryWaves,
   createDefaultMajorLineIntersections,
   createDefaultMajorWaves,
   createDefaultWarpPoints,
@@ -159,6 +160,7 @@ describe('IndexedDbProjectRepository', () => {
       horizontalMajorWaves: createDefaultMajorWaves(2),
       majorLineIntersectionOffsets: createDefaultMajorLineIntersections(2, 2),
       majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(2, 2),
+      majorLineBoundaryWaves: createDefaultMajorLineBoundaryWaves(),
       warpPoints: createDefaultWarpPoints(),
     });
   });
@@ -202,6 +204,7 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded?.grids[0].majorLineBoundaryOffsets).toEqual(
       createDefaultMajorLineBoundaryOffsets(2, 2),
     );
+    expect(loaded?.grids[0].majorLineBoundaryWaves).toEqual(createDefaultMajorLineBoundaryWaves());
   });
 
   it('preserves stored major line intersection offsets', async () => {
@@ -226,6 +229,12 @@ describe('IndexedDbProjectRepository', () => {
           horizontalLeft: [{ u: 0, v: 0 }],
           horizontalRight: [{ u: 0.01, v: -0.03 }],
         },
+        majorLineBoundaryWaves: {
+          top: [{ segmentIndex: 0, position: 0.5, offset: 0.04 }],
+          bottom: [],
+          left: [{ segmentIndex: 0, position: 0.4, offset: -0.02 }],
+          right: [],
+        },
         warpPoints: createDefaultWarpPoints(),
       },
     ];
@@ -243,6 +252,12 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded?.grids[0].verticalMajorWaves).toEqual([
       [{ segmentIndex: 0, position: 0.5, offset: 0.03 }],
     ]);
+    expect(loaded?.grids[0].majorLineBoundaryWaves).toEqual({
+      top: [{ segmentIndex: 0, position: 0.5, offset: 0.04 }],
+      bottom: [],
+      left: [{ segmentIndex: 0, position: 0.4, offset: -0.02 }],
+      right: [],
+    });
   });
 
   it('normalizes grids without major line positions', async () => {
@@ -265,6 +280,7 @@ describe('IndexedDbProjectRepository', () => {
       columns: 12,
       verticalMajorPositions: [10 / 12],
       horizontalMajorPositions: [10 / 25, 20 / 25],
+      majorLineBoundaryWaves: createDefaultMajorLineBoundaryWaves(),
       warpPoints: createDefaultWarpPoints(),
     });
   });

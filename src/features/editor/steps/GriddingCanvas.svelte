@@ -3,14 +3,18 @@
     GRID_CORNERS,
     GRID_CORNER_LABELS,
     type GridAxis,
+    type GridBoundaryEdge,
     type GridCoordinate,
     type GridCornerId,
+    type GridLine,
     type ImageGrid,
     type MajorLineBoundaryOffsets,
+    type MajorLineBoundaryWaves,
     type MajorLineWavePoint,
     type NormalizedPoint,
     clampMajorLinePosition,
     clampPoint,
+    getGridBoundaryGridPoint,
     getGridLines,
     getInsertableMajorLinePosition,
     getMajorLineGridPoint,
@@ -20,6 +24,7 @@
     getPlacedCornerCount,
     DEFAULT_GRID_WARP_POINTS,
     isDefaultMajorLineBoundaryOffsets,
+    isDefaultMajorLineBoundaryWaves,
     isDefaultMajorLineIntersections,
     isDefaultWarpPoints,
     isGridComplete,
@@ -51,6 +56,9 @@
       lineIndex: number,
       offset: GridCoordinate,
     ) => void;
+    onAddGridBoundaryWavePoint?: (edge: GridBoundaryEdge, position: number) => void;
+    onSetGridBoundaryWavePoint?: (edge: GridBoundaryEdge, waveIndex: number, offset: number) => void;
+    onRemoveGridBoundaryWavePoint?: (edge: GridBoundaryEdge, waveIndex: number) => void;
     onAddMajorLineWavePoint?: (
       axis: GridAxis,
       lineIndex: number,
@@ -78,6 +86,9 @@
     onRemoveMajorLine,
     onSetMajorLineIntersection,
     onSetMajorLineBoundaryPoint,
+    onAddGridBoundaryWavePoint,
+    onSetGridBoundaryWavePoint,
+    onRemoveGridBoundaryWavePoint,
     onAddMajorLineWavePoint,
     onSetMajorLineWavePoint,
     onRemoveMajorLineWavePoint,
@@ -147,6 +158,20 @@
     horizontalLeft: [],
     horizontalRight: [],
   };
+  const EMPTY_MAJOR_LINE_BOUNDARY_WAVES: MajorLineBoundaryWaves = {
+    top: [],
+    bottom: [],
+    left: [],
+    right: [],
+  };
+  const BOUNDARY_EDGE_LABELS: Record<GridBoundaryEdge, string> = {
+    top: 'oben',
+    bottom: 'unten',
+    left: 'links',
+    right: 'rechts',
+  };
+  const BOUNDARY_EDGES: readonly GridBoundaryEdge[] = ['top', 'bottom', 'left', 'right'];
+  const BOUNDARY_WAVE_SAMPLES = 48;
   const CORNER_ADJACENTS: Record<GridCornerId, { u: GridCornerId; v: GridCornerId }> = {
     topLeft: { u: 'topRight', v: 'bottomLeft' },
     topRight: { u: 'topLeft', v: 'bottomRight' },
@@ -217,6 +242,15 @@
     startU: number;
     startV: number;
   } | null>(null);
+  let draggingBoundaryWavePoint = $state<{
+    edge: GridBoundaryEdge;
+    waveIndex: number;
+    pointerId: number;
+    offset: number;
+    originalOffset: number;
+    startU: number;
+    startV: number;
+  } | null>(null);
   let addLinePreview = $state<{ axis: GridAxis; points: NormalizedPoint[] } | null>(null);
   let stageWidth = $state(0);
   let stageHeight = $state(0);
@@ -236,6 +270,35 @@
   const boundaryOffsets = $derived(
     grid?.majorLineBoundaryOffsets ?? EMPTY_MAJOR_LINE_BOUNDARY_OFFSETS,
   );
+  const boundaryWaves = $derived(
+    grid?.majorLineBoundaryWaves ?? EMPTY_MAJOR_LINE_BOUNDARY_WAVES,
+  );
+  const displayedBoundaryWaves = $derived<MajorLineBoundaryWaves>({
+    top: boundaryWaves.top.map((wave, waveIndex) =>
+      draggingBoundaryWavePoint?.edge === 'top' &&
+      draggingBoundaryWavePoint.waveIndex === waveIndex
+        ? { ...wave, offset: draggingBoundaryWavePoint.offset }
+        : wave,
+    ),
+    bottom: boundaryWaves.bottom.map((wave, waveIndex) =>
+      draggingBoundaryWavePoint?.edge === 'bottom' &&
+      draggingBoundaryWavePoint.waveIndex === waveIndex
+        ? { ...wave, offset: draggingBoundaryWavePoint.offset }
+        : wave,
+    ),
+    left: boundaryWaves.left.map((wave, waveIndex) =>
+      draggingBoundaryWavePoint?.edge === 'left' &&
+      draggingBoundaryWavePoint.waveIndex === waveIndex
+        ? { ...wave, offset: draggingBoundaryWavePoint.offset }
+        : wave,
+    ),
+    right: boundaryWaves.right.map((wave, waveIndex) =>
+      draggingBoundaryWavePoint?.edge === 'right' &&
+      draggingBoundaryWavePoint.waveIndex === waveIndex
+        ? { ...wave, offset: draggingBoundaryWavePoint.offset }
+        : wave,
+    ),
+  });
   const displayedIntersectionOffsets = $derived(
     intersectionOffsets.map((row, verticalLineIndex) =>
       row.map((offset, horizontalLineIndex) =>
@@ -391,94 +454,85 @@
       }
       return false;
     };
-    const hasLeftBoundaryOffset = displayedBoundaryOffsets.horizontalLeft.some(
-      (offset) => Math.abs(offset.u) > 1e-9,
-    );
-    const hasRightBoundaryOffset = displayedBoundaryOffsets.horizontalRight.some(
-      (offset) => Math.abs(offset.u) > 1e-9,
-    );
-    const hasTopBoundaryOffset = displayedBoundaryOffsets.verticalTop.some(
-      (offset) => Math.abs(offset.v) > 1e-9,
-    );
-    const hasBottomBoundaryOffset = displayedBoundaryOffsets.verticalBottom.some(
-      (offset) => Math.abs(offset.v) > 1e-9,
-    );
-    const boundaryPoint = (u: number, v: number): NormalizedPoint =>
-      mapGridPoint(grid.corners, u, v, displayedWarpPoints);
-    const customBoundaryLines: Array<{ points: NormalizedPoint[]; major: boolean }> = [];
-    if (hasLeftBoundaryOffset) {
-      customBoundaryLines.push({
-        major: true,
-        points: [
-          boundaryPoint(0, 0),
-          ...horizontalMajorPositions.map((position, lineIndex) => {
-            const offset = displayedBoundaryOffsets.horizontalLeft[lineIndex] ?? { u: 0, v: 0 };
-            return boundaryPoint(offset.u, position + offset.v);
-          }),
-          boundaryPoint(0, 1),
-        ],
-      });
-    }
-    if (hasRightBoundaryOffset) {
-      customBoundaryLines.push({
-        major: true,
-        points: [
-          boundaryPoint(1, 0),
-          ...horizontalMajorPositions.map((position, lineIndex) => {
-            const offset = displayedBoundaryOffsets.horizontalRight[lineIndex] ?? { u: 0, v: 0 };
-            return boundaryPoint(1 + offset.u, position + offset.v);
-          }),
-          boundaryPoint(1, 1),
-        ],
-      });
-    }
-    if (hasTopBoundaryOffset) {
-      customBoundaryLines.push({
-        major: true,
-        points: [
-          boundaryPoint(0, 0),
-          ...verticalMajorPositions.map((position, lineIndex) => {
-            const offset = displayedBoundaryOffsets.verticalTop[lineIndex] ?? { u: 0, v: 0 };
-            return boundaryPoint(position + offset.u, offset.v);
-          }),
-          boundaryPoint(1, 0),
-        ],
-      });
-    }
-    if (hasBottomBoundaryOffset) {
-      customBoundaryLines.push({
-        major: true,
-        points: [
-          boundaryPoint(0, 1),
-          ...verticalMajorPositions.map((position, lineIndex) => {
-            const offset = displayedBoundaryOffsets.verticalBottom[lineIndex] ?? { u: 0, v: 0 };
-            return boundaryPoint(position + offset.u, 1 + offset.v);
-          }),
-          boundaryPoint(1, 1),
-        ],
-      });
-    }
-    const renderedLines = allLines.filter((_line, index) => {
-      if (index < verticalCount) {
-        if (index === 0 && hasLeftBoundaryOffset) return false;
-        if (index === grid.columns && hasRightBoundaryOffset) return false;
-        return !hideLine(
+    const buildBoundaryPoints = (edge: GridBoundaryEdge): NormalizedPoint[] =>
+      Array.from({ length: BOUNDARY_WAVE_SAMPLES + 1 }, (_unused, step) => {
+        const gridPoint = getGridBoundaryGridPoint(
+          edge,
+          step / BOUNDARY_WAVE_SAMPLES,
           verticalMajorPositions,
-          index / grid.columns,
-          grid.columns,
-          index === 0 || index === grid.columns,
+          horizontalMajorPositions,
+          displayedBoundaryOffsets,
+          displayedBoundaryWaves,
+        );
+        return mapGridPoint(grid.corners, gridPoint.u, gridPoint.v, displayedWarpPoints);
+      });
+    const hasBoundaryShape = (edge: GridBoundaryEdge): boolean => {
+      if (edge === 'left') {
+        return (
+          displayedBoundaryWaves.left.length > 0 ||
+          displayedBoundaryOffsets.horizontalLeft.some((offset) => Math.abs(offset.u) > 1e-9)
         );
       }
-      const rowIndex = index - verticalCount;
-      if (rowIndex === 0 && hasTopBoundaryOffset) return false;
-      if (rowIndex === grid.rows && hasBottomBoundaryOffset) return false;
-      return !hideLine(
-        horizontalMajorPositions,
-        rowIndex / grid.rows,
-        grid.rows,
-        rowIndex === 0 || rowIndex === grid.rows,
+      if (edge === 'right') {
+        return (
+          displayedBoundaryWaves.right.length > 0 ||
+          displayedBoundaryOffsets.horizontalRight.some((offset) => Math.abs(offset.u) > 1e-9)
+        );
+      }
+      if (edge === 'top') {
+        return (
+          displayedBoundaryWaves.top.length > 0 ||
+          displayedBoundaryOffsets.verticalTop.some((offset) => Math.abs(offset.v) > 1e-9)
+        );
+      }
+      return (
+        displayedBoundaryWaves.bottom.length > 0 ||
+        displayedBoundaryOffsets.verticalBottom.some((offset) => Math.abs(offset.v) > 1e-9)
       );
-    });
+    };
+    const hideBoundaryEdge = (edge: GridBoundaryEdge): boolean => {
+      if (hasBoundaryShape(edge)) return false;
+      if (edge === 'left' || edge === 'right') {
+        const tolerance = 0.5 / grid.columns + 1e-9;
+        return verticalMajorPositions.some((position) =>
+          edge === 'left' ? position <= tolerance : 1 - position <= tolerance,
+        );
+      }
+      const tolerance = 0.5 / grid.rows + 1e-9;
+      return horizontalMajorPositions.some((position) =>
+        edge === 'top' ? position <= tolerance : 1 - position <= tolerance,
+      );
+    };
+    const customBoundaryLines: Array<GridLine & { boundaryEdge?: GridBoundaryEdge }> = [];
+    for (const edge of ['left', 'right', 'top', 'bottom'] as const) {
+      if (hideBoundaryEdge(edge)) continue;
+      customBoundaryLines.push({
+        major: true,
+        boundaryEdge: edge,
+        points: buildBoundaryPoints(edge),
+      });
+    }
+    const renderedLines: Array<GridLine & { boundaryEdge?: GridBoundaryEdge }> = allLines.filter(
+      (_line, index) => {
+        if (index < verticalCount) {
+          if (index === 0 || index === grid.columns) return false;
+          return !hideLine(
+            verticalMajorPositions,
+            index / grid.columns,
+            grid.columns,
+            false,
+          );
+        }
+        const rowIndex = index - verticalCount;
+        if (rowIndex === 0 || rowIndex === grid.rows) return false;
+        return !hideLine(
+          horizontalMajorPositions,
+          rowIndex / grid.rows,
+          grid.rows,
+          false,
+        );
+      },
+    );
     return [...renderedLines, ...customBoundaryLines];
   });
   const majorLineSegments = $derived(
@@ -494,6 +548,7 @@
           displayedVerticalMajorWaves,
           displayedHorizontalMajorWaves,
           displayedBoundaryOffsets,
+          displayedBoundaryWaves,
         )
       : [],
   );
@@ -538,6 +593,7 @@
             displayedHorizontalMajorWaves,
             displayedIntersectionOffsets,
             displayedBoundaryOffsets,
+            displayedBoundaryWaves,
           );
           if (!gridPoint) return;
           const imagePoint = mapGridPoint(
@@ -559,6 +615,53 @@
     };
     addHandles('vertical', displayedVerticalMajorWaves, 'vertikal');
     addHandles('horizontal', displayedHorizontalMajorWaves, 'horizontal');
+    return handles;
+  });
+  const boundaryWaveHandles = $derived.by(() => {
+    if (
+      !warpMode ||
+      activeWarpLayer !== 'warp' ||
+      readOnly ||
+      !showOverlay ||
+      !grid ||
+      !isGridComplete(grid.corners) ||
+      !onSetGridBoundaryWavePoint
+    ) {
+      return [];
+    }
+
+    const handles: Array<{
+      edge: GridBoundaryEdge;
+      waveIndex: number;
+      label: string;
+      x: number;
+      y: number;
+    }> = [];
+    for (const edge of BOUNDARY_EDGES) {
+      displayedBoundaryWaves[edge].forEach((wave, waveIndex) => {
+        const gridPoint = getGridBoundaryGridPoint(
+          edge,
+          wave.position,
+          verticalMajorPositions,
+          horizontalMajorPositions,
+          displayedBoundaryOffsets,
+          displayedBoundaryWaves,
+        );
+        const imagePoint = mapGridPoint(
+          grid.corners,
+          gridPoint.u,
+          gridPoint.v,
+          displayedWarpPoints,
+        );
+        handles.push({
+          edge,
+          waveIndex,
+          label: `Wellenpunkt Rahmen ${BOUNDARY_EDGE_LABELS[edge]} Nr. ${waveIndex + 1}`,
+          x: imagePoint.x,
+          y: imagePoint.y,
+        });
+      });
+    }
     return handles;
   });
   const intersectionHandles = $derived.by(() => {
@@ -720,6 +823,7 @@
   const canWarpMode = $derived(
     canEditLines &&
       ((!!onAddMajorLineWavePoint && !!onSetMajorLineWavePoint) ||
+        (!!onAddGridBoundaryWavePoint && !!onSetGridBoundaryWavePoint) ||
         !!onSetMajorLineIntersection ||
         !!onSetMajorLineBoundaryPoint),
   );
@@ -728,6 +832,7 @@
       (!isDefaultWarpPoints(grid.warpPoints) ||
         !isDefaultMajorLineIntersections(intersectionOffsets) ||
         !isDefaultMajorLineBoundaryOffsets(boundaryOffsets) ||
+        !isDefaultMajorLineBoundaryWaves(boundaryWaves) ||
         [...verticalMajorCurves, ...horizontalMajorCurves].some((curve) =>
           curve.some((offset) => Math.abs(offset) > 1e-9),
         ) ||
@@ -742,7 +847,7 @@
       if (activeWarpLayer === 'intersections') {
         return 'Wellenmodus · Kreuzungen: grüne Knoten ziehen (Esc beendet).';
       }
-      return 'Wellenmodus · dicke Linie anklicken, um einen blauen Punkt zu setzen; Punkte ziehen (Doppelklick löscht, Esc beendet).';
+      return 'Wellenmodus · dicke Linie oder Rahmen anklicken, um einen blauen Punkt zu setzen; Punkte ziehen (Doppelklick löscht, Esc beendet).';
     }
     if (deleteLineMode) {
       return 'Dicke Linie zum Löschen anklicken (Esc bricht ab).';
@@ -937,6 +1042,7 @@
       grid.verticalMajorWaves,
       grid.horizontalMajorWaves,
       boundaryOffsets,
+      grid.majorLineBoundaryWaves,
     );
 
     let bestSegment: (typeof segments)[number] | null = null;
@@ -999,6 +1105,7 @@
         horizontalMajorPositions,
         intersectionOffsets,
         boundaryOffsets,
+        boundaryWaves,
       );
       const end = getMajorLineSideBasePoint(
         hit.axis,
@@ -1009,6 +1116,7 @@
         horizontalMajorPositions,
         intersectionOffsets,
         boundaryOffsets,
+        boundaryWaves,
       );
       if (!start || !end) continue;
       const startAlong = hit.axis === 'vertical' ? start.v : start.u;
@@ -1034,6 +1142,82 @@
     return { axis: hit.axis, lineIndex: hit.lineIndex, segmentIndex, localT };
   }
 
+  function findGridBoundaryAt(
+    event: PointerEvent,
+    rect: DOMRect,
+  ): { edge: GridBoundaryEdge; t: number } | null {
+    if (!grid || !isGridComplete(grid.corners)) return null;
+    const point = toNormalizedPoint(event.clientX, event.clientY, rect);
+    const pointX = point.x * rect.width;
+    const pointY = point.y * rect.height;
+    let bestEdge: GridBoundaryEdge | null = null;
+    let bestT = 0;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const edge of BOUNDARY_EDGES) {
+      let previous = mapGridPoint(
+        grid.corners,
+        ...(() => {
+          const gridPoint = getGridBoundaryGridPoint(
+            edge,
+            0,
+            verticalMajorPositions,
+            horizontalMajorPositions,
+            boundaryOffsets,
+            boundaryWaves,
+          );
+          return [gridPoint.u, gridPoint.v] as const;
+        })(),
+        grid.warpPoints,
+      );
+      for (let step = 1; step <= BOUNDARY_WAVE_SAMPLES; step += 1) {
+        const t = step / BOUNDARY_WAVE_SAMPLES;
+        const gridPoint = getGridBoundaryGridPoint(
+          edge,
+          t,
+          verticalMajorPositions,
+          horizontalMajorPositions,
+          boundaryOffsets,
+          boundaryWaves,
+        );
+        const current = mapGridPoint(
+          grid.corners,
+          gridPoint.u,
+          gridPoint.v,
+          grid.warpPoints,
+        );
+        const startX = previous.x * rect.width;
+        const startY = previous.y * rect.height;
+        const endX = current.x * rect.width;
+        const endY = current.y * rect.height;
+        const dx = endX - startX;
+        const dy = endY - startY;
+        const lengthSquared = dx * dx + dy * dy;
+        const segmentT =
+          lengthSquared === 0
+            ? 0
+            : Math.max(
+                0,
+                Math.min(
+                  1,
+                  ((pointX - startX) * dx + (pointY - startY) * dy) / lengthSquared,
+                ),
+              );
+        const distance = Math.hypot(
+          pointX - (startX + dx * segmentT),
+          pointY - (startY + dy * segmentT),
+        );
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestEdge = edge;
+          bestT = (step - 1 + segmentT) / BOUNDARY_WAVE_SAMPLES;
+        }
+        previous = current;
+      }
+    }
+    if (!bestEdge || bestDistance > 12) return null;
+    return { edge: bestEdge, t: bestT };
+  }
+
   function setStageCursor(cursor: string): void {
     const image = overlayElement?.parentElement?.querySelector('img');
     if (image) image.style.cursor = cursor;
@@ -1052,6 +1236,7 @@
     draggingWavePoint = null;
     draggingIntersection = null;
     draggingBoundaryPoint = null;
+    draggingBoundaryWavePoint = null;
     setStageCursor(addLineMode ? 'crosshair' : '');
   }
 
@@ -1068,6 +1253,7 @@
     draggingWavePoint = null;
     draggingIntersection = null;
     draggingBoundaryPoint = null;
+    draggingBoundaryWavePoint = null;
     setStageCursor(deleteLineMode ? 'pointer' : '');
   }
 
@@ -1084,6 +1270,7 @@
     draggingWavePoint = null;
     draggingIntersection = null;
     draggingBoundaryPoint = null;
+    draggingBoundaryWavePoint = null;
     setStageCursor('');
   }
 
@@ -1101,6 +1288,7 @@
     draggingWavePoint = null;
     draggingIntersection = null;
     draggingBoundaryPoint = null;
+    draggingBoundaryWavePoint = null;
     loupe = null;
     setStageCursor('');
   }
@@ -1132,6 +1320,7 @@
       horizontalMajorWaves,
       grid.majorLineIntersectionOffsets,
       grid.majorLineBoundaryOffsets,
+      grid.majorLineBoundaryWaves,
     );
     if (!gridPoint) return;
 
@@ -1145,6 +1334,7 @@
     draggingMajorLine = null;
     draggingIntersection = null;
     draggingBoundaryPoint = null;
+    draggingBoundaryWavePoint = null;
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
@@ -1208,6 +1398,7 @@
     draggingMajorLine = null;
     draggingWavePoint = null;
     draggingBoundaryPoint = null;
+    draggingBoundaryWavePoint = null;
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
@@ -1283,6 +1474,7 @@
     draggingMajorLine = null;
     draggingWavePoint = null;
     draggingIntersection = null;
+    draggingBoundaryWavePoint = null;
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
@@ -1300,6 +1492,77 @@
     updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
   }
 
+  function handleBoundaryWavePointerDown(
+    event: PointerEvent,
+    edge: GridBoundaryEdge,
+    waveIndex: number,
+  ): void {
+    if (
+      readOnly ||
+      !grid ||
+      !onSetGridBoundaryWavePoint ||
+      !isGridComplete(grid.corners)
+    ) {
+      return;
+    }
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+
+    const wave = boundaryWaves[edge][waveIndex];
+    const rect = getStageRect();
+    if (!wave || !rect) return;
+    const gridPoint = getGridBoundaryGridPoint(
+      edge,
+      wave.position,
+      verticalMajorPositions,
+      horizontalMajorPositions,
+      boundaryOffsets,
+      boundaryWaves,
+    );
+
+    event.preventDefault();
+    event.stopPropagation();
+    const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
+    const pointerGrid = unmapGridPoint(grid.corners, pointer, grid.warpPoints, false);
+    draggingCorner = null;
+    draggingMajorLine = null;
+    draggingWavePoint = null;
+    draggingIntersection = null;
+    draggingBoundaryPoint = null;
+    addLineMode = null;
+    deleteLineMode = false;
+    addLinePreview = null;
+    hoveredMajorLine = null;
+    draggingBoundaryWavePoint = {
+      edge,
+      waveIndex,
+      pointerId: event.pointerId,
+      offset: wave.offset,
+      originalOffset: wave.offset,
+      startU: pointerGrid.u,
+      startV: pointerGrid.v,
+    };
+    const nodePoint = mapGridPoint(grid.corners, gridPoint.u, gridPoint.v, grid.warpPoints);
+    updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
+  }
+
+  function handleBoundaryWaveKeyDown(
+    event: KeyboardEvent,
+    edge: GridBoundaryEdge,
+    waveIndex: number,
+  ): void {
+    if ((event.key !== 'Delete' && event.key !== 'Backspace') || !onRemoveGridBoundaryWavePoint) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    onRemoveGridBoundaryWavePoint(edge, waveIndex);
+  }
+
+  function removeBoundaryWavePoint(edge: GridBoundaryEdge, waveIndex: number): void {
+    if (!onRemoveGridBoundaryWavePoint) return;
+    onRemoveGridBoundaryWavePoint(edge, waveIndex);
+  }
+
   function handleWindowKeyDown(event: KeyboardEvent): void {
     if (event.key === 'Escape' && (addLineMode || deleteLineMode || warpMode)) {
       addLineMode = null;
@@ -1310,6 +1573,7 @@
       draggingWavePoint = null;
       draggingIntersection = null;
       draggingBoundaryPoint = null;
+      draggingBoundaryWavePoint = null;
       loupe = null;
       setStageCursor('');
     }
@@ -1323,13 +1587,23 @@
     if (warpMode) {
       const rect = getStageRect();
       if (!rect) return;
-      if (activeWarpLayer === 'warp' && onAddMajorLineWavePoint) {
+      if (activeWarpLayer === 'warp') {
         const side = findMajorLineSideAt(event, rect, 0);
         if (side && side !== 'dead-zone') {
           const position = Math.min(0.95, Math.max(0.05, side.localT));
           event.preventDefault();
           event.stopPropagation();
-          onAddMajorLineWavePoint(side.axis, side.lineIndex, side.segmentIndex, position);
+          onAddMajorLineWavePoint?.(side.axis, side.lineIndex, side.segmentIndex, position);
+          return;
+        }
+        if (onAddGridBoundaryWavePoint) {
+          const boundary = findGridBoundaryAt(event, rect);
+          if (boundary) {
+            const position = Math.min(0.95, Math.max(0.05, boundary.t));
+            event.preventDefault();
+            event.stopPropagation();
+            onAddGridBoundaryWavePoint(boundary.edge, position);
+          }
         }
       }
       return;
@@ -1579,6 +1853,38 @@
       return;
     }
 
+    if (draggingBoundaryWavePoint && event.pointerId === draggingBoundaryWavePoint.pointerId) {
+      if (!grid || !isGridComplete(grid.corners)) return;
+      const rect = getStageRect();
+      if (!rect) return;
+      const { edge } = draggingBoundaryWavePoint;
+      const perpendicularAxis = edge === 'top' || edge === 'bottom' ? 'v' : 'u';
+      const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
+      const base = unmapGridPoint(grid.corners, pointer, grid.warpPoints, false);
+      const currentCoordinate = perpendicularAxis === 'v' ? base.v : base.u;
+      const startCoordinate =
+        perpendicularAxis === 'v'
+          ? draggingBoundaryWavePoint.startV
+          : draggingBoundaryWavePoint.startU;
+      const rawOffset =
+        draggingBoundaryWavePoint.originalOffset + (currentCoordinate - startCoordinate);
+      const offset = Math.min(1, Math.max(-1, rawOffset));
+      draggingBoundaryWavePoint = { ...draggingBoundaryWavePoint, offset };
+      const wave = boundaryWaves[edge][draggingBoundaryWavePoint.waveIndex];
+      if (!wave) return;
+      const gridPoint = getGridBoundaryGridPoint(
+        edge,
+        wave.position,
+        verticalMajorPositions,
+        horizontalMajorPositions,
+        boundaryOffsets,
+        displayedBoundaryWaves,
+      );
+      const handlePosition = mapGridPoint(grid.corners, gridPoint.u, gridPoint.v, grid.warpPoints);
+      updateLoupeAt(handlePosition, event.clientX, event.clientY, rect);
+      return;
+    }
+
     if (draggingIntersection && event.pointerId === draggingIntersection.pointerId) {
       if (!grid || !isGridComplete(grid.corners)) return;
       const rect = getStageRect();
@@ -1695,6 +2001,17 @@
       return;
     }
 
+    if (draggingBoundaryWavePoint && event.pointerId === draggingBoundaryWavePoint.pointerId) {
+      const { edge, waveIndex, offset, originalOffset } = draggingBoundaryWavePoint;
+      draggingBoundaryWavePoint = null;
+      loupe = null;
+      setStageCursor('');
+      if (event.type === 'pointerup' && offset !== originalOffset) {
+        onSetGridBoundaryWavePoint?.(edge, waveIndex, offset);
+      }
+      return;
+    }
+
     if (draggingIntersection && event.pointerId === draggingIntersection.pointerId) {
       const { verticalLineIndex, horizontalLineIndex, offset, originalOffset } =
         draggingIntersection;
@@ -1756,6 +2073,7 @@
       draggingWavePoint = null;
       draggingIntersection = null;
       draggingBoundaryPoint = null;
+      draggingBoundaryWavePoint = null;
       hoveredMajorLine = null;
       addLineMode = null;
       deleteLineMode = false;
@@ -1908,6 +2226,30 @@
             event.preventDefault();
             event.stopPropagation();
             removeWavePoint(handle.axis, handle.lineIndex, handle.waveIndex);
+          }}
+          onclick={(event) => event.stopPropagation()}
+          aria-label={`${handle.label} verschieben`}
+          title={`${handle.label} verschieben (Doppelklick löscht)`}
+        >
+          <span class="wave-handle-dot"></span>
+        </button>
+      {/each}
+      {#each boundaryWaveHandles as handle (`${handle.edge}-${handle.waveIndex}`)}
+        <button
+          class={draggingBoundaryWavePoint?.edge === handle.edge &&
+          draggingBoundaryWavePoint.waveIndex === handle.waveIndex
+            ? 'wave-handle dragging'
+            : 'wave-handle'}
+          type="button"
+          style={`left: ${handle.x * 100}%; top: ${handle.y * 100}%;`}
+          onpointerdown={(event) =>
+            handleBoundaryWavePointerDown(event, handle.edge, handle.waveIndex)}
+          onkeydown={(event) =>
+            handleBoundaryWaveKeyDown(event, handle.edge, handle.waveIndex)}
+          ondblclick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            removeBoundaryWavePoint(handle.edge, handle.waveIndex);
           }}
           onclick={(event) => event.stopPropagation()}
           aria-label={`${handle.label} verschieben`}
