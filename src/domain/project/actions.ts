@@ -6,6 +6,7 @@ import {
   type GridAxis,
   type GridCornerId,
   getDefaultMajorPositions,
+  getInsertableMajorLinePosition,
   type ImageGrid,
   type NormalizedPoint,
   normalizeGridSize,
@@ -67,7 +68,8 @@ export type ProjectAction =
       axis: GridAxis;
       lineIndex: number;
       position: number;
-    };
+    }
+  | { type: 'addGridMajorLine'; imageId: string; axis: GridAxis; position: number };
 
 export interface ProjectTransition {
   project: Project;
@@ -203,6 +205,23 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       const position = clampMajorLinePosition(positions, action.lineIndex, action.position);
       if (position === positions[action.lineIndex]) return;
       positions[action.lineIndex] = position;
+      break;
+    }
+    case 'addGridMajorLine': {
+      const grid = ensureGrid(draft, action.imageId);
+      if (!grid) return;
+
+      const positions =
+        action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
+      const position = getInsertableMajorLinePosition(positions, action.position);
+      if (position === null) return;
+
+      const insertIndex = positions.findIndex((existing) => existing > position);
+      if (insertIndex === -1) {
+        positions.push(position);
+      } else {
+        positions.splice(insertIndex, 0, position);
+      }
       break;
     }
   }

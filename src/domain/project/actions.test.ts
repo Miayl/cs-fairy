@@ -388,6 +388,44 @@ describe('transitionProject', () => {
     expect(resizedAgain.project.grids[0].horizontalMajorPositions).toEqual([0.4, 0.873]);
   });
 
+  it('adds vertical and horizontal major lines in sorted order', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const resized = transitionProject(withImage, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 25,
+      columns: 25,
+    }).project;
+
+    const vertical = transitionProject(resized, {
+      type: 'addGridMajorLine',
+      imageId: chartImage.id,
+      axis: 'vertical',
+      position: 0.62,
+    });
+    expect(vertical.project.grids[0].verticalMajorPositions).toEqual([0.4, 0.62, 0.8]);
+
+    const horizontal = transitionProject(vertical.project, {
+      type: 'addGridMajorLine',
+      imageId: chartImage.id,
+      axis: 'horizontal',
+      position: 0.15,
+    });
+    expect(horizontal.project.grids[0].horizontalMajorPositions).toEqual([0.15, 0.4, 0.8]);
+
+    expect(
+      transitionProject(horizontal.project, {
+        type: 'addGridMajorLine',
+        imageId: chartImage.id,
+        axis: 'vertical',
+        position: 0.4001,
+      }).patches,
+    ).toHaveLength(0);
+  });
+
   it('removes the grid together with its image', () => {
     const withCorner = transitionProject(
       transitionProject(baseProject, { type: 'addImage', image: chartImage }).project,

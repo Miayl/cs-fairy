@@ -29,6 +29,7 @@
       lineIndex: number,
       position: number,
     ) => void;
+    onAddGridMajorLine: (imageId: string, axis: GridAxis, position: number) => void;
     onOpenImages: () => void;
   }
 
@@ -40,6 +41,7 @@
     onResetGridCorners,
     onSetGridSize,
     onMoveGridMajorLine,
+    onAddGridMajorLine,
     onOpenImages,
   }: Props = $props();
 
@@ -135,6 +137,10 @@
   function handleMoveMajorLine(axis: GridAxis, lineIndex: number, position: number): void {
     if (selectedImage) onMoveGridMajorLine(selectedImage.id, axis, lineIndex, position);
   }
+
+  function handleAddMajorLine(axis: GridAxis, position: number): void {
+    if (selectedImage) onAddGridMajorLine(selectedImage.id, axis, position);
+  }
 </script>
 
 <section class="gridding-step" aria-labelledby="gridding-heading">
@@ -142,7 +148,7 @@
     <h2 id="gridding-heading">Raster</h2>
     <p class="hint">
       Vier Grid-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten festlegen.
-      Dicke Linien lassen sich im Raster verschieben.
+      Dicke Linien lassen sich im Raster verschieben und bei Bedarf hinzufügen.
     </p>
   </div>
 
@@ -214,6 +220,7 @@
         {grid}
         onSetCorner={handleSetCorner}
         onMoveMajorLine={handleMoveMajorLine}
+        onAddMajorLine={handleAddMajorLine}
       />
     {/if}
   {/if}
