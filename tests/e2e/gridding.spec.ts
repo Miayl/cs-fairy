@@ -1,0 +1,203 @@
+import { fileURLToPath } from 'node:url';
+import { expect, type Page, test } from '@playwright/test';
+
+const chartFixture = fileURLToPath(new URL('./fixtures/chart.svg', import.meta.url));
+
+async function createProjectWithChart(page: Page, name: string): Promise<void> {
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill(name);
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.locator('input[type="file"]').waitFor({ state: 'attached' });
+  await page.locator('input[type="file"]').setInputFiles(chartFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+}
+
+async function placeFourCorners(page: Page): Promise<void> {
+  const imageBox = await page.locator('.image-stage img').boundingBox();
+  expect(imageBox).not.toBeNull();
+  if (!imageBox) return;
+
+  const points: Array<[number, number]> = [
+    [0.2, 0.25],
+    [0.8, 0.28],
+    [0.78, 0.75],
+    [0.22, 0.72],
+  ];
+
+  for (const [nx, ny] of points) {
+    await page.mouse.click(imageBox.x + imageBox.width * nx, imageBox.y + imageBox.height * ny);
+  }
+}
+
+test('sets grid corners and supports overlay, loupe, marker dragging and zoom in Raster', async ({
+  page,
+}) => {
+  await createProjectWithChart(page, 'E2E-Raster');
+
+  await expect(page.locator('.floss-sidebar')).toHaveCount(0);
+  await expect(page.locator('.import-panel .hint')).not.toContainText('HEIC/HEIF');
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const image = page.locator('.image-stage img');
+  await expect(image).toBeVisible();
+  await expect(page.locator('.floss-sidebar')).toHaveCount(0);
+  await expect(page.locator('.gridding-step .hint')).not.toContainText(
+    'Jede Änderung wird sofort gespeichert.',
+  );
+
+  const imageBox = await image.boundingBox();
+  expect(imageBox).not.toBeNull();
+  if (!imageBox) return;
+
+  const firstX = imageBox.x + imageBox.width * 0.2;
+  const firstY = imageBox.y + imageBox.height * 0.25;
+  await page.mouse.click(firstX, firstY);
+  await expect(page.locator('.corner-marker')).toHaveCount(1);
+  await expect(page.locator('.canvas-hint')).toContainText('Ecke 2 von 4');
+
+  await page.mouse.move(imageBox.x + imageBox.width * 0.5, imageBox.y + imageBox.height * 0.5);
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  const loupeStyle = await page.locator('.corner-loupe').getAttribute('style');
+  expect(loupeStyle).toContain('background-size');
+
+  for (const [nx, ny] of [
+    [0.8, 0.28],
+    [0.78, 0.75],
+    [0.22, 0.72],
+  ] as Array<[number, number]>) {
+    await page.mouse.click(imageBox.x + imageBox.width * nx, imageBox.y + imageBox.height * ny);
+  }
+
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+  await expect(page.locator('.canvas-hint')).toContainText('Alle 4 Ecken gesetzt');
+  await expect(page.locator('.grid-line')).toHaveCount(22);
+
+  const firstMarker = page.locator('.corner-marker.interactive').first();
+  const markerStyleBefore = await firstMarker.getAttribute('style');
+  const markerBox = await firstMarker.boundingBox();
+  expect(markerBox).not.toBeNull();
+  if (markerBox) {
+    await page.mouse.move(markerBox.x + markerBox.width / 2, markerBox.y + markerBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(imageBox.x + imageBox.width * 0.32, imageBox.y + imageBox.height * 0.36, {
+      steps: 4,
+    });
+    await page.mouse.up();
+    await expect(firstMarker).not.toHaveAttribute('style', markerStyleBefore ?? '');
+  }
+
+  await page.getByRole('button', { name: 'Overlay ausblenden' }).click();
+  await expect(page.locator('.grid-overlay')).toHaveCount(0);
+  await expect(page.locator('.corner-marker')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Overlay einblenden' }).click();
+  await expect(page.locator('.grid-overlay')).toHaveCount(1);
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+
+  await page.mouse.move(imageBox.x + imageBox.width * 0.5, imageBox.y + imageBox.height * 0.5);
+  await page.mouse.wheel(0, -200);
+  await expect(page.locator('.zoom-value')).toHaveText('120 %');
+});
+
+test('shows the grid overlay and sidebar in Zuordnung and Markieren', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-Overlay');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+  await placeFourCorners(page);
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.chart-overlay-viewer')).toBeVisible();
+  await expect(page.locator('.floss-sidebar')).toBeVisible();
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Overlay ausblenden' }).click();
+  await expect(page.locator('.corner-marker')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Overlay einblenden' }).click();
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expect(page.locator('.chart-overlay-viewer')).toBeVisible();
+  await expect(page.locator('.floss-sidebar')).toBeVisible();
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+});
+
+test('normalizes legacy projects without grids', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-Legacy');
+  await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('cs-fairy');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction('projects', 'readwrite');
+      const store = transaction.objectStore('projects');
+      const request = store.getAll();
+      request.onsuccess = () => {
+        const project = request.result[0];
+        delete project.grids;
+        delete project.flosses;
+        project.threads = [];
+        store.put(project);
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+    });
+    database.close();
+  });
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const imageBox = await page.locator('.image-stage img').boundingBox();
+  expect(imageBox).not.toBeNull();
+  if (!imageBox) return;
+  await page.mouse.click(imageBox.x + imageBox.width * 0.3, imageBox.y + imageBox.height * 0.3);
+  await expect(page.locator('.corner-marker')).toHaveCount(1);
+});
+
+test('supports right-drag panning only while the right button is held', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-Pan');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+
+  const viewport = page.locator('.image-viewport');
+  const imageBox = await page.locator('.image-stage img').boundingBox();
+  expect(imageBox).not.toBeNull();
+  if (!imageBox) return;
+
+  await page.mouse.move(imageBox.x + imageBox.width / 2, imageBox.y + imageBox.height / 2);
+  await page.mouse.wheel(0, -400);
+  await expect(page.locator('.zoom-value')).toHaveText('120 %');
+  await page.mouse.wheel(0, -400);
+  await expect(page.locator('.zoom-value')).toHaveText('144 %');
+
+  const before = await viewport.evaluate((element) => ({
+    left: Math.round(element.scrollLeft),
+    top: Math.round(element.scrollTop),
+  }));
+  const viewportBox = await viewport.boundingBox();
+  expect(viewportBox).not.toBeNull();
+  if (!viewportBox) return;
+  const startX = viewportBox.x + viewportBox.width * 0.5;
+  const startY = viewportBox.y + viewportBox.height * 0.5;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(startX - 60, startY - 40, { steps: 4 });
+  const during = await viewport.evaluate((element) => ({
+    left: Math.round(element.scrollLeft),
+    top: Math.round(element.scrollTop),
+  }));
+  expect(during.left + during.top).not.toBe(before.left + before.top);
+  await page.mouse.up({ button: 'right' });
+
+  const afterRelease = await viewport.evaluate((element) => ({
+    left: Math.round(element.scrollLeft),
+    top: Math.round(element.scrollTop),
+  }));
+  await page.mouse.move(startX - 150, startY - 120);
+  const afterMove = await viewport.evaluate((element) => ({
+    left: Math.round(element.scrollLeft),
+    top: Math.round(element.scrollTop),
+  }));
+  expect(afterMove).toEqual(afterRelease);
+});

@@ -48,6 +48,6 @@
 ## Vorgesehene Modulstruktur
 
 - `src/domain` – reine Domänenmodelle und -logik (Projekte, Grid, Floss)
-- `src/features` – Fachmodule (Bilder, Gridding, Tracing, Marking)
+- `src/features` – Fachmodule (Bilder, Raster, Zuordnung, Markieren)
 - `src/lib` – Infrastruktur (Persistenz, Sync, Bilderkennung, Geometrie)
 - `src/ui` – wiederverwendbare UI-Komponenten
