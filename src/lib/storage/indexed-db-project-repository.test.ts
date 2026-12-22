@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDefaultWarpPoints } from '../../domain/gridding/model';
+import { createDefaultMajorCurves, createDefaultWarpPoints } from '../../domain/gridding/model';
 import { createProject, type Project, type ProjectImage } from '../../domain/project/model';
 import { createEmptyHistory, createHistoryEntry } from '../history/project-history';
 import { IndexedDbProjectRepository } from './indexed-db-project-repository';
@@ -147,6 +147,8 @@ describe('IndexedDbProjectRepository', () => {
       columns: 12,
       verticalMajorPositions: [5 / 12, 10 / 12],
       horizontalMajorPositions: [10 / 25, 20 / 25],
+      verticalMajorCurves: createDefaultMajorCurves(2),
+      horizontalMajorCurves: createDefaultMajorCurves(2),
       warpPoints: createDefaultWarpPoints(),
     });
   });

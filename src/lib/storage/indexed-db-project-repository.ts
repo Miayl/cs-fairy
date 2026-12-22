@@ -1,11 +1,14 @@
 import type { IDBPDatabase } from 'idb';
 import {
+  createDefaultMajorCurve,
+  createDefaultMajorCurves,
   createDefaultWarpPoints,
   GRID_WARP_POINT_COUNT,
   type GridCorners,
   type GridWarpPoints,
   getDefaultMajorPositions,
   type ImageGrid,
+  MAJOR_LINE_CURVE_CONTROL_POINTS,
 } from '../../domain/gridding/model';
 import type { Floss, Project } from '../../domain/project/model';
 import type { ProjectHistory } from '../history/project-history';
@@ -22,8 +25,30 @@ type StoredGrid = {
   horizontalMajorPositions?: number[];
   verticalMajorLines?: number[];
   horizontalMajorLines?: number[];
+  verticalMajorCurves?: number[][];
+  horizontalMajorCurves?: number[][];
   warpPoints?: GridWarpPoints;
 };
+
+function normalizeMajorCurves(curves: number[][] | undefined, count: number): number[][] {
+  if (
+    Array.isArray(curves) &&
+    curves.length === count &&
+    curves.every(
+      (curve) => Array.isArray(curve) && curve.length === MAJOR_LINE_CURVE_CONTROL_POINTS.length,
+    )
+  ) {
+    return curves;
+  }
+  if (count === 0) return [];
+  if (!Array.isArray(curves)) return createDefaultMajorCurves(count);
+  return Array.from({ length: count }, (_, index) => {
+    const curve = curves[index];
+    return Array.isArray(curve) && curve.length === MAJOR_LINE_CURVE_CONTROL_POINTS.length
+      ? curve
+      : createDefaultMajorCurve();
+  });
+}
 
 // Older versions stored integer cell indices; current versions store normalized
 // positions between 0 and 1.
@@ -57,6 +82,14 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     Array.isArray(grid.warpPoints) && grid.warpPoints.length === GRID_WARP_POINT_COUNT
       ? grid.warpPoints
       : createDefaultWarpPoints();
+  const verticalMajorCurves = normalizeMajorCurves(
+    grid.verticalMajorCurves,
+    verticalMajorPositions.length,
+  );
+  const horizontalMajorCurves = normalizeMajorCurves(
+    grid.horizontalMajorCurves,
+    horizontalMajorPositions.length,
+  );
 
   return {
     imageId: grid.imageId,
@@ -65,6 +98,8 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     columns: grid.columns,
     verticalMajorPositions,
     horizontalMajorPositions,
+    verticalMajorCurves,
+    horizontalMajorCurves,
     warpPoints,
   };
 }
@@ -87,6 +122,8 @@ function normalizeProject(project: Project): Project {
       'horizontalMajorLines' in (grids[index] as object) ||
       !Array.isArray((grids[index] as StoredGrid).verticalMajorPositions) ||
       !Array.isArray((grids[index] as StoredGrid).horizontalMajorPositions) ||
+      !Array.isArray((grids[index] as StoredGrid).verticalMajorCurves) ||
+      !Array.isArray((grids[index] as StoredGrid).horizontalMajorCurves) ||
       !Array.isArray((grids[index] as StoredGrid).warpPoints),
   );
 

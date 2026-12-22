@@ -133,6 +133,19 @@
     );
   }
 
+  function setGridMajorLineCurvePoint(
+    imageId: string,
+    axis: GridAxis,
+    lineIndex: number,
+    controlIndex: number,
+    offset: number,
+  ): void {
+    editor.dispatch(
+      { type: 'setGridMajorLineCurvePoint', imageId, axis, lineIndex, controlIndex, offset },
+      'Set major line curve point',
+    );
+  }
+
   function setGridWarpPoint(imageId: string, pointIndex: number, point: NormalizedPoint): void {
     editor.dispatch(
       { type: 'setGridWarpPoint', imageId, pointIndex, point },
@@ -296,6 +309,7 @@
             onMoveGridMajorLine={moveGridMajorLine}
             onAddGridMajorLine={addGridMajorLine}
             onRemoveGridMajorLine={removeGridMajorLine}
+            onSetGridMajorLineCurvePoint={setGridMajorLineCurvePoint}
             onSetGridWarpPoint={setGridWarpPoint}
             onResetGridWarp={resetGridWarp}
             onOpenImages={() => selectStep('images')}

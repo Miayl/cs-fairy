@@ -35,6 +35,9 @@ export interface ImageGrid {
   // Normalized positions (0..1) along the grid axes.
   verticalMajorPositions: number[];
   horizontalMajorPositions: number[];
+  // Parallel to the major line positions: perpendicular offsets at the curve control points.
+  verticalMajorCurves: number[][];
+  horizontalMajorCurves: number[][];
   // 3x3 mesh of grid-coordinate positions, row-major from top-left.
   warpPoints: GridWarpPoints;
 }
@@ -53,6 +56,7 @@ export interface MajorLineSegment {
   axis: GridAxis;
   lineIndex: number;
   position: number;
+  curve: number[];
   points: NormalizedPoint[];
 }
 
@@ -65,6 +69,46 @@ export const MIN_MAJOR_LINE_GAP = 0.0005;
 export const GRID_WARP_POINT_COUNT = 9;
 export const GRID_WARP_SAMPLE_SEGMENTS = 16;
 export const WARP_MOVABLE_INDICES = [1, 3, 4, 5, 7] as const;
+export const MAJOR_LINE_CURVE_CONTROL_POINTS = [0.25, 0.5, 0.75] as const;
+
+export function createDefaultMajorCurve(): number[] {
+  return MAJOR_LINE_CURVE_CONTROL_POINTS.map(() => 0);
+}
+
+export function createDefaultMajorCurves(count: number): number[][] {
+  return Array.from({ length: count }, () => createDefaultMajorCurve());
+}
+
+export function evaluateMajorLineCurve(curve: readonly number[], t: number): number {
+  const xs = [0, ...MAJOR_LINE_CURVE_CONTROL_POINTS, 1];
+  const ys = [0, curve[0] ?? 0, curve[1] ?? 0, curve[2] ?? 0, 0];
+  const clamped = Math.min(1, Math.max(0, t));
+
+  if (clamped <= 0) return 0;
+  if (clamped >= 1) return 0;
+
+  const slopes = ys.map((_, index) => {
+    if (index === 0) return (ys[1] - ys[0]) / (xs[1] - xs[0]);
+    if (index === ys.length - 1) return (ys[index] - ys[index - 1]) / (xs[index] - xs[index - 1]);
+    return (ys[index + 1] - ys[index - 1]) / (xs[index + 1] - xs[index - 1]);
+  });
+
+  let segment = 0;
+  while (segment < xs.length - 2 && clamped > xs[segment + 1]) {
+    segment += 1;
+  }
+  const startX = xs[segment];
+  const endX = xs[segment + 1];
+  const span = endX - startX;
+  const localT = (clamped - startX) / span;
+  return hermiteValue(
+    ys[segment],
+    ys[segment + 1],
+    slopes[segment] * span,
+    slopes[segment + 1] * span,
+    localT,
+  );
+}
 
 export const DEFAULT_GRID_WARP_POINTS: readonly NormalizedPoint[] = [
   { x: 0, y: 0 },
@@ -119,6 +163,12 @@ export function createImageGrid(imageId: string): ImageGrid {
     columns: DEFAULT_GRID_COLUMNS,
     verticalMajorPositions: getDefaultMajorPositions(DEFAULT_GRID_COLUMNS),
     horizontalMajorPositions: getDefaultMajorPositions(DEFAULT_GRID_ROWS),
+    verticalMajorCurves: createDefaultMajorCurves(
+      getDefaultMajorPositions(DEFAULT_GRID_COLUMNS).length,
+    ),
+    horizontalMajorCurves: createDefaultMajorCurves(
+      getDefaultMajorPositions(DEFAULT_GRID_ROWS).length,
+    ),
     warpPoints: createDefaultWarpPoints(),
   };
 }
@@ -312,31 +362,60 @@ export function unmapGridPoint(
   return { u, v };
 }
 
+export function sampleMajorLine(
+  corners: CompleteGridCorners,
+  axis: GridAxis,
+  position: number,
+  curve: readonly number[],
+  warpPoints: readonly NormalizedPoint[] = DEFAULT_GRID_WARP_POINTS,
+): NormalizedPoint[] {
+  const hasCurve = curve.some((offset) => Math.abs(offset) > 1e-9);
+  const segments = isDefaultWarpPoints(warpPoints) && !hasCurve ? 1 : GRID_WARP_SAMPLE_SEGMENTS;
+  const points: NormalizedPoint[] = [];
+
+  for (let step = 0; step <= segments; step += 1) {
+    const t = step / segments;
+    const offset = evaluateMajorLineCurve(curve, t);
+    points.push(
+      axis === 'vertical'
+        ? mapGridPoint(corners, position + offset, t, warpPoints)
+        : mapGridPoint(corners, t, position + offset, warpPoints),
+    );
+  }
+  return points;
+}
+
 export function getMajorLineSegments(
   corners: CompleteGridCorners,
   verticalMajorPositions: number[],
   horizontalMajorPositions: number[],
   warpPoints: readonly NormalizedPoint[] = DEFAULT_GRID_WARP_POINTS,
+  verticalMajorCurves: readonly (readonly number[])[] = [],
+  horizontalMajorCurves: readonly (readonly number[])[] = [],
 ): MajorLineSegment[] {
   const segments: MajorLineSegment[] = [];
 
   verticalMajorPositions.forEach((position, lineIndex) => {
     if (position <= 0 || position >= 1) return;
+    const curve = [...(verticalMajorCurves[lineIndex] ?? [])];
     segments.push({
       axis: 'vertical',
       lineIndex,
       position,
-      points: sampleGridLine(corners, 'vertical', position, warpPoints),
+      curve,
+      points: sampleMajorLine(corners, 'vertical', position, curve, warpPoints),
     });
   });
 
   horizontalMajorPositions.forEach((position, lineIndex) => {
     if (position <= 0 || position >= 1) return;
+    const curve = [...(horizontalMajorCurves[lineIndex] ?? [])];
     segments.push({
       axis: 'horizontal',
       lineIndex,
       position,
-      points: sampleGridLine(corners, 'horizontal', position, warpPoints),
+      curve,
+      points: sampleMajorLine(corners, 'horizontal', position, curve, warpPoints),
     });
   });
 
