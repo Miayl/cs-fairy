@@ -14,7 +14,6 @@ import {
   type ImageGrid,
   isDefaultWarpPoints,
   isMovableWarpPointIndex,
-  MAJOR_LINE_CURVE_CONTROL_POINTS,
   type NormalizedPoint,
   normalizeGridSize,
 } from '../gridding/model';
@@ -32,23 +31,38 @@ import {
 
 enablePatches();
 
-function normalizeMajorCurves(curves: readonly number[][] | undefined, count: number): number[][] {
+function normalizeMajorCurves(
+  curves: readonly number[][] | undefined,
+  lineCount: number,
+  segmentCount: number,
+): number[][] {
   if (
     Array.isArray(curves) &&
-    curves.length === count &&
-    curves.every(
-      (curve) => Array.isArray(curve) && curve.length === MAJOR_LINE_CURVE_CONTROL_POINTS.length,
-    )
+    curves.length === lineCount &&
+    curves.every((curve) => Array.isArray(curve) && curve.length === segmentCount)
   ) {
     return curves as number[][];
   }
 
-  return Array.from({ length: count }, (_, index) => {
+  if (lineCount === 0) return [];
+  return Array.from({ length: lineCount }, (_, index) => {
     const existing = Array.isArray(curves) ? curves[index] : undefined;
-    return Array.isArray(existing) && existing.length === MAJOR_LINE_CURVE_CONTROL_POINTS.length
-      ? [...existing]
-      : createDefaultMajorCurve();
+    return Array.from({ length: segmentCount }, (_, segmentIndex) => {
+      const value = Array.isArray(existing) ? existing[segmentIndex] : undefined;
+      return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+    });
   });
+}
+
+function resetAllMajorCurves(grid: Draft<ImageGrid>): void {
+  grid.verticalMajorCurves = createDefaultMajorCurves(
+    grid.verticalMajorPositions.length,
+    grid.horizontalMajorPositions.length + 1,
+  );
+  grid.horizontalMajorCurves = createDefaultMajorCurves(
+    grid.horizontalMajorPositions.length,
+    grid.verticalMajorPositions.length + 1,
+  );
 }
 
 function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | undefined {
@@ -72,10 +86,12 @@ function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | 
   grid.verticalMajorCurves = normalizeMajorCurves(
     grid.verticalMajorCurves,
     grid.verticalMajorPositions.length,
+    grid.horizontalMajorPositions.length + 1,
   );
   grid.horizontalMajorCurves = normalizeMajorCurves(
     grid.horizontalMajorCurves,
     grid.horizontalMajorPositions.length,
+    grid.verticalMajorPositions.length + 1,
   );
   return grid;
 }
@@ -113,7 +129,7 @@ export type ProjectAction =
       imageId: string;
       axis: GridAxis;
       lineIndex: number;
-      controlIndex: number;
+      segmentIndex: number;
       offset: number;
     }
   | {
@@ -230,16 +246,18 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
 
       const grid = ensureGrid(draft, action.imageId);
       if (!grid) return;
+      let sizeChanged = false;
       if (rows !== undefined && rows !== grid.rows) {
         grid.rows = rows;
         grid.horizontalMajorPositions = getDefaultMajorPositions(rows);
-        grid.horizontalMajorCurves = createDefaultMajorCurves(grid.horizontalMajorPositions.length);
+        sizeChanged = true;
       }
       if (columns !== undefined && columns !== grid.columns) {
         grid.columns = columns;
         grid.verticalMajorPositions = getDefaultMajorPositions(columns);
-        grid.verticalMajorCurves = createDefaultMajorCurves(grid.verticalMajorPositions.length);
+        sizeChanged = true;
       }
+      if (sizeChanged) resetAllMajorCurves(grid);
       break;
     }
     case 'moveGridMajorLine': {
@@ -260,6 +278,17 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       const position = clampMajorLinePosition(positions, action.lineIndex, action.position);
       if (position === positions[action.lineIndex]) return;
       positions[action.lineIndex] = position;
+      if (action.axis === 'vertical') {
+        grid.horizontalMajorCurves = createDefaultMajorCurves(
+          grid.horizontalMajorPositions.length,
+          grid.verticalMajorPositions.length + 1,
+        );
+      } else {
+        grid.verticalMajorCurves = createDefaultMajorCurves(
+          grid.verticalMajorPositions.length,
+          grid.horizontalMajorPositions.length + 1,
+        );
+      }
       break;
     }
     case 'addGridMajorLine': {
@@ -273,13 +302,29 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
 
       const curves =
         action.axis === 'vertical' ? grid.verticalMajorCurves : grid.horizontalMajorCurves;
+      const segmentCount =
+        action.axis === 'vertical'
+          ? grid.horizontalMajorPositions.length + 1
+          : grid.verticalMajorPositions.length + 1;
+      const newCurve = createDefaultMajorCurve(segmentCount);
       const insertIndex = positions.findIndex((existing) => existing > position);
       if (insertIndex === -1) {
         positions.push(position);
-        curves.push(createDefaultMajorCurve());
+        curves.push(newCurve);
       } else {
         positions.splice(insertIndex, 0, position);
-        curves.splice(insertIndex, 0, createDefaultMajorCurve());
+        curves.splice(insertIndex, 0, newCurve);
+      }
+      if (action.axis === 'vertical') {
+        grid.horizontalMajorCurves = createDefaultMajorCurves(
+          grid.horizontalMajorPositions.length,
+          grid.verticalMajorPositions.length + 1,
+        );
+      } else {
+        grid.verticalMajorCurves = createDefaultMajorCurves(
+          grid.verticalMajorPositions.length,
+          grid.horizontalMajorPositions.length + 1,
+        );
       }
       break;
     }
@@ -300,6 +345,17 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         action.axis === 'vertical' ? grid.verticalMajorCurves : grid.horizontalMajorCurves;
       positions.splice(action.lineIndex, 1);
       curves.splice(action.lineIndex, 1);
+      if (action.axis === 'vertical') {
+        grid.horizontalMajorCurves = createDefaultMajorCurves(
+          grid.horizontalMajorPositions.length,
+          grid.verticalMajorPositions.length + 1,
+        );
+      } else {
+        grid.verticalMajorCurves = createDefaultMajorCurves(
+          grid.verticalMajorPositions.length,
+          grid.horizontalMajorPositions.length + 1,
+        );
+      }
       break;
     }
     case 'setGridMajorLineCurvePoint': {
@@ -314,9 +370,8 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         !Number.isInteger(action.lineIndex) ||
         action.lineIndex < 0 ||
         action.lineIndex >= positions.length ||
-        !Number.isInteger(action.controlIndex) ||
-        action.controlIndex < 0 ||
-        action.controlIndex >= MAJOR_LINE_CURVE_CONTROL_POINTS.length ||
+        !Number.isInteger(action.segmentIndex) ||
+        action.segmentIndex < 0 ||
         !Number.isFinite(action.offset)
       ) {
         return;
@@ -324,11 +379,11 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
 
       const position = positions[action.lineIndex];
       const curve = curves[action.lineIndex];
-      if (position === undefined || !curve) return;
+      if (position === undefined || !curve || action.segmentIndex >= curve.length) return;
 
       const offset = Math.min(1 - position, Math.max(-position, action.offset));
-      if (curve[action.controlIndex] === offset) return;
-      curve[action.controlIndex] = offset;
+      if (curve[action.segmentIndex] === offset) return;
+      curve[action.segmentIndex] = offset;
       break;
     }
     case 'setGridWarpPoint': {
@@ -353,8 +408,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         );
       if (isDefaultWarpPoints(grid.warpPoints) && curvesAreDefault) return;
       grid.warpPoints = createDefaultWarpPoints();
-      grid.verticalMajorCurves = createDefaultMajorCurves(grid.verticalMajorPositions.length);
-      grid.horizontalMajorCurves = createDefaultMajorCurves(grid.horizontalMajorPositions.length);
+      resetAllMajorCurves(grid);
       break;
     }
   }

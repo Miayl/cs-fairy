@@ -137,11 +137,11 @@
     imageId: string,
     axis: GridAxis,
     lineIndex: number,
-    controlIndex: number,
+    segmentIndex: number,
     offset: number,
   ): void {
     editor.dispatch(
-      { type: 'setGridMajorLineCurvePoint', imageId, axis, lineIndex, controlIndex, offset },
+      { type: 'setGridMajorLineCurvePoint', imageId, axis, lineIndex, segmentIndex, offset },
       'Set major line curve point',
     );
   }

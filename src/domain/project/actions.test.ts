@@ -439,16 +439,16 @@ describe('transitionProject', () => {
       imageId: chartImage.id,
       axis: 'vertical',
       lineIndex: 1,
-      controlIndex: 1,
+      segmentIndex: 1,
       offset: 0.05,
     });
-    expect(curved.project.grids[0].verticalMajorCurves[1]).toEqual([0, 0.05, 0]);
+    expect(curved.project.grids[0].verticalMajorCurves[1]).toEqual([0, 0.05, 0, 0]);
     const clampedCurve = transitionProject(curved.project, {
       type: 'setGridMajorLineCurvePoint',
       imageId: chartImage.id,
       axis: 'vertical',
       lineIndex: 1,
-      controlIndex: 2,
+      segmentIndex: 2,
       offset: 0.9,
     });
     expect(clampedCurve.project.grids[0].verticalMajorCurves[1]?.[2]).toBeCloseTo(0.38);
@@ -458,7 +458,7 @@ describe('transitionProject', () => {
         imageId: chartImage.id,
         axis: 'vertical',
         lineIndex: 1,
-        controlIndex: 5,
+        segmentIndex: 7,
         offset: 0.1,
       }).patches,
     ).toHaveLength(0);
@@ -471,8 +471,8 @@ describe('transitionProject', () => {
     });
     expect(removed.project.grids[0].verticalMajorPositions).toEqual([0.4, 0.8]);
     expect(removed.project.grids[0].verticalMajorCurves).toEqual([
-      [0, 0, 0],
-      [0, 0, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
     ]);
 
     expect(

@@ -147,8 +147,8 @@ describe('IndexedDbProjectRepository', () => {
       columns: 12,
       verticalMajorPositions: [5 / 12, 10 / 12],
       horizontalMajorPositions: [10 / 25, 20 / 25],
-      verticalMajorCurves: createDefaultMajorCurves(2),
-      horizontalMajorCurves: createDefaultMajorCurves(2),
+      verticalMajorCurves: createDefaultMajorCurves(2, 3),
+      horizontalMajorCurves: createDefaultMajorCurves(2, 3),
       warpPoints: createDefaultWarpPoints(),
     });
   });
