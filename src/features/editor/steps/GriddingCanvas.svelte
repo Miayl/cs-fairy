@@ -75,6 +75,7 @@
     clientX: number;
     clientY: number;
   } | null>(null);
+  let hoveredMajorLine = $state<{ axis: GridAxis; lineIndex: number } | null>(null);
 
   const corners = $derived(grid?.corners ?? {});
   const nextCorner = $derived(getNextGridCorner(corners));
@@ -233,37 +234,140 @@
     updateLoupe(event.clientX, event.clientY, rect);
   }
 
-  function handleMajorLinePointerDown(
-    event: PointerEvent,
-    axis: GridAxis,
-    lineIndex: number,
-  ): void {
-    if (readOnly || !grid || !onMoveMajorLine || !isGridComplete(grid.corners)) return;
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
+  function distanceToSegment(
+    pointX: number,
+    pointY: number,
+    startX: number,
+    startY: number,
+    endX: number,
+    endY: number,
+  ): number {
+    const dx = endX - startX;
+    const dy = endY - startY;
+    const lengthSquared = dx * dx + dy * dy;
+    if (lengthSquared === 0) return Math.hypot(pointX - startX, pointY - startY);
 
-    const lines = axis === 'vertical' ? verticalMajorLines : horizontalMajorLines;
-    const original = lines[lineIndex];
+    const t = Math.max(
+      0,
+      Math.min(1, ((pointX - startX) * dx + (pointY - startY) * dy) / lengthSquared),
+    );
+    return Math.hypot(pointX - (startX + t * dx), pointY - (startY + t * dy));
+  }
+
+  function findMajorLineAt(
+    event: PointerEvent,
+    rect: DOMRect,
+  ): { axis: GridAxis; lineIndex: number; original: number; startCoordinate: number } | null {
+    if (!grid || !isGridComplete(grid.corners)) return null;
+
+    const point = toNormalizedPoint(event.clientX, event.clientY, rect);
+    const pointX = point.x * rect.width;
+    const pointY = point.y * rect.height;
+    const segments = getMajorLineSegments(
+      grid.corners,
+      grid.rows,
+      grid.columns,
+      verticalMajorLines,
+      horizontalMajorLines,
+    );
+
+    let bestSegment: (typeof segments)[number] | null = null;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const segment of segments) {
+      const distance = distanceToSegment(
+        pointX,
+        pointY,
+        segment.x1 * rect.width,
+        segment.y1 * rect.height,
+        segment.x2 * rect.width,
+        segment.y2 * rect.height,
+      );
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestSegment = segment;
+      }
+    }
+    if (!bestSegment || bestDistance > 12) return null;
+
+    const lines =
+      bestSegment.axis === 'vertical' ? verticalMajorLines : horizontalMajorLines;
+    const original = lines[bestSegment.lineIndex];
+    if (original === undefined) return null;
+
+    const coordinate = unmapGridPoint(grid.corners, point);
+    return {
+      axis: bestSegment.axis,
+      lineIndex: bestSegment.lineIndex,
+      original,
+      startCoordinate: bestSegment.axis === 'vertical' ? coordinate.u : coordinate.v,
+    };
+  }
+
+  function setStageCursor(cursor: string): void {
+    const image = overlayElement?.parentElement?.querySelector('img');
+    if (image) image.style.cursor = cursor;
+  }
+
+  function handleStagePointerDown(event: PointerEvent): void {
+    if (readOnly || !onMoveMajorLine || !showOverlay) return;
+    if (nextCorner) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (event.target instanceof Element && event.target.closest('button')) return;
+
     const rect = getStageRect();
-    if (original === undefined || !rect) return;
+    if (!rect) return;
+    const hit = findMajorLineAt(event, rect);
+    if (!hit) return;
 
     event.preventDefault();
     event.stopPropagation();
-
-    const point = toNormalizedPoint(event.clientX, event.clientY, rect);
-    const coordinate = unmapGridPoint(grid.corners, point);
     draggingCorner = null;
     loupe = null;
     draggingMajorLine = {
-      axis,
-      lineIndex,
+      axis: hit.axis,
+      lineIndex: hit.lineIndex,
       pointerId: event.pointerId,
-      position: original,
-      original,
-      startCoordinate: axis === 'vertical' ? coordinate.u : coordinate.v,
+      position: hit.original,
+      original: hit.original,
+      startCoordinate: hit.startCoordinate,
       clientX: event.clientX,
       clientY: event.clientY,
     };
+    setStageCursor('grabbing');
   }
+
+  function handleStagePointerHover(event: PointerEvent): void {
+    if (readOnly || draggingMajorLine || draggingCorner) return;
+    const rect = getStageRect();
+    const hit = rect ? findMajorLineAt(event, rect) : null;
+    hoveredMajorLine = hit ? { axis: hit.axis, lineIndex: hit.lineIndex } : null;
+    setStageCursor(
+      hit ? (hit.axis === 'vertical' ? 'ew-resize' : 'ns-resize') : '',
+    );
+  }
+
+  $effect(() => {
+    const stage = overlayElement?.parentElement;
+    if (!stage || readOnly) return;
+
+    const pointerDownListener = (event: PointerEvent) => handleStagePointerDown(event);
+    const pointerMoveListener = (event: PointerEvent) => handleStagePointerHover(event);
+    const pointerLeaveListener = () => {
+      if (draggingMajorLine) return;
+      hoveredMajorLine = null;
+      setStageCursor('');
+    };
+
+    stage.addEventListener('pointerdown', pointerDownListener);
+    stage.addEventListener('pointermove', pointerMoveListener);
+    stage.addEventListener('pointerleave', pointerLeaveListener);
+    return () => {
+      stage.removeEventListener('pointerdown', pointerDownListener);
+      stage.removeEventListener('pointermove', pointerMoveListener);
+      stage.removeEventListener('pointerleave', pointerLeaveListener);
+      setStageCursor('');
+    };
+  });
 
   function handleMajorLineKeyDown(
     event: KeyboardEvent,
@@ -333,6 +437,8 @@
     if (draggingMajorLine && event.pointerId === draggingMajorLine.pointerId) {
       const { axis, lineIndex, position, original } = draggingMajorLine;
       draggingMajorLine = null;
+      hoveredMajorLine = null;
+      setStageCursor('');
       if (event.type === 'pointerup' && position !== original) {
         onMoveMajorLine?.(axis, lineIndex, position);
       }
@@ -356,6 +462,8 @@
       loupe = null;
       draggingCorner = null;
       draggingMajorLine = null;
+      hoveredMajorLine = null;
+      setStageCursor('');
     }
   }
 </script>
@@ -404,7 +512,10 @@
               draggingMajorLine?.axis === segment.axis &&
               draggingMajorLine.lineIndex === segment.lineIndex
                 ? ' dragging'
-                : ''
+                : hoveredMajorLine?.axis === segment.axis &&
+                    hoveredMajorLine.lineIndex === segment.lineIndex
+                  ? ' hovered'
+                  : ''
             }`}
             x1={segment.x1}
             y1={segment.y1}
@@ -421,8 +532,6 @@
               : (grid?.rows ?? 1)}
             aria-valuenow={segment.position}
             tabindex="0"
-            onpointerdown={(event) =>
-              handleMajorLinePointerDown(event, segment.axis, segment.lineIndex)}
             onkeydown={(event) =>
               handleMajorLineKeyDown(event, segment.axis, segment.lineIndex, segment.position)}
           />
@@ -592,18 +701,10 @@
   .major-line-handle {
     stroke: rgb(157 2 8 / 0.001);
     stroke-width: 24;
-    pointer-events: stroke;
+    pointer-events: none;
   }
 
-  .major-line-handle.vertical {
-    cursor: ew-resize;
-  }
-
-  .major-line-handle.horizontal {
-    cursor: ns-resize;
-  }
-
-  .major-line-handle:hover,
+  .major-line-handle.hovered,
   .major-line-handle.dragging {
     stroke: rgb(157 2 8 / 0.25);
   }

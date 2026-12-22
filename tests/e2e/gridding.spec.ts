@@ -224,6 +224,58 @@ test('moves thick grid lines, supports undo/redo and persists them', async ({ pa
     'aria-valuenow',
     '8',
   );
+
+  // Lines stay draggable when zoomed in.
+  const zoomBox = await page.locator('.image-stage img').boundingBox();
+  expect(zoomBox).not.toBeNull();
+  if (!zoomBox) return;
+  await page.mouse.move(zoomBox.x + zoomBox.width / 2, zoomBox.y + zoomBox.height / 2);
+  for (const expectedZoom of ['120 %', '144 %', '173 %', '208 %']) {
+    await page.mouse.wheel(0, -100);
+    await expect(page.locator('.zoom-value')).toHaveText(expectedZoom);
+  }
+
+  const getLineMidpoints = () =>
+    page.evaluate(() => {
+      const viewport = document.querySelector('.image-viewport');
+      const lines = Array.from(document.querySelectorAll('.major-line-handle.vertical'));
+      const midpoint = (line: Element) => {
+        const geometry = line as SVGGeometryElement;
+        const point = geometry.getPointAtLength(geometry.getTotalLength() / 2);
+        const matrix = geometry.getScreenCTM();
+        if (!matrix) return { x: point.x, y: point.y };
+        return {
+          x: matrix.a * point.x + matrix.c * point.y + matrix.e,
+          y: matrix.b * point.x + matrix.d * point.y + matrix.f,
+        };
+      };
+      if (viewport && lines[1]) {
+        const target = midpoint(lines[1]);
+        const rect = viewport.getBoundingClientRect();
+        viewport.scrollLeft += target.x - (rect.left + viewport.clientWidth / 2);
+        viewport.scrollTop += target.y - (rect.top + viewport.clientHeight / 2);
+      }
+      return {
+        first: lines[0] ? midpoint(lines[0]) : null,
+        second: lines[1] ? midpoint(lines[1]) : null,
+      };
+    });
+  await getLineMidpoints();
+  await page.waitForTimeout(100);
+  const linePoints = await getLineMidpoints();
+  expect(linePoints.first).not.toBeNull();
+  expect(linePoints.second).not.toBeNull();
+  if (!linePoints.first || !linePoints.second) return;
+  const stepX = (linePoints.first.x - linePoints.second.x) / 10;
+  const stepY = (linePoints.first.y - linePoints.second.y) / 10;
+  await page.mouse.move(linePoints.second.x, linePoints.second.y);
+  await page.mouse.down();
+  await page.mouse.move(linePoints.second.x + stepX, linePoints.second.y + stepY, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('.major-line-handle.vertical').nth(1)).toHaveAttribute(
+    'aria-valuenow',
+    '19',
+  );
 });
 
 test('supports right-drag panning only while the right button is held', async ({ page }) => {
