@@ -451,10 +451,10 @@
       if (!base) return;
       const point = mapGridPoint(grid.corners, base.u, base.v, displayedWarpPoints);
       const majorIndex = verticalMajorIndexes[lineIndex];
-      const text =
-        majorIndex === undefined
-          ? formatGridCellCount(position, grid.columns)
-          : String(majorIndex);
+      const text = formatGridCellCount(
+        majorIndex === undefined ? position : majorIndex / grid.columns,
+        grid.columns,
+      );
       labels.push({
         axis: 'vertical',
         lineIndex,
@@ -479,8 +479,10 @@
       if (!base) return;
       const point = mapGridPoint(grid.corners, base.u, base.v, displayedWarpPoints);
       const majorIndex = horizontalMajorIndexes[lineIndex];
-      const text =
-        majorIndex === undefined ? formatGridCellCount(position, grid.rows) : String(majorIndex);
+      const text = formatGridCellCount(
+        majorIndex === undefined ? position : majorIndex / grid.rows,
+        grid.rows,
+      );
       labels.push({
         axis: 'horizontal',
         lineIndex,
@@ -996,9 +998,7 @@
   }
 
   function formatGridCellCount(position: number, total: number): string {
-    const value = Math.round(position * total * 100) / 100;
-    if (Number.isInteger(value)) return String(value);
-    return value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',');
+    return String(Math.max(0, Math.round(position * total)));
   }
 
   function formatPoints(points: NormalizedPoint[]): string {

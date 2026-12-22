@@ -28,8 +28,8 @@ cross-stitch charts.
   with green node handles. Thin grid lines are redistributed proportionally
   between the outer border and manually moved thick lines, so each block keeps
   its nominal cell count without manual thin-line correction. Each inner thick
-  line shows its nominal cell count outside the grid: above for vertical lines
-  and on the left for horizontal lines. The layer switcher shows
+  line shows its nominal whole-number cell count outside the grid: above for
+  vertical lines and on the left for horizontal lines. The layer switcher shows
   only one layer at a time and remembers the last used layer locally. Existing
   3×3 mesh and curve data from older projects is still loaded and rendered; all
   of it is cleared together with the wave points and intersections by the reset
