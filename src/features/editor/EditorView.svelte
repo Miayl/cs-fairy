@@ -1,6 +1,12 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import type { GridAxis, GridCoordinate, GridCornerId, NormalizedPoint } from '../../domain/gridding/model';
+  import type {
+    GridAxis,
+    GridBoundaryEdge,
+    GridCoordinate,
+    GridCornerId,
+    NormalizedPoint,
+  } from '../../domain/gridding/model';
   import type { FlossChanges } from '../../domain/project/actions';
   import {
     PROJECT_STEPS,
@@ -149,7 +155,7 @@
 
   function setGridMajorLineBoundaryPoint(
     imageId: string,
-    edge: 'top' | 'bottom' | 'left' | 'right',
+    edge: GridBoundaryEdge,
     lineIndex: number,
     offset: GridCoordinate,
   ): void {
@@ -162,6 +168,40 @@
         offset,
       },
       'Set major line boundary point',
+    );
+  }
+
+  function addGridBoundaryWavePoint(
+    imageId: string,
+    edge: GridBoundaryEdge,
+    position: number,
+  ): void {
+    editor.dispatch(
+      { type: 'addGridBoundaryWavePoint', imageId, edge, position },
+      'Add grid boundary wave point',
+    );
+  }
+
+  function setGridBoundaryWavePoint(
+    imageId: string,
+    edge: GridBoundaryEdge,
+    waveIndex: number,
+    offset: number,
+  ): void {
+    editor.dispatch(
+      { type: 'setGridBoundaryWavePoint', imageId, edge, waveIndex, offset },
+      'Set grid boundary wave point',
+    );
+  }
+
+  function removeGridBoundaryWavePoint(
+    imageId: string,
+    edge: GridBoundaryEdge,
+    waveIndex: number,
+  ): void {
+    editor.dispatch(
+      { type: 'removeGridBoundaryWavePoint', imageId, edge, waveIndex },
+      'Remove grid boundary wave point',
     );
   }
 
@@ -381,6 +421,9 @@
             onRemoveGridMajorLine={removeGridMajorLine}
             onSetGridMajorLineIntersection={setGridMajorLineIntersection}
             onSetGridMajorLineBoundaryPoint={setGridMajorLineBoundaryPoint}
+            onAddGridBoundaryWavePoint={addGridBoundaryWavePoint}
+            onSetGridBoundaryWavePoint={setGridBoundaryWavePoint}
+            onRemoveGridBoundaryWavePoint={removeGridBoundaryWavePoint}
             onAddGridMajorLineWavePoint={addGridMajorLineWavePoint}
             onSetGridMajorLineWavePoint={setGridMajorLineWavePoint}
             onRemoveGridMajorLineWavePoint={removeGridMajorLineWavePoint}

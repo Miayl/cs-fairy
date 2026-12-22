@@ -5,6 +5,7 @@ import {
   createDefaultMajorCurve,
   createDefaultMajorCurves,
   createDefaultMajorLineBoundaryOffsets,
+  createDefaultMajorLineBoundaryWaves,
   createDefaultMajorLineIntersections,
   createDefaultMajorWaves,
   createDefaultWarpPoints,
@@ -12,6 +13,7 @@ import {
   evaluateMajorLineWaves,
   GRID_WARP_POINT_COUNT,
   type GridAxis,
+  type GridBoundaryEdge,
   type GridCoordinate,
   type GridCornerId,
   getDefaultMajorPositions,
@@ -20,6 +22,7 @@ import {
   getMajorLineSideBasePoint,
   type ImageGrid,
   isDefaultMajorLineBoundaryOffsets,
+  isDefaultMajorLineBoundaryWaves,
   isDefaultMajorLineIntersections,
   isDefaultWarpPoints,
   isMovableWarpPointIndex,
@@ -30,6 +33,7 @@ import {
   normalizeGridSize,
   normalizeMajorCurves,
   normalizeMajorLineBoundaryOffsets,
+  normalizeMajorLineBoundaryWaves,
   normalizeMajorLineIntersections,
   normalizeMajorWaves,
 } from '../gridding/model';
@@ -71,6 +75,7 @@ function resetAllMajorLineBoundaryOffsets(grid: Draft<ImageGrid>): void {
     grid.verticalMajorPositions.length,
     grid.horizontalMajorPositions.length,
   );
+  grid.majorLineBoundaryWaves = createDefaultMajorLineBoundaryWaves();
 }
 
 function resetAllMajorWaves(grid: Draft<ImageGrid>): void {
@@ -142,6 +147,7 @@ function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | 
     grid.verticalMajorPositions.length,
     grid.horizontalMajorPositions.length,
   );
+  grid.majorLineBoundaryWaves = normalizeMajorLineBoundaryWaves(grid.majorLineBoundaryWaves);
   return grid;
 }
 
@@ -181,6 +187,25 @@ export type ProjectAction =
       segmentIndex: number;
       handleIndex: number;
       offset: number;
+    }
+  | {
+      type: 'addGridBoundaryWavePoint';
+      imageId: string;
+      edge: GridBoundaryEdge;
+      position: number;
+    }
+  | {
+      type: 'setGridBoundaryWavePoint';
+      imageId: string;
+      edge: GridBoundaryEdge;
+      waveIndex: number;
+      offset: number;
+    }
+  | {
+      type: 'removeGridBoundaryWavePoint';
+      imageId: string;
+      edge: GridBoundaryEdge;
+      waveIndex: number;
     }
   | {
       type: 'addGridMajorLineWavePoint';
@@ -520,6 +545,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         grid.horizontalMajorPositions,
         grid.majorLineIntersectionOffsets,
         grid.majorLineBoundaryOffsets,
+        grid.majorLineBoundaryWaves,
       );
       if (!basePoint || !curve || curveIndex >= curve.length) return;
 
@@ -534,6 +560,55 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       const offset = Math.min(1 - anchor, Math.max(-anchor, action.offset));
       if (curve[curveIndex] === offset) return;
       curve[curveIndex] = offset;
+      break;
+    }
+    case 'addGridBoundaryWavePoint': {
+      const grid = ensureGrid(draft, action.imageId);
+      if (!grid) return;
+      const waves = grid.majorLineBoundaryWaves[action.edge];
+      if (
+        !waves ||
+        !Number.isFinite(action.position) ||
+        action.position <= 0 ||
+        action.position >= 1
+      ) {
+        return;
+      }
+      waves.push({ segmentIndex: 0, position: action.position, offset: 0 });
+      break;
+    }
+    case 'setGridBoundaryWavePoint': {
+      const grid = ensureGrid(draft, action.imageId);
+      if (!grid) return;
+      const waves = grid.majorLineBoundaryWaves[action.edge];
+      if (
+        !waves ||
+        !Number.isInteger(action.waveIndex) ||
+        action.waveIndex < 0 ||
+        !Number.isFinite(action.offset)
+      ) {
+        return;
+      }
+      const wave = waves[action.waveIndex];
+      if (!wave) return;
+      const offset = Math.min(1, Math.max(-1, action.offset));
+      if (wave.offset === offset) return;
+      wave.offset = offset;
+      break;
+    }
+    case 'removeGridBoundaryWavePoint': {
+      const grid = ensureGrid(draft, action.imageId);
+      if (!grid) return;
+      const waves = grid.majorLineBoundaryWaves[action.edge];
+      if (
+        !waves ||
+        !Number.isInteger(action.waveIndex) ||
+        action.waveIndex < 0 ||
+        action.waveIndex >= waves.length
+      ) {
+        return;
+      }
+      waves.splice(action.waveIndex, 1);
       break;
     }
     case 'addGridMajorLineWavePoint': {
@@ -603,6 +678,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         grid.horizontalMajorWaves,
         grid.majorLineIntersectionOffsets,
         grid.majorLineBoundaryOffsets,
+        grid.majorLineBoundaryWaves,
       );
       if (!currentPoint) return;
       const currentAxis = action.axis === 'vertical' ? currentPoint.u : currentPoint.v;
@@ -747,6 +823,9 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       const boundariesAreDefault =
         !!grid.majorLineBoundaryOffsets &&
         isDefaultMajorLineBoundaryOffsets(grid.majorLineBoundaryOffsets);
+      const boundaryWavesAreDefault =
+        !!grid.majorLineBoundaryWaves &&
+        isDefaultMajorLineBoundaryWaves(grid.majorLineBoundaryWaves);
       const wavesAreDefault =
         Array.isArray(grid.verticalMajorWaves) &&
         Array.isArray(grid.horizontalMajorWaves) &&
@@ -758,6 +837,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         curvesAreDefault &&
         intersectionsAreDefault &&
         boundariesAreDefault &&
+        boundaryWavesAreDefault &&
         wavesAreDefault
       ) {
         return;
