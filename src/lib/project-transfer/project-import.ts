@@ -1,5 +1,6 @@
 import { createId } from '../../domain/id';
 import type { Project } from '../../domain/project/model';
+import { makeUniqueProjectName } from '../../domain/project/project-name';
 import { createEmptyHistory, limitHistory, type ProjectHistory } from '../history/project-history';
 import type { ImportProjectPayload, ProjectRepository } from '../storage/project-repository';
 import { decodeProjectArchive, type ProjectArchiveData } from './project-archive';
@@ -111,6 +112,15 @@ export async function importProjectArchive(
           history: limitHistory(archive.history),
           images: archive.images,
         };
-  await repository.importProject(payload, { replaceExisting: mode === 'replace' });
-  return payload.project;
+  const existingProjects = await repository.listProjects();
+  const existingNames = existingProjects
+    .filter((project) => mode !== 'replace' || project.id !== payload.project.id)
+    .map((project) => project.name);
+  const uniqueName = makeUniqueProjectName(payload.project.name, existingNames);
+  const project =
+    uniqueName === payload.project.name
+      ? payload.project
+      : { ...payload.project, name: uniqueName };
+  await repository.importProject({ ...payload, project }, { replaceExisting: mode === 'replace' });
+  return project;
 }

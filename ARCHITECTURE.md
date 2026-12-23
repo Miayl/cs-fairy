@@ -87,6 +87,15 @@
   importieren**, **Ersetzen** und **Abbrechen**; **Ersetzen** wechselt zu einer
   zweiten Warnstufe (**Ja, endgültig ersetzen** / **Zurück**), die auf die
   dauerhafte Löschung des lokalen Projekts samt Bildern und Verlauf hinweist.
+- **Eindeutige Projektnamen (`src/domain/project/project-name.ts`):**
+  `projectNameKey` normalisiert getrimmt und kleingeschrieben;
+  `isProjectNameTaken` prüft auf Kollisionen (optional mit ausgeschlossener
+  Projekt-ID) und wird beim Anlegen (`ProjectsView`) sowie Umbenennen
+  (`EditorView`) genutzt. `makeUniqueProjectName` ermittelt bei kollidierenden
+  Importnamen die nächste freie Kopie (`Name (2)`, `Name (3)`, …; vorhandene
+  `(n)`-Suffixe werden fortgeführt statt verschachtelt). `importProjectArchive`
+  passt den Namen vor dem Schreiben an; beim Ersetzen wird die eigene Projekt-ID
+  von der Kollisionsprüfung ausgenommen.
 
 ## Bilderkennung
 

@@ -11,6 +11,10 @@ cross-stitch charts.
 ## Current status
 
 - Projects can be created, opened, renamed and deleted.
+  Project names are unique (trimmed, case-insensitive): creating or renaming a
+  project to an existing name is rejected with a message. When an imported
+  project's name already exists, it is automatically adjusted with `(2)`,
+  `(3)`, … depending on the copies already present.
 - Every change is saved locally in IndexedDB and survives a reload.
 - Undo/redo is available as buttons and keyboard shortcuts (`Ctrl/Cmd+Z`,
   `Ctrl/Cmd+Shift+Z`); the history is persisted locally as well and keeps the
@@ -21,7 +25,8 @@ cross-stitch charts.
   container. If the imported project ID already exists locally, a dialog offers
   **Als Kopie importieren** (new project and image IDs, history preserved) or
   **Ersetzen**; replacing requires a second explicit confirmation because it
-  permanently deletes the local project, its images and history.
+  permanently deletes the local project, its images and history. Imported
+  projects with a colliding name are renamed to `Name (2)`, `Name (3)`, ….
 - The process steps in the UI are **Bilder**, **Raster**, **Zuordnung** and
   **Markieren**; they are freely switchable and repeatable.
 - **Raster** currently supports:

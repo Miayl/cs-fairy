@@ -17,6 +17,12 @@ zunächst auf Firefox.
 ## Speicherung & Bearbeitung
 
 - **Jede Eingabe wird gespeichert.**
+- **Eindeutige Projektnamen:** Projektnamen werden getrimmt und
+  groß-/kleinschreibungsunabhängig verglichen. Anlegen oder Umbenennen auf
+  einen bereits vergebenen Namen wird mit einer Fehlermeldung abgelehnt.
+  Kollidiert der Name eines importierten Projekts mit einem bestehenden Namen,
+  wird er automatisch mit einem Zusatz `(2)`, `(3)` usw. versehen – abhängig
+  von den bereits vorhandenen Kopien (auch bei „Als Kopie importieren“).
 - **Undo und Redo:** Für jede Eingabe gibt es Undo- und Redo-Buttons.
   Der Verlauf ist auf die **letzten 30 Aktionen** je Projekt begrenzt
   (Undo- und Redo-Stapel); ältere Einträge werden verworfen bzw. beim Laden
@@ -191,14 +197,17 @@ Schritt 2).
 
 ### Umgesetzt
 
-- **Projekte & Speicherung:** Anlegen, Öffnen, Umbenennen, Löschen; lokale
+- **Projekte & Speicherung:** Anlegen, Öffnen, Umbenennen, Löschen mit
+  eindeutigen, getrimmten und groß-/kleinschreibungsunabhängig verglichenen
+  Projektnamen (Duplikate beim Anlegen/Umbenennen werden abgelehnt); lokale
   Speicherung in IndexedDB inklusive Historie; Undo/Redo per Button und
   Tastatur (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`), begrenzt auf die letzten 30
   Aktionen. Export als `.csfairy`-Datei (versioniertes Manifest, Projektzustand,
   Originalbilder, Verlauf standardmäßig enthalten) und Import mit Prüfungen,
   atomarem Schreiben sowie Konfliktdialog (**Als Kopie importieren** mit neu
   vergebenen IDs oder **Ersetzen** mit zweiter Sicherheitsabfrage); Kopien
-  übernehmen den Verlauf mit umgeschriebenen IDs.
+  übernehmen den Verlauf mit umgeschriebenen IDs. Kollidierende Importnamen
+  erhalten automatisch `(2)`, `(3)` usw.
 - **Bilder:** Import per Dateiauswahl oder Drag & Drop, Stickvorlagen-/Legendenbild-Typ,
   Sortieren, Entfernen, Vollbildansicht mit Zoom und Pan, Overlay,
   HEIC/HEIF-Konvertierung zu PNG, Legendenbilder als Referenz und Legendenquelle.

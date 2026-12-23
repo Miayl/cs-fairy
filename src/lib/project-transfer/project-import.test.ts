@@ -185,6 +185,7 @@ describe('importProjectArchive', () => {
   it('imports with replace mode when requested', async () => {
     const calls: Array<{ payload: ImportProjectPayload; options?: ImportProjectOptions }> = [];
     const repository = {
+      listProjects: async () => [],
       importProject: async (payload: ImportProjectPayload, options?: ImportProjectOptions) => {
         calls.push({ payload, options });
       },
@@ -193,6 +194,7 @@ describe('importProjectArchive', () => {
     const archive = createArchive();
     const imported = await importProjectArchive(repository, archive, 'replace');
     expect(imported.id).toBe('project-original');
+    expect(imported.name).toBe('Kopie-Test');
     expect(calls[0]?.options).toEqual({ replaceExisting: true });
     expect(calls[0]?.payload.project.id).toBe('project-original');
   });
@@ -200,6 +202,7 @@ describe('importProjectArchive', () => {
   it('imports as a remapped copy with copy mode', async () => {
     const calls: Array<{ payload: ImportProjectPayload; options?: ImportProjectOptions }> = [];
     const repository = {
+      listProjects: async () => [createFixture()],
       importProject: async (payload: ImportProjectPayload, options?: ImportProjectOptions) => {
         calls.push({ payload, options });
       },
@@ -208,7 +211,34 @@ describe('importProjectArchive', () => {
     const archive = createArchive();
     const imported = await importProjectArchive(repository, archive, 'copy');
     expect(imported.id).not.toBe('project-original');
+    expect(imported.name).toBe('Kopie-Test (2)');
     expect(calls[0]?.options).toEqual({ replaceExisting: false });
+    expect(calls[0]?.payload.project.name).toBe('Kopie-Test (2)');
     expect(calls[0]?.payload.history.projectId).toBe(imported.id);
+  });
+
+  it('adjusts a colliding name for new and replace imports', async () => {
+    const calls: Array<{ payload: ImportProjectPayload; options?: ImportProjectOptions }> = [];
+    const existing = [
+      { ...createProject('Kopie-Test (2)', { id: 'other-2' }) },
+      { ...createProject('Kopie-Test', { id: 'project-original' }) },
+    ];
+    const repository = {
+      listProjects: async () => existing,
+      importProject: async (payload: ImportProjectPayload, options?: ImportProjectOptions) => {
+        calls.push({ payload, options });
+      },
+    } as unknown as ProjectRepository;
+
+    const archive = createArchive();
+    archive.project.id = 'new-project';
+    const importedNew = await importProjectArchive(repository, archive, 'new');
+    expect(importedNew.name).toBe('Kopie-Test (3)');
+    expect(calls[0]?.options).toEqual({ replaceExisting: false });
+
+    archive.project.id = 'project-original';
+    const importedReplace = await importProjectArchive(repository, archive, 'replace');
+    expect(importedReplace.name).toBe('Kopie-Test');
+    expect(calls[1]?.options).toEqual({ replaceExisting: true });
   });
 });

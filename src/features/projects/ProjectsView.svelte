@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { isProjectNameTaken } from '../../domain/project/project-name';
   import { createProject, type Project } from '../../domain/project/model';
   import { createEmptyHistory } from '../../lib/history/project-history';
   import type { ProjectArchiveData } from '../../lib/project-transfer/project-archive';
@@ -65,8 +66,14 @@
 
     creating = true;
     errorMessage = null;
+    statusMessage = null;
 
     try {
+      const existing = await repository.listProjects();
+      if (isProjectNameTaken(existing, name)) {
+        errorMessage = `Ein Projekt mit dem Namen „${name}“ existiert bereits.`;
+        return;
+      }
       const project = createProject(name);
       await repository.saveEditorState(project, createEmptyHistory(project.id));
       newProjectName = '';
