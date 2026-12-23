@@ -1881,6 +1881,46 @@ test('shows automatically discarded key legend entries with reason and preview',
   );
 });
 
+test('extracts both columns of the right legend panel in reading order', async ({ page }) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeyRightPanel', keyLegendPhotoFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  const stage = dialog.locator('.key-image-viewport .image-stage');
+  await expect(stage.locator('img')).toBeVisible();
+  const stageBox = await stage.boundingBox();
+  expect(stageBox).not.toBeNull();
+  if (!stageBox) return;
+  await page.mouse.move(stageBox.x + stageBox.width * 0.66, stageBox.y + stageBox.height * 0.48);
+  await page.mouse.down();
+  await page.mouse.move(stageBox.x + stageBox.width * 0.875, stageBox.y + stageBox.height * 0.84, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await expect(dialog.locator('.region-readout')).toContainText('21 % × 36 %');
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  const cards = dialog.locator('.key-candidate-card.new');
+  await expect(cards).toHaveCount(11, { timeout: 90_000 });
+  const values = await cards.evaluateAll((entries) =>
+    entries.map((card) => card.querySelector('input')?.value ?? ''),
+  );
+  expect(values).toEqual([
+    '109',
+    '267',
+    '128',
+    '862',
+    '129',
+    '869',
+    '145',
+    '870',
+    '262',
+    '871',
+    '265',
+  ]);
+  await expect(dialog.locator('.discarded-section')).toHaveCount(0);
+});
+
 test('shows key legend images as a zoomable side panel in Zuordnung and Markieren', async ({
   page,
 }) => {

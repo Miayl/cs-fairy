@@ -80,8 +80,11 @@ Schritt 2).
     Symbol-Ausschnitt als Kandidat vorgeschlagen. Auch abfotografierte
     Legenden mit mehreren Spalten/Kästen und eingerahmten Symbolen werden
     erkannt: Symbolkästen werden als Rechtecke gefunden, die Nummernfelder
-    daneben einzeln gelesen (zwei numerische OCR-Durchläufe mit
-    Ziffern-Whitelist) und zusammengeführt; Legenden ohne Symbolkästen nutzen
+    daneben einzeln gelesen (numerische OCR-Durchläufe mit Ziffern-Whitelist,
+    inklusive Einzelkasten-Prüfung gegen 6/0-Verwechslung) und
+    zusammengeführt. Die Kandidaten erscheinen zeilenweise von links nach
+    rechts und dann von oben nach unten, sodass auch die rechte Spalte bzw.
+    rechte Seite vollständig erfasst wird. Legenden ohne Symbolkästen nutzen
     den bisherigen Zeilenparser als Fallback.
   - Kandidaten können übernommen oder verworfen werden (verworfene bleiben bei
     erneutem Scan ausgeblendet und erscheinen als Karten mit Vorschau und

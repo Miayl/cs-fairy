@@ -85,13 +85,20 @@
   Rechteck-Auswahl liegt als Overlay über der Bildbühne.
 - Kastenbasierte Legenden: `detectSymbolBoxes` schließt kleine Lücken in der
   Binärmaske, extrahiert horizontale/vertikale Liniensegmente, clustert sie
-  und findet rechteckige Symbolkästen über passende Seitenlinien; die
-  dominante Kastengröße wird als Median gefiltert. Für jeden Kasten wird der
+  und findet rechteckige Symbolkästen über passende Seitenlinien. Kandidaten
+  werden nach Seitenverhältnis gefiltert und nach ähnlicher Größe gruppiert;
+  gewählt wird die Gruppe mit der größten Gesamtfläche, damit Text-/Ziffern-
+  schleifen die echten (größeren) Symbolkästen nicht verdrängen. Die Kästen
+  werden zeilenweise von links nach rechts sortiert (Lesereihenfolge), damit
+  auch rechte Spalten/Seiten korrekt erfasst werden. Für jeden Kasten wird der
   Nummernbereich bis zum nächsten Kasten derselben Zeile (bzw. begrenzt)
   ausgeschnitten, kleine Rauschkomponenten werden entfernt, die Ziffern werden
   eng zugeschnitten und auf einem Nummern-Sheet gesammelt. Zwei OCR-Durchläufe
   (PSM 6 und 11, Whitelist `0-9+`) werden je Kasten abgeglichen (führende Null
-  bzw. längere Ziffernfolge werden bevorzugt). Das Symbol-Icon wird aus dem
+  bzw. längere Ziffernfolge werden bevorzugt). Zusätzlich liest ein
+  Einzelkasten-Durchlauf (PSM 13) jeden Ausschnitt separat; eine 0->6-
+  Korrektur mit höherer Konfidenz fängt die typische 6/0-Verwechslung ab.
+  Das Symbol-Icon wird aus dem
   Inneren des gefundenen Kastens geclippt. Kästen ohne lesbare Nummer werden
   mit Grund (`number-area-too-small`, `number-unreadable`,
   `no-number-recognized`), Symbol-Ausschnitt und einem breiteren

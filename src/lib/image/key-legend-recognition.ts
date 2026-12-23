@@ -829,25 +829,39 @@ export function detectSymbolBoxes(
   }
   if (deduped.length === 0) return [];
 
-  const sortedWidths = deduped.map((box) => box.width).sort((left, right) => left - right);
-  const sortedHeights = deduped.map((box) => box.height).sort((left, right) => left - right);
-  const median = (values: number[]): number =>
-    values.length % 2 === 1
-      ? (values[Math.floor(values.length / 2)] ?? 0)
-      : ((values[values.length / 2 - 1] ?? 0) + (values[values.length / 2] ?? 0)) / 2;
-  const medianWidth = median(sortedWidths);
-  const medianHeight = median(sortedHeights);
-  if (medianWidth <= 0 || medianHeight <= 0) return [];
-
-  return deduped
-    .filter(
-      (box) =>
-        box.width >= medianWidth * 0.72 &&
-        box.width <= medianWidth * 1.22 &&
-        box.height >= medianHeight * 0.72 &&
-        box.height <= medianHeight * 1.22,
-    )
-    .sort((left, right) => left.y + left.height / 2 - (right.y + right.height / 2));
+  // Detected rectangles also include loops inside digits or letters, which
+  // are usually smaller than the actual square symbol boxes. Group similar
+  // near-square rectangles and choose the group with the largest total area,
+  // instead of taking a median over all rectangles, otherwise text-heavy
+  // legends can filter out the real boxes.
+  const candidates = deduped.filter((box) => {
+    const ratio = box.width / box.height;
+    return ratio >= 0.8 && ratio <= 1.25;
+  });
+  if (candidates.length === 0) return [];
+  const sortedByArea = [...candidates].sort(
+    (left, right) => right.width * right.height - left.width * left.height,
+  );
+  let chosen: SymbolBox[] = [];
+  let bestScore = -1;
+  let fallback: SymbolBox[] = [];
+  for (const reference of sortedByArea) {
+    const group = candidates.filter((box) => {
+      const widthRatio = box.width / reference.width;
+      const heightRatio = box.height / reference.height;
+      return widthRatio >= 0.72 && widthRatio <= 1.28 && heightRatio >= 0.72 && heightRatio <= 1.28;
+    });
+    if (fallback.length === 0) fallback = group;
+    if (group.length < 2) continue;
+    const totalArea = group.reduce((sum, box) => sum + box.width * box.height, 0);
+    if (totalArea > bestScore) {
+      bestScore = totalArea;
+      chosen = group;
+    }
+  }
+  return (chosen.length > 0 ? chosen : fallback).sort(
+    (left, right) => left.y + left.height / 2 - (right.y + right.height / 2),
+  );
 }
 
 function extractSymbolIcon(
@@ -1076,6 +1090,30 @@ function createNumberCropCanvas(
   return canvas;
 }
 
+function sortBoxesInReadingOrder(boxes: readonly SymbolBox[]): SymbolBox[] {
+  if (boxes.length === 0) return [];
+  const averageHeight = boxes.reduce((sum, box) => sum + box.height, 0) / Math.max(1, boxes.length);
+  const rowTolerance = Math.max(4, averageHeight * 0.55);
+  const sortedByY = [...boxes].sort(
+    (left, right) => left.y + left.height / 2 - (right.y + right.height / 2) || left.x - right.x,
+  );
+  const rows: Array<{ centerY: number; boxes: SymbolBox[] }> = [];
+  for (const box of sortedByY) {
+    const centerY = box.y + box.height / 2;
+    const row = rows[rows.length - 1];
+    if (row && Math.abs(centerY - row.centerY) <= rowTolerance) {
+      row.boxes.push(box);
+      row.centerY =
+        row.boxes.reduce((sum, entry) => sum + entry.y + entry.height / 2, 0) / row.boxes.length;
+    } else {
+      rows.push({ centerY, boxes: [box] });
+    }
+  }
+  return rows.flatMap((row) =>
+    row.boxes.sort((left, right) => left.x - right.x || left.y - right.y),
+  );
+}
+
 async function scanBoxedSymbols(
   worker: TesseractWorkerLike,
   workingCanvas: HTMLCanvasElement,
@@ -1086,7 +1124,7 @@ async function scanBoxedSymbols(
 ): Promise<KeyLegendScanResult> {
   const sourceWidth = workingCanvas.width;
   const sourceHeight = workingCanvas.height;
-  const sortedByPosition = [...boxes].sort((left, right) => left.y - right.y || left.x - right.x);
+  const sortedByPosition = sortBoxesInReadingOrder(boxes);
   const averageBoxWidth =
     sortedByPosition.reduce((sum, box) => sum + box.width, 0) /
     Math.max(1, sortedByPosition.length);
@@ -1314,6 +1352,56 @@ async function scanBoxedSymbols(
     return { numbers, confidence };
   };
 
+  await worker.setParameters({
+    tessedit_pageseg_mode: '13',
+    tessedit_char_whitelist: '0123456789+',
+  });
+  const isZeroToSixCorrection = (from: string[], to: string[]): boolean => {
+    if (from.length !== to.length || from.length === 0) return false;
+    let changed = false;
+    for (let index = 0; index < from.length; index += 1) {
+      const source = from[index] ?? '';
+      const target = to[index] ?? '';
+      if (source.length !== target.length) return false;
+      for (let digitIndex = 0; digitIndex < source.length; digitIndex += 1) {
+        if (source[digitIndex] === target[digitIndex]) continue;
+        if (source[digitIndex] === '0' && target[digitIndex] === '6') {
+          changed = true;
+          continue;
+        }
+        return false;
+      }
+    }
+    return changed;
+  };
+  const singleReadings: Array<{ numbers: string[]; confidence?: number }> = [];
+  for (const crop of crops) {
+    const singleCanvas = document.createElement('canvas');
+    singleCanvas.width = Math.max(1, Math.round(crop.canvas.width * scale));
+    singleCanvas.height = Math.max(1, Math.round(crop.canvas.height * scale));
+    const singleContext = singleCanvas.getContext('2d');
+    if (!singleContext) {
+      singleReadings.push({ numbers: [] });
+      continue;
+    }
+    singleContext.fillStyle = '#ffffff';
+    singleContext.fillRect(0, 0, singleCanvas.width, singleCanvas.height);
+    singleContext.imageSmoothingEnabled = false;
+    singleContext.drawImage(
+      crop.canvas,
+      0,
+      0,
+      crop.canvas.width,
+      crop.canvas.height,
+      0,
+      0,
+      singleCanvas.width,
+      singleCanvas.height,
+    );
+    const result = await worker.recognize(singleCanvas, {}, { blocks: true, text: false });
+    singleReadings.push(readNumbers(flattenOcrWords(result.data)));
+  }
+
   const entries: ScannedKeyLegendEntry[] = [];
   const discarded: DiscardedKeyLegendEntry[] = [];
   for (const item of orderedItems) {
@@ -1348,6 +1436,18 @@ async function scanBoxedSymbols(
       ) {
         chosen = alternate;
       }
+    }
+    const single = singleReadings[item.cropIndex];
+    if (chosen.numbers.length === 0 && single && single.numbers.length > 0) {
+      chosen = single;
+    } else if (
+      single &&
+      single.numbers.length > 0 &&
+      chosen.numbers.length > 0 &&
+      isZeroToSixCorrection(chosen.numbers, single.numbers) &&
+      (single.confidence ?? 0) > (chosen.confidence ?? 0)
+    ) {
+      chosen = single;
     }
     if (chosen.numbers.length === 0) {
       const previewImage = cropRowPreviewDataUrl(workingCanvas, crop.previewBox);

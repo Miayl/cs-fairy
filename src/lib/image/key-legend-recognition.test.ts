@@ -107,4 +107,52 @@ describe('key legend OCR parsing', () => {
       expect(box.height).toBeLessThanOrEqual(46);
     }
   });
+
+  it('keeps the larger repeated symbol boxes when text-like rectangles dominate', () => {
+    const width = 520;
+    const height = 360;
+    const mask = new Uint8Array(width * height);
+    const drawBox = (
+      left: number,
+      top: number,
+      boxWidth: number,
+      boxHeight: number,
+      thickness = 3,
+    ): void => {
+      for (let offset = 0; offset < thickness; offset += 1) {
+        for (let x = left; x < left + boxWidth; x += 1) {
+          mask[(top + offset) * width + x] = 1;
+          mask[(top + boxHeight - 1 - offset) * width + x] = 1;
+        }
+        for (let y = top; y < top + boxHeight; y += 1) {
+          mask[y * width + left + offset] = 1;
+          mask[y * width + left + boxWidth - 1 - offset] = 1;
+        }
+      }
+    };
+    for (const [left, top] of [
+      [40, 30],
+      [220, 30],
+      [40, 110],
+      [220, 110],
+      [40, 190],
+      [220, 190],
+    ] as const) {
+      drawBox(left, top, 44, 44);
+    }
+    // Many smaller boxes simulate closed loops inside digits.
+    for (let row = 0; row < 4; row += 1) {
+      for (let column = 0; column < 5; column += 1) {
+        drawBox(280 + column * 36, 20 + row * 70, 18, 22, 2);
+      }
+    }
+    const boxes = detectSymbolBoxes(mask, width, height);
+    expect(boxes).toHaveLength(6);
+    for (const box of boxes) {
+      expect(box.width).toBeGreaterThanOrEqual(40);
+      expect(box.width).toBeLessThanOrEqual(48);
+      expect(box.height).toBeGreaterThanOrEqual(40);
+      expect(box.height).toBeLessThanOrEqual(48);
+    }
+  });
 });

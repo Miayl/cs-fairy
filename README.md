@@ -96,7 +96,11 @@ cross-stitch charts.
   multiple columns/panels (line-segment rectangle detection), crops each
   adjacent number cell, cleans noise components and runs two numeric OCR
   passes (single block + sparse text, digit/plus whitelist) whose readings are
-  reconciled; unboxed clean legends use a fallback line parser. OCR runs
+  reconciled; a per-box single-line pass catches common 6/0 confusions.
+  Box sizes are grouped by total area so text loops do not hide the real
+  symbol boxes, and boxes are ordered row by row from left to right so both
+  columns/right-hand panels are recognized in reading order. Unboxed clean
+  legends use a fallback line parser. OCR runs
   locally in a Web Worker (Tesseract.js is lazy-loaded; the model is fetched on
   the first scan). The key preview supports zoom (buttons, wheel,
   double-click), panning (right-drag/two-finger drag) and rectangular legend
