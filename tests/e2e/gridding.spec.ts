@@ -2412,7 +2412,7 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   const existingCard = dialog.locator('.key-candidate-card.existing');
   await expect(existingCard).toContainText('Nummer stimmt überein');
   await expect(existingCard.locator('.icon-confirm')).toContainText(
-    'Fehlendes Symbol-Icon aus dem Legendenbild ergänzen',
+    'Fehlendes Symbol-Icon aus der Legende ergänzen',
   );
   const mergeButton = existingCard.getByRole('button', { name: 'Zusammenführen', exact: true });
   await expect(mergeButton).toBeDisabled();
@@ -3059,16 +3059,16 @@ test('shows key legend images as a zoomable side panel in Zuordnung and Markiere
 
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   const toggle = page.locator('.legend-toggle');
-  await expect(toggle).toContainText('Legendenbilder einblenden');
+  await expect(toggle).toContainText('Legenden einblenden');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.legend-images-panel')).toHaveCount(0);
 
   await toggle.click();
-  await expect(toggle).toContainText('Legendenbilder ausblenden');
+  await expect(toggle).toContainText('Legenden ausblenden');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   const panel = page.locator('.legend-images-panel');
   await expect(panel).toBeVisible();
-  await expect(panel.getByRole('heading', { name: 'Legendenbilder' })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Legenden' })).toBeVisible();
   await expect(panel.locator('.image-stage img')).toBeVisible();
   await expect(panel.locator('.legend-file-name')).toHaveText('key-legend.svg');
   await expect(panel.locator('.zoom-value')).toHaveText('100 %');
@@ -3080,9 +3080,9 @@ test('shows key legend images as a zoomable side panel in Zuordnung and Markiere
   await expect(panel).toBeVisible();
   await expect(panel.locator('.image-stage img')).toBeVisible();
 
-  await panel.getByRole('button', { name: 'Legendenbilder schließen', exact: true }).click();
+  await panel.getByRole('button', { name: 'Legenden schließen', exact: true }).click();
   await expect(panel).toHaveCount(0);
-  await expect(toggle).toContainText('Legendenbilder einblenden');
+  await expect(toggle).toContainText('Legenden einblenden');
 
   await toggle.click();
   await expect(panel).toBeVisible();

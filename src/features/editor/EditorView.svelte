@@ -563,13 +563,13 @@
             disabled={keyImages.length === 0}
             onclick={toggleLegendImages}
             title={keyImages.length === 0
-              ? 'Keine Legendenbilder vorhanden'
+              ? 'Keine Legenden vorhanden'
               : legendImagesOpen
-                ? 'Legendenbilder ausblenden'
-                : 'Legendenbilder einblenden'}
+                ? 'Legenden ausblenden'
+                : 'Legenden einblenden'}
           >
             <Icon name={legendImagesOpen ? 'eye-off' : 'eye'} />
-            {legendImagesOpen ? 'Legendenbilder ausblenden' : 'Legendenbilder einblenden'}
+            {legendImagesOpen ? 'Legenden ausblenden' : 'Legenden einblenden'}
           </button>
         {/if}
 

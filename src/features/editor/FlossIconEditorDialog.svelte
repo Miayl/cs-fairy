@@ -183,7 +183,7 @@
             <img src={floss.symbolIcon} alt="" aria-hidden="true" />
             <p>
               Das extrahierte Icon bleibt intern für den Abgleich bei der
-              Extraktion aus dem Legendenbild gespeichert und wird nur in der Anzeige ersetzt.
+              Extraktion aus der Legende gespeichert und wird nur in der Anzeige ersetzt.
             </p>
           </div>
         {:else}

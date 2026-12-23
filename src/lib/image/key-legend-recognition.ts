@@ -203,7 +203,7 @@ export function parseKeyLegendRows(
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
-  return loadImageFromUrl(url, 'Legendenbild konnte nicht geladen werden.');
+  return loadImageFromUrl(url, 'Legende konnte nicht geladen werden.');
 }
 
 interface TesseractWordLike {
@@ -1473,7 +1473,7 @@ export async function scanKeyLegendDetailed(
   const naturalWidth = image.naturalWidth || image.width;
   const naturalHeight = image.naturalHeight || image.height;
   if (naturalWidth <= 0 || naturalHeight <= 0) {
-    throw new Error('Legendenbild hat keine gültige Größe.');
+    throw new Error('Legende hat keine gültige Größe.');
   }
   const rawLeft = Math.round(region.x * naturalWidth);
   const rawTop = Math.round(region.y * naturalHeight);

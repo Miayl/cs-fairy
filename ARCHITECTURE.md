@@ -17,7 +17,7 @@
 | Canvas/Interaktion | SVG/DOM für Raster, Overlay und Pointer Events; Canvas 2D für nicht-destruktive Bildbegradigung |
 | Schwere Berechnung | Aktuell Canvas-2D-Pixelabbildung im Browser; Web Worker / OffscreenCanvas als Optimierung vorgesehen |
 | Bilderkennung | Komplett im Browser, hinter einer austauschbaren Schnittstelle |
-| OCR Legendenbild | Tesseract.js lazy im Web Worker, Vorverarbeitung per Canvas 2D |
+| OCR Legende | Tesseract.js lazy im Web Worker, Vorverarbeitung per Canvas 2D |
 | Zustand & Undo/Redo | Eigene Domänenmodule + Command-/History-Pattern |
 | Lokale Persistenz | IndexedDB (Bilder als Blobs) |
 | Projekt-Transfer | `.csfairy`-ZIP (manifest.json, project.json, history.json, images/) mit `fflate` |
@@ -330,14 +330,14 @@
   Farblegende im Zuordnungsschritt erklärt sie. Kandidaten sind zusätzlich
   über den gestrichelten Rand von den durchgezogen umrandeten Zuordnungen
   unterscheidbar.
-- Legendenbild-Referenz in Zuordnung/Markieren (`LegendImagesPanel.svelte`):
+- Legenden-Referenz in Zuordnung/Markieren (`LegendImagesPanel.svelte`):
   EditorView schaltet im Header beider Arbeitsstufen eine optionale
   Seitenleiste mit den Key-Bildern frei (`cs-fairy.show-legend-images` in
   `localStorage`). Das Panel nutzt `ImageViewport`/`ZoomControls` für Zoom und
   Verschieben, lädt die Key-Bilder über die Repository-Blobs und bietet bei
-  mehreren Legendenbildern eine Auswahl.
-- Legendenbild-Extraktion (`src/lib/image/key-legend-recognition.ts`):
-  Der vom Nutzer markierte Legendenbild-Ausschnitt wird auf ganze Quellpixel
+  mehreren Legenden eine Auswahl.
+- Legendenextraktion (`src/lib/image/key-legend-recognition.ts`):
+  Der vom Nutzer markierte Legendenausschnitt wird auf ganze Quellpixel
   gerundet und (außer bei sehr großen Ausschnitten > 2200 px) ohne
   Herunterskalierung verwendet, per Otsu-Schwelle binarisiert, über eine
   Projektionsvarianz leicht entzerrt (ca. ±8°), Tabellenlinien werden über

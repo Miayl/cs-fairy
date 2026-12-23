@@ -27,7 +27,7 @@ cross-stitch charts.
   the independent backup.
 - **Workflow:** freely switchable, repeatable **Bilder**, **Raster**,
   **Zuordnung** and **Markieren** steps.
-- **Images:** import charts and key/legend images via file picker or drag & drop
+- **Images:** import charts and legends via file picker or drag & drop
   (HEIC/HEIF converts to PNG); fullscreen zoom/pan, type switch, reorder and
   remove.
 - **Raster:** place, move and reset grid corners with overlay and loupe; edit
@@ -50,13 +50,13 @@ cross-stitch charts.
   uppercase letters, a slanted bold H, short arrows, slanted capsules,
   ring-with-stem, slanted-branch, slash-circle and ring-with-bar symbols) and
   custom symbols.
-- **Key legend extraction:** select the legend region, brand, stitch type and
+- **Legend extraction:** select the legend region, brand, stitch type and
   symbol column; in-browser OCR (lazy Tesseract worker) recognizes numbers and
   symbol crops; review new/existing flosses, merge or dismiss candidates,
   inspect recoverable discards, and undo/redo everything.
 - **Markieren:** chart view with toggleable grid/straightened overlay (marking
   tools are still pending).
-- **Legend reference panel:** show/hide key images in Zuordnung and Markieren
+- **Legend reference panel:** show/hide legends in Zuordnung and Markieren
   in a sticky, zoomable and pannable side panel.
 
 ## Future features
@@ -198,7 +198,7 @@ my-project.csfairy
 - **`Zeitüberschreitung` / „konnte nicht zu Supabase übertragen werden“:** the
   request took longer than the configured timeout (60 s for project/image
   transfers). Check the browser Network tab, whether the Supabase project is
-  paused, and how large the project is (many key-legend preview data URLs can
+  paused, and how large the project is (many legend preview data URLs can
   make the JSON payload large). A minimal project can help distinguish a
   network/configuration problem from a payload size problem. Project listing
   only requests lightweight metadata and loads `project_json`/`history_json`

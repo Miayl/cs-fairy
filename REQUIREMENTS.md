@@ -96,7 +96,7 @@ zunächst auf Firefox.
 - Lokale Bilddateien auswählen und dem Projekt hinzufügen.
 - Bilder werden in zwei Typen unterschieden:
   - **Stickvorlagen:** Dienen als Grundlage für Raster, Zuordnung und Markieren.
-  - **Legendenbilder:** Dienen als Referenz (z. B. die Originallegende) und zur
+  - **Legenden:** Dienen als Referenz (z. B. die Originallegende) und zur
     Extraktion von Garnen aus der Legende. Sie werden weder markiert noch
     bearbeitet.
 
@@ -144,10 +144,10 @@ Schritt 2).
 - **Entfernen-Modus:** Es gibt einen Modus, um zugeordnete Kästchen per Klick
   wieder vom aktiven Garn zu entfernen.
 - **Garne aus Legende extrahieren:** In der Garn-Seitenleiste öffnet ein
-  Button ein Dialogfenster für Legendenbilder.
-  - Legendenbereich im Legendenbild als Rechteck aufziehen (auch für abfotografierte,
+  Button ein Dialogfenster für Legenden.
+  - Legendenbereich in der Legende als Rechteck aufziehen (auch für abfotografierte,
     leicht schräge Legenden; automatische Schräglagenkorrektur und
-    Tabellenlinien-Entfernung vor der Erkennung). Legendenbild-Vorschau mit Zoom
+    Tabellenlinien-Entfernung vor der Erkennung). Legenden-Vorschau mit Zoom
     (Buttons, Mausrad, Doppelklick) und Verschieben (Rechtsklick-Ziehen bzw.
     zwei Finger).
   - Pro Scan eine Marke; Stichart standardmäßig Cross und vor der Übernahme
@@ -181,13 +181,13 @@ Schritt 2).
   - Abgleich mit bestehenden Garnen über Marke + Nummern und/oder Symbolbild;
     bestehende Treffer erscheinen separat. Der Symbolbild-Vergleich schneidet
     die Symbole vor dem Vergleich auf ihren Tintenbereich zu, sodass dasselbe
-    Symbol aus Stickvorlage (Kästchenausschnitt) und Legendenbild trotz
+    Symbol aus Stickvorlage (Kästchenausschnitt) und Legende trotz
     abweichendem Rand, Maßstab oder Versatz als Treffer erkannt wird – auch
     wenn das bestehende Garn noch keine Nummer hat. Beim Zusammenführen werden
     fehlende Nummern/Marke ergänzt; ein fehlendes oder abweichendes Symbol-Icon
     wird nur nach ausdrücklicher Bestätigung übernommen bzw. ersetzt.
-  - **Legendenbilder einblenden:** In Zuordnung und Markieren kann eine
-    Referenzleiste mit den Legendenbildern neben der Arbeitsansicht ein- und
+  - **Legenden einblenden:** In Zuordnung und Markieren kann eine
+    Referenzleiste mit den Legenden neben der Arbeitsansicht ein- und
     ausgeblendet werden (mehrere Bilder auswählbar, Zoom per Buttons/Mausrad/
     Doppelklick, Verschieben per Rechtsklick-Ziehen); die Sichtbarkeit wird
     lokal gemerkt.
@@ -217,7 +217,7 @@ Schritt 2).
   unabhängig von installierten Systemschriften. Ein ausgewähltes Symbol wird als
   Anzeige-Icon (`symbolId`) verwendet; das extrahierte Icon bleibt intern
   unverändert in `symbolIcon` gespeichert und wird weiterhin für den Abgleich
-  bei der Extraktion aus dem Legendenbild genutzt. „Extrahiertes Icon verwenden“ stellt die
+  bei der Extraktion aus der Legende genutzt. „Extrahiertes Icon verwenden“ stellt die
   ursprüngliche Anzeige wieder her. Über „Extrahierte Icons exportieren“ lassen
   sich alle gespeicherten extrahierten Icons als JSON für den
   Entwicklungs-Workflow zur Vektorisierung und Bibliothekspflege herunterladen.
@@ -265,9 +265,9 @@ Schritt 2).
     privaten Bucket `project-images`; RLS-Policies und Schema in
     `supabase/schema.sql`; Last-Write-Wins, Tombstones, eindeutige Namen;
     `.csfairy` bleibt unabhängiges Backup.
-- **Bilder:** Import per Dateiauswahl oder Drag & Drop, Stickvorlagen-/Legendenbild-Typ,
+- **Bilder:** Import per Dateiauswahl oder Drag & Drop, Stickvorlagen-/Legendentyp,
   Sortieren, Entfernen, Vollbildansicht mit Zoom und Pan, Overlay,
-  HEIC/HEIF-Konvertierung zu PNG, Legendenbilder als Referenz und Legendenquelle.
+  HEIC/HEIF-Konvertierung zu PNG, Legenden als Referenz und Extraktionsquelle.
 - **Raster:**
   - Raster-Ecken setzen/verschieben/zurücksetzen, Lupe und ein-/ausblendbares
     Overlay.
@@ -363,7 +363,7 @@ Schritt 2).
     `rectified/…`-Einträge inkl. `entries.rectifiedImages` im `.csfairy`-Archiv
     (alte Archive bleiben lesbar, alte Reader ignorieren die Zusatzdateien).
   - **Legenden-Extraktion:** Dialog aus der Seitenleiste mit
-    Legendenbild-Auswahl, Rechteck-Auswahl der Legende, einer Marke pro Scan,
+    Legenden-Auswahl, Rechteck-Auswahl der Legende, einer Marke pro Scan,
     Standard-Stichart (editierbar pro Kandidat) und Symbolspalten-Option;
     Vorverarbeitung mit Schräglagenkorrektur und Tabellenlinien-Entfernung,
     lazy geladene Tesseract.js-OCR im Web Worker, Zeilenparser für
