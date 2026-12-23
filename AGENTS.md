@@ -26,6 +26,31 @@
 - Code-Kommentare nur dort, wo sie Zweck, Annahmen oder nicht offensichtliche
   Entscheidungen erklären – nicht übertreiben und nicht den Code wiederholen.
 
+## Datenmengen & Sync-Performance
+
+- Große oder abgeleitete Daten (Bildbytes, gerenderte/begradigte Bilder,
+  Vorschauen, Icons) nicht unnötig in `project_json`/`history_json` einbetten;
+  sie gehören in IndexedDB-Blobs bzw. Supabase Storage, im Projekt-JSON nur
+  IDs/Metadaten. Bei neuen Features prüfen, ob Data-URLs ausgelagert oder
+  referenziert werden können.
+- Verlauf klein halten: maximal 30 Aktionen pro Richtung, keine vollständigen
+  Projekt-Snapshots oder großen Data-URLs pro Patch, wenn eine kompakte
+  Patch-/Referenzlösung möglich ist.
+- Supabase-Abfragen schlank halten: Listenabfragen nur mit Metadaten und
+  benötigten Spalten, große JSONB-Spalten erst pro Projekt nachladen,
+  paginieren und große Payloads vor dem Upload komprimieren.
+- Neue Sync-Operationen brauchen ein angemessenes Timeout, verständliche
+  Fehlermeldungen, Wiederholung über Outbox/Backoff und dürfen die lokale
+  Arbeit nie blockieren (local-first).
+- Storage-/Sync-/Export-Änderungen mit großen Payloads und langen Historien
+  testen; Kompatibilität mit unkomprimierten Altzeilen und älteren Archiven
+  erhalten.
+- `.csfairy`-Archive als unabhängiges Backup nicht unnötig aufblähen;
+  abgeleitete Caches optional halten.
+- Bei jedem neuen Feature prüfen: Vergrößert es Projekt-JSON, Verlauf oder
+  Supabase-Payloads? Gehört es stattdessen in Blob-/Storage-Speicher? Braucht
+  es Kompression, Paginierung, Timeout oder Aufräumlogik?
+
 ## UI
 
 - Für Buttons Icons nutzen, wo es verbreitet und sinnvoll ist (z. B. Schließen,

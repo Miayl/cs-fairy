@@ -40,6 +40,11 @@
 - **Datenaufteilung:** Projektzustand/Verlauf in Postgres (`public.projects`),
   Bilder im privaten Storage-Bucket `project-images` plus Metadaten in
   `public.project_images`.
+- **Payload-Leitlinien:** Große oder abgeleitete Daten gehören in Blob-/
+  Storage-Speicher statt ins Projekt-JSON; Listenabfragen laden nur Metadaten,
+  große JSONB-Payloads werden komprimiert übertragen und pro Projekt
+  nachgeladen. Die verbindlichen Prüfpunkte stehen in `AGENTS.md` unter
+  „Datenmengen & Sync-Performance“.
 - **Konfliktbehandlung:** Einzelnutzer-Szenario mit
   Last-Write-Wins anhand `updatedAt`, Tombstones für Löschungen und lokal
   eindeutigen Namen; bei Bedarf später durch Konfliktkopien/CRDTs ersetzbar.
