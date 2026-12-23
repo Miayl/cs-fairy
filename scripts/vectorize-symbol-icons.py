@@ -56,25 +56,10 @@ def estimate_threshold(darkness: np.ndarray) -> float:
     peak = float(darkness.max())
     if peak <= 0:
         return 1.0
-    rough_threshold = max(0.45, peak * 0.55)
-    ys, xs = np.where(darkness > rough_threshold)
-    background = 0.0
-    if len(xs) > 0:
-        min_x, max_x = int(xs.min()), int(xs.max())
-        min_y, max_y = int(ys.min()), int(ys.max())
-        width = max_x - min_x + 1
-        height = max_y - min_y + 1
-        ring = max(2, round(max(width, height) * 0.08))
-        x0 = max(0, min_x - ring)
-        y0 = max(0, min_y - ring)
-        x1 = min(darkness.shape[1] - 1, max_x + ring)
-        y1 = min(darkness.shape[0] - 1, max_y + ring)
-        ring_mask = np.zeros(darkness.shape, dtype=bool)
-        ring_mask[y0 : y1 + 1, x0 : x1 + 1] = True
-        ring_mask[min_y : max_y + 1, min_x : max_x + 1] = False
-        if ring_mask.any():
-            background = float(np.median(darkness[ring_mask]))
-    return background + max(0.18, (peak - background) * 0.45)
+    # Ignore dark ink outliers when estimating the paper/cell background.
+    background_samples = darkness[darkness < 0.5]
+    background = float(np.median(background_samples)) if background_samples.size else 0.0
+    return background + max(0.2, (peak - background) * 0.55)
 
 
 def remove_small_components(mask: np.ndarray) -> np.ndarray:
@@ -82,9 +67,8 @@ def remove_small_components(mask: np.ndarray) -> np.ndarray:
     foreground_count = int(mask.sum())
     if foreground_count == 0:
         return mask
-    min_area = max(4, int(foreground_count * 0.003))
     visited = np.zeros(mask.shape, dtype=bool)
-    cleaned = np.zeros(mask.shape, dtype=bool)
+    components: list[list[tuple[int, int]]] = []
     for y in range(height):
         for x in range(width):
             if not mask[y, x] or visited[y, x]:
@@ -107,9 +91,19 @@ def remove_small_components(mask: np.ndarray) -> np.ndarray:
                         ):
                             visited[next_y, next_x] = True
                             stack.append((next_y, next_x))
-            if len(component) >= min_area:
-                for pixel_y, pixel_x in component:
-                    cleaned[pixel_y, pixel_x] = True
+            components.append(component)
+    if not components:
+        return mask
+    largest_area = max(len(component) for component in components)
+    # Paper-texture flecks are tiny compared with the main glyph; keep
+    # intentional dots (e.g. punctuation) which are a larger fraction.
+    min_area = max(6, int(largest_area * 0.035), int(foreground_count * 0.003))
+    cleaned = np.zeros(mask.shape, dtype=bool)
+    for component in components:
+        if len(component) < min_area:
+            continue
+        for pixel_y, pixel_x in component:
+            cleaned[pixel_y, pixel_x] = True
     return cleaned
 
 
@@ -123,7 +117,7 @@ def trace_icon(source_data: bytes, max_extent: float) -> tuple[str, str]:
     width = max(1, round(gray.size[0] * upscale))
     height = max(1, round(gray.size[1] * upscale))
     enlarged = gray.resize((width, height), Image.Resampling.LANCZOS)
-    enlarged = enlarged.filter(ImageFilter.GaussianBlur(radius=0.8))
+    enlarged = enlarged.filter(ImageFilter.GaussianBlur(radius=1.2))
     darkness = 1.0 - np.asarray(enlarged, dtype=float) / 255.0
     mask = remove_small_components(darkness > threshold)
     if not mask.any():
@@ -148,7 +142,7 @@ def trace_icon(source_data: bytes, max_extent: float) -> tuple[str, str]:
                 '-o',
                 str(svg_path),
                 '-t',
-                '4',
+                '16',
                 '-a',
                 '1.0',
                 '-O',

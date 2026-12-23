@@ -86,12 +86,16 @@
   und lädt alle Flosses mit `symbolIcon` als JSON (`cs-fairy-extracted-icons.json`,
   inkl. `flossId`, Name, Stichart, Marke, Nummern und Data-URL; auch wenn die
   Anzeige bereits `symbolId` nutzt). `scripts/vectorize-symbol-icons.py` nimmt
-  dieses JSON oder Bildordner, bereinigt die Raster-Icons
-  (Hintergrundschätzung, Schwellwert, Komponentenfilter, LANCZOS-Upscale),
-  vektorisiert sie mit `potrace`, normiert die Pfade in die 64×64-ViewBox und
-  schreibt Kandidaten nach `.symbol-review/review.json`. `scripts/symbol-review-server.mjs` serviert die
-  lokale Review-Seite `scripts/symbol-review.html` (Akzeptieren/Verwerfen,
-  Name/Kategorie bearbeiten); „Akzeptierte übernehmen“ schreibt die Auswahl in
+  dieses JSON oder Bildordner, schätzt den Papierhintergrund aus den
+  Nicht-Tinten-Pixeln, glättet per Gauß-Blur, filtert kleine Störkomponenten
+  relativ zur größten Symbolkomponente (Papierflecken verschwinden, gewollte
+  Punkte bleiben), vektorisiert mit `potrace`, normiert die Pfade in die
+  64×64-ViewBox und schreibt Kandidaten nach `.symbol-review/review.json`.
+  `scripts/symbol-review-server.mjs` serviert die lokale Review-Seite
+  `scripts/symbol-review.html` (Akzeptieren/Verwerfen, Name bearbeiten,
+  Kategorie-Auswahl aus den vorhandenen Bibliothekskategorien per
+  `/api/categories` oder Anlage einer neuen Kategorie); „Akzeptierte übernehmen“
+  schreibt die Auswahl in
   `src/lib/symbols/custom-symbols.ts`. Deren `CUSTOM_STITCH_SYMBOLS` werden in
   `STITCH_SYMBOLS` eingemischt und stehen damit Vorschlägen, Übersicht und
   Anzeige zur Verfügung. Der Review-Ordner ist gitignored.

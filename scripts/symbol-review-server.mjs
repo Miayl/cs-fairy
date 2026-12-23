@@ -14,6 +14,7 @@ const customSymbolsPath = path.resolve(
   process.env.SYMBOL_CUSTOM_TARGET ||
     path.join(projectRoot, 'src', 'lib', 'symbols', 'custom-symbols.ts'),
 );
+const builtinSymbolsPath = path.join(projectRoot, 'src', 'lib', 'symbols', 'stitch-symbols.ts');
 const htmlPath = path.join(__dirname, 'symbol-review.html');
 const port = Number(process.env.PORT || 4318);
 const host = '127.0.0.1';
@@ -66,6 +67,38 @@ function renderCustomSymbols(candidates) {
   lines.push('];');
   lines.push('');
   return { content: lines.join('\n'), applied: accepted.length };
+}
+
+function decodeTsString(value) {
+  return value.replace(/\\(['\\])/g, '$1');
+}
+
+async function collectCategoriesFromFile(filePath, categories) {
+  try {
+    const source = await readFile(filePath, 'utf8');
+    const pattern = /category:\s*'((?:\\.|[^'])*)'/g;
+    for (const match of source.matchAll(pattern)) {
+      const category = decodeTsString(match[1] || '').trim();
+      if (category && !categories.includes(category)) categories.push(category);
+    }
+  } catch (error) {
+    if (!(error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')) {
+      throw error;
+    }
+  }
+}
+
+async function loadCategories(candidates) {
+  const categories = [];
+  await collectCategoriesFromFile(builtinSymbolsPath, categories);
+  await collectCategoriesFromFile(customSymbolsPath, categories);
+  for (const candidate of candidates) {
+    if (typeof candidate.category === 'string') {
+      const category = candidate.category.trim();
+      if (category && !categories.includes(category)) categories.push(category);
+    }
+  }
+  return categories;
 }
 
 function sendJson(response, statusCode, payload) {
@@ -127,6 +160,11 @@ const server = createServer(async (request, response) => {
     }
     if (request.method === 'GET' && requestUrl.pathname === '/api/candidates') {
       sendJson(response, 200, await loadCandidates());
+      return;
+    }
+    if (request.method === 'GET' && requestUrl.pathname === '/api/categories') {
+      const candidates = await loadCandidates();
+      sendJson(response, 200, await loadCategories(candidates));
       return;
     }
     const candidateMatch = requestUrl.pathname.match(/^\/api\/candidates\/([^/]+)$/);

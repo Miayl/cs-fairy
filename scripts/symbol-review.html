@@ -206,8 +206,26 @@
         color: var(--text-muted);
         font-size: 0.78rem;
       }
-      .field input {
+      .field input,
+      .field select {
         width: 100%;
+        min-height: 2rem;
+        padding: 0.3rem 0.45rem;
+        border: 1px solid var(--border);
+        border-radius: 0.4rem;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .new-category-row {
+        display: flex;
+        gap: 0.35rem;
+      }
+      .new-category-row[hidden] {
+        display: none;
+      }
+      .new-category-row input {
+        flex: 1 1 auto;
+        min-width: 0;
         min-height: 2rem;
         padding: 0.3rem 0.45rem;
         border: 1px solid var(--border);
@@ -273,6 +291,7 @@
     <script>
       const state = {
         candidates: [],
+        categories: [],
         filter: 'all',
       };
       const grid = document.getElementById('candidate-grid');
@@ -330,6 +349,9 @@
         });
         const index = state.candidates.findIndex((candidate) => candidate.id === id);
         if (index >= 0) state.candidates[index] = updated;
+        if (updated.category && !state.categories.includes(updated.category)) {
+          state.categories.push(updated.category);
+        }
         render();
         return updated;
       }
@@ -375,14 +397,71 @@
         const categoryField = document.createElement('label');
         categoryField.className = 'field';
         categoryField.textContent = 'Kategorie';
-        const categoryInput = document.createElement('input');
-        categoryInput.value = candidate.category;
-        categoryInput.addEventListener('change', () => {
-          updateCandidate(candidate.id, { category: categoryInput.value }).catch((error) =>
+        const categorySelect = document.createElement('select');
+        categorySelect.className = 'category-select';
+        const categoryOptions = [...state.categories];
+        if (
+          candidate.category &&
+          !categoryOptions.includes(candidate.category)
+        ) {
+          categoryOptions.push(candidate.category);
+        }
+        for (const category of categoryOptions) {
+          const option = document.createElement('option');
+          option.value = category;
+          option.textContent = category;
+          categorySelect.append(option);
+        }
+        const newCategoryOption = document.createElement('option');
+        newCategoryOption.value = '__new__';
+        newCategoryOption.textContent = 'Neue Kategorie …';
+        categorySelect.append(newCategoryOption);
+        categorySelect.value = candidate.category || '__new__';
+        categoryField.append(categorySelect);
+
+        const newCategoryRow = document.createElement('div');
+        newCategoryRow.className = 'new-category-row';
+        newCategoryRow.hidden = candidate.category !== '';
+        const newCategoryInput = document.createElement('input');
+        newCategoryInput.type = 'text';
+        newCategoryInput.placeholder = 'Neue Kategorie';
+        newCategoryInput.setAttribute('aria-label', 'Neue Kategorie');
+        const addCategoryButton = document.createElement('button');
+        addCategoryButton.type = 'button';
+        addCategoryButton.className = 'btn';
+        addCategoryButton.textContent = 'Hinzufügen';
+        const applyNewCategory = () => {
+          const category = newCategoryInput.value.trim();
+          if (!category) {
+            newCategoryInput.focus();
+            return;
+          }
+          updateCandidate(candidate.id, { category })
+            .then(() => {
+              newCategoryRow.hidden = true;
+              newCategoryInput.value = '';
+            })
+            .catch((error) => setStatus(error.message, true));
+        };
+        addCategoryButton.addEventListener('click', applyNewCategory);
+        newCategoryInput.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            applyNewCategory();
+          }
+        });
+        newCategoryRow.append(newCategoryInput, addCategoryButton);
+        categorySelect.addEventListener('change', () => {
+          if (categorySelect.value === '__new__') {
+            newCategoryRow.hidden = false;
+            newCategoryInput.focus();
+            return;
+          }
+          newCategoryRow.hidden = true;
+          updateCandidate(candidate.id, { category: categorySelect.value }).catch((error) =>
             setStatus(error.message, true),
           );
         });
-        categoryField.append(categoryInput);
 
         const source = document.createElement('div');
         source.className = 'source';
@@ -423,7 +502,7 @@
         });
         actions.append(accept, reject, reset);
 
-        card.append(preview, meta, nameField, categoryField, source, actions);
+        card.append(preview, meta, nameField, categoryField, newCategoryRow, source, actions);
         return card;
       }
 
@@ -467,8 +546,9 @@
         }
       });
 
-      api('/api/candidates')
-        .then((candidates) => {
+      Promise.all([api('/api/candidates'), api('/api/categories')])
+        .then(([candidates, categories]) => {
+          state.categories = categories;
           state.candidates = candidates;
           render();
         })
