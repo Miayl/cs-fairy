@@ -117,6 +117,21 @@ describe('bundled stitch symbol library', () => {
     expect(getStitchSymbolByCharacter('↑')?.name).toBe('Pfeil oben');
   });
 
+  it('offers filled and outlined slanted capsule symbols', () => {
+    const filled = getStitchSymbolById('ue022');
+    const outline = getStitchSymbolById('ue023');
+    expect(filled).toMatchObject({
+      name: 'Schräge Kapsel gefüllt',
+      category: 'Geometrie & Formen',
+    });
+    expect(outline).toMatchObject({
+      name: 'Schräge Kapsel leer',
+      category: 'Geometrie & Formen',
+    });
+    expect(filled?.path).not.toBe(outline?.path);
+    expect(outline?.path.match(/M/g)).toHaveLength(2);
+  });
+
   it('resolves symbols by id and legacy unicode character', () => {
     const star = getStitchSymbolById('u2605');
     expect(star).toMatchObject({ character: '★', name: 'Gefüllter Stern' });

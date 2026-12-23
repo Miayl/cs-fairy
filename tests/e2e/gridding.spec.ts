@@ -2743,6 +2743,14 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   await expect(
     iconDialog.getByRole('button', { name: 'Kurzer Pfeil oben', exact: true }).locator('svg'),
   ).toHaveAttribute('data-symbol-id', 'ue01a');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Schräge Kapsel');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(2);
+  await expect(
+    iconDialog.getByRole('button', { name: 'Schräge Kapsel gefüllt', exact: true }).locator('svg'),
+  ).toHaveAttribute('data-symbol-id', 'ue022');
+  await expect(
+    iconDialog.getByRole('button', { name: 'Schräge Kapsel leer', exact: true }).locator('svg'),
+  ).toHaveAttribute('data-symbol-id', 'ue023');
   await iconDialog.getByLabel('Suche', { exact: true }).fill('fett');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(26);
   await expect(iconDialog.locator('.symbol-tile').first()).toContainText('Buchstabe A (fett)');
