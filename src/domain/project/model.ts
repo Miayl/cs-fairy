@@ -1,3 +1,4 @@
+import { normalizeStitchSymbolId } from '../../lib/symbols/stitch-symbols';
 import type { ImageGrid } from '../gridding/model';
 import { createId } from '../id';
 
@@ -109,7 +110,7 @@ export interface Floss {
   number?: string;
   number2?: string;
   symbolIcon?: string;
-  unicodeSymbol?: string;
+  symbolId?: string;
   createdAt: string;
 }
 
@@ -198,13 +199,10 @@ export function normalizeFlossCount(count: unknown): number {
     : DEFAULT_FLOSS_COUNT;
 }
 
-// Optional display glyph; the extracted symbolIcon is kept separately for
-// matching flosses during key legend extraction.
-export function normalizeUnicodeSymbol(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const cleaned = value.replace(/[\uFE0E\uFE0F]/g, '').trim();
-  if (!cleaned) return undefined;
-  return Array.from(cleaned).slice(0, 4).join('');
+// Optional display symbol from the bundled vector library; the extracted
+// symbolIcon is kept separately for matching flosses during key extraction.
+export function normalizeSymbolId(value: unknown): string | undefined {
+  return normalizeStitchSymbolId(value);
 }
 
 export interface CreateProjectOptions {
@@ -245,7 +243,7 @@ export interface FlossInput {
   number?: string;
   number2?: string;
   symbolIcon?: string;
-  unicodeSymbol?: string;
+  symbolId?: string;
 }
 
 export interface CreateFlossOptions {
@@ -273,9 +271,9 @@ export function createFloss(input: FlossInput = {}, options: CreateFlossOptions 
   if (input.symbolIcon) {
     floss.symbolIcon = input.symbolIcon;
   }
-  const unicodeSymbol = normalizeUnicodeSymbol(input.unicodeSymbol);
-  if (unicodeSymbol !== undefined) {
-    floss.unicodeSymbol = unicodeSymbol;
+  const symbolId = normalizeSymbolId(input.symbolId);
+  if (symbolId !== undefined) {
+    floss.symbolId = symbolId;
   }
 
   return floss;

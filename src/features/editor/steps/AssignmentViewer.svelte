@@ -28,7 +28,7 @@
   } from '../../../lib/image/symbol-recognition';
   import type { ProjectImage } from '../../../domain/project/model';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
-  import { formatUnicodeSymbol } from '../../../lib/image/unicode-symbols';
+  import StitchSymbolSvg from '../../../ui/StitchSymbolSvg.svelte';
   import Icon from '../../../ui/Icon.svelte';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
@@ -451,8 +451,8 @@
       <div class="assignment-active">
         {#if activeFloss}
           <span class="active-floss-icon" aria-hidden="true">
-            {#if activeFloss.unicodeSymbol}
-              <span class="active-floss-unicode">{formatUnicodeSymbol(activeFloss.unicodeSymbol)}</span>
+            {#if activeFloss.symbolId}
+              <StitchSymbolSvg symbolId={activeFloss.symbolId} class="active-floss-vector" />
             {:else if activeFloss.symbolIcon}
               <img src={activeFloss.symbolIcon} alt="" />
             {:else}
@@ -732,13 +732,10 @@
     object-fit: cover;
   }
 
-  .active-floss-unicode {
-    display: block;
-    font-family:
-      'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Noto Sans Symbols', 'DejaVu Sans', sans-serif;
-    font-size: 1.6rem;
-    font-variant-emoji: text;
-    line-height: 1;
+  .active-floss-icon :global(.active-floss-vector) {
+    width: 1.7rem;
+    height: 1.7rem;
+    color: var(--color-text);
   }
 
   .active-floss-text {

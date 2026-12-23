@@ -8,22 +8,22 @@
     type Floss,
   } from '../../domain/project/model';
   import {
-    extractUnicodeGlyphFeature,
-    findSimilarUnicodeSymbols,
-    findSimilarUnicodeSymbolsToFeature,
-    type UnicodeSymbolSuggestion,
-  } from '../../lib/image/unicode-symbol-matching';
+    extractStitchSymbolFeature,
+    findSimilarStitchSymbols,
+    findSimilarStitchSymbolsToFeature,
+    type StitchSymbolSuggestion,
+  } from '../../lib/image/stitch-symbol-matching';
   import {
-    formatUnicodeSymbol,
-    getUnicodeSymbolName,
-    UNICODE_SYMBOLS,
-    type UnicodeSymbol,
-  } from '../../lib/image/unicode-symbols';
+    getStitchSymbolById,
+    STITCH_SYMBOLS,
+    type StitchSymbol,
+  } from '../../lib/symbols/stitch-symbols';
   import Icon from '../../ui/Icon.svelte';
+  import StitchSymbolSvg from '../../ui/StitchSymbolSvg.svelte';
 
   interface Props {
     floss: Floss;
-    onSelectSymbol: (symbol: string) => void;
+    onSelectSymbol: (symbolId: string) => void;
     onUseExtracted: () => void;
     onClose: () => void;
   }
@@ -31,9 +31,9 @@
   let { floss, onSelectSymbol, onUseExtracted, onClose }: Props = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
-  let selectedSymbol = $state<string | null>(untrack(() => floss.unicodeSymbol ?? null));
+  let selectedSymbolId = $state<string | null>(untrack(() => floss.symbolId ?? null));
   let searchQuery = $state('');
-  let suggestions = $state<UnicodeSymbolSuggestion[]>([]);
+  let suggestions = $state<StitchSymbolSuggestion[]>([]);
   let suggestionsLoading = $state(false);
   let suggestionsError = $state<string | null>(null);
 
@@ -42,13 +42,11 @@
       .filter((part) => part.length > 0)
       .join(' · '),
   );
-  const selectedSymbolName = $derived(
-    selectedSymbol ? getUnicodeSymbolName(selectedSymbol) : undefined,
-  );
+  const selectedSymbol = $derived(getStitchSymbolById(selectedSymbolId ?? undefined));
   const filteredGroups = $derived.by(() => {
     const query = searchQuery.trim().toLowerCase();
-    const groups = new Map<string, UnicodeSymbol[]>();
-    for (const symbol of UNICODE_SYMBOLS) {
+    const groups = new Map<string, StitchSymbol[]>();
+    for (const symbol of STITCH_SYMBOLS) {
       if (
         query.length > 0 &&
         !symbol.name.toLowerCase().includes(query) &&
@@ -69,8 +67,8 @@
 
   $effect(() => {
     const extractedIcon = floss.symbolIcon;
-    const currentUnicode = floss.unicodeSymbol;
-    if (!extractedIcon && !currentUnicode) {
+    const currentSymbolId = floss.symbolId;
+    if (!extractedIcon && !currentSymbolId) {
       suggestions = [];
       suggestionsLoading = false;
       suggestionsError = null;
@@ -81,12 +79,12 @@
     suggestionsLoading = true;
     suggestionsError = null;
     const request = extractedIcon
-      ? findSimilarUnicodeSymbols(extractedIcon, 5)
+      ? findSimilarStitchSymbols(extractedIcon, 5)
       : Promise.resolve(
-          findSimilarUnicodeSymbolsToFeature(
-            extractUnicodeGlyphFeature(currentUnicode ?? ''),
+          findSimilarStitchSymbolsToFeature(
+            extractStitchSymbolFeature(currentSymbolId ?? ''),
             5,
-            currentUnicode,
+            currentSymbolId,
           ),
         );
     request
@@ -96,7 +94,7 @@
         suggestionsLoading = false;
       })
       .catch((error) => {
-        console.error('Failed to compare unicode symbols', error);
+        console.error('Failed to compare stitch symbols', error);
         if (cancelled) return;
         suggestions = [];
         suggestionsError = 'Vorschläge konnten nicht berechnet werden.';
@@ -107,8 +105,8 @@
     };
   });
 
-  function selectSymbol(character: string): void {
-    selectedSymbol = character;
+  function selectSymbol(symbolId: string): void {
+    selectedSymbolId = symbolId;
   }
 
   function closeDialog(): void {
@@ -116,8 +114,8 @@
   }
 
   function handleApply(): void {
-    if (!selectedSymbol) return;
-    onSelectSymbol(selectedSymbol);
+    if (!selectedSymbolId) return;
+    onSelectSymbol(selectedSymbolId);
   }
 
   function handleUseExtracted(): void {
@@ -150,8 +148,8 @@
   <div class="dialog-body">
     <section class="preview-panel" aria-label="Icon-Vorschau">
       <div class="icon-preview-frame" aria-hidden="true">
-        {#if selectedSymbol}
-          <span class="icon-preview-glyph">{formatUnicodeSymbol(selectedSymbol)}</span>
+        {#if selectedSymbolId}
+          <StitchSymbolSvg symbolId={selectedSymbolId} class="icon-preview-vector" />
         {:else if floss.symbolIcon}
           <img
             class="icon-preview-image"
@@ -166,8 +164,8 @@
         <h3>Vorschau</h3>
         {#if selectedSymbol}
           <p class="preview-selection">
-            Unicode-Zeichen <strong>{formatUnicodeSymbol(selectedSymbol)}</strong>
-            {#if selectedSymbolName}· {selectedSymbolName}{/if}
+            Symbol <strong>{selectedSymbol.name}</strong>
+            <span class="preview-symbol-ref">{selectedSymbol.character}</span>
           </p>
         {:else if floss.symbolIcon}
           <p class="preview-selection">Extrahiertes Icon</p>
@@ -185,24 +183,25 @@
         {:else}
           <p class="hint">
             Für diesen Faden ist noch kein extrahiertes Icon gespeichert. Die Vorschläge
-            orientieren sich daher am aktuell gewählten Unicode-Zeichen.
+            orientieren sich daher am aktuell gewählten Symbol.
           </p>
         {/if}
       </div>
     </section>
 
-    <section class="suggestions-panel" aria-labelledby="unicode-suggestions-heading">
+    <section class="suggestions-panel" aria-labelledby="symbol-suggestions-heading">
       <div class="section-header">
         <div>
-          <h3 id="unicode-suggestions-heading">
-            Ähnliche Unicode-Vorschläge
+          <h3 id="symbol-suggestions-heading">
+            Ähnliche Symbol-Vorschläge
             <span class="section-count">
               {suggestionsLoading ? 5 : suggestions.length}
             </span>
           </h3>
           <p class="section-hint">
-            Abgleich mit dem extrahierten Symbol; die ähnlichsten Zeichen werden zuerst
-            vorgeschlagen.
+            Abgleich mit dem extrahierten Symbol aus der mitgelieferten Vektor-
+            Symbolbibliothek (unabhängig von Systemschriften); die ähnlichsten
+            Symbole werden zuerst vorgeschlagen.
           </p>
         </div>
       </div>
@@ -211,28 +210,26 @@
         <p class="status-text" role="status">Vorschläge werden berechnet …</p>
       {:else if suggestionsError}
         <p class="error" role="alert">{suggestionsError}</p>
-      {:else if !floss.symbolIcon && !floss.unicodeSymbol}
+      {:else if !floss.symbolIcon && !floss.symbolId}
         <p class="empty-state">
-          Kein extrahiertes Icon für den Abgleich vorhanden – wähle ein Zeichen aus der
+          Kein extrahiertes Icon für den Abgleich vorhanden – wähle ein Symbol aus der
           Übersicht.
         </p>
       {:else if suggestions.length === 0}
-        <p class="empty-state">Keine ähnlichen Unicode-Zeichen gefunden.</p>
+        <p class="empty-state">Keine ähnlichen Symbole gefunden.</p>
       {:else}
         <div class="suggestion-grid">
-          {#each suggestions as suggestion (suggestion.symbol.character)}
+          {#each suggestions as suggestion (suggestion.symbol.id)}
             <button
-              class={selectedSymbol === suggestion.symbol.character
+              class={selectedSymbolId === suggestion.symbol.id
                 ? 'suggestion-card selected'
                 : 'suggestion-card'}
               type="button"
-              aria-pressed={selectedSymbol === suggestion.symbol.character}
-              onclick={() => selectSymbol(suggestion.symbol.character)}
+              aria-pressed={selectedSymbolId === suggestion.symbol.id}
+              onclick={() => selectSymbol(suggestion.symbol.id)}
               title={`${suggestion.symbol.name} – ${Math.round(suggestion.similarity * 100)} %`}
             >
-              <span class="suggestion-glyph" aria-hidden="true">
-                {formatUnicodeSymbol(suggestion.symbol.character)}
-              </span>
+              <StitchSymbolSvg symbolId={suggestion.symbol.id} class="suggestion-glyph" />
               <span class="suggestion-name">{suggestion.symbol.name}</span>
               <span class="suggestion-score">
                 {Math.round(suggestion.similarity * 100)} %
@@ -243,12 +240,12 @@
       {/if}
     </section>
 
-    <section class="overview-panel" aria-labelledby="unicode-overview-heading">
+    <section class="overview-panel" aria-labelledby="symbol-overview-heading">
       <div class="overview-header">
         <div>
-          <h3 id="unicode-overview-heading">
-            Unicode-Übersicht
-            <span class="section-count">{UNICODE_SYMBOLS.length}</span>
+          <h3 id="symbol-overview-heading">
+            Symbol-Übersicht
+            <span class="section-count">{STITCH_SYMBOLS.length}</span>
           </h3>
           <p class="section-hint">
             Häufige Symbole für Kreuzstich-Vorlagen, gruppiert nach Kategorien.
@@ -267,7 +264,7 @@
 
       <div class="overview-scroll">
         {#if filteredGroups.length === 0}
-          <p class="empty-state">Keine Unicode-Zeichen gefunden.</p>
+          <p class="empty-state">Keine Symbole gefunden.</p>
         {:else}
           {#each filteredGroups as group (group.category)}
             <section class="overview-group">
@@ -275,22 +272,18 @@
                 {group.category}
                 <span class="section-count">{group.symbols.length}</span>
               </h4>
-              <div class="unicode-grid">
-                {#each group.symbols as symbol (symbol.character)}
+              <div class="symbol-grid">
+                {#each group.symbols as symbol (symbol.id)}
                   <button
-                    class={selectedSymbol === symbol.character
-                      ? 'unicode-tile selected'
-                      : 'unicode-tile'}
+                    class={selectedSymbolId === symbol.id ? 'symbol-tile selected' : 'symbol-tile'}
                     type="button"
-                    aria-pressed={selectedSymbol === symbol.character}
+                    aria-pressed={selectedSymbolId === symbol.id}
                     aria-label={`${symbol.name} (${symbol.character})`}
                     title={`${symbol.name} – ${symbol.character}`}
-                    onclick={() => selectSymbol(symbol.character)}
+                    onclick={() => selectSymbol(symbol.id)}
                   >
-                    <span class="unicode-glyph" aria-hidden="true">
-                      {formatUnicodeSymbol(symbol.character)}
-                    </span>
-                    <span class="unicode-name">{symbol.name}</span>
+                    <StitchSymbolSvg symbolId={symbol.id} class="symbol-glyph" />
+                    <span class="symbol-name">{symbol.name}</span>
                   </button>
                 {/each}
               </div>
@@ -306,14 +299,14 @@
       class="button button-small"
       type="button"
       onclick={handleUseExtracted}
-      disabled={!floss.symbolIcon && !floss.unicodeSymbol}
+      disabled={!floss.symbolIcon && !floss.symbolId}
       title={
         floss.symbolIcon
           ? 'Das extrahierte Symbol-Icon wieder anzeigen'
-          : 'Das Unicode-Zeichen entfernen'
+          : 'Das Symbol entfernen'
       }
     >
-      {floss.symbolIcon ? 'Extrahiertes Icon verwenden' : 'Unicode-Zeichen entfernen'}
+      {floss.symbolIcon ? 'Extrahiertes Icon verwenden' : 'Symbol entfernen'}
     </button>
     <span class="footer-spacer"></span>
     <button class="button button-small" type="button" onclick={closeDialog}>Abbrechen</button>
@@ -321,7 +314,7 @@
       class="button button-primary button-small"
       type="button"
       onclick={handleApply}
-      disabled={!selectedSymbol}
+      disabled={!selectedSymbolId}
     >
       <Icon name="check" />
       Übernehmen
@@ -414,12 +407,16 @@
     color: #1b1b1b;
   }
 
-  .icon-preview-glyph {
-    font-family:
-      'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Noto Sans Symbols', 'DejaVu Sans', sans-serif;
-    font-size: 4rem;
-    font-variant-emoji: text;
-    line-height: 1;
+  .icon-preview-frame :global(.icon-preview-vector) {
+    width: 5rem;
+    height: 5rem;
+    color: #1b1b1b;
+  }
+
+  .preview-symbol-ref {
+    margin-left: 0.35rem;
+    color: var(--color-text-muted);
+    font-size: 0.82rem;
   }
 
   .icon-preview-image {
@@ -544,12 +541,9 @@
     box-shadow: 0 0 0 2px var(--color-accent);
   }
 
-  .suggestion-glyph {
-    font-family:
-      'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Noto Sans Symbols', 'DejaVu Sans', sans-serif;
-    font-size: 2.2rem;
-    font-variant-emoji: text;
-    line-height: 1.1;
+  .suggestion-grid :global(.suggestion-glyph) {
+    width: 2.4rem;
+    height: 2.4rem;
   }
 
   .suggestion-name {
@@ -586,13 +580,13 @@
     font-size: 0.88rem;
   }
 
-  .unicode-grid {
+  .symbol-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr));
     gap: 0.4rem;
   }
 
-  .unicode-tile {
+  .symbol-tile {
     display: grid;
     justify-items: center;
     align-content: start;
@@ -606,25 +600,22 @@
     text-align: center;
   }
 
-  .unicode-tile:hover {
+  .symbol-tile:hover {
     background: var(--color-surface-muted);
   }
 
-  .unicode-tile.selected {
+  .symbol-tile.selected {
     border-color: var(--color-accent);
     box-shadow: 0 0 0 2px var(--color-accent);
     background: var(--color-surface-muted);
   }
 
-  .unicode-glyph {
-    font-family:
-      'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Noto Sans Symbols', 'DejaVu Sans', sans-serif;
-    font-size: 1.7rem;
-    font-variant-emoji: text;
-    line-height: 1.1;
+  .symbol-tile :global(.symbol-glyph) {
+    width: 2rem;
+    height: 2rem;
   }
 
-  .unicode-name {
+  .symbol-name {
     display: -webkit-box;
     overflow: hidden;
     color: var(--color-text-muted);

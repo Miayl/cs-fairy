@@ -119,7 +119,7 @@ describe('transitionProject', () => {
     expect(updated.project.flosses[0]).toMatchObject({ number: '310', number2: '379' });
   });
 
-  it('updates or clears a display unicode symbol while keeping the extracted icon', () => {
+  it('updates or clears a bundled display symbol while keeping the extracted icon', () => {
     const withFloss = transitionProject(baseProject, {
       type: 'addFloss',
       floss: {
@@ -135,19 +135,19 @@ describe('transitionProject', () => {
     const updated = transitionProject(withFloss, {
       type: 'updateFloss',
       flossId: 'floss-1',
-      changes: { unicodeSymbol: ' ★\uFE0E ' },
+      changes: { symbolId: ' u2605 ' },
     });
     expect(updated.project.flosses[0]).toMatchObject({
       symbolIcon: 'data:image/png;base64,EXTRACTED',
-      unicodeSymbol: '★',
+      symbolId: 'u2605',
     });
 
     const cleared = transitionProject(updated.project, {
       type: 'updateFloss',
       flossId: 'floss-1',
-      changes: { unicodeSymbol: null },
+      changes: { symbolId: null },
     });
-    expect(cleared.project.flosses[0]?.unicodeSymbol).toBeUndefined();
+    expect(cleared.project.flosses[0]?.symbolId).toBeUndefined();
     expect(cleared.project.flosses[0]?.symbolIcon).toBe('data:image/png;base64,EXTRACTED');
   });
 

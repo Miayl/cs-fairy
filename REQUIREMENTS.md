@@ -125,13 +125,16 @@ Schritt 2).
   Listenende springt nicht auf die ganze Seite über.
 - **Icon bearbeiten:** Über die Schaltfläche „Icon bearbeiten“ am Fadeneintrag
   lässt sich das angezeigte Symbol ersetzen. Ein Dialog zeigt die 5 ähnlichsten
-  Unicode-Vorschläge aus einem kuratierten Katalog von 180 häufig verwendeten
-  Kreuzstich-Zeichen (Abgleich mit dem extrahierten Icon, inklusive
-  Ähnlichkeitswert) und eine durchsuchbare, nach Kategorien gruppierte
-  Unicode-Übersicht. Ein ausgewähltes Zeichen wird als Anzeige-Icon verwendet;
-  das extrahierte Icon bleibt intern unverändert in `symbolIcon` gespeichert und
-  wird weiterhin für den Abgleich bei der Fadenextraktion genutzt. „Extrahiertes
-  Icon verwenden“ stellt die ursprüngliche Anzeige wieder her.
+  Symbol-Vorschläge aus einer mitgelieferten Vektor-Symbolbibliothek mit 180
+  häufig verwendeten Kreuzstich-Symbolen (Abgleich mit dem extrahierten Icon,
+  inklusive Ähnlichkeitswert) und eine durchsuchbare, nach Kategorien gruppierte
+  Symbol-Übersicht. Die Symbole werden als eigene SVG-Pfade gerendert und sind
+  unabhängig von installierten Systemschriften. Ein ausgewähltes Symbol wird als
+  Anzeige-Icon (`symbolId`) verwendet; das extrahierte Icon bleibt intern
+  unverändert in `symbolIcon` gespeichert und wird weiterhin für den Abgleich
+  bei der Fadenextraktion genutzt. „Extrahiertes Icon verwenden“ stellt die
+  ursprüngliche Anzeige wieder her. Ältere gespeicherte Unicode-Zeichen werden
+  beim Laden automatisch auf die passende Symbol-ID migriert.
 
 ## 4. Markieren
 

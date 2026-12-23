@@ -30,10 +30,13 @@ import {
   normalizeFlossCount,
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
-  normalizeUnicodeSymbol,
   type Project,
   resolveFlossBrand,
 } from '../../domain/project/model';
+import {
+  getStitchSymbolByCharacter,
+  normalizeStitchSymbolId,
+} from '../../lib/symbols/stitch-symbols';
 import type { ProjectHistory } from '../history/project-history';
 import { APP_DATABASE_NAME, type CsFairyDatabase, openAppDatabase } from './database';
 import type { ProjectRepository } from './project-repository';
@@ -375,26 +378,33 @@ function normalizeFlosses(value: unknown): Floss[] {
   const normalized = value.map((entry) => {
     if (typeof entry !== 'object' || entry === null) return entry as Floss;
     const floss = entry as Partial<Floss> & Record<string, unknown>;
-    const normalizedSymbol = normalizeUnicodeSymbol(floss.unicodeSymbol);
-    if (
-      typeof floss.count === 'number' &&
-      Number.isInteger(floss.count) &&
-      floss.count >= 1 &&
-      (floss.unicodeSymbol === undefined || normalizedSymbol === floss.unicodeSymbol)
-    ) {
+    const validCount =
+      typeof floss.count === 'number' && Number.isInteger(floss.count) && floss.count >= 1;
+    const normalizedSymbolId = normalizeStitchSymbolId(floss.symbolId);
+    const legacyUnicode = floss.unicodeSymbol;
+    const legacyCharacter =
+      typeof legacyUnicode === 'string'
+        ? legacyUnicode.replace(/[\uFE0E\uFE0F]/g, '').trim()
+        : undefined;
+    const migratedSymbolId =
+      normalizedSymbolId ??
+      (legacyCharacter ? getStitchSymbolByCharacter(legacyCharacter)?.id : undefined);
+    const hasLegacyUnicode = 'unicodeSymbol' in floss;
+    if (validCount && floss.symbolId === migratedSymbolId && !hasLegacyUnicode) {
       return entry as Floss;
     }
     changed = true;
     const next = {
       ...floss,
       count: normalizeFlossCount(floss.count),
-    } as Floss;
-    if (normalizedSymbol === undefined) {
-      delete next.unicodeSymbol;
+    } as Partial<Floss> & Record<string, unknown>;
+    delete next.unicodeSymbol;
+    if (migratedSymbolId === undefined) {
+      delete next.symbolId;
     } else {
-      next.unicodeSymbol = normalizedSymbol;
+      next.symbolId = migratedSymbolId;
     }
-    return next;
+    return next as Floss;
   });
   return changed ? normalized : (value as Floss[]);
 }

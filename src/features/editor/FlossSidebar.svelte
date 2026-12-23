@@ -16,8 +16,8 @@
     type FlossInput,
     type StitchTypeId,
   } from '../../domain/project/model';
-  import { formatUnicodeSymbol } from '../../lib/image/unicode-symbols';
   import Icon from '../../ui/Icon.svelte';
+  import StitchSymbolSvg from '../../ui/StitchSymbolSvg.svelte';
   import FlossIconEditorDialog from './FlossIconEditorDialog.svelte';
 
   interface Props {
@@ -115,13 +115,13 @@
     editingIconId = null;
   }
 
-  function selectUnicodeSymbol(flossId: string, symbol: string): void {
-    onUpdate(flossId, { unicodeSymbol: symbol });
+  function selectStitchSymbol(flossId: string, symbolId: string): void {
+    onUpdate(flossId, { symbolId });
     editingIconId = null;
   }
 
   function useExtractedIcon(flossId: string): void {
-    onUpdate(flossId, { unicodeSymbol: null });
+    onUpdate(flossId, { symbolId: null });
     editingIconId = null;
   }
 
@@ -331,8 +331,8 @@
               title="Faden auswählen"
             >
               <span class="floss-icon" aria-hidden="true">
-                {#if floss.unicodeSymbol}
-                  <span class="floss-unicode-icon">{formatUnicodeSymbol(floss.unicodeSymbol)}</span>
+                {#if floss.symbolId}
+                  <StitchSymbolSvg symbolId={floss.symbolId} class="floss-vector-icon" />
                 {:else if floss.symbolIcon}
                   <img class="floss-symbol-icon" src={floss.symbolIcon} alt="" />
                 {:else}
@@ -397,7 +397,7 @@
     {#key editingIconFloss.id}
       <FlossIconEditorDialog
         floss={editingIconFloss}
-        onSelectSymbol={(symbol) => selectUnicodeSymbol(editingIconFloss.id, symbol)}
+        onSelectSymbol={(symbolId) => selectStitchSymbol(editingIconFloss.id, symbolId)}
         onUseExtracted={() => useExtractedIcon(editingIconFloss.id)}
         onClose={closeIconEditor}
       />
@@ -553,13 +553,10 @@
     object-fit: cover;
   }
 
-  .floss-unicode-icon {
-    display: block;
-    font-family:
-      'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Noto Sans Symbols', 'DejaVu Sans', sans-serif;
-    font-size: 1.65rem;
-    font-variant-emoji: text;
-    line-height: 1;
+  .floss-icon :global(.floss-vector-icon) {
+    width: 1.8rem;
+    height: 1.8rem;
+    color: var(--color-text);
   }
 
   .floss-info {

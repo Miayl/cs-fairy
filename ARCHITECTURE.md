@@ -61,16 +61,24 @@
   Kopf, Extraktions-Button und Formular bleiben stehen, während `.floss-list`
   mit `overflow-y: auto`, `min-height: 0` und `overscroll-behavior: contain`
   unabhängig scrollt (auf schmalen Viewports statisch mit `max-height: 70vh`).
-  Icon-Bearbeitung (`FlossIconEditorDialog.svelte`): Der kuratierte Katalog
-  `src/lib/image/unicode-symbols.ts` enthält 180 nach Kategorien gruppierte,
-  häufige Kreuzstich-Symbole (Text-Variation `U+FE0E` für die Anzeige).
-  `unicode-symbol-matching.ts` rendert Zeichen auf ein 64er-Canvas und
-  vergleicht die mit `icon-matching.ts` inhaltsnormierten Merkmale; die 5
-  ähnlichsten Vorschläge werden neben einer durchsuchbaren Übersicht angezeigt.
-  Auswahl/Aufheben laufen über `updateFloss` (`unicodeSymbol`), das ausschließlich
-  das Anzeigefeld `Floss.unicodeSymbol` setzt oder löscht; `Floss.symbolIcon`
-  bleibt als extrahiertes Icon für den Legendenabgleich unverändert erhalten.
-  Sidebar und aktiver Faden bevorzugen `unicodeSymbol` nur bei der Darstellung.
+  Icon-Bearbeitung (`FlossIconEditorDialog.svelte`): Die mitgelieferte
+  Vektor-Symbolbibliothek `src/lib/symbols/stitch-symbols.ts` enthält 180 nach
+  Kategorien gruppierte Kreuzstich-Symbole mit stabilen IDs (`uXXXX`),
+  Legacy-Zeichen-Mapping, Namen und normalisierten SVG-Pfaden in einer
+  64×64-viewBox. Die Pfade wurden aus Noto Sans Symbols 2, Noto Sans Symbols,
+  Noto Sans Math und Noto Sans (SIL Open Font License 1.1, siehe
+  `src/lib/symbols/OFL.txt`) erzeugt; eine einheitliche Skalierung erhält
+  relative Größenunterschiede. `StitchSymbolSvg.svelte` rendert sie als Inline-
+  SVG. `stitch-symbol-matching.ts` zeichnet Pfade per `Path2D` auf ein
+  64er-Canvas und vergleicht die mit `icon-matching.ts` inhaltsnormierten
+  Merkmale – unabhängig von Systemschriften; die 5 ähnlichsten Vorschläge
+  erscheinen neben der durchsuchbaren Übersicht. Auswahl/Aufheben laufen über
+  `updateFloss` (`symbolId`), das ausschließlich das Anzeigefeld
+  `Floss.symbolId` setzt oder löscht; `Floss.symbolIcon` bleibt als extrahiertes
+  Icon für den Legendenabgleich unverändert erhalten. Die Repository-
+  Normalisierung migriert ältere `unicodeSymbol`-Werte über das Zeichen-Mapping
+  zu `symbolId` und entfernt das Legacy-Feld. Sidebar und aktiver Faden
+  bevorzugen `symbolId` nur bei der Darstellung.
   Das
   Kandidatenfenster zeigt die Kandidaten als Raster aus Symbolvorschauen;
   Antippen markiert zum Verwerfen, der allgemeine Akzeptieren-Button löst

@@ -142,12 +142,14 @@ cross-stitch charts.
   to it (hidden while the count is zero). The sidebar sticks inside the viewport
   and only its floss list scrolls independently when many flosses exist. Each
   floss entry has an **Icon bearbeiten** button: the dialog compares the
-  extracted icon with 180 curated common cross-stitch Unicode symbols and shows
-  the 5 most similar suggestions plus a searchable categorized Unicode overview.
-  A chosen glyph is stored as the display symbol (`unicodeSymbol`) while the
-  extracted `symbolIcon` stays untouched and continues to be used for key
-  extraction matching; **Extrahiertes Icon verwenden** restores the original
-  display.
+  extracted icon with the built-in vector library of 180 curated common
+  cross-stitch symbols (SVG paths generated from Noto fonts under OFL 1.1, so
+  rendering and matching no longer depend on installed system fonts) and shows
+  the 5 most similar suggestions plus a searchable categorized symbol overview.
+  A chosen symbol is stored as `symbolId` while the extracted `symbolIcon` stays
+  untouched and continues to be used for key extraction matching;
+  **Extrahiertes Icon verwenden** restores the original display. Legacy saved
+  `unicodeSymbol` values are migrated to `symbolId` on load.
 - Chart images (**Stickvorlagen**) and key/legend images (**Legendenbilder**) can be imported (file picker or drag & drop), viewed
   fullscreen with zoom (buttons, mouse wheel or double-click; pan by
   right-click drag or two-finger drag), switched between chart/key, reordered,

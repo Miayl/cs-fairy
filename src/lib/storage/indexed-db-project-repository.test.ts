@@ -144,7 +144,7 @@ describe('IndexedDbProjectRepository', () => {
         brand: 'anchor',
         number: '310',
         symbolIcon: 'data:image/png;base64,AAA',
-        unicodeSymbol: '★',
+        symbolId: 'u2605',
         createdAt: '2026-01-01T00:00:00.000Z',
       },
     ];
@@ -169,10 +169,35 @@ describe('IndexedDbProjectRepository', () => {
 
     const loaded = await repository.getProject(project.id);
     expect(loaded?.flosses[0]?.symbolIcon).toBe('data:image/png;base64,AAA');
-    expect(loaded?.flosses[0]?.unicodeSymbol).toBe('★');
+    expect(loaded?.flosses[0]?.symbolId).toBe('u2605');
     expect(loaded?.assignments).toEqual(project.assignments);
     expect(loaded?.keyFlossCandidates).toEqual([]);
     expect(loaded?.symbolThreshold).toBe(0.72);
+  });
+
+  it('migrates legacy unicodeSymbol values to bundled vector symbol ids', async () => {
+    const repository = createRepository();
+    const project = createProject('Legacy symbol', { id: 'legacy-symbol' });
+    project.flosses = [
+      {
+        id: 'floss-1',
+        stitchType: 'cross',
+        count: 2,
+        brand: 'anchor',
+        symbolIcon: 'data:image/png;base64,EXTRACTED',
+        unicodeSymbol: '★\uFE0E',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      } as (typeof project.flosses)[number],
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.flosses[0]).toMatchObject({
+      symbolIcon: 'data:image/png;base64,EXTRACTED',
+      symbolId: 'u2605',
+    });
+    expect(loaded?.flosses[0] && 'unicodeSymbol' in loaded.flosses[0]).toBe(false);
   });
 
   it('normalizes and preserves key legend candidates and blend numbers', async () => {

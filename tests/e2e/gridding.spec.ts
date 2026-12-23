@@ -1986,7 +1986,7 @@ test('matches key candidates by normalized symbol icon across different crops', 
   await expect(page.locator('.floss-item')).toContainText('Anzahl: 2');
 });
 
-test('edits floss display icon to a unicode symbol while keeping the extracted icon for matching', async ({
+test('edits floss display icon to a bundled vector symbol while keeping the extracted icon for matching', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -2027,21 +2027,30 @@ test('edits floss display icon to a unicode symbol while keeping the extracted i
   await expect(iconDialog.locator('.suggestion-card')).toHaveCount(5, { timeout: 15_000 });
   await iconDialog.locator('.suggestion-card').first().click();
   await expect(iconDialog.locator('.suggestion-card.selected')).toHaveCount(1);
-  await expect(iconDialog.locator('.icon-preview-glyph')).toBeVisible();
+  await expect(iconDialog.locator('.icon-preview-vector')).toBeVisible();
 
   await iconDialog.getByLabel('Suche', { exact: true }).fill('★');
-  await expect(iconDialog.locator('.unicode-tile')).toHaveCount(1);
-  await iconDialog.locator('.unicode-tile').click();
-  await expect(iconDialog.locator('.icon-preview-glyph')).toContainText('★');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await iconDialog.locator('.symbol-tile').click();
+  await expect(iconDialog.locator('.icon-preview-vector')).toHaveAttribute(
+    'data-symbol-id',
+    'u2605',
+  );
   await iconDialog.getByRole('button', { name: 'Übernehmen', exact: true }).click();
   await expect(iconDialog).toHaveCount(0);
-  await expect(page.locator('.floss-item .floss-unicode-icon')).toContainText('★');
+  await expect(page.locator('.floss-item .floss-vector-icon')).toHaveAttribute(
+    'data-symbol-id',
+    'u2605',
+  );
   await expect(page.locator('.floss-item .floss-symbol-icon')).toHaveCount(0);
 
   await page.reload();
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
-  await expect(page.locator('.floss-item .floss-unicode-icon')).toContainText('★');
+  await expect(page.locator('.floss-item .floss-vector-icon')).toHaveAttribute(
+    'data-symbol-id',
+    'u2605',
+  );
   await expect(page.locator('.floss-item .floss-symbol-icon')).toHaveCount(0);
 
   await page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ }).click();
@@ -2067,7 +2076,7 @@ test('edits floss display icon to a unicode symbol while keeping the extracted i
     .click();
   await expect(secondIconDialog).toHaveCount(0);
   await expect(page.locator('.floss-item .floss-symbol-icon')).toHaveCount(1);
-  await expect(page.locator('.floss-item .floss-unicode-icon')).toHaveCount(0);
+  await expect(page.locator('.floss-item .floss-vector-icon')).toHaveCount(0);
 });
 
 test('extracts all numbered entries from a photographed multi-column key legend', async ({

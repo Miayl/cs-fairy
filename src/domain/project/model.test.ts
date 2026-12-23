@@ -8,7 +8,7 @@ import {
   normalizeFlossCount,
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
-  normalizeUnicodeSymbol,
+  normalizeSymbolId,
   resolveFlossBrand,
 } from './model';
 
@@ -98,16 +98,16 @@ describe('createFloss', () => {
     expect(createFloss({ number: 'ABC' }).number).toBeUndefined();
   });
 
-  it('stores an optional display unicode symbol without replacing the extracted icon', () => {
+  it('stores an optional bundled display symbol without replacing the extracted icon', () => {
     const floss = createFloss({
       symbolIcon: 'data:image/png;base64,AAA',
-      unicodeSymbol: ' ★\uFE0E ',
+      symbolId: ' u2605 ',
     });
     expect(floss.symbolIcon).toBe('data:image/png;base64,AAA');
-    expect(floss.unicodeSymbol).toBe('★');
-    expect(normalizeUnicodeSymbol('  ▶\uFE0E ')).toBe('▶');
-    expect(normalizeUnicodeSymbol('   ')).toBeUndefined();
-    expect(normalizeUnicodeSymbol(42)).toBeUndefined();
+    expect(floss.symbolId).toBe('u2605');
+    expect(normalizeSymbolId('u25b6')).toBe('u25b6');
+    expect(normalizeSymbolId('unknown-symbol')).toBeUndefined();
+    expect(normalizeSymbolId(42)).toBeUndefined();
   });
 
   it('stores a second blend number and displays both numbers', () => {
