@@ -218,9 +218,9 @@ test('shows the grid overlay and sidebar in Zuordnung and Markieren', async ({ p
   await expect(page.locator('.chart-overlay-viewer')).toBeVisible();
   await expect(page.locator('.floss-sidebar')).toBeVisible();
   await expect(page.locator('.corner-marker')).toHaveCount(4);
-  await page.getByRole('button', { name: 'Ausblenden' }).click();
+  await page.getByRole('button', { name: 'Ausblenden', exact: true }).click();
   await expect(page.locator('.corner-marker')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Einblenden' }).click();
+  await page.getByRole('button', { name: 'Einblenden', exact: true }).click();
   await expect(page.locator('.corner-marker')).toHaveCount(4);
 
   await page.getByRole('button', { name: 'Markieren', exact: true }).click();
@@ -1811,6 +1811,51 @@ test('extracts all numbered entries from a photographed multi-column key legend'
   ];
   expect(expected).toHaveLength(42);
   expect([...values].sort()).toEqual([...expected].sort());
+});
+
+test('shows key legend images as a zoomable side panel in Zuordnung and Markieren', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-LegendPanel', gridChartFixture);
+  await expect(page.locator('.image-card')).toHaveCount(1);
+  await page.locator('.import-panel').getByLabel('Bildtyp').selectOption('key');
+  await page.locator('input[type="file"]').setInputFiles(keyLegendFixture);
+  await expect(page.locator('.image-card')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const toggle = page.locator('.legend-toggle');
+  await expect(toggle).toContainText('Legendenbilder einblenden');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.legend-images-panel')).toHaveCount(0);
+
+  await toggle.click();
+  await expect(toggle).toContainText('Legendenbilder ausblenden');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const panel = page.locator('.legend-images-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Legendenbilder' })).toBeVisible();
+  await expect(panel.locator('.image-stage img')).toBeVisible();
+  await expect(panel.locator('.legend-file-name')).toHaveText('key-legend.svg');
+  await expect(panel.locator('.zoom-value')).toHaveText('100 %');
+  await panel.getByRole('button', { name: 'Vergrößern' }).click();
+  await expect(panel.locator('.zoom-value')).toHaveText('150 %');
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expect(page.locator('.step-button.active')).toHaveText('Markieren');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('.image-stage img')).toBeVisible();
+
+  await panel.getByRole('button', { name: 'Legendenbilder schließen', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(toggle).toContainText('Legendenbilder einblenden');
+
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await expect(page.locator('.legend-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.legend-images-panel')).toBeVisible();
+  await expect(page.locator('.legend-images-panel .image-stage img')).toBeVisible();
 });
 
 test('supports right-drag panning only while the right button is held', async ({ page }) => {

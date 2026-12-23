@@ -68,6 +68,12 @@
   Farblegende im Zuordnungsschritt erklärt sie. Kandidaten sind zusätzlich
   über den gestrichelten Rand von den durchgezogen umrandeten Zuordnungen
   unterscheidbar.
+- Legendenbild-Referenz in Zuordnung/Markieren (`LegendImagesPanel.svelte`):
+  EditorView schaltet im Header beider Arbeitsstufen eine optionale
+  Seitenleiste mit den Key-Bildern frei (`cs-fairy.show-legend-images` in
+  `localStorage`). Das Panel nutzt `ImageViewport`/`ZoomControls` für Zoom und
+  Verschieben, lädt die Key-Bilder über die Repository-Blobs und bietet bei
+  mehreren Legendenbildern eine Auswahl.
 - Legendenbild-Extraktion (`src/lib/image/key-legend-recognition.ts`):
   Der vom Nutzer markierte Legendenbild-Ausschnitt wird auf ganze Quellpixel
   gerundet und (außer bei sehr großen Ausschnitten > 2200 px) ohne

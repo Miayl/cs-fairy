@@ -112,6 +112,12 @@ cross-stitch charts.
   persisted.
 - **Markieren** currently shows the chart with the toggleable grid/straightened
   overlay; its marking features are still a placeholder.
+- In **Zuordnung** and **Markieren** the header offers **Legendenbilder
+  einblenden/ausblenden**. The key images appear in a sticky side panel next to
+  the working view (selectable if multiple), with zoom controls, mouse-wheel /
+  double-click zoom and right-drag panning so legend entries stay readable
+  while assigning or marking. The visibility preference is stored locally and
+  kept when switching between both steps.
 - Floss entries can already be added, edited and removed with a stitch type,
   a count (positive whole number, default **2**, 0 is rejected), brand, optional
   numeric number and optional second blend number, shown in the sidebar.

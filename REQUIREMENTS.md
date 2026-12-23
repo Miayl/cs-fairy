@@ -89,6 +89,11 @@ Schritt 2).
     bestehende Treffer erscheinen separat. Beim Zusammenführen werden fehlende
     Nummern/Marke ergänzt; ein fehlendes oder abweichendes Symbol-Icon wird nur
     nach ausdrücklicher Bestätigung übernommen bzw. ersetzt.
+  - **Legendenbilder einblenden:** In Zuordnung und Markieren kann eine
+    Referenzleiste mit den Legendenbildern neben der Arbeitsansicht ein- und
+    ausgeblendet werden (mehrere Bilder auswählbar, Zoom per Buttons/Mausrad/
+    Doppelklick, Verschieben per Rechtsklick-Ziehen); die Sichtbarkeit wird
+    lokal gemerkt.
   - Kandidaten, Bearbeitungen, Übernahmen, Zusammenführungen und Verwürfe sind
     undo-/redo-fähig und werden lokal gespeichert.
 - **Seitenleiste:** Zeigt die bisher benutzten Floss-Einträge. Das Icon eines

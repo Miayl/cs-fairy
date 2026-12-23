@@ -24,6 +24,7 @@
   import { ProjectEditorController } from './ProjectEditorController.svelte.ts';
   import FlossSidebar from './FlossSidebar.svelte';
   import KeyFlossExtractionDialog from './KeyFlossExtractionDialog.svelte';
+  import LegendImagesPanel from './LegendImagesPanel.svelte';
   import SaveStatus from './SaveStatus.svelte';
   import GriddingStep from './steps/GriddingStep.svelte';
   import ImagesStep from './steps/ImagesStep.svelte';
@@ -56,11 +57,41 @@
   let renaming = $state(false);
   let renameValue = $state('');
   let showKeyExtraction = $state(false);
+  const LEGEND_VISIBILITY_STORAGE_KEY = 'cs-fairy.show-legend-images';
+
+  function readLegendVisibility(): boolean {
+    try {
+      return localStorage.getItem(LEGEND_VISIBILITY_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  let showLegendImages = $state(readLegendVisibility());
 
   const keyImages = $derived((project?.images ?? []).filter((image) => image.kind === 'key'));
+  const canShowLegendImages = $derived(
+    project?.activeStep === 'tracing' || project?.activeStep === 'marking',
+  );
+  const legendImagesOpen = $derived(
+    canShowLegendImages && showLegendImages && keyImages.length > 0,
+  );
   const pendingKeyFlossCount = $derived(
     (project?.keyFlossCandidates ?? []).filter((candidate) => !candidate.dismissed).length,
   );
+
+  $effect(() => {
+    try {
+      localStorage.setItem(LEGEND_VISIBILITY_STORAGE_KEY, String(showLegendImages));
+    } catch {
+      // Storage may be unavailable in restricted browser modes.
+    }
+  });
+
+  function toggleLegendImages(): void {
+    if (keyImages.length === 0) return;
+    showLegendImages = !showLegendImages;
+  }
 
   onMount(() => {
     void editor.load(projectId);
@@ -476,6 +507,24 @@
           {/if}
         </div>
 
+        {#if canShowLegendImages}
+          <button
+            class="button legend-toggle"
+            type="button"
+            aria-pressed={legendImagesOpen}
+            disabled={keyImages.length === 0}
+            onclick={toggleLegendImages}
+            title={keyImages.length === 0
+              ? 'Keine Legendenbilder vorhanden'
+              : legendImagesOpen
+                ? 'Legendenbilder ausblenden'
+                : 'Legendenbilder einblenden'}
+          >
+            <Icon name={legendImagesOpen ? 'eye-off' : 'eye'} />
+            {legendImagesOpen ? 'Legendenbilder ausblenden' : 'Legendenbilder einblenden'}
+          </button>
+        {/if}
+
         <div class="history-controls">
           <button
             class="button"
@@ -517,7 +566,9 @@
 
     <div class={showFlossSidebar ? 'editor-body' : 'editor-body single-column'}>
       <main class="step-content">
-        {#if project.activeStep === 'images'}
+        <div class={legendImagesOpen ? 'step-workspace legend-open' : 'step-workspace'}>
+          <div class="step-workspace-main">
+            {#if project.activeStep === 'images'}
           <ImagesStep
             images={project.images}
             {repository}
@@ -563,9 +614,18 @@
             onResolveCandidates={resolveSymbolCandidates}
             onSetSymbolThreshold={setSymbolThreshold}
           />
-        {:else}
-          <MarkingStep images={project.images} grids={project.grids ?? []} {repository} />
-        {/if}
+            {:else}
+              <MarkingStep images={project.images} grids={project.grids ?? []} {repository} />
+            {/if}
+          </div>
+          {#if legendImagesOpen}
+            <LegendImagesPanel
+              images={keyImages}
+              {repository}
+              onClose={() => (showLegendImages = false)}
+            />
+          {/if}
+        </div>
       </main>
 
       {#if showFlossSidebar}
@@ -711,6 +771,32 @@
 
   .step-content {
     min-width: 0;
+  }
+
+  .step-workspace {
+    display: grid;
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .step-workspace-main {
+    min-width: 0;
+  }
+
+  .step-workspace.legend-open {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+  }
+
+  .legend-toggle[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
+
+  @media (max-width: 1100px) {
+    .step-workspace.legend-open {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   @media (max-width: 900px) {
