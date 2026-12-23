@@ -2847,6 +2847,9 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
     .fill('Pfeil mit gefülltem Dreieck unten links');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
   await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue038');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Hexenhut');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue037');
   await iconDialog.getByLabel('Suche', { exact: true }).fill('Schräges H');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
   await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue026');

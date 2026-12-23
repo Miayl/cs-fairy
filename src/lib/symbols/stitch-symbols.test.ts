@@ -209,6 +209,10 @@ describe('bundled stitch symbol library', () => {
       name: 'Doppel-W',
       category: 'Buchstaben',
     });
+    expect(getStitchSymbolById('ue037')).toMatchObject({
+      name: 'Hexenhut',
+      category: 'Wetter & Gegenstände',
+    });
   });
 
   it('offers the double arrow and filled-triangle arrows in eight directions', () => {
