@@ -129,13 +129,16 @@
 ## Projekt-Export & -Import (`.csfairy`)
 
 - **Format (`src/lib/project-transfer/project-archive.ts`):** ZIP-Container mit
-  `manifest.json`, `project.json`, `history.json` und `images/<nummer>-<imageId>.<ext>`.
-  Das Manifest trägt `format: "cs-fairy-project"`, `formatVersion: 1`,
-  `exportedAt`, `appVersion`, eine Projekthülle (`id`, `name`, `schemaVersion`,
-  `revision`) sowie `entries` mit den Pfaden zu Projekt, Verlauf und Bildern
-  (inkl. MIME-Typ, Größe und optionaler SHA-256-Prüfsumme über WebCrypto).
+  `manifest.json`, `project.json`, `history.json`, `images/<nummer>-<imageId>.<ext>`
+  und optional `rectified/<nummer>-<imageId>.<ext>` für zwischengespeicherte
+  begradigte PNGs. Das Manifest trägt `format: "cs-fairy-project"`,
+  `formatVersion: 1`, `exportedAt`, `appVersion`, eine Projekthülle (`id`,
+  `name`, `schemaVersion`, `revision`) sowie `entries` mit den Pfaden zu
+  Projekt, Verlauf, Bildern und optional `rectifiedImages` (Bild-ID,
+  `gridKey`, MIME-Typ, Größe, optionale SHA-256-Prüfsumme über WebCrypto).
   Bilder werden mit Kompressionsstufe 0 als Rohbytes abgelegt; JSON-Dateien
-  werden normal komprimiert.
+  werden normal komprimiert. Archive ohne `rectifiedImages` bleiben lesbar;
+  ältere Reader ignorieren die optionalen Zusatzdateien.
 - **Versionierung & Erweiterbarkeit:** `formatVersion` versioniert den
   Container, `Project.schemaVersion` den Projektzustand. Der Decoder prüft den
   Container zuerst, lehnt neuere Formatversionen ab und wendet danach die
@@ -396,10 +399,19 @@
   `chart-image-view.svelte.ts` für Auswahl, Laden und Begradigungs-Cache.
   `src/lib/image/image-loading.ts` bündelt das Laden von Bild-URLs und -Blobs.
 - Die begradigte Ansicht wird mit einem einheitlichen Raster dargestellt und
-  in Zuordnung/Markieren weiterverwendet. Ergebnisse werden in einem
+  in Raster, Zuordnung und Markieren weiterverwendet. Ergebnisse werden über
+  `primeRectifiedImageCache`/`renderRectifiedImageCached` in einem
   speicherinternen LRU-Cache nach Bild-ID + kompletter Rastergeometrie
-  vorgehalten, sodass Ansichtswechsel und Navigation zwischen Raster,
-  Projektübersicht und späteren Schritten ohne Neuberechnung funktionieren.
+  vorgehalten und zusätzlich im IndexedDB-Store `rectifiedImages` (Key
+  `imageId`, Felder `gridKey`, `blob`, `createdAt`) persistiert.
+  `chart-image-view.svelte.ts` prüft beim Bedarf zuerst den Speicher-Cache,
+  lädt dann einen passenden persistenten Eintrag (`gridKey` == aktueller
+  `getRectificationKey`) und berechnet erst bei fehlendem/veraltetem Eintrag
+  neu; das Ergebnis wird asynchron gespeichert. `importProject` schreibt
+  mitgelieferte `rectifiedImages` in derselben Transaktion, `deleteProject`/
+  `deleteImageBlob` entfernen sie; der Projekt-Export nimmt nur passende
+  Einträge (aktueller `gridKey`, vollständige Ecken) mit ins `.csfairy`-Archiv
+  auf. Supabase synchronisiert diese abgeleiteten Bilder bewusst nicht.
 - Die Rasteransicht merkt sich lokal, ob Original- oder begradigte Ansicht
   aktiv ist; die Begradigung selbst wird im Projektstand persistiert und ist
   undo-/redo-fähig.

@@ -20,6 +20,7 @@ const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 const MAX_PROJECT_BYTES = 64 * 1024 * 1024;
 const MAX_HISTORY_BYTES = 128 * 1024 * 1024;
 const MAX_IMAGE_ENTRIES = 2048;
+const MAX_RECTIFIED_IMAGE_BYTES = 64 * 1024 * 1024;
 
 const MIME_EXTENSIONS: Record<string, string> = {
   'image/png': 'png',
@@ -48,6 +49,15 @@ export interface ProjectArchiveManifestImage {
   sha256?: string;
 }
 
+export interface ProjectArchiveManifestRectifiedImage {
+  imageId: string;
+  gridKey: string;
+  path: string;
+  mimeType: string;
+  size: number;
+  sha256?: string;
+}
+
 export interface ProjectArchiveManifest {
   format: typeof PROJECT_ARCHIVE_FORMAT;
   formatVersion: number;
@@ -63,6 +73,7 @@ export interface ProjectArchiveManifest {
     project: string;
     history?: string;
     images: ProjectArchiveManifestImage[];
+    rectifiedImages: ProjectArchiveManifestRectifiedImage[];
   };
 }
 
@@ -71,17 +82,25 @@ export interface ProjectArchiveImageInput {
   blob: Blob;
 }
 
+export interface ProjectArchiveRectifiedImageInput {
+  imageId: string;
+  gridKey: string;
+  blob: Blob;
+}
+
 export interface ProjectArchiveData {
   manifest: ProjectArchiveManifest;
   project: Project;
   history: ProjectHistory;
   images: Array<{ imageId: string; blob: Blob }>;
+  rectifiedImages: Array<{ imageId: string; gridKey: string; blob: Blob }>;
 }
 
 export interface BuildProjectArchiveInput {
   project: Project;
   history?: ProjectHistory;
   images: ReadonlyArray<ProjectArchiveImageInput>;
+  rectifiedImages?: ReadonlyArray<ProjectArchiveRectifiedImageInput>;
   now?: Date;
   appVersion?: string;
 }
@@ -202,6 +221,50 @@ function parseManifest(raw: unknown): ProjectArchiveManifest {
     });
   }
 
+  const rectifiedImages: ProjectArchiveManifestRectifiedImage[] = [];
+  if (entries.rectifiedImages !== undefined) {
+    if (
+      !Array.isArray(entries.rectifiedImages) ||
+      entries.rectifiedImages.length > MAX_IMAGE_ENTRIES
+    ) {
+      fail('Die Liste begradigter Bilder im manifest.json ist ungültig.');
+    }
+    const seenRectifiedIds = new Set<string>();
+    for (const entry of entries.rectifiedImages) {
+      if (!isRecord(entry)) {
+        fail('Ein Eintrag für ein begradigtes Bild im manifest.json ist ungültig.');
+      }
+      if (
+        typeof entry.imageId !== 'string' ||
+        !seenImageIds.has(entry.imageId) ||
+        seenRectifiedIds.has(entry.imageId) ||
+        typeof entry.gridKey !== 'string' ||
+        entry.gridKey.length === 0 ||
+        typeof entry.path !== 'string' ||
+        !isSafeArchivePath(entry.path) ||
+        typeof entry.mimeType !== 'string' ||
+        entry.mimeType.length === 0 ||
+        typeof entry.size !== 'number' ||
+        !Number.isInteger(entry.size) ||
+        entry.size < 0 ||
+        (entry.sha256 !== undefined && typeof entry.sha256 !== 'string') ||
+        seenPaths.has(entry.path)
+      ) {
+        fail('Ein Eintrag für ein begradigtes Bild im manifest.json ist ungültig.');
+      }
+      seenRectifiedIds.add(entry.imageId);
+      seenPaths.add(entry.path);
+      rectifiedImages.push({
+        imageId: entry.imageId,
+        gridKey: entry.gridKey,
+        path: entry.path,
+        mimeType: entry.mimeType,
+        size: entry.size,
+        ...(typeof entry.sha256 === 'string' ? { sha256: entry.sha256 } : {}),
+      });
+    }
+  }
+
   return {
     format: PROJECT_ARCHIVE_FORMAT,
     formatVersion,
@@ -217,6 +280,7 @@ function parseManifest(raw: unknown): ProjectArchiveManifest {
       project: entries.project,
       ...(typeof entries.history === 'string' ? { history: entries.history } : {}),
       images,
+      rectifiedImages,
     },
   };
 }
@@ -294,6 +358,37 @@ export async function buildProjectArchive(input: BuildProjectArchiveInput): Prom
     });
   }
 
+  const manifestRectifiedImages: ProjectArchiveManifestRectifiedImage[] = [];
+  if (input.rectifiedImages && input.rectifiedImages.length > 0) {
+    const seenRectifiedIds = new Set<string>();
+    for (const [index, rectified] of input.rectifiedImages.entries()) {
+      if (!seenImageIds.has(rectified.imageId)) {
+        fail('Ein begradigtes Bild gehört zu keinem Bild des Projekts.');
+      }
+      if (seenRectifiedIds.has(rectified.imageId)) {
+        fail('Das Projekt enthält mehrere begradigte Versionen desselben Bildes.');
+      }
+      if (!rectified.gridKey) {
+        fail('Ein begradigtes Bild hat keinen gültigen Raster-Schlüssel.');
+      }
+      seenRectifiedIds.add(rectified.imageId);
+      const bytes = new Uint8Array(await rectified.blob.arrayBuffer());
+      const mimeType = rectified.blob.type || 'image/png';
+      const safeId = sanitizePathSegment(rectified.imageId) || `image-${index + 1}`;
+      const path = `rectified/${String(index + 1).padStart(3, '0')}-${safeId}.${extensionForMimeType(mimeType)}`;
+      const sha256 = await sha256Hex(bytes);
+      files[path] = [bytes, { level: 0 }];
+      manifestRectifiedImages.push({
+        imageId: rectified.imageId,
+        gridKey: rectified.gridKey,
+        path,
+        mimeType,
+        size: bytes.byteLength,
+        ...(sha256 ? { sha256 } : {}),
+      });
+    }
+  }
+
   const manifest: ProjectArchiveManifest = {
     format: PROJECT_ARCHIVE_FORMAT,
     formatVersion: PROJECT_ARCHIVE_FORMAT_VERSION,
@@ -309,6 +404,7 @@ export async function buildProjectArchive(input: BuildProjectArchiveInput): Prom
       project: 'project.json',
       history: 'history.json',
       images: manifestImages,
+      rectifiedImages: manifestRectifiedImages,
     },
   };
 
@@ -380,9 +476,13 @@ export async function decodeProjectArchive(
   const wantedPaths = new Set<string>([manifest.entries.project]);
   if (manifest.entries.history) wantedPaths.add(manifest.entries.history);
   for (const image of manifest.entries.images) wantedPaths.add(image.path);
+  for (const image of manifest.entries.rectifiedImages) wantedPaths.add(image.path);
   const entryLimits = new Map<string, number>([[manifest.entries.project, MAX_PROJECT_BYTES]]);
   if (manifest.entries.history) {
     entryLimits.set(manifest.entries.history, MAX_HISTORY_BYTES);
+  }
+  for (const image of manifest.entries.rectifiedImages) {
+    entryLimits.set(image.path, MAX_RECTIFIED_IMAGE_BYTES);
   }
 
   let archiveEntries: Record<string, Uint8Array>;
@@ -486,6 +586,33 @@ export async function decodeProjectArchive(
     });
   }
 
+  const rectifiedImages: Array<{ imageId: string; gridKey: string; blob: Blob }> = [];
+  for (const entry of manifest.entries.rectifiedImages) {
+    const projectImage = rawProject.images.find((image) => image.id === entry.imageId);
+    if (!projectImage) {
+      fail('Ein begradigtes Bild gehört zu keinem Bild des Projekts.');
+    }
+    const rectifiedBytes = getEntry(entry.path, entry.path);
+    if (rectifiedBytes.byteLength !== entry.size) {
+      fail(
+        `Begradigte Bilddatei für „${projectImage.fileName}“ ist unvollständig oder beschädigt.`,
+      );
+    }
+    if (entry.sha256 !== undefined) {
+      const digest = await sha256Hex(rectifiedBytes);
+      if (digest !== undefined && digest !== entry.sha256.toLowerCase()) {
+        fail(
+          `Die Prüfsumme der begradigten Bilddatei für „${projectImage.fileName}“ stimmt nicht.`,
+        );
+      }
+    }
+    rectifiedImages.push({
+      imageId: projectImage.id,
+      gridKey: entry.gridKey,
+      blob: new Blob([rectifiedBytes], { type: entry.mimeType }),
+    });
+  }
+
   const history = manifest.entries.history
     ? parseHistory(
         parseJson(
@@ -501,5 +628,6 @@ export async function decodeProjectArchive(
     project: rawProject,
     history,
     images,
+    rectifiedImages,
   };
 }

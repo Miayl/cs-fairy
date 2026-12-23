@@ -225,8 +225,7 @@ Schritt 2).
 
 ## Offene Punkte
 
-- **Raster:** Behandlung abgeschnittener Randkästchen/Teilzellen und ein
-  persistenter Begradigungs-Cache über vollständige Seiten-Reloads hinweg.
+- **Raster:** Behandlung abgeschnittener Randkästchen/Teilzellen.
 - **Markieren:** Kästchen-Markierung, Hervorhebung per Garn und Flächenmodus.
 - **Speicherung & Sync:** PWA/Offline-Unterstützung; der optionale
   geräteübergreifende Sync über Supabase Cloud ist umgesetzt, Konfliktkopien
@@ -281,9 +280,12 @@ Schritt 2).
   - Nicht-destruktive Bildbegradigung per Canvas aus Ecken/Perspektive,
     verschobenen dicken Linien, lokalen Wellen/Kurven, Kreuzungen,
     Randverschiebungen/-wellen und Warp-Mesh. Umschaltbare bearbeitbare
-    Originalansicht und schreibgeschützte begradigte Ansicht mit
-    In-Memory-Cache; begradigte Ansicht wird auch in Zuordnung/Markieren
-    verwendet.
+    Originalansicht und schreibgeschützte begradigte Ansicht; das begradigte
+    PNG wird in IndexedDB (`rectifiedImages`) passend zur Rastergeometrie
+    gespeichert, im Arbeitsspeicher (LRU) vorgehalten und in Raster,
+    Zuordnung und Markieren ohne Neuberechnung wiederverwendet. Optional wird
+    es im `.csfairy`-Archiv mit exportiert/importiert; nur geänderte
+    Geometrie oder fehlender Cache löst eine neue Berechnung aus.
   - Kompatibilität mit älteren gespeicherten 3×3-Mesh-/Kurvendaten
     (Normalisierung beim Laden, gemeinsames Zurücksetzen).
 - **Zuordnung:**
@@ -336,6 +338,11 @@ Schritt 2).
     Icon verwenden“ stellt die ursprüngliche Anzeige wieder her. „Extrahierte
     Icons exportieren“ lädt alle extrahierten Icons als JSON für den
     Entwicklungs-Workflow herunter.
+  - **Begradigte Bilder:** Persistenter Cache in IndexedDB
+    (`rectifiedImages`: Bild-ID, Raster-Schlüssel, PNG-Blob), Wiederverwendung
+    in Raster/Zuordnung/Markieren, optionaler Export/Import als
+    `rectified/…`-Einträge inkl. `entries.rectifiedImages` im `.csfairy`-Archiv
+    (alte Archive bleiben lesbar, alte Reader ignorieren die Zusatzdateien).
   - **Legenden-Extraktion:** Dialog aus der Seitenleiste mit
     Legendenbild-Auswahl, Rechteck-Auswahl der Legende, einer Marke pro Scan,
     Standard-Stichart (editierbar pro Kandidat) und Symbolspalten-Option;

@@ -1,6 +1,7 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 import type { Project } from '../../domain/project/model';
 import type { ProjectHistory } from '../history/project-history';
+import type { RectifiedImageRecord } from './project-repository';
 
 export interface ImageBlobRecord {
   imageId: string;
@@ -38,6 +39,10 @@ export interface CsFairyDatabase extends DBSchema {
       'by-projectId': string;
     };
   };
+  rectifiedImages: {
+    key: string;
+    value: RectifiedImageRecord;
+  };
   syncOutbox: {
     key: string;
     value: SyncOutboxRecord;
@@ -48,7 +53,7 @@ export interface CsFairyDatabase extends DBSchema {
 }
 
 export const APP_DATABASE_NAME = 'cs-fairy';
-export const APP_DATABASE_VERSION = 3;
+export const APP_DATABASE_VERSION = 4;
 
 export function openAppDatabase(
   name: string = APP_DATABASE_NAME,
@@ -78,6 +83,12 @@ export function openAppDatabase(
       if (oldVersion < 3 && !database.objectStoreNames.contains('syncOutbox')) {
         const syncOutbox = database.createObjectStore('syncOutbox', { keyPath: 'id' });
         syncOutbox.createIndex('by-projectId', 'projectId');
+      }
+
+      // Cached straightened chart images avoid recomputing after reloads and
+      // can be included in project export archives.
+      if (oldVersion < 4 && !database.objectStoreNames.contains('rectifiedImages')) {
+        database.createObjectStore('rectifiedImages', { keyPath: 'imageId' });
       }
     },
   });

@@ -6,10 +6,21 @@ export interface ProjectImageBlobInput {
   blob: Blob;
 }
 
+export interface RectifiedImageBlobInput {
+  imageId: string;
+  gridKey: string;
+  blob: Blob;
+}
+
+export interface RectifiedImageRecord extends RectifiedImageBlobInput {
+  createdAt: string;
+}
+
 export interface ImportProjectPayload {
   project: Project;
   history: ProjectHistory;
   images: ProjectImageBlobInput[];
+  rectifiedImages?: RectifiedImageBlobInput[];
 }
 
 export interface ImportProjectOptions {
@@ -33,4 +44,6 @@ export interface ProjectRepository {
   putImageBlob(imageId: string, projectId: string, blob: Blob): Promise<void>;
   getImageBlob(imageId: string): Promise<Blob | undefined>;
   deleteImageBlob(imageId: string): Promise<void>;
+  putRectifiedImage(input: RectifiedImageBlobInput): Promise<void>;
+  getRectifiedImage(imageId: string): Promise<RectifiedImageRecord | undefined>;
 }

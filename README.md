@@ -84,8 +84,12 @@ cross-stitch charts.
     and is read-only in Raster; later steps also show the straightened chart.
     A view toggle switches between the editable **Originalansicht** and the
     cached **Begradigte Ansicht** without recalculating unchanged geometry.
-    The in-memory LRU cache survives step and project-overview navigation;
-    only changed geometry (or a full page reload) triggers a new calculation.
+    The generated rectified PNG is cached persistently in IndexedDB
+    (`rectifiedImages`, keyed by image ID with its grid geometry key) and is
+    reused without recomputation across reloads and in **Raster**,
+    **Zuordnung** and **Markieren**; an in-memory LRU cache keeps view
+    switches instant. Only changed grid geometry or a missing cache triggers a
+    new calculation.
   - Reset clears waves, curves, intersections, boundary offsets/waves and the
     legacy 3×3 warp mesh. Older stored mesh/curve data is still loaded,
     rendered and normalized for compatibility.
@@ -258,7 +262,9 @@ How it behaves:
   per day keep it active; use `.csfairy` exports as independent backups. Paid
   Supabase plans are never paused for inactivity.
 - `@supabase/supabase-js` is loaded lazily only when a Supabase config exists,
-  so the local-only app keeps its smaller initial bundle.
+  so the local-only app keeps its smaller initial bundle. Cached rectified
+  images are treated as derived local/archive data and are not uploaded to
+  Supabase; another device computes them once and caches them locally.
 
 ## Project archive format (`.csfairy`)
 
@@ -270,21 +276,30 @@ my-project.csfairy
 ├── manifest.json   # format, formatVersion, appVersion, exportedAt, project summary, entries
 ├── project.json    # Project state (schemaVersion, grids, flosses, assignments, ...)
 ├── history.json    # undo/redo history, latest 30 actions
-└── images/
-    ├── 001-<imageId>.png
-    └── ...
+├── images/
+│   ├── 001-<imageId>.png
+│   └── ...
+└── rectified/      # optional cached straightened images for the current grid geometry
+    └── 001-<imageId>.png
 ```
 
 - `manifest.json` identifies the container with `format: "cs-fairy-project"` and
   `formatVersion: 1`; `entries.images` lists each image with its archive path,
-  MIME type, byte size and optional SHA-256 checksum.
+  MIME type, byte size and optional SHA-256 checksum. `entries.rectifiedImages`
+  (optional) lists cached straightened images with `imageId`, `gridKey`
+  (`getRectificationKey`), path, size and checksum.
 - `project.json` carries the existing `Project.schemaVersion` and is normalized
   and validated on import; unknown or newer format/schema versions are rejected
   with a clear message. Optional fields and extra entries may be added later
   without breaking older readers, while breaking changes bump `formatVersion`.
 - `images/…` stores the original image bytes unmodified (no Base64 overhead).
+  `rectified/…` stores cached straightened PNGs for the current grid geometry;
+  importing restores them so subsequent Raster/Zuordnung/Markieren views reuse
+  them without recomputation. Older archives without this optional entry remain
+  readable, and older readers ignore the extra files.
 - On import, archive paths, sizes and checksums are validated; images, project
-  state and history are written atomically. Importing an existing project ID
+  state, history and rectified cache entries are written atomically. Importing
+  an existing project ID
   never overwrites silently: the user chooses **Als Kopie importieren** or
   **Ersetzen**, and replacing asks for a second confirmation.
 - Undo/redo history is bounded to the latest 30 actions both in the app and in

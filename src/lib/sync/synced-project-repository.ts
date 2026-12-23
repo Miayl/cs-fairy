@@ -4,6 +4,8 @@ import type {
   ImportProjectOptions,
   ImportProjectPayload,
   ProjectRepository,
+  RectifiedImageBlobInput,
+  RectifiedImageRecord,
 } from '../storage/project-repository';
 import type { IndexedDbSyncOutbox } from './sync-outbox';
 
@@ -62,5 +64,13 @@ export class SyncedProjectRepository implements ProjectRepository {
 
   deleteImageBlob(imageId: string): Promise<void> {
     return this.local.deleteImageBlob(imageId);
+  }
+
+  putRectifiedImage(input: RectifiedImageBlobInput): Promise<void> {
+    return this.local.putRectifiedImage(input);
+  }
+
+  getRectifiedImage(imageId: string): Promise<RectifiedImageRecord | undefined> {
+    return this.local.getRectifiedImage(imageId);
   }
 }

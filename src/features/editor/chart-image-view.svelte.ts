@@ -3,9 +3,10 @@ import type { ProjectImage } from '../../domain/project/model';
 import {
   getCachedRectifiedImageUrl,
   getRectificationKey,
+  primeRectifiedImageCache,
   renderRectifiedImageCached,
 } from '../../lib/image/rectify';
-import type { ProjectRepository } from '../../lib/storage/project-repository';
+import type { ProjectRepository, RectifiedImageRecord } from '../../lib/storage/project-repository';
 import { createImageBlobResource } from './image-blob-resource.svelte.ts';
 
 interface ChartImageViewOptions {
@@ -89,25 +90,54 @@ export function createChartImageView(
     let cancelled = false;
     rectifying = true;
     rectifyError = null;
+    const repository = getRepository();
 
-    renderRectifiedImageCached(sourceBlob, currentGrid)
-      .then((url) => {
+    const loadRectified = async (): Promise<void> => {
+      let stored: RectifiedImageRecord | undefined;
+      try {
+        stored = await repository.getRectifiedImage(currentGrid.imageId);
+      } catch (error) {
+        console.error('Failed to read cached rectified image', currentGrid.imageId, error);
+      }
+      if (cancelled) return;
+      if (stored && stored.gridKey === key) {
+        const primedUrl = primeRectifiedImageCache(currentGrid, stored.blob);
+        if (primedUrl) {
+          rectifiedUrl = primedUrl;
+          rectifiedKey = key;
+          rectifying = false;
+          return;
+        }
+      }
+
+      try {
+        const rendered = await renderRectifiedImageCached(sourceBlob, currentGrid);
         if (cancelled) return;
-        rectifiedUrl = url;
+        rectifiedUrl = rendered.url;
         rectifiedKey = key;
         rectifying = false;
-      })
-      .catch((error) => {
+        void repository
+          .putRectifiedImage({
+            imageId: currentGrid.imageId,
+            gridKey: key,
+            blob: rendered.blob,
+          })
+          .catch((error) => {
+            console.error('Failed to cache rectified image', currentGrid.imageId, error);
+          });
+      } catch (error) {
+        if (cancelled) return;
         console.error(
           `Failed to straighten ${options.rectificationLogLabel}`,
           currentGrid.imageId,
           error,
         );
-        if (!cancelled) {
-          rectifyError = 'Bild konnte nicht begradigt werden.';
-          rectifying = false;
-        }
-      });
+        rectifyError = 'Bild konnte nicht begradigt werden.';
+        rectifying = false;
+      }
+    };
+
+    void loadRectified();
 
     return () => {
       cancelled = true;

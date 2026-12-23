@@ -10,5 +10,7 @@ export type {
   ImportProjectPayload,
   ProjectImageBlobInput,
   ProjectRepository,
+  RectifiedImageBlobInput,
+  RectifiedImageRecord,
 } from './project-repository';
 export { ProjectAlreadyExistsError } from './project-repository';
