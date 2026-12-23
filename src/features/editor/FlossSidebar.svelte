@@ -2,6 +2,7 @@
   import type { FlossChanges } from '../../domain/project/actions';
   import {
     DEFAULT_FLOSS_BRAND,
+    DEFAULT_FLOSS_COUNT,
     DEFAULT_STITCH_TYPE,
     FLOSS_BRANDS,
     STITCH_TYPES,
@@ -40,23 +41,29 @@
   }: Props = $props();
 
   let newStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
+  let newCount = $state(String(DEFAULT_FLOSS_COUNT));
   let newBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
   let newNumber = $state('');
   let newNumber2 = $state('');
   let editingId = $state<string | null>(null);
   let editStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
+  let editCount = $state(String(DEFAULT_FLOSS_COUNT));
   let editBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
   let editNumber = $state('');
   let editNumber2 = $state('');
 
   function handleAdd(event: SubmitEvent): void {
     event.preventDefault();
+    const count = Number(newCount);
+    if (!Number.isInteger(count) || count < 1) return;
     onAdd({
       stitchType: newStitchType,
+      count,
       brand: newBrand,
       number: newNumber,
       number2: newNumber2,
     });
+    newCount = String(DEFAULT_FLOSS_COUNT);
     newNumber = '';
     newNumber2 = '';
   }
@@ -64,6 +71,7 @@
   function startEdit(floss: Floss): void {
     editingId = floss.id;
     editStitchType = floss.stitchType;
+    editCount = String(floss.count);
     editBrand = resolveFlossBrand(floss.brand);
     editNumber = floss.number ?? '';
     editNumber2 = floss.number2 ?? '';
@@ -75,8 +83,11 @@
 
   function handleSave(event: SubmitEvent, flossId: string): void {
     event.preventDefault();
+    const count = Number(editCount);
+    if (!Number.isInteger(count) || count < 1) return;
     onUpdate(flossId, {
       stitchType: editStitchType,
+      count,
       brand: editBrand,
       number: editNumber,
       number2: editNumber2,
@@ -93,6 +104,14 @@
 
   function handleNewNumberInput(event: Event): void {
     newNumber = readNumberInput(event);
+  }
+
+  function handleNewCountInput(event: Event): void {
+    newCount = (event.currentTarget as HTMLInputElement).value;
+  }
+
+  function handleEditCountInput(event: Event): void {
+    editCount = (event.currentTarget as HTMLInputElement).value;
   }
 
   function handleNewNumber2Input(event: Event): void {
@@ -137,6 +156,20 @@
           <option value={stitchType.id}>{stitchType.label}</option>
         {/each}
       </select>
+    </label>
+
+    <label class="field-label">
+      Anzahl
+      <input
+        class="input"
+        type="number"
+        min="1"
+        step="1"
+        inputmode="numeric"
+        required
+        value={newCount}
+        oninput={handleNewCountInput}
+      />
     </label>
 
     <label class="field-label">
@@ -202,6 +235,20 @@
               </label>
 
               <label class="field-label">
+                Anzahl
+                <input
+                  class="input"
+                  type="number"
+                  min="1"
+                  step="1"
+                  inputmode="numeric"
+                  required
+                  value={editCount}
+                  oninput={handleEditCountInput}
+                />
+              </label>
+
+              <label class="field-label">
                 Marke
                 <select class="input" bind:value={editBrand}>
                   {#each FLOSS_BRANDS as brand (brand.id)}
@@ -261,7 +308,9 @@
                 {/if}
               </span>
               <span class="floss-info">
-                <span class="floss-stitch">{getStitchTypeLabel(floss.stitchType)}</span>
+                <span class="floss-stitch">
+                  {getStitchTypeLabel(floss.stitchType)} · Anzahl: {floss.count}
+                </span>
                 <span class="floss-number">
                   {getFlossBrandLabel(floss.brand)}{getFlossNumberLabel(floss)
                     ? ` · ${getFlossNumberLabel(floss)}`

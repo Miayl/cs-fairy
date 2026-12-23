@@ -99,6 +99,12 @@
   Normalisierung/Migration); Undo-fähige Aktionen `setKeyFlossCandidates`,
   `updateKeyFlossCandidate`, `dismissKeyFlossCandidates`,
   `acceptKeyFlossCandidates`, `mergeKeyFlossCandidate`.
+- Fadenmodell: `Floss.count` ist eine positive ganze Zahl (Standard 2, 0 ist
+  ungültig); `normalizeFlossCount` setzt fehlende/ungültige Werte beim Laden
+  und in der Key-Extraktion auf 2, während `updateFloss`/`updateKeyFlossCandidate`
+  ungültige Werte (0, negativ, nicht ganzzahlig) folgenlos ignorieren.
+  Kandidaten zeigen und bearbeiten die Anzahl vor der Übernahme; akzeptierte
+  Kandidaten übernehmen sie in den neuen Faden.
 - Rastervorschlag (`src/lib/image/grid-detection.ts`): Der anhand der vier
   Grid-Ecken bilinear entzerrte Grid-Ausschnitt wird in Graustufen analysiert.
   Schmale dunkle Linien werden über Ridge-Profile (Kontrast zu den

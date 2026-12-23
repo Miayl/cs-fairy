@@ -126,7 +126,7 @@ describe('IndexedDbProjectRepository', () => {
 
     const loaded = await repository.getProject(legacy.id);
     expect(loaded?.grids).toEqual([]);
-    expect(loaded?.flosses).toEqual([legacyFloss]);
+    expect(loaded?.flosses).toEqual([{ ...legacyFloss, count: 2 }]);
     expect(loaded?.assignments).toEqual([]);
     expect(loaded?.keyFlossCandidates).toEqual([]);
     expect(loaded?.symbolThreshold).toBe(0.8);
@@ -179,6 +179,7 @@ describe('IndexedDbProjectRepository', () => {
       {
         id: 'floss-blend',
         stitchType: 'cross',
+        count: 4,
         brand: 'dmc',
         number: '310',
         number2: '379',
@@ -191,6 +192,7 @@ describe('IndexedDbProjectRepository', () => {
         keyImageId: 'key-image-1',
         brand: 'dmc',
         stitchType: 'half',
+        count: 3,
         number: '0310',
         number2: '379',
         symbolIcon: 'data:image/png;base64,KEY',
@@ -210,13 +212,14 @@ describe('IndexedDbProjectRepository', () => {
     await repository.saveEditorState(project, createEmptyHistory(project.id));
 
     const loaded = await repository.getProject(project.id);
-    expect(loaded?.flosses[0]).toMatchObject({ number: '310', number2: '379' });
+    expect(loaded?.flosses[0]).toMatchObject({ count: 4, number: '310', number2: '379' });
     expect(loaded?.keyFlossCandidates).toEqual([
       {
         id: 'candidate-1',
         keyImageId: 'key-image-1',
         brand: 'dmc',
         stitchType: 'half',
+        count: 3,
         number: '0310',
         number2: '379',
         symbolIcon: 'data:image/png;base64,KEY',
@@ -228,6 +231,7 @@ describe('IndexedDbProjectRepository', () => {
         keyImageId: 'key-image-1',
         brand: 'other',
         stitchType: 'cross',
+        count: 2,
         number: '5200',
         ocrConfidence: 1,
       },

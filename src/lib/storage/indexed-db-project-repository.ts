@@ -26,6 +26,7 @@ import {
   gridCellKey,
   isStitchTypeId,
   type KeyFlossCandidate,
+  normalizeFlossCount,
   normalizeFlossNumber,
   type Project,
   resolveFlossBrand,
@@ -251,6 +252,9 @@ function normalizeKeyFlossCandidates(value: unknown): KeyFlossCandidate[] {
       entry.keyImageId.length > 0 &&
       typeof entry.brand === 'string' &&
       isStitchTypeId(entry.stitchType ?? '') &&
+      typeof entry.count === 'number' &&
+      Number.isInteger(entry.count) &&
+      entry.count >= 1 &&
       (entry.number === undefined || normalizedNumber === entry.number) &&
       (entry.number2 === undefined || normalizedNumber2 === entry.number2) &&
       (entry.symbolIcon === undefined || typeof entry.symbolIcon === 'string') &&
@@ -286,6 +290,7 @@ function normalizeKeyFlossCandidates(value: unknown): KeyFlossCandidate[] {
       stitchType: isStitchTypeId(entry.stitchType ?? '')
         ? (entry.stitchType as KeyFlossCandidate['stitchType'])
         : DEFAULT_STITCH_TYPE,
+      count: normalizeFlossCount(entry.count),
     };
     const number = normalizeFlossNumber(entry.number);
     if (number !== undefined) normalized.number = number;
@@ -310,15 +315,34 @@ function normalizeSymbolThreshold(value: unknown): number {
   return Math.min(1, Math.max(0, value));
 }
 
+function normalizeFlosses(value: unknown): Floss[] {
+  if (!Array.isArray(value)) return [];
+  let changed = false;
+  const normalized = value.map((entry) => {
+    if (typeof entry !== 'object' || entry === null) return entry as Floss;
+    const floss = entry as Partial<Floss> & Record<string, unknown>;
+    if (typeof floss.count === 'number' && Number.isInteger(floss.count) && floss.count >= 1) {
+      return entry as Floss;
+    }
+    changed = true;
+    return {
+      ...floss,
+      count: normalizeFlossCount(floss.count),
+    } as Floss;
+  });
+  return changed ? normalized : (value as Floss[]);
+}
+
 // Projects stored by older versions may miss newer collections or fields and
 // may still use the legacy "threads" field for floss entries.
 function normalizeProject(project: Project): Project {
   const stored = project as StoredProject;
-  const flosses = Array.isArray(stored.flosses)
+  const rawFlosses = Array.isArray(stored.flosses)
     ? stored.flosses
     : Array.isArray(stored.threads)
       ? stored.threads
       : [];
+  const flosses = normalizeFlosses(rawFlosses);
   const grids = (Array.isArray(stored.grids) ? stored.grids : []) as StoredGrid[];
   const normalizedGrids = grids.map(normalizeGrid);
   const gridsChanged = normalizedGrids.some(

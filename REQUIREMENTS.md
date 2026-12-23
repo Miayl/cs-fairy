@@ -55,6 +55,7 @@ Schritt 2).
   - Stichart: Cross (Standard), Half, 3/4 sowie weitere existierende
     Sticharten (erweiterbar).
   - Optional: Nummer und optionale zweite Nummer für Blends (z. B. 310 + 379).
+  - **Anzahl:** Ganze positive Zahl, Standard **2**; **0** ist nicht erlaubt.
 - **Symbolerkennung:** Automatisch laufende Bilderkennung markiert ähnliche
   Symbole und zeigt sie als Kandidaten an.
   - Der Threshold ist einstellbar und liegt standardmäßig bei **80 %**.
@@ -169,8 +170,8 @@ Schritt 2).
   Klick wieder vom aktiven Faden (inklusive Erkennungsreferenz; verbleibende
   Kästchen können erneut als Kandidaten erscheinen). Faden-Auswahl und
   Symbol-Icon in der Seitenleiste; Einträge
-  anlegen, bearbeiten, löschen mit Stichart, Marke sowie optionaler Nummer und
-  optionaler Blend-Nummer.
+  anlegen, bearbeiten, löschen mit Stichart, Anzahl (Standard 2, nur ganze Zahlen
+  ≥ 1, 0 nicht erlaubt), Marke sowie optionaler Nummer und optionaler Blend-Nummer.
   **Legenden-Extraktion:** Dialog aus der Seitenleiste mit Legendenbild-Auswahl,
   Rechteck-Auswahl der Legende, einer Marke pro Scan, Standard-Stichart
   (editierbar pro Kandidat) und Symbolspalten-Option; Vorverarbeitung mit

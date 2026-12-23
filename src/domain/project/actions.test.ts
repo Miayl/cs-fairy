@@ -104,6 +104,7 @@ describe('transitionProject', () => {
       floss: {
         id: 'floss-1',
         stitchType: 'cross',
+        count: 2,
         brand: 'dmc',
         number: '310',
         createdAt: '2026-01-01T00:00:00.000Z',
@@ -116,6 +117,36 @@ describe('transitionProject', () => {
       changes: { number2: ' 379 ' },
     });
     expect(updated.project.flosses[0]).toMatchObject({ number: '310', number2: '379' });
+  });
+
+  it('updates floss count only with positive whole numbers', () => {
+    const withFloss = transitionProject(baseProject, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'cross',
+        count: 2,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+
+    const updated = transitionProject(withFloss, {
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { count: 5 },
+    });
+    expect(updated.project.flosses[0]?.count).toBe(5);
+
+    for (const invalid of [0, -1, 2.5, Number.NaN]) {
+      expect(
+        transitionProject(updated.project, {
+          type: 'updateFloss',
+          flossId: 'floss-1',
+          changes: { count: invalid },
+        }).patches,
+      ).toHaveLength(0);
+      expect(updated.project.flosses[0]?.count).toBe(5);
+    }
   });
 
   it('ignores duplicate floss and unknown floss IDs', () => {
@@ -1513,15 +1544,18 @@ describe('transitionProject', () => {
     expect(stored.project.keyFlossCandidates).toHaveLength(3);
     expect(stored.project.keyFlossCandidates[0]).toMatchObject({
       id: 'candidate-1',
+      count: 2,
       number: '310',
       ocrConfidence: 0.93,
       dismissed: false,
     });
     expect(stored.project.keyFlossCandidates[1]).toMatchObject({
+      count: 2,
       number: '379',
       number2: '5200',
     });
     expect(stored.project.keyFlossCandidates[2]).toMatchObject({
+      count: 2,
       number: '999',
       ocrConfidence: 1,
     });
@@ -1549,6 +1583,7 @@ describe('transitionProject', () => {
           keyImageId: keyImage.id,
           brand: 'dmc',
           stitchType: 'cross',
+          count: 4,
           number: '310',
           number2: '379',
           symbolIcon: 'data:image/png;base64,FOUR',
@@ -1561,6 +1596,7 @@ describe('transitionProject', () => {
     ]);
     expect(rescanned.project.keyFlossCandidates[0]?.dismissed).toBe(true);
     expect(rescanned.project.keyFlossCandidates[1]?.number2).toBe('379');
+    expect(rescanned.project.keyFlossCandidates[1]?.count).toBe(4);
 
     const edited = transitionProject(rescanned.project, {
       type: 'updateKeyFlossCandidate',
@@ -1568,6 +1604,7 @@ describe('transitionProject', () => {
       changes: {
         brand: 'anchor',
         stitchType: 'backstitch',
+        count: 3,
         number: ' 111 ',
         number2: '',
       },
@@ -1575,9 +1612,17 @@ describe('transitionProject', () => {
     expect(edited.project.keyFlossCandidates[1]).toMatchObject({
       brand: 'anchor',
       stitchType: 'backstitch',
+      count: 3,
       number: '111',
     });
     expect(edited.project.keyFlossCandidates[1]?.number2).toBeUndefined();
+
+    const invalidCount = transitionProject(edited.project, {
+      type: 'updateKeyFlossCandidate',
+      candidateId: 'candidate-4',
+      changes: { count: 0 },
+    });
+    expect(invalidCount.project.keyFlossCandidates[1]?.count).toBe(3);
 
     const accepted = transitionProject(edited.project, {
       type: 'acceptKeyFlossCandidates',
@@ -1589,6 +1634,7 @@ describe('transitionProject', () => {
     expect(accepted.project.flosses[0]).toMatchObject({
       brand: 'anchor',
       stitchType: 'backstitch',
+      count: 3,
       number: '111',
       symbolIcon: 'data:image/png;base64,FOUR',
     });
@@ -1598,6 +1644,7 @@ describe('transitionProject', () => {
       floss: {
         id: 'floss-merge',
         stitchType: 'cross',
+        count: 2,
         brand: 'dmc',
         number: '310',
         createdAt: '2026-01-01T00:00:00.000Z',

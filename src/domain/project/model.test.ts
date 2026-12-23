@@ -5,6 +5,7 @@ import {
   FLOSS_BRANDS,
   getFlossBrandLabel,
   getFlossNumberLabel,
+  normalizeFlossCount,
   normalizeFlossNumber,
   resolveFlossBrand,
 } from './model';
@@ -44,9 +45,22 @@ describe('createFloss', () => {
     expect(floss).toEqual({
       id: 'floss-1',
       stitchType: 'cross',
+      count: 2,
       brand: 'anchor',
       createdAt: '2026-01-02T03:04:05.000Z',
     });
+  });
+
+  it('stores a whole-number count (default 2, zero and invalid values fall back)', () => {
+    expect(createFloss({ count: 4 }).count).toBe(4);
+    expect(createFloss({ count: 0 }).count).toBe(2);
+    expect(createFloss({ count: -1 }).count).toBe(2);
+    expect(createFloss({ count: 2.5 }).count).toBe(2);
+    expect(createFloss({ count: Number.NaN }).count).toBe(2);
+    expect(normalizeFlossCount(3)).toBe(3);
+    expect(normalizeFlossCount(1)).toBe(1);
+    expect(normalizeFlossCount(0)).toBe(2);
+    expect(normalizeFlossCount(undefined)).toBe(2);
   });
 
   it('stores the selected brand and a numeric floss number', () => {

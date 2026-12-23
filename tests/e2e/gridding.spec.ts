@@ -1533,6 +1533,36 @@ test('keeps cells of other flosses visible in another color and shows a color le
   expect(activeFill).not.toBe(otherFill);
 });
 
+test('adds and edits floss count with whole positive numbers only', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-FlossCount');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const addCount = page.getByRole('spinbutton', { name: 'Anzahl', exact: true });
+  await expect(addCount).toHaveValue('2');
+  await addCount.fill('3');
+  await page.getByRole('button', { name: 'Faden hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('Anzahl: 3');
+  await expect(addCount).toHaveValue('2');
+
+  await page
+    .locator('.floss-item')
+    .first()
+    .getByRole('button', { name: /bearbeiten/ })
+    .click();
+  const editForm = page.locator('.floss-item form');
+  const editCount = editForm.getByRole('spinbutton', { name: 'Anzahl', exact: true });
+  await expect(editCount).toHaveValue('3');
+  await editCount.fill('0');
+  expect(await editCount.evaluate((input) => (input as HTMLInputElement).checkValidity())).toBe(
+    false,
+  );
+  await editForm.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(editForm).toBeVisible();
+  await editCount.fill('4');
+  await editForm.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.locator('.floss-item')).toContainText('Anzahl: 4');
+});
+
 test('extracts flosses from a key legend, matches existing flosses and persists candidates', async ({
   page,
 }) => {
@@ -1596,10 +1626,13 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await firstNew.locator('input').nth(0).fill('311');
   await firstNew.locator('input').nth(0).blur();
   await firstNew.locator('select').selectOption('half');
+  await firstNew.locator('input').nth(2).fill('3');
+  await firstNew.locator('input').nth(2).blur();
   await firstNew.getByRole('button', { name: 'Übernehmen', exact: true }).click();
   await expect(newCards).toHaveCount(2);
   await expect(page.locator('.floss-item')).toHaveCount(2);
   await expect(page.locator('.floss-item').nth(1)).toContainText('Half');
+  await expect(page.locator('.floss-item').nth(1)).toContainText('Anzahl: 3');
   await expect(page.locator('.floss-item').nth(1)).toContainText('311');
   await expect(page.locator('.floss-item').nth(1).locator('.floss-symbol-icon')).toHaveCount(1);
 

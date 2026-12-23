@@ -99,9 +99,12 @@ export function gridCellKey(cell: GridCellRef): string {
   return `${cell.row}:${cell.column}`;
 }
 
+export const DEFAULT_FLOSS_COUNT = 2;
+
 export interface Floss {
   id: string;
   stitchType: StitchTypeId;
+  count: number;
   brand?: FlossBrandId;
   number?: string;
   number2?: string;
@@ -114,6 +117,7 @@ export interface KeyFlossCandidate {
   keyImageId: string;
   brand: FlossBrandId;
   stitchType: StitchTypeId;
+  count: number;
   number?: string;
   number2?: string;
   symbolIcon?: string;
@@ -165,6 +169,13 @@ export function normalizeFlossNumber(number: string | undefined): string | undef
   return digits.length > 0 ? digits : undefined;
 }
 
+// Whole numbers only; 0 and negative values are not allowed.
+export function normalizeFlossCount(count: unknown): number {
+  return typeof count === 'number' && Number.isInteger(count) && count >= 1
+    ? count
+    : DEFAULT_FLOSS_COUNT;
+}
+
 export interface CreateProjectOptions {
   id?: string;
   now?: Date;
@@ -197,6 +208,7 @@ export function createProject(name: string, options: CreateProjectOptions = {}):
 
 export interface FlossInput {
   stitchType?: StitchTypeId;
+  count?: number;
   brand?: FlossBrandId;
   number?: string;
   number2?: string;
@@ -212,6 +224,7 @@ export function createFloss(input: FlossInput = {}, options: CreateFlossOptions 
   const floss: Floss = {
     id: options.id ?? createId(),
     stitchType: input.stitchType ?? DEFAULT_STITCH_TYPE,
+    count: normalizeFlossCount(input.count),
     brand: input.brand ?? DEFAULT_FLOSS_BRAND,
     createdAt: (options.now ?? new Date()).toISOString(),
   };

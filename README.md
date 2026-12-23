@@ -113,8 +113,8 @@ cross-stitch charts.
 - **Markieren** currently shows the chart with the toggleable grid/straightened
   overlay; its marking features are still a placeholder.
 - Floss entries can already be added, edited and removed with a stitch type,
-  brand, optional numeric number and optional second blend number, shown in
-  the sidebar.
+  a count (positive whole number, default **2**, 0 is rejected), brand, optional
+  numeric number and optional second blend number, shown in the sidebar.
 - Chart images (**Stickvorlagen**) and key/legend images (**Legendenbilder**) can be imported (file picker or drag & drop), viewed
   fullscreen with zoom (buttons, mouse wheel or double-click; pan by
   right-click drag or two-finger drag), switched between chart/key, reordered,

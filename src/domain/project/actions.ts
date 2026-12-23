@@ -51,6 +51,7 @@ import {
   type ImageKind,
   isStitchTypeId,
   type KeyFlossCandidate,
+  normalizeFlossCount,
   normalizeFlossNumber,
   normalizeProjectName,
   type Project,
@@ -213,6 +214,7 @@ function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | 
 
 export interface FlossChanges {
   stitchType?: StitchTypeId;
+  count?: number;
   brand?: FlossBrandId;
   number?: string;
   number2?: string;
@@ -221,6 +223,7 @@ export interface FlossChanges {
 export interface KeyFlossCandidateChanges {
   brand?: FlossBrandId;
   stitchType?: StitchTypeId;
+  count?: number;
   number?: string;
   number2?: string;
 }
@@ -397,6 +400,14 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
 
       if (action.changes.stitchType !== undefined) {
         floss.stitchType = action.changes.stitchType;
+      }
+
+      if (
+        action.changes.count !== undefined &&
+        Number.isInteger(action.changes.count) &&
+        action.changes.count >= 1
+      ) {
+        floss.count = action.changes.count;
       }
 
       if (action.changes.brand !== undefined) {
@@ -658,6 +669,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           stitchType: isStitchTypeId(candidate.stitchType)
             ? candidate.stitchType
             : DEFAULT_STITCH_TYPE,
+          count: normalizeFlossCount(candidate.count),
           dismissed: false,
         };
         const number = normalizeFlossNumber(candidate.number);
@@ -690,6 +702,13 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       }
       if (action.changes.stitchType !== undefined && isStitchTypeId(action.changes.stitchType)) {
         candidate.stitchType = action.changes.stitchType;
+      }
+      if (
+        action.changes.count !== undefined &&
+        Number.isInteger(action.changes.count) &&
+        action.changes.count >= 1
+      ) {
+        candidate.count = action.changes.count;
       }
       if ('number' in action.changes) {
         const number = normalizeFlossNumber(action.changes.number);
@@ -726,6 +745,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       for (const candidate of accepted) {
         const floss = createFloss({
           stitchType: candidate.stitchType,
+          count: candidate.count,
           brand: candidate.brand,
           number: candidate.number,
           number2: candidate.number2,

@@ -9,6 +9,7 @@
   } from '../../domain/project/floss-matching';
   import {
     DEFAULT_FLOSS_BRAND,
+    DEFAULT_FLOSS_COUNT,
     DEFAULT_STITCH_TYPE,
     FLOSS_BRANDS,
     STITCH_TYPES,
@@ -417,6 +418,7 @@
         keyImageId: selectedKeyImageId,
         brand: scanBrand,
         stitchType: scanStitchType,
+        count: DEFAULT_FLOSS_COUNT,
         number: entry.number,
         number2: entry.number2,
         symbolIcon: entry.symbolIcon,
@@ -450,6 +452,17 @@
   function handleStitchTypeChange(candidateId: string, event: Event): void {
     const value = (event.currentTarget as HTMLSelectElement).value;
     if (isStitchTypeId(value)) onUpdateCandidate(candidateId, { stitchType: value });
+  }
+
+  function handleCandidateCountChange(candidateId: string, event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    const count = Number(input.value);
+    if (Number.isInteger(count) && count >= 1) {
+      onUpdateCandidate(candidateId, { count });
+      return;
+    }
+    const candidate = candidates.find((entry) => entry.id === candidateId);
+    input.value = String(candidate?.count ?? DEFAULT_FLOSS_COUNT);
   }
 
   function handleIncludeIcon(candidateId: string, event: Event): void {
@@ -588,8 +601,8 @@
 
         <p class="scan-hint">
           Ziehe mit der Maus ein Rechteck um die Legendenzeilen. Die Marke gilt für den gesamten
-          Scan; Stichart, Nummern und Blend-Nummern lassen sich anschließend pro Kandidat vor der
-          Übernahme anpassen.
+          Scan; Stichart, Anzahl, Nummern und Blend-Nummern lassen sich anschließend pro Kandidat
+          vor der Übernahme anpassen.
         </p>
 
         <div class="scan-layout">
@@ -812,6 +825,19 @@
           {/each}
         </select>
       </label>
+      <label class="field-label compact-field">
+        Anzahl
+        <input
+          class="input compact-input"
+          type="number"
+          min="1"
+          step="1"
+          inputmode="numeric"
+          required
+          value={candidate.count}
+          onchange={(event) => handleCandidateCountChange(candidate.id, event)}
+        />
+      </label>
     {/if}
   </div>
 {/snippet}
@@ -861,7 +887,8 @@
                 review.match.floss.brand,
               )}
             </strong>
-            · {getFlossNumberLabel(review.match.floss) || 'ohne Nummer'}
+            · {getFlossNumberLabel(review.match.floss) || 'ohne Nummer'} · Anzahl: {review.match
+              .floss.count}
           </p>
           <div class="match-badges">
             {#if review.match.evaluation.numberMatch}
