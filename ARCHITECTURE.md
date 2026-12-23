@@ -57,7 +57,9 @@
   Kandidatenfenster zeigt die Kandidaten als Raster aus Symbolvorschauen;
   Antippen markiert zum Verwerfen, der allgemeine Akzeptieren-Button löst
   Übernehmen/Verwerfen in einer einzelnen Undo-fähigen `resolveSymbolCandidates`-
-  Aktion auf.
+  Aktion auf. Der Modus **Entfernen** nutzt die Undo-fähige Aktion
+  `unassignGridCells`, die Kästchen aus `cells` und `referenceCells` entfernt
+  und leere Zuordnungen ohne Verwurfs-Historie bereinigt.
 - Rastervorschlag (`src/lib/image/grid-detection.ts`): Der anhand der vier
   Grid-Ecken bilinear entzerrte Grid-Ausschnitt wird in Graustufen analysiert.
   Schmale dunkle Linien werden über Ridge-Profile (Kontrast zu den

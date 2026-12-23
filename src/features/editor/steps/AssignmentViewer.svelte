@@ -48,6 +48,11 @@
     symbolThreshold: number;
     repository: ProjectRepository;
     onAssignCells: (input: AssignCellsInput) => void;
+    onRemoveCells: (
+      imageId: string,
+      flossId: string,
+      cells: GridCellRef[],
+    ) => void;
     onDismissCandidates: (imageId: string, flossId: string, cells: GridCellRef[]) => void;
     onResolveCandidates: (
       imageId: string,
@@ -67,6 +72,7 @@
     symbolThreshold,
     repository,
     onAssignCells,
+    onRemoveCells,
     onDismissCandidates,
     onResolveCandidates,
     onSetSymbolThreshold,
@@ -86,6 +92,7 @@
   let analysisError = $state<string | null>(null);
   let analysisCanvas: HTMLCanvasElement | null = null;
   let dismissMode = $state(false);
+  let removeMode = $state(false);
   let thresholdPercent = $state(80);
   let candidateDialog = $state<HTMLDialogElement>();
   let markedCandidates = $state<Set<string>>(new Set());
@@ -117,6 +124,7 @@
       ? imageAssignments.find((assignment) => assignment.flossId === activeFloss.id)
       : undefined,
   );
+  const activeCells = $derived(activeAssignment?.cells ?? []);
   const recognitionReferences = $derived.by<GridCellRef[]>(() => {
     if (!activeAssignment) return [];
     if (activeAssignment.referenceCells.length > 0) return activeAssignment.referenceCells;
@@ -152,6 +160,10 @@
 
   $effect(() => {
     thresholdPercent = Math.round(symbolThreshold * 100);
+  });
+
+  $effect(() => {
+    if (activeCells.length === 0) removeMode = false;
   });
 
   $effect(() => {
@@ -284,6 +296,17 @@
   function handleImageSelect(event: Event): void {
     selectedImageId = (event.currentTarget as HTMLSelectElement).value;
     dismissMode = false;
+    removeMode = false;
+  }
+
+  function toggleDismissMode(): void {
+    dismissMode = !dismissMode;
+    if (dismissMode) removeMode = false;
+  }
+
+  function toggleRemoveMode(): void {
+    removeMode = !removeMode;
+    if (removeMode) dismissMode = false;
   }
 
   function handleThresholdInput(event: Event): void {
@@ -306,6 +329,15 @@
     const isCandidate = candidateList.some(
       (candidate) => gridCellKey(candidate) === clickedKey,
     );
+    if (removeMode) {
+      const isActiveCell = activeCells.some(
+        (candidate) => gridCellKey(candidate) === clickedKey,
+      );
+      if (activeFloss && isActiveCell) {
+        onRemoveCells(selectedImage.id, activeFloss.id, [cell]);
+      }
+      return;
+    }
     const shouldDismiss = isCandidate && (dismissMode || event.shiftKey);
 
     if (shouldDismiss) {
@@ -439,30 +471,49 @@
 
     <div class="assignment-hint-row">
       <p class="assignment-hint">
-        Kästchen anklicken, um es dem aktiven Faden zuzuordnen. Gestrichelte Kandidaten werden
-        per Klick übernommen; mit aktivem Verwerfen-Modus oder Shift-Klick werden sie abgelehnt.
+        {#if removeMode && activeFloss}
+          Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Faden zu entfernen.
+        {:else}
+          Kästchen anklicken, um es dem aktiven Faden zuzuordnen. Gestrichelte Kandidaten
+          werden per Klick übernommen; mit aktivem Verwerfen-Modus oder Shift-Klick werden sie
+          abgelehnt.
+        {/if}
       </p>
-      {#if activeFloss && candidateList.length > 0}
+      {#if activeFloss && (candidateList.length > 0 || activeCells.length > 0)}
         <div class="candidate-actions">
-          <span class="candidate-count">{candidateList.length} Kandidaten</span>
-          <button class="button button-small" type="button" onclick={openCandidateWindow}>
-            <Icon name="eye" />
-            Kandidaten ansehen
-          </button>
-          <button class="button button-small" type="button" onclick={handleAcceptAll}>
-            <Icon name="check" />
-            Alle übernehmen
-          </button>
-          <button
-            class={dismissMode ? 'button button-small active-toggle' : 'button button-small'}
-            type="button"
-            aria-pressed={dismissMode}
-            onclick={() => (dismissMode = !dismissMode)}
-            title="Kandidaten im Bild anklicken, um sie zu verwerfen"
-          >
-            <Icon name="close" />
-            Verwerfen
-          </button>
+          {#if candidateList.length > 0}
+            <span class="candidate-count">{candidateList.length} Kandidaten</span>
+            <button class="button button-small" type="button" onclick={openCandidateWindow}>
+              <Icon name="eye" />
+              Kandidaten ansehen
+            </button>
+            <button class="button button-small" type="button" onclick={handleAcceptAll}>
+              <Icon name="check" />
+              Alle übernehmen
+            </button>
+            <button
+              class={dismissMode ? 'button button-small active-toggle' : 'button button-small'}
+              type="button"
+              aria-pressed={dismissMode}
+              onclick={toggleDismissMode}
+              title="Kandidaten im Bild anklicken, um sie zu verwerfen"
+            >
+              <Icon name="close" />
+              Verwerfen
+            </button>
+          {/if}
+          {#if activeCells.length > 0}
+            <button
+              class={removeMode ? 'button button-small active-toggle' : 'button button-small'}
+              type="button"
+              aria-pressed={removeMode}
+              onclick={toggleRemoveMode}
+              title="Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Faden zu entfernen"
+            >
+              <Icon name="minus" />
+              Entfernen
+            </button>
+          {/if}
         </div>
       {/if}
     </div>

@@ -1313,6 +1313,118 @@ describe('transitionProject', () => {
     expect(empty.patches).toHaveLength(0);
   });
 
+  it('removes assigned cells from a floss and keeps remaining references and dismissals', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const resized = transitionProject(withImage, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 10,
+      columns: 12,
+    }).project;
+    const withFloss = transitionProject(resized, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'cross',
+        brand: 'anchor',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+    const assigned = transitionProject(withFloss, {
+      type: 'assignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [
+        { row: 0, column: 0 },
+        { row: 1, column: 1 },
+        { row: 3, column: 3 },
+      ],
+    }).project;
+    const dismissed = transitionProject(assigned, {
+      type: 'dismissSymbolCandidates',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [{ row: 2, column: 2 }],
+    }).project;
+    const accepted = transitionProject(dismissed, {
+      type: 'resolveSymbolCandidates',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      acceptedCells: [{ row: 4, column: 4 }],
+      dismissedCells: [],
+    }).project;
+
+    const removed = transitionProject(accepted, {
+      type: 'unassignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [
+        { row: 0, column: 0 },
+        { row: 4, column: 4 },
+        { row: 20, column: 0 },
+      ],
+    });
+    expect(removed.project.assignments).toEqual([
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-1',
+        cells: [
+          { row: 1, column: 1 },
+          { row: 3, column: 3 },
+        ],
+        referenceCells: [
+          { row: 1, column: 1 },
+          { row: 3, column: 3 },
+        ],
+        dismissedCandidates: [{ row: 2, column: 2 }],
+      },
+    ]);
+
+    const dismissedCell = transitionProject(removed.project, {
+      type: 'unassignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [{ row: 2, column: 2 }],
+    });
+    expect(dismissedCell.patches).toHaveLength(0);
+
+    const emptied = transitionProject(removed.project, {
+      type: 'unassignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [
+        { row: 1, column: 1 },
+        { row: 3, column: 3 },
+      ],
+    });
+    expect(emptied.project.assignments).toEqual([
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-1',
+        cells: [],
+        referenceCells: [],
+        dismissedCandidates: [{ row: 2, column: 2 }],
+      },
+    ]);
+
+    const single = transitionProject(withFloss, {
+      type: 'assignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [{ row: 0, column: 0 }],
+    }).project;
+    const deleted = transitionProject(single, {
+      type: 'unassignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [{ row: 0, column: 0 }],
+    });
+    expect(deleted.project.assignments).toEqual([]);
+  });
+
   it('removes the grid together with its image', () => {
     const withCorner = transitionProject(
       transitionProject(baseProject, { type: 'addImage', image: chartImage }).project,

@@ -78,6 +78,9 @@ cross-stitch charts.
     marks it for dismissal, and one general accept button accepts all
     unmarked candidates while dismissing the marked ones;
     manually adding further cells to the active floss is always possible.
+    The **Entfernen** mode removes clicked assigned cells from the active
+    floss again (including their recognition reference); removed cells can
+    reappear as candidates for the remaining references.
 - **Markieren** currently shows the chart with the toggleable grid/straightened
   overlay; its marking features are still a placeholder.
 - Floss entries can already be added, edited and removed with a stitch type,

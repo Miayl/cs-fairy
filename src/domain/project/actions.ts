@@ -226,6 +226,12 @@ export type ProjectAction =
       newFloss?: Floss;
     }
   | {
+      type: 'unassignGridCells';
+      imageId: string;
+      flossId: string;
+      cells: GridCellRef[];
+    }
+  | {
       type: 'dismissSymbolCandidates';
       imageId: string;
       flossId: string;
@@ -442,6 +448,53 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
             (candidate) => gridCellKey(candidate) !== key,
           );
         }
+      }
+      break;
+    }
+    case 'unassignGridCells': {
+      const image = draft.images.find((candidate) => candidate.id === action.imageId);
+      if (image?.kind !== 'chart') return;
+      const floss = draft.flosses.find((candidate) => candidate.id === action.flossId);
+      if (!floss) return;
+      const assignment = draft.assignments.find(
+        (candidate) => candidate.imageId === action.imageId && candidate.flossId === action.flossId,
+      );
+      if (!assignment) return;
+      const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
+      const keysToRemove = new Set<string>();
+      for (const cell of action.cells) {
+        if (
+          !Number.isInteger(cell.row) ||
+          !Number.isInteger(cell.column) ||
+          cell.row < 0 ||
+          cell.column < 0 ||
+          (grid !== undefined && (cell.row >= grid.rows || cell.column >= grid.columns))
+        ) {
+          continue;
+        }
+        keysToRemove.add(gridCellKey(cell));
+      }
+      if (keysToRemove.size === 0) return;
+      const previousCellCount = assignment.cells.length;
+      const previousReferenceCount = assignment.referenceCells.length;
+      const nextCells = assignment.cells.filter((cell) => !keysToRemove.has(gridCellKey(cell)));
+      const nextReferenceCells = assignment.referenceCells.filter(
+        (cell) => !keysToRemove.has(gridCellKey(cell)),
+      );
+      if (
+        nextCells.length === previousCellCount &&
+        nextReferenceCells.length === previousReferenceCount
+      ) {
+        return;
+      }
+      assignment.cells = nextCells;
+      assignment.referenceCells = nextReferenceCells;
+      if (
+        assignment.cells.length === 0 &&
+        assignment.referenceCells.length === 0 &&
+        assignment.dismissedCandidates.length === 0
+      ) {
+        draft.assignments = draft.assignments.filter((candidate) => candidate !== assignment);
       }
       break;
     }

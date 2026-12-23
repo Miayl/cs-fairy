@@ -1352,6 +1352,61 @@ test('runs symbol recognition for every manually clicked reference cell', async 
   await expect(page.locator('.candidate-count')).toContainText(`${multiReferenceCount} Kandidaten`);
 });
 
+test('removes assigned cells from the active floss in remove mode', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-RemoveCells', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('20');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const clickCell = async (row: number, column: number) => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+
+  await clickCell(0, 0);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+  await clickCell(0, 2);
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.candidate-count')).toHaveText('78 Kandidaten');
+
+  const removeButton = page.getByRole('button', { name: 'Entfernen', exact: true });
+  await expect(removeButton).toHaveAttribute('aria-pressed', 'false');
+  await removeButton.click();
+  await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.assignment-hint')).toContainText(
+    'Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Faden zu entfernen.',
+  );
+
+  await clickCell(0, 0);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+  await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
+
+  await clickCell(0, 2);
+  await expect(page.locator('.cell-assigned')).toHaveCount(0);
+  await expect(page.locator('.candidate-count')).toHaveCount(0);
+  await expect(removeButton).toHaveCount(0);
+  await expect(page.locator('.assignment-hint')).toContainText(
+    'Kästchen anklicken, um es dem aktiven Faden zuzuordnen.',
+  );
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+});
+
 test('shows symbol candidates in a grid window, marks tiles for dismissal and resolves them together', async ({
   page,
 }) => {

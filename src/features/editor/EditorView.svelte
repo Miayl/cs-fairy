@@ -109,6 +109,17 @@
     }
   }
 
+  function removeGridCells(
+    imageId: string,
+    flossId: string,
+    cells: GridCellRef[],
+  ): void {
+    editor.dispatch(
+      { type: 'unassignGridCells', imageId, flossId, cells },
+      'Remove cells from floss',
+    );
+  }
+
   function dismissSymbolCandidates(
     imageId: string,
     flossId: string,
@@ -506,6 +517,7 @@
             symbolThreshold={project.symbolThreshold}
             {repository}
             onAssignCells={assignGridCells}
+            onRemoveCells={removeGridCells}
             onDismissCandidates={dismissSymbolCandidates}
             onResolveCandidates={resolveSymbolCandidates}
             onSetSymbolThreshold={setSymbolThreshold}

@@ -26,6 +26,7 @@
     symbolThreshold: number;
     repository: ProjectRepository;
     onAssignCells: (input: AssignCellsInput) => void;
+    onRemoveCells: (imageId: string, flossId: string, cells: GridCellRef[]) => void;
     onDismissCandidates: (imageId: string, flossId: string, cells: GridCellRef[]) => void;
     onResolveCandidates: (
       imageId: string,
@@ -45,6 +46,7 @@
     symbolThreshold,
     repository,
     onAssignCells,
+    onRemoveCells,
     onDismissCandidates,
     onResolveCandidates,
     onSetSymbolThreshold,
@@ -61,6 +63,7 @@
     {symbolThreshold}
     {repository}
     {onAssignCells}
+    {onRemoveCells}
     {onDismissCandidates}
     {onResolveCandidates}
     {onSetSymbolThreshold}

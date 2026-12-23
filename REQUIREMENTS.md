@@ -61,6 +61,8 @@ Schritt 2).
   - Falsche Kandidaten können entfernt werden.
   - Akzeptierte Kandidaten werden als zugehörige Kästchen markiert.
 - **Manuelle Zuordnung:** Kästchen können auch manuell hinzugefügt werden.
+- **Entfernen-Modus:** Es gibt einen Modus, um zugeordnete Kästchen per Klick
+  wieder vom aktiven Faden zu entfernen.
 - **Seitenleiste:** Zeigt die bisher benutzten Floss-Einträge. Das Icon eines
   Floss ist das zuerst angeklickte Kästchen. Stichart und optionale Nummer
   sind dort auf einen Blick sichtbar.
@@ -132,7 +134,9 @@ Schritt 2).
   Raster aus Symbolvorschauen, Koordinaten und Ähnlichkeit; Antippen markiert
   einen Kandidaten zum Verwerfen, ein allgemeiner Akzeptieren-Button übernimmt
   alle nicht markierten und verwirft die markierten; manuelles Hinzufügen
-  weiterer Kästchen. Faden-Auswahl und
+  weiterer Kästchen. Modus **Entfernen** entfernt zugeordnete Kästchen per
+  Klick wieder vom aktiven Faden (inklusive Erkennungsreferenz; verbleibende
+  Kästchen können erneut als Kandidaten erscheinen). Faden-Auswahl und
   Symbol-Icon in der Seitenleiste; Einträge
   anlegen, bearbeiten, löschen mit Stichart, Marke und optionaler Nummer.
 
