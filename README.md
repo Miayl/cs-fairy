@@ -109,7 +109,10 @@ cross-stitch charts.
   symbol icon. Candidates are reviewed in two separate sections: **Neue
   Fäden** can be accepted/dismissed, with numbers, blend number and stitch
   type editable first; **Bereits vorhanden** matches existing flosses by
-  brand + number set and/or symbol icon similarity. Merging fills missing
+  brand + number set and/or symbol icon similarity; icon features are
+  normalized to the symbol's ink bounding box so the same symbol cropped from
+  a chart cell and from a key legend still matches despite different margins,
+  scale or background. Merging fills missing
   numbers/brand; adding or replacing a symbol icon requires explicit
   checkbox confirmation. Detected symbol boxes that the recognition could not
   assign a number to are not silently lost: they appear under **Automatisch

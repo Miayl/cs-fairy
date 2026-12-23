@@ -115,7 +115,11 @@
   vermischen.
 - Fadenabgleich (`src/domain/project/floss-matching.ts`): Abgleich über
   Marke + normalisierte Nummernmenge sowie Symbol-Icon-Ähnlichkeit
-  (`src/lib/image/icon-matching.ts`, normalisierte Graustufenmerkmale). Treffer
+  (`src/lib/image/icon-matching.ts`). Die Icon-Merkmale werden im 64er-
+  Arbeitsbild auf den dunklen Tintenbereich zugeschnitten, auf 16×16
+  resampelt und mean-centered normiert, sodass Versatz, Skalierung und
+  Papier-/Zellhintergrund zwischen Stickvorlagen- und Legenden-Ausschnitt
+  ausgeglichen werden. Treffer
   werden im Dialog getrennt als „Bereits vorhanden“ angezeigt; fehlende
   Nummern/Marke werden per Merge-Plan ergänzt, ein fehlendes/abweichendes
   Symbol-Icon nur mit bestätigter Checkbox (`includeSymbolIcon`). Projektmodell:

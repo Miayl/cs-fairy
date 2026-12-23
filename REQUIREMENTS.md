@@ -101,9 +101,13 @@ Schritt 2).
     ansehen; die Listen bleiben mit dem Projekt gespeichert und sind
     undo-/redo-fähig.
   - Abgleich mit bestehenden Fäden über Marke + Nummern und/oder Symbolbild;
-    bestehende Treffer erscheinen separat. Beim Zusammenführen werden fehlende
-    Nummern/Marke ergänzt; ein fehlendes oder abweichendes Symbol-Icon wird nur
-    nach ausdrücklicher Bestätigung übernommen bzw. ersetzt.
+    bestehende Treffer erscheinen separat. Der Symbolbild-Vergleich schneidet
+    die Symbole vor dem Vergleich auf ihren Tintenbereich zu, sodass dasselbe
+    Symbol aus Stickvorlage (Kästchenausschnitt) und Legendenbild trotz
+    abweichendem Rand, Maßstab oder Versatz als Treffer erkannt wird – auch
+    wenn der bestehende Faden noch keine Nummer hat. Beim Zusammenführen werden
+    fehlende Nummern/Marke ergänzt; ein fehlendes oder abweichendes Symbol-Icon
+    wird nur nach ausdrücklicher Bestätigung übernommen bzw. ersetzt.
   - **Legendenbilder einblenden:** In Zuordnung und Markieren kann eine
     Referenzleiste mit den Legendenbildern neben der Arbeitsansicht ein- und
     ausgeblendet werden (mehrere Bilder auswählbar, Zoom per Buttons/Mausrad/

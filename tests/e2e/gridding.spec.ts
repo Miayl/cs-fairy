@@ -1791,6 +1791,100 @@ test('matches key candidates by symbol icon when an existing floss has no number
   await expect(page.locator('.floss-item').first()).toContainText('Anchor · 310');
 });
 
+test('matches key candidates by normalized symbol icon across different crops', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeyIconNormalized', keyLegendFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(4, { timeout: 90_000 });
+  const iconSrc = await dialog
+    .locator('.key-candidate-card.new .key-symbol-icon')
+    .first()
+    .getAttribute('src');
+  expect(iconSrc).toBeTruthy();
+
+  const shiftedIcon = await page.evaluate(async (source) => {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error('icon load failed'));
+      element.src = source;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const context = canvas.getContext('2d');
+    if (!context) return '';
+    context.fillStyle = '#e8e5d8';
+    context.fillRect(0, 0, 64, 64);
+    context.imageSmoothingEnabled = true;
+    context.drawImage(image, 5, 4, 54, 54);
+    return canvas.toDataURL('image/png');
+  }, iconSrc ?? '');
+  expect(shiftedIcon).toMatch(/^data:image\/png;base64,/);
+
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+  await page.evaluate(async (icon) => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('cs-fairy');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction('projects', 'readwrite');
+      const store = transaction.objectStore('projects');
+      const request = store.getAll();
+      request.onsuccess = () => {
+        const project = request.result[0];
+        project.flosses = [
+          {
+            id: 'manual-floss',
+            stitchType: 'half',
+            count: 2,
+            brand: 'anchor',
+            symbolIcon: icon,
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ];
+        project.keyFlossCandidates = [];
+        project.keyFlossDiscards = [];
+        store.put(project);
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+    });
+    database.close();
+  }, shiftedIcon);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
+  await page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ }).click();
+  const reopenedDialog = page.locator('dialog.key-extraction-dialog');
+  await reopenedDialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(reopenedDialog.locator('.key-candidate-card.new')).toHaveCount(3, {
+    timeout: 90_000,
+  });
+  const existingCard = reopenedDialog.locator('.key-candidate-card.existing');
+  await expect(existingCard).toHaveCount(1);
+  await expect(existingCard).toContainText('Symbol ähnlich');
+  await expect(existingCard).toContainText('Nummer: 310');
+  const mergeButton = existingCard.getByRole('button', { name: 'Zusammenführen', exact: true });
+  await expect(mergeButton).toBeEnabled();
+  await mergeButton.click();
+  await expect(reopenedDialog.locator('.key-candidate-card.existing')).toHaveCount(0);
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('310');
+  await expect(page.locator('.floss-item')).toContainText('Half');
+  await expect(page.locator('.floss-item')).toContainText('Anzahl: 2');
+});
+
 test('extracts all numbered entries from a photographed multi-column key legend', async ({
   page,
 }) => {
