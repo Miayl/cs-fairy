@@ -1,9 +1,12 @@
+export type SupabaseSyncMode = 'local' | 'supabase';
+
 export interface SupabaseSyncConfig {
   url: string;
   anonKey: string;
 }
 
 const CONFIG_STORAGE_KEY = 'cs-fairy.supabase-sync';
+const MODE_STORAGE_KEY = 'cs-fairy.sync-mode';
 
 function isSecretKey(key: string): boolean {
   if (key.startsWith('sb_secret_')) return true;
@@ -69,6 +72,23 @@ export function saveSupabaseSyncConfig(config: SupabaseSyncConfig | null): void 
   } catch (error) {
     if (error instanceof Error) throw error;
     throw new Error('Die Supabase-Konfiguration konnte nicht gespeichert werden.');
+  }
+}
+
+export function loadSupabaseSyncMode(hasConfig: boolean): SupabaseSyncMode {
+  if (!hasConfig) return 'local';
+  try {
+    return localStorage.getItem(MODE_STORAGE_KEY) === 'local' ? 'local' : 'supabase';
+  } catch {
+    return 'supabase';
+  }
+}
+
+export function saveSupabaseSyncMode(mode: SupabaseSyncMode): void {
+  try {
+    localStorage.setItem(MODE_STORAGE_KEY, mode);
+  } catch {
+    // Storage may be unavailable in restricted browser modes.
   }
 }
 

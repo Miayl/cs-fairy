@@ -37,6 +37,12 @@ cross-stitch charts.
   downloaded on demand). Local-only mode works without any configuration. The
   header status button in the project overview and editor opens the sync
   settings; `.csfairy` remains the independent backup format.
+  In the sync dialog the **Speichermodus** can be switched between **Lokal** and
+  **Supabase** at any time. Switching to local keeps credentials, session and
+  pending outbox entries; local edits continue to queue and are pushed when
+  switching back to Supabase. The choice is persisted locally
+  (`cs-fairy.sync-mode`); with a stored Supabase config the default is
+  Supabase, without config local-only.
 - The process steps in the UI are **Bilder**, **Raster**, **Zuordnung** and
   **Markieren**; they are freely switchable and repeatable.
 - **Raster** currently supports:

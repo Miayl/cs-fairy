@@ -6,9 +6,12 @@ import { createEmptyHistory, limitHistory, type ProjectHistory } from '../histor
 import type { ProjectRepository } from '../storage/project-repository';
 import {
   loadSupabaseSyncConfig,
+  loadSupabaseSyncMode,
   normalizeSupabaseSyncConfig,
   type SupabaseSyncConfig,
+  type SupabaseSyncMode,
   saveSupabaseSyncConfig,
+  saveSupabaseSyncMode,
 } from './supabase-config';
 import type { IndexedDbSyncOutbox } from './sync-outbox';
 
@@ -199,6 +202,7 @@ function extensionForMimeType(mimeType: string): string {
 
 export class SupabaseSyncService {
   config = $state<SupabaseSyncConfig | null>(loadSupabaseSyncConfig());
+  mode = $state<SupabaseSyncMode>('local');
   userId = $state<string | null>(null);
   userEmail = $state<string | null>(null);
   authLoading = $state(true);
@@ -222,11 +226,16 @@ export class SupabaseSyncService {
     private readonly repository: ProjectRepository,
     private readonly outbox: IndexedDbSyncOutbox,
   ) {
+    this.mode = loadSupabaseSyncMode(this.config !== null);
     void this.initialize();
   }
 
+  get syncEnabled(): boolean {
+    return this.config !== null && this.mode === 'supabase';
+  }
+
   get status(): SupabaseSyncStatus {
-    if (!this.config) return 'local-only';
+    if (!this.config || this.mode !== 'supabase') return 'local-only';
     if (this.authLoading) return 'connecting';
     if (!this.userId) return 'signed-out';
     if (this.offline) return 'offline';
@@ -236,8 +245,25 @@ export class SupabaseSyncService {
     return 'synced';
   }
 
+  setMode(mode: SupabaseSyncMode): void {
+    if (mode === 'supabase' && !this.config) {
+      throw new Error('Bitte zuerst die Supabase-Konfiguration speichern.');
+    }
+    this.mode = mode;
+    saveSupabaseSyncMode(mode);
+    this.lastError = null;
+    this.offline = false;
+    this.clearRetry();
+    if (mode === 'supabase') {
+      this.requestSync(true);
+    } else {
+      this.syncQueued = false;
+    }
+  }
+
   queueChanged(): void {
     void this.refreshPendingCount();
+    if (!this.syncEnabled) return;
     if (this.syncing) {
       this.syncQueued = true;
       return;
@@ -246,13 +272,16 @@ export class SupabaseSyncService {
   }
 
   requestSync(force = false): void {
-    if (!this.client || !this.userId || this.syncing) return;
+    if (!this.syncEnabled || !this.client || !this.userId || this.syncing) return;
     if (!force && Date.now() < this.nextRetryAt) return;
     void this.runSync();
   }
 
   async syncNow(): Promise<void> {
     if (!this.config) throw new Error('Keine Supabase-Konfiguration gespeichert.');
+    if (this.mode !== 'supabase') {
+      throw new Error('Der Supabase-Sync ist im lokalen Modus deaktiviert.');
+    }
     if (!this.client || !this.userId) {
       throw new Error('Bitte zuerst bei Supabase anmelden.');
     }
@@ -264,6 +293,8 @@ export class SupabaseSyncService {
     const config = normalizeSupabaseSyncConfig(input);
     saveSupabaseSyncConfig(config);
     this.config = config;
+    this.mode = 'supabase';
+    saveSupabaseSyncMode('supabase');
     this.lastError = null;
     this.offline = false;
     await this.configureClient();
@@ -275,6 +306,8 @@ export class SupabaseSyncService {
     this.disposeClient();
     saveSupabaseSyncConfig(null);
     this.config = null;
+    this.mode = 'local';
+    saveSupabaseSyncMode('local');
     this.userId = null;
     this.userEmail = null;
     this.authLoading = false;
@@ -301,7 +334,7 @@ export class SupabaseSyncService {
       this.applySession(data.session);
       this.lastError = null;
       this.offline = false;
-      await this.runSync();
+      if (this.syncEnabled) await this.runSync();
     }
   }
 
@@ -316,7 +349,7 @@ export class SupabaseSyncService {
       this.applySession(data.session);
       this.lastError = null;
       this.offline = false;
-      await this.runSync();
+      if (this.syncEnabled) await this.runSync();
       return 'Konto erstellt und angemeldet.';
     }
     return 'Konto erstellt. Bitte bestätige die E-Mail-Adresse und melde dich danach an.';
@@ -474,7 +507,7 @@ export class SupabaseSyncService {
   }
 
   private async runSync(): Promise<void> {
-    if (!this.client || !this.userId || this.syncing) return;
+    if (!this.syncEnabled || !this.client || !this.userId || this.syncing) return;
     this.syncing = true;
     this.syncQueued = false;
     try {

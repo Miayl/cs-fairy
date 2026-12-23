@@ -226,6 +226,55 @@ async function prepareSyncStorage(
   );
 }
 
+test('switches between local and Supabase mode and syncs queued changes on return', async ({
+  page,
+}) => {
+  const backend = new MockSupabase();
+  await prepareSyncStorage(page, 'https://mock-supabase.test');
+  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+
+  await page.goto('/');
+  const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
+  await expect(syncButton).toContainText('Sync: Synchronisiert');
+  await syncButton.click();
+  const dialog = page.locator('dialog.sync-dialog');
+  await expect(dialog).toBeVisible();
+
+  const localButton = dialog.getByRole('button', { name: 'Lokal', exact: true });
+  const supabaseButton = dialog.getByRole('button', { name: 'Supabase', exact: true });
+  await expect(supabaseButton).toHaveAttribute('aria-pressed', 'true');
+
+  await localButton.click();
+  await expect(localButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(supabaseButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(dialog.locator('.sync-status-line')).toContainText('Lokal');
+  await expect(dialog.locator('.sync-message')).toContainText('Lokaler Modus aktiv');
+  await dialog.getByRole('button', { name: 'Synchronisations-Einstellungen schließen' }).click();
+  await expect(syncButton).toContainText('Sync: Lokal');
+
+  await page.getByLabel('Projektname').fill('E2E-Lokal');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'E2E-Lokal' })).toBeVisible();
+  await expect(syncButton).toContainText('Sync: Lokal');
+  expect(backend.projects.size).toBe(0);
+
+  await page.reload();
+  await expect(syncButton).toContainText('Sync: Lokal');
+  await expect(page.getByText('E2E-Lokal')).toBeVisible();
+  await syncButton.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Ausstehende Änderungen: 1');
+  await expect(dialog.getByText('Im lokalen Modus', { exact: false })).toBeVisible();
+
+  await supabaseButton.click();
+  await expect(supabaseButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog).toContainText('Ausstehende Änderungen: 0');
+  await expect
+    .poll(() => [...backend.projects.values()].map((project) => project.name))
+    .toContain('E2E-Lokal');
+  await expect(syncButton).toContainText('Sync: Synchronisiert');
+});
+
 test('configures Supabase and signs in through the sync settings dialog', async ({ page }) => {
   const backend = new MockSupabase();
   await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));

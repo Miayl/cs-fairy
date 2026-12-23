@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { SupabaseSyncMode } from '../../lib/sync/supabase-config';
   import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import Icon from '../../ui/Icon.svelte';
 
@@ -20,7 +21,7 @@
   const statusLabel = $derived.by(() => {
     switch (syncService.status) {
       case 'local-only':
-        return 'Nur lokal';
+        return syncService.config ? 'Lokal' : 'Nur lokal';
       case 'connecting':
         return 'Prüfe Anmeldung …';
       case 'signed-out':
@@ -64,6 +65,20 @@
 
   function errorText(cause: unknown, fallback: string): string {
     return cause instanceof Error && cause.message ? cause.message : fallback;
+  }
+
+  function handleModeChange(mode: SupabaseSyncMode): void {
+    error = null;
+    message = null;
+    try {
+      syncService.setMode(mode);
+      message =
+        mode === 'local'
+          ? 'Lokaler Modus aktiv – Änderungen werden nur lokal gespeichert.'
+          : 'Supabase-Sync aktiviert.';
+    } catch (cause) {
+      error = errorText(cause, 'Modus konnte nicht gewechselt werden.');
+    }
   }
 
   async function handleSaveConfig(event: SubmitEvent): Promise<void> {
@@ -219,6 +234,31 @@
 
     <section class="sync-section" aria-labelledby="sync-status-heading">
       <h3 id="sync-status-heading">Status</h3>
+      <fieldset class="sync-mode-switch">
+        <legend>Speichermodus</legend>
+        <div class="sync-mode-options">
+          <button
+            class="button button-small"
+            type="button"
+            aria-pressed={syncService.mode === 'local'}
+            onclick={() => handleModeChange('local')}
+          >
+            Lokal
+          </button>
+          <button
+            class="button button-small"
+            type="button"
+            aria-pressed={syncService.mode === 'supabase'}
+            disabled={!syncService.config}
+            onclick={() => handleModeChange('supabase')}
+            title={syncService.config
+              ? 'Mit Supabase synchronisieren'
+              : 'Zuerst Supabase-Konfiguration speichern'}
+          >
+            Supabase
+          </button>
+        </div>
+      </fieldset>
       <p class="sync-status-line">
         <span class={`sync-dot status-${syncService.status}`} aria-hidden="true"></span>
         {statusLabel}
@@ -235,13 +275,20 @@
           {formatDate(syncService.lastSyncAt)}
         </p>
         {#if syncService.pendingCount > 0}
-          <p class="sync-hint">
-            Nicht übertragene Änderungen bleiben in der lokalen Warteschlange und werden
-            automatisch nachgeholt, sobald Supabase wieder erreichbar ist.
-          </p>
+          {#if syncService.mode === 'local'}
+            <p class="sync-hint">
+              Im lokalen Modus werden Änderungen nur lokal gespeichert und vorgemerkt. Beim
+              Wechsel zu Supabase werden sie übertragen.
+            </p>
+          {:else}
+            <p class="sync-hint">
+              Nicht übertragene Änderungen bleiben in der lokalen Warteschlange und werden
+              automatisch nachgeholt, sobald Supabase wieder erreichbar ist.
+            </p>
+          {/if}
         {/if}
         <div class="sync-actions">
-          {#if syncService.userEmail}
+          {#if syncService.userEmail && syncService.mode === 'supabase'}
             <button
               class="button button-small"
               type="button"
@@ -477,6 +524,32 @@
     gap: 0.45rem;
     margin: 0;
     font-weight: 600;
+  }
+
+  .sync-mode-switch {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .sync-mode-switch legend {
+    padding: 0;
+    color: var(--color-text-muted);
+    font-size: 0.82rem;
+  }
+
+  .sync-mode-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .sync-mode-options button[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
   }
 
   .sync-meta {

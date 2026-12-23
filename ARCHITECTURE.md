@@ -80,6 +80,14 @@
   reihen danach Outbox-Einträge ein. Der Sync-Manager selbst schreibt per
   Roh-Repository zurück, damit Pulls keine neuen Aufträge erzeugen.
 - **Sync-Service (`supabase-sync-service.svelte.ts`):**
+  - **Speichermodus:** `mode: 'local' | 'supabase'` wird in
+    `localStorage` (`cs-fairy.sync-mode`) persistiert; Standard ist Supabase,
+    sobald eine Konfiguration vorhanden ist, sonst lokal. `setMode('local')`
+    beendet Retries/Poll-Sync (Status `local-only`), behält Session und Outbox
+    und sammelt weiter lokale Änderungen; `setMode('supabase')` stößt sofort
+    einen Sync an. `saveConfig` aktiviert Supabase, `clearConfig` schaltet auf
+    lokal. `requestSync`/`queueChanged`/`runSync`/`syncNow` respektieren den
+    Modus.
   - Reaktiver Status (`local-only`, `connecting`, `signed-out`, `syncing`,
     `synced`, `pending`, `offline`, `error`), `pendingCount`, `lastSyncAt`,
     `lastError`, `dataVersion`.
@@ -101,11 +109,14 @@
     `false` zurück) und werden beim nächsten Lauf hochgeladen.
   - `dataVersion` löst in `ProjectsView` ein Neuladen der Projektliste aus.
 - **UI (`src/features/sync/SyncControl.svelte`):** Status-Button in
-  Projektübersicht und Editor-Header; modaler Dialog mit Status, ausstehenden
-  Änderungen, letztem Sync, Supabase-Konfiguration, E-Mail/Passwort-Anmeldung,
-  Registrierung, Abmelden, „Jetzt synchronisieren“ und „Konfiguration
-  entfernen“. Fehlermeldungen und Erfolgsstatus werden direkt im Dialog
-  angezeigt.
+  Projektübersicht und Editor-Header; modaler Dialog mit
+  Umschalter **Lokal / Supabase** (persistiert, Supabase ohne Konfiguration
+  deaktiviert), Status, ausstehenden Änderungen, letztem Sync,
+  Supabase-Konfiguration, E-Mail/Passwort-Anmeldung, Registrierung, Abmelden,
+  „Jetzt synchronisieren“ und „Konfiguration entfernen“. Fehlermeldungen und
+  Erfolgsstatus werden direkt im Dialog angezeigt; bei lokalem Modus erklärt
+  ein Hinweis, dass ausstehende Änderungen beim Wechsel zu Supabase übertragen
+  werden.
 - **Tests:** Unit-Tests für Outbox, Konfigurationsprüfung und Repository-
   Decorator; Playwright-E2E mit gemockter Supabase-API (Auth, PostgREST,
   Storage) für Konfiguration/Login, Offline-Warteschlange mit Backoff-Fallback,

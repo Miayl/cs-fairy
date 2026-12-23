@@ -79,6 +79,15 @@ zunächst auf Firefox.
     (`localStorage`) bzw. optional per `VITE_SUPABASE_URL` /
     `VITE_SUPABASE_ANON_KEY` vorbelegt; der Client wird nur bei vorhandener
     Konfiguration dynamisch nachgeladen.
+  - **Speichermodus umschaltbar:** Im Sync-Dialog kann zwischen **Lokal** und
+    **Supabase** gewechselt werden. Der Modus wird lokal persistiert
+    (`cs-fairy.sync-mode`); bei vorhandener Konfiguration ist Supabase
+    Standard, ohne Konfiguration lokal. Im lokalen Modus bleiben Zugangsdaten,
+    Anmeldung und ausstehende Outbox-Einträge erhalten, es wird aber nicht
+    synchronisiert; lokale Änderungen werden weiter vorgemerkt und beim
+    Zurückwechseln zu Supabase automatisch übertragen. „Konfiguration
+    speichern“ aktiviert den Supabase-Modus, „Konfiguration entfernen“ schaltet
+    auf lokal.
 
 ## 1. Bilder
 
