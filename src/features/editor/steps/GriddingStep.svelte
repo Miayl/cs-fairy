@@ -513,8 +513,8 @@
   <div class="section-title">
     <h2 id="gridding-heading">Raster</h2>
     <p class="hint">
-      Vier Grid-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten festlegen.
-      Dicke Linien lassen sich im Raster verschieben und bei Bedarf hinzufügen.
+      Vier Raster-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten
+      festlegen. Dicke Linien lassen sich im Raster verschieben und bei Bedarf hinzufügen.
     </p>
   </div>
 

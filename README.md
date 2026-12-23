@@ -20,7 +20,7 @@ cross-stitch charts.
   - Setting, moving, resetting and magnifying the four grid corners with a
     toggleable overlay; grid lines, handles and labels are rendered as SVG and
     interacted with via pointer/keyboard events.
-  - Grid dimensions with **Spalten** before **Zeilen**, each with a dedicated
+  - Raster dimensions with **Spalten** before **Zeilen**, each with a dedicated
     column/row icon and orientation tooltip. Changing the size resets the
     thick lines to the default 10-step positions.
   - Automatic initial column/row suggestion from the chart image after the four
@@ -135,7 +135,8 @@ cross-stitch charts.
   double-click zoom and right-drag panning so legend entries stay readable
   while assigning or marking. The visibility preference is stored locally and
   kept when switching between both steps.
-- Floss entries can already be added, edited and removed with a stitch type,
+- Floss entries (**Garne** in the UI) can already be added, edited and removed
+  with a stitch type,
   a count (positive whole number, default **2**, 0 is rejected), brand, optional
   numeric number and optional second blend number, shown in the sidebar (summary
   as e.g. `Cross · 2 Fäden`; the form field stays **Anzahl Fäden**). Once

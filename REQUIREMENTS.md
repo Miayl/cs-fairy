@@ -34,8 +34,8 @@ zunächst auf Firefox.
 
 Das Raster besteht aus mehreren Teilschritten:
 
-1. **Grid-Ecken wählen:** Die Ecken des Grids auf einem Bild auswählen.
-2. **Grid anlegen:** Zeilen- und Spaltenanzahl angeben. Die Bilderkennung
+1. **Raster-Ecken wählen:** Die Ecken des Rasters auf einem Bild auswählen.
+2. **Raster anlegen:** Zeilen- und Spaltenanzahl angeben. Die Bilderkennung
    liefert einen Initialvorschlag, der angepasst werden kann.
 3. **Dicke Linien verschieben:** Stickvorlagen bestehen aus 10×10-Blöcken, die durch
    dicke Linien getrennt sind. Die dicken Linien des Vorschlags können
@@ -51,7 +51,7 @@ Schritt 2).
 
 - **Garn anlegen:** Ein Garn wird einem Kästchen zugeordnet,
   indem ein Symbol auf einem Kästchen angeklickt wird.
-- **Floss-Angaben:**
+- **Garn-Angaben:**
   - Stichart: Cross (Standard), Half, 3/4 sowie weitere existierende
     Sticharten (erweiterbar).
   - Optional: Nummer und optionale zweite Nummer für Blends (z. B. 310 + 379).
@@ -115,8 +115,8 @@ Schritt 2).
     lokal gemerkt.
   - Kandidaten, Bearbeitungen, Übernahmen, Zusammenführungen und Verwürfe sind
     undo-/redo-fähig und werden lokal gespeichert.
-- **Seitenleiste:** Zeigt die bisher benutzten Floss-Einträge. Das Icon eines
-  Floss ist das zuerst angeklickte Kästchen. Stichart, Fädenanzahl in Kurzform
+- **Seitenleiste:** Zeigt die bisher benutzten Garne. Das Icon eines
+  Garns ist das zuerst angeklickte Kästchen. Stichart, Fädenanzahl in Kurzform
   (z. B. „Cross · 2 Fäden“) und optionale Nummer sind dort auf einen Blick
   sichtbar; die Formularfelder heißen weiterhin „Anzahl Fäden“. Oberhalb der
   Liste stehen eine Suche über Stichart, Marke, Nummer und Blend-Nummer,
@@ -149,7 +149,7 @@ Schritt 2).
 ## 4. Markieren
 
 - Nach der Zuordnung kann in den Schritt Markieren gewechselt werden.
-- Klick auf einen Floss-Eintrag in der Seitenleiste hebt die zugehörigen
+- Klick auf einen Garn-Eintrag in der Seitenleiste hebt die zugehörigen
   Kästchen hervor.
 - Klick auf ein Kästchen markiert es farbig als „fertig gestitcht“.
 - **Flächenmodus:** Es gibt einen Modus, um eine Fläche einzuzeichnen; die
@@ -159,7 +159,7 @@ Schritt 2).
 
 - **Raster:** Behandlung abgeschnittener Randkästchen/Teilzellen und ein
   persistenter Begradigungs-Cache über vollständige Seiten-Reloads hinweg.
-- **Markieren:** Kästchen-Markierung, Hervorhebung per Floss und Flächenmodus.
+- **Markieren:** Kästchen-Markierung, Hervorhebung per Garn und Flächenmodus.
 - **Speicherung & Sync:** Technische Umsetzung der geräteübergreifenden
   Synchronisation und des Speicherorts; PWA/Offline-Unterstützung.
 
@@ -174,12 +174,12 @@ Schritt 2).
   Sortieren, Entfernen, Vollbildansicht mit Zoom und Pan, Overlay,
   HEIC/HEIF-Konvertierung zu PNG, Legendenbilder als Referenz und Legendenquelle.
 - **Raster:**
-  - Grid-Ecken setzen/verschieben/zurücksetzen, Lupe und ein-/ausblendbares
+  - Raster-Ecken setzen/verschieben/zurücksetzen, Lupe und ein-/ausblendbares
     Overlay.
   - Spalten-/Zeilenanzahl (Spalten zuerst) mit Spalten-/Zeilen-Icons und
     Tooltips; Standardwerte und 10er-Rasterlinien.
   - Automatischer Initialvorschlag für Spalten/Zeilen aus dem anhand der
-    Grid-Ecken entzerrten Stickvorlagen-Ausschnitt (Linienanalyse trotz Symbolen);
+    Raster-Ecken entzerrten Stickvorlagen-Ausschnitt (Linienanalyse trotz Symbolen);
     Anzeige mit Übernehmen-Button, automatische Übernahme nur bei unberührtem
     10×10-Standardraster, manuelle Anpassung jederzeit möglich.
   - Dicke 10er-Linien verschieben, hinzufügen, löschen; ganze
@@ -200,41 +200,74 @@ Schritt 2).
     verwendet.
   - Kompatibilität mit älteren gespeicherten 3×3-Mesh-/Kurvendaten
     (Normalisierung beim Laden, gemeinsames Zurücksetzen).
-- **Zuordnung:** Ansicht der Stickvorlage mit begradigtem, einheitlichem Kästchenraster;
-  Klick auf ein Kästchen ordnet es dem aktiven Garn zu (ohne Garn wird
-  automatisch ein neues Garn angelegt); Symbol-Ausschnitt des ersten
-  Kästchens wird als Floss-Icon gespeichert. Jedes manuell angeklickte
-  Kästchen löst die Symbolerkennung als eigene Referenz aus; die Kandidaten
-  sind die Vereinigung der Treffer aller manuell angeklickten Referenzen.
-  Symbolerkennung im Browser über
-  normierte Zellbild-Vergleiche, einstellbare gespeicherte Schwelle
-  (Standard 80 %), gestrichelte Kandidaten und separates Kandidatenfenster mit
-  Raster aus Symbolvorschauen, Koordinaten und Ähnlichkeit; Antippen markiert
-  einen Kandidaten zum Verwerfen, ein allgemeiner Akzeptieren-Button übernimmt
-  alle nicht markierten und verwirft die markierten. Nach dem Anklicken eines
-  Referenzkästchens öffnet sich das Kandidatenfenster automatisch, sobald
-  Kandidaten gefunden wurden; werden keine Kandidaten gefunden, bleibt es
-  geschlossen und in der Hauptansicht erscheint der Hinweis „Keine Kandidaten
-  gefunden.“. Übernehmen/Verwerfen ist
-  ausschließlich im Kandidatenfenster möglich; die Hauptansicht bietet nur
-  „Kandidaten ansehen“ (zum erneuten Öffnen) und den Entfernen-Modus. Alle zugeordneten Kästchen
-  anderer Garne bleiben sichtbar (rotviolett), während das aktive Garn blau
-  und Kandidaten gestrichelt zinnoberrot markiert werden (farbenblindfreundliche
-  Okabe-Ito-basierte Palette); eine Farblegende erklärt die Farben. Manuelles Hinzufügen
-  weiterer Kästchen. Modus **Entfernen** entfernt zugeordnete Kästchen per
-  Klick wieder vom aktiven Garn (inklusive Erkennungsreferenz; verbleibende
-  Kästchen können erneut als Kandidaten erscheinen). Garn-Auswahl und
-  Symbol-Icon in der Seitenleiste; Einträge
-  anlegen, bearbeiten, löschen mit Stichart, Anzahl Fäden (Standard 2, nur ganze Zahlen
-  ≥ 1, 0 nicht erlaubt), Marke sowie optionaler Nummer und optionaler Blend-Nummer.
-  **Legenden-Extraktion:** Dialog aus der Seitenleiste mit Legendenbild-Auswahl,
-  Rechteck-Auswahl der Legende, einer Marke pro Scan, Standard-Stichart
-  (editierbar pro Kandidat) und Symbolspalten-Option; Vorverarbeitung mit
-  Schräglagenkorrektur und Tabellenlinien-Entfernung, lazy geladene
-  Tesseract.js-OCR im Web Worker, Zeilenparser für Nummern/Blend-Nummern und
-  Symbol-Ausschnitte; Kandidaten mit Bearbeiten, Übernehmen, Verwerfen,
-  separatem Abgleich (Marke + Nummern und/oder Symbolähnlichkeit) und
-  Zusammenführen mit bestätigter Icon-Übernahme.
+- **Zuordnung:**
+  - Ansicht der Stickvorlage mit begradigtem, einheitlichem Kästchenraster;
+    Klick auf ein Kästchen ordnet es dem aktiven Garn zu (ohne Garn wird
+    automatisch ein neues Garn angelegt); der Symbol-Ausschnitt des ersten
+    Kästchens wird als Garn-Icon gespeichert. Manuelles Hinzufügen weiterer
+    Kästchen zum aktiven Garn ist möglich.
+  - **Symbolerkennung & Kandidaten:** Jedes manuell angeklickte Kästchen löst
+    die Symbolerkennung als eigene Referenz aus; die Kandidaten sind die
+    Vereinigung der Treffer aller manuell angeklickten Referenzen.
+    Symbolerkennung im Browser über normierte Zellbild-Vergleiche,
+    einstellbare gespeicherte Schwelle (Standard 80 %), gestrichelte
+    Kandidaten und separates Kandidatenfenster mit Symbolvorschauen,
+    Koordinaten und Ähnlichkeit. Antippen markiert einen Kandidaten zum
+    Verwerfen, ein allgemeiner Akzeptieren-Button übernimmt alle nicht
+    markierten und verwirft die markierten. Nach dem Anklicken eines
+    Referenzkästchens öffnet sich das Kandidatenfenster automatisch, sobald
+    Kandidaten gefunden wurden; werden keine Kandidaten gefunden, bleibt es
+    geschlossen und in der Hauptansicht erscheint der Hinweis „Keine
+    Kandidaten gefunden.“. Übernehmen/Verwerfen ist ausschließlich im
+    Kandidatenfenster möglich; die Hauptansicht bietet nur „Kandidaten
+    ansehen“ (zum erneuten Öffnen) und den Entfernen-Modus.
+  - **Farben & Entfernen-Modus:** Alle zugeordneten Kästchen anderer Garne
+    bleiben sichtbar (rotviolett), während das aktive Garn blau und Kandidaten
+    gestrichelt zinnoberrot markiert werden (farbenblindfreundliche
+    Okabe-Ito-basierte Palette); eine Farblegende erklärt die Farben. Der
+    Modus **Entfernen** entfernt zugeordnete Kästchen per Klick wieder vom
+    aktiven Garn (inklusive Erkennungsreferenz; verbleibende Kästchen können
+    erneut als Kandidaten erscheinen).
+  - **Garne & Seitenleiste:** Anlegen, Bearbeiten und Löschen mit Stichart,
+    Anzahl Fäden (Standard 2, nur ganze Zahlen ≥ 1, 0 nicht erlaubt), Marke
+    sowie optionaler Nummer und optionaler Blend-Nummer. Einträge zeigen
+    Stichart, Fädenanzahl in Kurzform (z. B. „Cross · 2 Fäden“), Marke/Nummern
+    und – sofern zugeordnet – die Anzahl zugeordneter Kästchen („N Kästchen
+    zugeordnet“). Oberhalb der Liste stehen eine Suche über Stichart, Marke,
+    Nummer und Blend-Nummer, Filter nach Stichart und Anzahl Fäden, die Option
+    „Nur ohne Kästchen“ sowie eine Sortierung (Standard, Stichart, Nummer,
+    Stichart & Nummer; Nummern numerisch, Einträge ohne Nummer zuletzt) mit
+    Zurücksetzen; die Kopfzahl zeigt bei aktiven Optionen `sichtbar / gesamt`.
+    Das Anlegeformular ist zweispaltig kompakt; die Liste scrollt bei vielen
+    Garnen eigenständig innerhalb der sticky Seitenleiste.
+  - **Icon-Bearbeitung & Vektorbibliothek:** „Icon bearbeiten“ zeigt die 5
+    ähnlichsten Vorschläge aus der mitgelieferten Vektor-Symbolbibliothek (216
+    Symbole, inkl. Ziffern 0–9 und Großbuchstaben A–Z) und eine durchsuchbare,
+    nach Kategorien gruppierte Übersicht; die Symbole werden als eigene
+    SVG-Pfade gerendert und sind unabhängig von Systemschriften. Ein gewähltes
+    Symbol wird als Anzeige-Icon (`symbolId`) verwendet, das extrahierte Icon
+    bleibt in `symbolIcon` für den Legendenabgleich erhalten; „Extrahiertes
+    Icon verwenden“ stellt die ursprüngliche Anzeige wieder her. „Extrahierte
+    Icons exportieren“ lädt alle extrahierten Icons als JSON für den
+    Entwicklungs-Workflow herunter.
+  - **Legenden-Extraktion:** Dialog aus der Seitenleiste mit
+    Legendenbild-Auswahl, Rechteck-Auswahl der Legende, einer Marke pro Scan,
+    Standard-Stichart (editierbar pro Kandidat) und Symbolspalten-Option;
+    Vorverarbeitung mit Schräglagenkorrektur und Tabellenlinien-Entfernung,
+    lazy geladene Tesseract.js-OCR im Web Worker, Zeilenparser für
+    Nummern/Blend-Nummern und Symbol-Ausschnitte; Kandidaten mit Bearbeiten,
+    Übernehmen, Verwerfen, separatem Abgleich (Marke + Nummern und/oder
+    Symbolähnlichkeit) und Zusammenführen mit bestätigter Icon-Übernahme.
+    Verworfene und automatisch verworfene Einträge bleiben mit Vorschau, Grund
+    und Detailansicht einsehbar; verworfene Kandidaten lassen sich für einen
+    erneuten Scan wieder freigeben.
+  - **Entwicklungs-Workflow Vektorsymbole:** Exportierte Icons werden per
+    Python/potrace vektorisiert und in einer lokalen Review-Seite (Name,
+    Kategorie, Akzeptieren/Verwerfen, Namensvorschläge per Vektorähnlichkeit)
+    geprüft; ein manueller Editor erlaubt Entfernen, Zeichnen und Linien,
+    erneute Vektorisierung des bearbeiteten Canvas sowie Wiederherstellen des
+    Originalpfads. Akzeptierte Symbole landen in `custom-symbols.ts` und stehen
+    der App als eigene Bibliothek zur Verfügung.
 
 ### Noch offen
 

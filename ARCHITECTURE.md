@@ -219,9 +219,11 @@
   Kandidaten übernehmen sie in das neue Garn. In Übersichtszeilen (Seitenleiste,
   bestehendes Garn, verworfener Kandidat) wird die Kurzform
   `formatFlossStrandCount` verwendet („1 Faden“ / „2 Fäden“), während die
-  Formularfelder weiterhin „Anzahl Fäden“ heißen.
+  Formularfelder weiterhin „Anzahl Fäden“ heißen. In der Oberfläche heißen die
+  Einträge durchgängig „Garn/Garne“; `Floss`/`flosses` bleiben interne
+  Code-Bezeichner.
 - Rastervorschlag (`src/lib/image/grid-detection.ts`): Der anhand der vier
-  Grid-Ecken bilinear entzerrte Grid-Ausschnitt wird in Graustufen analysiert.
+  Raster-Ecken bilinear entzerrte Raster-Ausschnitt wird in Graustufen analysiert.
   Schmale dunkle Linien werden über Ridge-Profile (Kontrast zu den
   Quernachbarn) von breiten Symbolen/Füllflächen getrennt; nach
   Quadrat-Detrending liefert eine DFT mit harmonischer Summenbildung die
@@ -265,7 +267,7 @@
 
 ## Vorgesehene Modulstruktur
 
-- `src/domain` – reine Domänenmodelle und -logik (Projekte, Grid, Floss)
+- `src/domain` – reine Domänenmodelle und -logik (Projekte, Raster, Garne/`Floss`)
 - `src/features` – Fachmodule (Bilder, Raster, Zuordnung, Markieren)
 - `src/lib` – Infrastruktur (Persistenz, Sync, Bilderkennung, Geometrie/Bild)
 - `src/ui` – wiederverwendbare UI-Komponenten

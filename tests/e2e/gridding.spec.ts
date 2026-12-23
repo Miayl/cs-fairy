@@ -121,6 +121,8 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   await expect(page.locator('.gridding-step .hint')).not.toContainText(
     'Jede Änderung wird sofort gespeichert.',
   );
+  await expect(page.locator('.gridding-step .hint')).toContainText('Raster-Ecken');
+  await expect(page.locator('.gridding-step .hint')).not.toContainText('Grid');
 
   const imageBox = await image.boundingBox();
   expect(imageBox).not.toBeNull();
