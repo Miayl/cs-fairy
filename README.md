@@ -35,7 +35,8 @@ cross-stitch charts.
     counts: above vertical lines, left of horizontal lines. Thin grid lines
     redistribute proportionally between the outer border and manually moved
     thick lines; each block's whole-number cell count is derived from the
-    nearest cell boundary of its geometric position, so mixed block sizes
+    nearest cell boundary of its geometric position, with small systematic
+    drift snapped to the usual 10-cell block steps, so mixed block sizes
     (for example a 3-row edge block followed by 10-row blocks) keep consistent
     thin-line counts and labels, and lines are clipped to the deformed outer
     frame (including boundary offsets and waves).

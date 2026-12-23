@@ -824,14 +824,46 @@ export function normalizeMajorLineIndexes(
   // Thick lines are aligned manually to the chart; their nominal whole-cell
   // boundaries follow the geometric position so blocks with different cell
   // counts (e.g. a 10x3 edge block before 10x10 blocks) stay consistent.
+  // Chart blocks are normally 10 cells wide; small geometric drift (camera
+  // perspective, slightly imprecise corners) is snapped to whole 10-cell steps.
   const result: number[] = [];
+  const rawPositions = positions.map((position) =>
+    Number.isFinite(position) ? position * cellTotal : Number.NaN,
+  );
+  const rawGaps = rawPositions.map((raw, index) =>
+    index === 0 ? 0 : raw - (rawPositions[index - 1] ?? raw),
+  );
+  const gapCount = Math.max(0, rawGaps.length - 1);
+  let medianGap = 0;
+  if (gapCount >= 2) {
+    const sortedGaps = rawGaps.slice(1).sort((a, b) => a - b);
+    medianGap = sortedGaps[Math.floor(sortedGaps.length / 2)] ?? 0;
+  }
+  const medianNearestTen = Math.round(medianGap / 10) * 10;
+  const snapTenSteps =
+    gapCount >= 2 && medianNearestTen >= 10 && Math.abs(medianGap - medianNearestTen) <= 1.25;
+
   let previous = 0;
-  positions.forEach((position, index) => {
+  rawPositions.forEach((raw, index) => {
+    const rawDelta = rawGaps[index] ?? Number.NaN;
+    let desired: number;
+    if (index === 0) {
+      desired = Number.isFinite(raw) ? Math.round(raw) : 1;
+    } else if (snapTenSteps) {
+      let delta = Number.isFinite(rawDelta) ? Math.max(1, Math.round(rawDelta)) : 10;
+      if (Number.isFinite(rawDelta)) {
+        const nearestTen = Math.round(rawDelta / 10) * 10;
+        if (nearestTen >= 10 && Math.abs(rawDelta - nearestTen) <= 1.25) {
+          delta = nearestTen;
+        }
+      }
+      desired = previous + delta;
+    } else {
+      desired = Number.isFinite(raw) ? Math.round(raw) : previous + 10;
+    }
     const remaining = count - index - 1;
     const maximum = Math.max(previous + 1, cellTotal - 1 - remaining);
-    const fallback = index + 1;
-    const centered = Number.isFinite(position) ? Math.round(position * cellTotal) : fallback;
-    const next = Math.min(maximum, Math.max(previous + 1, centered || fallback));
+    const next = Math.min(maximum, Math.max(previous + 1, desired));
     result.push(Math.min(cellTotal - 1, next));
     previous = result[index] ?? previous;
   });

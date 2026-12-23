@@ -449,6 +449,8 @@ describe('major grid lines', () => {
 
     const mixedBlockIndexes = normalizeMajorLineIndexes(undefined, [3 / 25, 13 / 25], 25);
     expect(mixedBlockIndexes).toEqual([3, 13]);
+    const driftedBlocks = normalizeMajorLineIndexes(undefined, [3 / 78, 12.2 / 78, 21.4 / 78], 78);
+    expect(driftedBlocks).toEqual([3, 13, 23]);
     expect(mapGridCellBoundaryToPosition(1, 25, [3 / 25, 13 / 25], mixedBlockIndexes)).toBeCloseTo(
       0.04,
     );

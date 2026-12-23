@@ -108,7 +108,8 @@ Schritt 2).
     horizontalen Linien); dünne Linien proportional zwischen Rahmen und
     verschobenen dicken Linien verteilt, mit aus der Position abgeleiteten
     ganzzahligen Zellgrenzen pro Block (auch für gemischte Blockgrößen wie
-    3 Zeilen gefolgt von 10 Zeilen) und am verformten Rahmen geclippt.
+    3 Zeilen gefolgt von 10 Zeilen; kleine systematische Drift wird auf
+    10er-Schritte gerundet) und am verformten Rahmen geclippt.
   - Zwei Ebenen: blaue lokale Wellenpunkte auf dicken Linien und
     Rahmenblöcken (Doppelklick löscht) sowie grüne Kreuzungen und freie
     Randknoten; lokaler Reset.
