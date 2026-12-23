@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import {
     DEFAULT_GRID_COLUMNS,
     DEFAULT_GRID_ROWS,
@@ -15,7 +16,10 @@
     isGridComplete,
     normalizeGridSize,
   } from '../../../domain/gridding/model';
-  import { renderRectifiedImage } from '../../../lib/image/rectify';
+  import {
+    getRectificationKey,
+    renderRectifiedImage,
+  } from '../../../lib/image/rectify';
   import type { ProjectImage } from '../../../domain/project/model';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
@@ -112,12 +116,38 @@
     onOpenImages,
   }: Props = $props();
 
+  type RasterView = 'straightened' | 'original';
+  const RASTER_VIEW_STORAGE_KEY = 'cs-fairy.raster-view';
+
+  function loadRasterView(): RasterView {
+    try {
+      if (typeof localStorage === 'undefined') return 'straightened';
+      return localStorage.getItem(RASTER_VIEW_STORAGE_KEY) === 'original'
+        ? 'original'
+        : 'straightened';
+    } catch {
+      return 'straightened';
+    }
+  }
+
+  function saveRasterView(view: RasterView): void {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(RASTER_VIEW_STORAGE_KEY, view);
+    } catch {
+      return;
+    }
+  }
+
   let selectedImageId = $state<string | null>(null);
   let imageUrl = $state<string | null>(null);
   let sourceBlob = $state<Blob | null>(null);
   let imageLoading = $state(false);
   let imageError = $state<string | null>(null);
+  let rasterView = $state<RasterView>(loadRasterView());
   let rectifiedUrl = $state<string | null>(null);
+  let rectifiedKey = $state<string | null>(null);
+  let rectifiedObjectUrl: string | null = null;
   let rectifying = $state(false);
   let rectifyError = $state<string | null>(null);
 
@@ -129,6 +159,24 @@
     selectedImage ? grids.find((candidate) => candidate.imageId === selectedImage.id) : undefined,
   );
   const placedCorners = $derived(grid ? getPlacedCornerCount(grid.corners) : 0);
+  const currentRectifyKey = $derived.by(() => {
+    if (!grid || !grid.straighteningEnabled || !isGridComplete(grid.corners)) return null;
+    return getRectificationKey(grid);
+  });
+  const isStraightenedView = $derived(
+    currentRectifyKey !== null && rasterView === 'straightened',
+  );
+
+  function clearRectifiedImage(): void {
+    if (rectifiedObjectUrl) {
+      URL.revokeObjectURL(rectifiedObjectUrl);
+      rectifiedObjectUrl = null;
+    }
+    rectifiedUrl = null;
+    rectifiedKey = null;
+  }
+
+  onDestroy(clearRectifiedImage);
 
   $effect(() => {
     const image = selectedImage;
@@ -178,30 +226,37 @@
   $effect(() => {
     const blob = sourceBlob;
     const currentGrid = grid;
-    const shouldRectify =
-      blob !== null &&
-      currentGrid !== undefined &&
-      currentGrid.straighteningEnabled &&
-      isGridComplete(currentGrid.corners);
-    if (!blob || !currentGrid || !shouldRectify) {
-      rectifiedUrl = null;
+    const key = currentRectifyKey;
+    if (!blob || !currentGrid || !key) {
+      clearRectifiedImage();
+      rectifying = false;
+      rectifyError = null;
+      return;
+    }
+    if (rasterView !== 'straightened') {
+      rectifying = false;
+      return;
+    }
+    if (rectifiedKey === key && rectifiedUrl) {
       rectifying = false;
       rectifyError = null;
       return;
     }
 
     let cancelled = false;
-    let objectUrl: string | null = null;
-    rectifiedUrl = null;
     rectifying = true;
     rectifyError = null;
 
     renderRectifiedImage(blob, currentGrid)
       .then((rectifiedBlob) => {
         if (cancelled) return;
-        objectUrl = URL.createObjectURL(rectifiedBlob);
-        rectifiedUrl = objectUrl;
+        const nextUrl = URL.createObjectURL(rectifiedBlob);
+        const previousUrl = rectifiedObjectUrl;
+        rectifiedObjectUrl = nextUrl;
+        rectifiedUrl = nextUrl;
+        rectifiedKey = key;
         rectifying = false;
+        if (previousUrl) URL.revokeObjectURL(previousUrl);
       })
       .catch((error) => {
         console.error('Failed to straighten grid image', currentGrid.imageId, error);
@@ -213,7 +268,6 @@
 
     return () => {
       cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   });
 
@@ -251,9 +305,18 @@
   }
 
   function handleToggleStraightening(): void {
-    if (selectedImage && grid) {
-      onSetGridStraightening(selectedImage.id, !grid.straighteningEnabled);
+    if (!selectedImage || !grid) return;
+    const nextEnabled = !grid.straighteningEnabled;
+    if (nextEnabled) {
+      rasterView = 'straightened';
+      saveRasterView(rasterView);
     }
+    onSetGridStraightening(selectedImage.id, nextEnabled);
+  }
+
+  function handleToggleRasterView(): void {
+    rasterView = rasterView === 'straightened' ? 'original' : 'straightened';
+    saveRasterView(rasterView);
   }
 
   function handleMoveMajorLine(axis: GridAxis, lineIndex: number, position: number): void {
@@ -426,13 +489,26 @@
           aria-pressed={grid?.straighteningEnabled ?? false}
           title={
             grid?.straighteningEnabled
-              ? 'Begradigte Ansicht verlassen und Raster weiter bearbeiten'
+              ? 'Begradigung deaktivieren (Originalbild bleibt erhalten)'
               : 'Bild anhand des Rasters nicht-destruktiv begradigen'
           }
         >
           <Icon name="straighten" />
           {grid?.straighteningEnabled ? 'Begradigt' : 'Begradigen'}
         </button>
+        {#if grid?.straighteningEnabled && isGridComplete(grid.corners)}
+          <button
+            class="button"
+            type="button"
+            onclick={handleToggleRasterView}
+            title={isStraightenedView
+              ? 'Zur bearbeitbaren Originalansicht wechseln (Begradigung bleibt erhalten)'
+              : 'Bereits berechnete begradigte Ansicht anzeigen'}
+          >
+            <Icon name={isStraightenedView ? 'pencil' : 'straighten'} />
+            {isStraightenedView ? 'Originalansicht' : 'Begradigte Ansicht'}
+          </button>
+        {/if}
         <button
           class="button"
           type="button"
@@ -450,11 +526,11 @@
     {:else if imageError}
       <p class="error" role="alert">{imageError}</p>
     {:else if imageUrl && selectedImage}
-      {#if grid?.straighteningEnabled && isGridComplete(grid.corners)}
-        {#if rectifying || !rectifiedUrl}
-          <p class="status-text">Bild wird begradigt …</p>
-        {:else if rectifyError}
+      {#if isStraightenedView}
+        {#if rectifyError}
           <p class="error" role="alert">{rectifyError}</p>
+        {:else if rectifying || !rectifiedUrl || rectifiedKey !== currentRectifyKey}
+          <p class="status-text">Bild wird begradigt …</p>
         {:else}
           <GriddingCanvas
             src={rectifiedUrl}

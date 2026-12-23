@@ -1088,6 +1088,36 @@ test('straightens chart image non-destructively and keeps it in later steps', as
   await expect(page.locator('.major-line-handle')).toHaveCount(0);
   await expect(page.locator('.grid-line')).toHaveCount(48);
 
+  const originalViewButton = page.getByRole('button', { name: 'Originalansicht', exact: true });
+  await expect(originalViewButton).toBeVisible();
+  await originalViewButton.click();
+  await expect(page.getByRole('button', { name: 'Begradigte Ansicht', exact: true })).toBeVisible();
+  await expect(page.locator('.major-line-handle').first()).toBeVisible();
+  await expect
+    .poll(async () => {
+      const info = await readImageInfo();
+      return `${info.width}x${info.height}`;
+    })
+    .toBe('320x240');
+
+  await page.getByRole('button', { name: 'Begradigte Ansicht', exact: true }).click();
+  await expect(originalViewButton).toBeVisible();
+  await expect.poll(async () => (await readImageInfo()).src).toBe(rectified.src);
+  await expect(page.locator('.major-line-handle')).toHaveCount(0);
+
+  await originalViewButton.click();
+  const firstVerticalLine = page.locator('.major-line-handle.vertical').first();
+  await firstVerticalLine.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('button', { name: 'Begradigte Ansicht', exact: true }).click();
+  await page.waitForFunction((previousSource) => {
+    const image = document.querySelector('.image-stage img');
+    return image instanceof HTMLImageElement && image.src !== previousSource;
+  }, rectified.src);
+  const updatedRectified = await readImageInfo();
+  expect(updatedRectified.width).toBe(rectified.width);
+  expect(updatedRectified.height).toBe(rectified.height);
+
   await expect(page.getByText('Gespeichert')).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
