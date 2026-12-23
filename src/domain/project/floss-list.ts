@@ -1,3 +1,4 @@
+import { getStitchSymbolById } from '../../lib/symbols/stitch-symbols';
 import {
   type Floss,
   getFlossBrandLabel,
@@ -47,6 +48,7 @@ function matchesSearch(floss: Floss, tokens: readonly string[]): boolean {
     getFlossBrandLabel(floss.brand),
     floss.number ?? '',
     floss.number2 ?? '',
+    getStitchSymbolById(floss.symbolId)?.name ?? '',
   ]
     .join(' ')
     .toLowerCase();

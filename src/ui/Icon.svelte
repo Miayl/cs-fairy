@@ -21,6 +21,9 @@
       | 'shapes'
       | 'download'
       | 'columns'
+      | 'diagonal-backslash'
+      | 'diagonal-slash'
+      | 'split-cell'
       | 'straighten'
       | 'trash'
       | 'trash-line'
@@ -142,5 +145,14 @@
     <path d="M5 4h14l2 16H3L5 4Z" />
     <path d="M12 4v16" />
     <path d="M4 12h16" />
+  {:else if name === 'split-cell'}
+    <rect x="4" y="4" width="16" height="16" rx="1.5" />
+    <path d="M20 4 4 20" />
+  {:else if name === 'diagonal-backslash'}
+    <rect x="4" y="4" width="16" height="16" rx="1.5" />
+    <path d="M4 4 20 20" />
+  {:else if name === 'diagonal-slash'}
+    <rect x="4" y="4" width="16" height="16" rx="1.5" />
+    <path d="M20 4 4 20" />
   {/if}
 </svg>

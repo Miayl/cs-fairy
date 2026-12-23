@@ -322,6 +322,40 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded?.symbolThreshold).toBe(0.72);
   });
 
+  it('preserves partial cell assignments and drops invalid cell parts', async () => {
+    const repository = createRepository();
+    const project = createProject('Partial cells', { id: 'partial-cells' });
+    project.assignments = [
+      {
+        imageId: 'image-1',
+        flossId: 'floss-1',
+        cells: [
+          { row: 2, column: 3, part: 'topRight' },
+          { row: 2, column: 3, part: 'bottomLeft' },
+          { row: 1, column: 1, part: 'sideways' as never },
+        ],
+        referenceCells: [{ row: 2, column: 3, part: 'topRight' }],
+        dismissedCandidates: [{ row: 4, column: 5, part: 'bottomRight' }],
+      },
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.assignments).toEqual([
+      {
+        imageId: 'image-1',
+        flossId: 'floss-1',
+        cells: [
+          { row: 2, column: 3, part: 'topRight' },
+          { row: 2, column: 3, part: 'bottomLeft' },
+        ],
+        referenceCells: [{ row: 2, column: 3, part: 'topRight' }],
+        dismissedCandidates: [{ row: 4, column: 5, part: 'bottomRight' }],
+      },
+    ]);
+  });
+
   it('migrates legacy unicodeSymbol values to bundled vector symbol ids', async () => {
     const repository = createRepository();
     const project = createProject('Legacy symbol', { id: 'legacy-symbol' });

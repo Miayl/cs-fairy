@@ -147,6 +147,18 @@ button:disabled {
   color: var(--color-text);
 }
 
+/* Hide browser-native password reveal icons; the sync dialog uses one shared toggle. */
+input[type="password"] {
+  appearance: textfield;
+  -webkit-appearance: none;
+}
+
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear,
+input[type="password"]::-webkit-toggle-password {
+  display: none;
+}
+
 .field-label {
   display: grid;
   gap: 0.3rem;

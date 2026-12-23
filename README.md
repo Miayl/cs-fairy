@@ -18,16 +18,18 @@ cross-stitch charts.
 - **Undo/redo:** buttons and `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z`, persisted with
   the latest 30 actions per project.
 - **Project archives (`.csfairy`):** export/import project state, original
-  images, history and cached rectified images as a versioned ZIP. Import
+  images and cached rectified images as a versioned ZIP (undo history stays
+  local and is not exported). Import
   conflicts offer **Als Kopie importieren** (new IDs) or **Ersetzen** (with a
   second confirmation).
-- **Optional Supabase sync:** email/password auth, local-first outbox with
-  offline fallback and backoff, last-write-wins sync with tombstones, and a
-  persisted switch between **Lokal** and **Supabase** mode; `.csfairy` remains
-  the independent backup.
+- **Optional Supabase sync:** email/password auth, masked URL and anon key
+  inputs with one eye toggle, local-first outbox with offline fallback and
+  backoff, last-write-wins sync with tombstones, and a persisted switch
+  between **Lokal** and **Supabase** mode; `.csfairy` remains the independent
+  backup.
 - **Workflow:** freely switchable, repeatable **Bilder**, **Raster**,
   **Zuordnung** and **Markieren** steps.
-- **Images:** import charts and key/legend images via file picker or drag & drop
+- **Images:** import charts and legends via file picker or drag & drop
   (HEIC/HEIF converts to PNG); fullscreen zoom/pan, type switch, reorder and
   remove.
 - **Raster:** place, move and reset grid corners with overlay and loupe; edit
@@ -40,18 +42,24 @@ cross-stitch charts.
   IndexedDB and reused across reloads and in Raster, Zuordnung and Markieren.
 - **Zuordnung:** assign cells to the active floss (auto-creating flosses),
   reference-based in-browser symbol matching with adjustable threshold,
-  candidate review tiles (accept/dismiss), **Entfernen** mode and a
-  colorblind-friendly cell legend.
+  candidate review tiles (accept/dismiss, **Alle verwerfen** with trash icon,
+  Enter key accepts), a **3/4-Stich** mode for diagonally
+  split cells (selectable diagonal, per-triangle assignment, triangle-cropped
+  candidates and removal), **Entfernen** mode and a colorblind-friendly cell
+  legend.
 - **Floss list (Garne):** add/edit/remove with stitch type, count, brand,
-  numbers and blend number; search, filters, sorting and reset; icon editor
-  with similarity suggestions, 216 bundled vector symbols and custom symbols.
-- **Key legend extraction:** select the legend region, brand, stitch type and
+  numbers and blend number; duplicate entries with identical stitch type,
+  count, brand, number and blend number are rejected; search (including icon
+  name), filters, sorting and reset; icon editor with similarity suggestions,
+  259 bundled vector symbols (including bold uppercase letters, a slanted bold
+  H, a double-W, filled-triangle arrows, a witch hat and custom symbols).
+- **Legend extraction:** select the legend region, brand, stitch type and
   symbol column; in-browser OCR (lazy Tesseract worker) recognizes numbers and
   symbol crops; review new/existing flosses, merge or dismiss candidates,
   inspect recoverable discards, and undo/redo everything.
 - **Markieren:** chart view with toggleable grid/straightened overlay (marking
   tools are still pending).
-- **Legend reference panel:** show/hide key images in Zuordnung and Markieren
+- **Legend reference panel:** show/hide legends in Zuordnung and Markieren
   in a sticky, zoomable and pannable side panel.
 
 ## Future features
@@ -102,13 +110,15 @@ How it behaves:
 - IndexedDB is always the local source of truth; every save also updates a
   persisted outbox in IndexedDB (`syncOutbox` store). Saving the same project
   repeatedly coalesces to one pending entry; image blobs are queued once.
-- Project JSON/history (`history.json` equivalent, max 30 actions) and original
-  image blobs are pushed to Supabase. Before the upsert, `project_json` and
-  `history_json` are gzip-compressed and stored as a JSONB wrapper
-  (`{ "__csFairyGzip": "<base64>" }`), which keeps large embedded preview/data
-  URLs and repeated history patches from hitting PostgreSQL statement timeouts;
-  older uncompressed rows remain readable and are rewritten compressed on the
-  next push. Images live in the private `project-images` bucket under
+- Project JSON (without local undo/redo history) and original image blobs are
+  pushed to Supabase. Before the upsert, inline image data URLs (symbol icons,
+  legend previews) are extracted and gzip-compressed into a content-addressed
+  Storage blob under `<userId>/project-assets/<projectId>/<sha256>.json.gz`;
+  `project_json` keeps small asset placeholders plus the compressed JSONB
+  wrapper (`{ "__csFairyGzip": "<base64>", "__csFairyAssets": "<sha256>" }`).
+  On pull the assets are downloaded and restored, and older uncompressed rows
+  remain readable. Pulled/imported projects start with an empty local undo
+  history. Images live in the private `project-images` bucket under
   `<userId>/<imageId>.<ext>`; metadata is stored in `project_images`. Downloads
   restore missing local blobs.
 - When Supabase is unreachable the status button shows **Offline · N ausstehend**
@@ -138,7 +148,6 @@ manifest and plain JSON/binary entries:
 my-project.csfairy
 ├── manifest.json   # format, formatVersion, appVersion, exportedAt, project summary, entries
 ├── project.json    # Project state (schemaVersion, grids, flosses, assignments, ...)
-├── history.json    # undo/redo history, latest 30 actions
 ├── images/
 │   ├── 001-<imageId>.png
 │   └── ...
@@ -161,12 +170,13 @@ my-project.csfairy
   them without recomputation. Older archives without this optional entry remain
   readable, and older readers ignore the extra files.
 - On import, archive paths, sizes and checksums are validated; images, project
-  state, history and rectified cache entries are written atomically. Importing
-  an existing project ID
+  state and rectified cache entries are written atomically, starting with an
+  empty local undo history. Legacy archives containing `history.json` remain
+  readable (the history is ignored). Importing an existing project ID
   never overwrites silently: the user chooses **Als Kopie importieren** or
   **Ersetzen**, and replacing asks for a second confirmation.
-- Undo/redo history is bounded to the latest 30 actions both in the app and in
-  archives; older entries are dropped when recording, loading or importing.
+- Undo/redo history is bounded to the latest 30 actions and stored locally
+  only; it is not included in `.csfairy` archives or Supabase sync.
 
 ## Troubleshooting Supabase sync
 
@@ -185,19 +195,22 @@ my-project.csfairy
   For confirmed-email projects either confirm the user, disable confirmation,
   or let the admin auto-confirm the user.
 - **`canceling statement due to statement timeout` (Postgres `57014`) on the
-  project upsert:** the app compresses `project_json` and `history_json` before
-  pushing so large data-URL previews/history patches shrink substantially.
-  If the error persists, check the project's `.csfairy`/JSON size for many
-  unique embedded images; a minimal test project helps isolate a pure
-  network/configuration issue from a payload-size issue.
+  project upsert:** the app extracts inline image data URLs into a separate
+  compressed Storage blob and compresses `project_json` before pushing. Rerun
+  [`supabase/schema.sql`](./supabase/schema.sql) to drop the legacy
+  `history_json` column and raise the `authenticated` role's
+  `statement_timeout` from Supabase's 8 s default to 60 s (and reload the
+  PostgREST config). If the error persists, check the project's `.csfairy`/JSON
+  size; a minimal test project helps isolate a pure network/configuration issue
+  from a payload-size issue.
 - **`Zeitüberschreitung` / „konnte nicht zu Supabase übertragen werden“:** the
   request took longer than the configured timeout (60 s for project/image
   transfers). Check the browser Network tab, whether the Supabase project is
-  paused, and how large the project is (many key-legend preview data URLs can
+  paused, and how large the project is (many legend preview data URLs can
   make the JSON payload large). A minimal project can help distinguish a
   network/configuration problem from a payload size problem. Project listing
-  only requests lightweight metadata and loads `project_json`/`history_json`
-  per project on demand, so large project bodies do not weigh down every sync.
+  only requests lightweight metadata and loads `project_json` per project on
+  demand, so large project bodies do not weigh down every sync.
 - The Sync dialog shows the last Supabase error message (including details and
   hints); browser devtools → Network and Supabase → Logs show the failing
   request.

@@ -3,7 +3,7 @@ Glyph outlines in `src/lib/symbols/stitch-symbols.ts` are derived from the follo
 - Noto Sans Symbols 2 — Copyright 2022 The Noto Project Authors (https://github.com/notofonts/symbols)
 - Noto Sans Symbols — Copyright 2022 The Noto Project Authors (https://github.com/notofonts/symbols)
 - Noto Sans Math — Copyright 2022 Google LLC. All Rights Reserved.
-- Noto Sans — Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+- Noto Sans (Regular and Bold) — Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
 
 All fonts are licensed under the SIL Open Font License, Version 1.1.
 

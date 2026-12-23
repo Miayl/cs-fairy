@@ -17,6 +17,7 @@
   let busy = $state(false);
   let error = $state<string | null>(null);
   let message = $state<string | null>(null);
+  let showSecrets = $state(false);
 
   const statusLabel = $derived.by(() => {
     switch (syncService.status) {
@@ -27,7 +28,7 @@
       case 'signed-out':
         return 'Supabase: abgemeldet';
       case 'syncing':
-        return 'Synchronisiert …';
+        return 'Läuft …';
       case 'offline':
         return syncService.pendingCount > 0
           ? `Offline · ${syncService.pendingCount} ausstehend`
@@ -37,7 +38,7 @@
       case 'pending':
         return `${syncService.pendingCount} ausstehend`;
       case 'synced':
-        return 'Synchronisiert';
+        return 'Aktuell';
     }
   });
 
@@ -56,6 +57,7 @@
     password = '';
     error = null;
     message = null;
+    showSecrets = false;
     dialog?.showModal();
   }
 
@@ -199,6 +201,7 @@
   onclose={() => {
     error = null;
     message = null;
+    showSecrets = false;
   }}
 >
   <div class="sync-dialog-header">
@@ -265,7 +268,9 @@
       </p>
       {#if syncService.config}
         <p class="sync-meta">
-          Projekt: <span class="sync-url">{syncService.config.url}</span>
+          Projekt: <span class="sync-url"
+            >{showSecrets ? syncService.config.url : '••••••••••••'}</span
+          >
         </p>
         {#if syncService.userEmail}
           <p class="sync-meta">Angemeldet als <strong>{syncService.userEmail}</strong></p>
@@ -282,8 +287,8 @@
             </p>
           {:else}
             <p class="sync-hint">
-              Nicht übertragene Änderungen bleiben in der lokalen Warteschlange und werden
-              automatisch nachgeholt, sobald Supabase wieder erreichbar ist.
+              Ausstehende Änderungen werden automatisch nachgeholt, sobald Supabase erreichbar
+              ist.
             </p>
           {/if}
         {/if}
@@ -296,7 +301,7 @@
               disabled={busy || syncService.syncing || !syncService.userId}
             >
               <Icon name="rotate-ccw" />
-              {syncService.syncing ? 'Synchronisiert …' : 'Jetzt synchronisieren'}
+              {syncService.syncing ? 'Läuft …' : 'Jetzt synchronisieren'}
             </button>
           {/if}
           {#if syncService.userEmail}
@@ -322,13 +327,25 @@
     </section>
 
     <section class="sync-section" aria-labelledby="sync-config-heading">
-      <h3 id="sync-config-heading">Supabase-Projekt</h3>
+      <div class="sync-section-heading">
+        <h3 id="sync-config-heading">Supabase-Projekt</h3>
+        <button
+          class="button button-ghost icon-button"
+          type="button"
+          aria-label={showSecrets ? 'URL und Key verbergen' : 'URL und Key anzeigen'}
+          aria-pressed={showSecrets}
+          title={showSecrets ? 'URL und Key verbergen' : 'URL und Key anzeigen'}
+          onclick={() => (showSecrets = !showSecrets)}
+        >
+          <Icon name={showSecrets ? 'eye-off' : 'eye'} />
+        </button>
+      </div>
       <form class="sync-form" onsubmit={handleSaveConfig}>
         <label class="field-label">
           Supabase-URL
           <input
             class="input"
-            type="url"
+            type={showSecrets ? 'url' : 'password'}
             placeholder="https://dein-projekt.supabase.co"
             autocomplete="off"
             bind:value={url}
@@ -340,7 +357,7 @@
           Anon-/Publishable-Key
           <input
             class="input"
-            type="text"
+            type={showSecrets ? 'text' : 'password'}
             spellcheck="false"
             autocomplete="off"
             bind:value={anonKey}
@@ -348,11 +365,6 @@
             required
           />
         </label>
-        <p class="sync-hint">
-          Nur der öffentliche Anon-/Publishable-Key wird benötigt. Keinen Service-Role-Key
-          eintragen. Datenbanktabellen und Storage-Bucket müssen einmalig im Supabase-Projekt
-          angelegt werden (siehe <code>supabase/schema.sql</code>).
-        </p>
         <div class="sync-actions">
           <button
             class="button button-primary button-small icon-button"
@@ -516,6 +528,13 @@
   .sync-section h3 {
     margin: 0;
     font-size: 0.95rem;
+  }
+
+  .sync-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
 
   .sync-status-line {

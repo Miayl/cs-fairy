@@ -36,7 +36,11 @@
     sampleGridLine,
     unmapGridPoint,
   } from '../../../domain/gridding/model';
-  import type { GridCellRef } from '../../../domain/project/model';
+  import {
+    CELL_PART_CORNERS,
+    type GridCellRef,
+    gridCellKey,
+  } from '../../../domain/project/model';
   import Icon from '../../../ui/Icon.svelte';
   import ImageViewport from '../../../ui/ImageViewport.svelte';
   import ZoomControls from '../../../ui/ZoomControls.svelte';
@@ -81,7 +85,11 @@
     assignedCells?: GridCellRef[];
     otherAssignedCells?: GridCellRef[];
     candidateCells?: GridCellRef[];
-    onCellClick?: (cell: GridCellRef, event: MouseEvent | PointerEvent) => void;
+    onCellClick?: (
+      cell: GridCellRef,
+      event: MouseEvent | PointerEvent,
+      localPoint: { x: number; y: number },
+    ) => void;
     readOnly?: boolean;
   }
 
@@ -1077,20 +1085,34 @@
     return best;
   }
 
-  function cellFromImagePoint(point: NormalizedPoint): GridCellRef | null {
+  function cellFromImagePoint(
+    point: NormalizedPoint,
+  ): { cell: GridCellRef; localPoint: { x: number; y: number } } | null {
     if (!assignmentRows || !assignmentColumns) return null;
-    const column = Math.min(
-      assignmentColumns - 1,
-      Math.max(0, Math.floor(point.x * assignmentColumns)),
-    );
-    const row = Math.min(assignmentRows - 1, Math.max(0, Math.floor(point.y * assignmentRows)));
-    return { row, column };
+    const scaledX = point.x * assignmentColumns;
+    const scaledY = point.y * assignmentRows;
+    const column = Math.min(assignmentColumns - 1, Math.max(0, Math.floor(scaledX)));
+    const row = Math.min(assignmentRows - 1, Math.max(0, Math.floor(scaledY)));
+    return {
+      cell: { row, column },
+      localPoint: {
+        x: Math.min(1, Math.max(0, scaledX - column)),
+        y: Math.min(1, Math.max(0, scaledY - row)),
+      },
+    };
+  }
+
+  function cellPartPolygonPoints(cell: GridCellRef): string {
+    if (!cell.part) return '';
+    return CELL_PART_CORNERS[cell.part]
+      .map(([x, y]) => `${cell.column + x},${cell.row + y}`)
+      .join(' ');
   }
 
   function handleStageClick(event: MouseEvent | PointerEvent, rect: DOMRect): void {
     if (onCellClick && assignmentRows && assignmentColumns) {
-      const cell = cellFromImagePoint(toNormalizedPoint(event.clientX, event.clientY, rect));
-      if (cell) onCellClick(cell, event);
+      const hit = cellFromImagePoint(toNormalizedPoint(event.clientX, event.clientY, rect));
+      if (hit) onCellClick(hit.cell, event, hit.localPoint);
       return;
     }
     if (readOnly || !onSetCorner || !nextCorner || !showOverlay) return;
@@ -2273,35 +2295,59 @@
         preserveAspectRatio="none"
         aria-hidden="true"
       >
-        {#each otherAssignedCells as cell (`${cell.row}:${cell.column}`)}
-          <rect
-            class="cell-assigned-other"
-            x={cell.column}
-            y={cell.row}
-            width="1"
-            height="1"
-            vector-effect="non-scaling-stroke"
-          />
+        {#each otherAssignedCells as cell (gridCellKey(cell))}
+          {#if cell.part}
+            <polygon
+              class="cell-assigned-other"
+              points={cellPartPolygonPoints(cell)}
+              vector-effect="non-scaling-stroke"
+            />
+          {:else}
+            <rect
+              class="cell-assigned-other"
+              x={cell.column}
+              y={cell.row}
+              width="1"
+              height="1"
+              vector-effect="non-scaling-stroke"
+            />
+          {/if}
         {/each}
-        {#each assignedCells as cell (`${cell.row}:${cell.column}`)}
-          <rect
-            class="cell-assigned"
-            x={cell.column}
-            y={cell.row}
-            width="1"
-            height="1"
-            vector-effect="non-scaling-stroke"
-          />
+        {#each assignedCells as cell (gridCellKey(cell))}
+          {#if cell.part}
+            <polygon
+              class="cell-assigned"
+              points={cellPartPolygonPoints(cell)}
+              vector-effect="non-scaling-stroke"
+            />
+          {:else}
+            <rect
+              class="cell-assigned"
+              x={cell.column}
+              y={cell.row}
+              width="1"
+              height="1"
+              vector-effect="non-scaling-stroke"
+            />
+          {/if}
         {/each}
-        {#each candidateCells as cell (`${cell.row}:${cell.column}`)}
-          <rect
-            class="cell-candidate"
-            x={cell.column}
-            y={cell.row}
-            width="1"
-            height="1"
-            vector-effect="non-scaling-stroke"
-          />
+        {#each candidateCells as cell (gridCellKey(cell))}
+          {#if cell.part}
+            <polygon
+              class="cell-candidate"
+              points={cellPartPolygonPoints(cell)}
+              vector-effect="non-scaling-stroke"
+            />
+          {:else}
+            <rect
+              class="cell-candidate"
+              x={cell.column}
+              y={cell.row}
+              width="1"
+              height="1"
+              vector-effect="non-scaling-stroke"
+            />
+          {/if}
         {/each}
       </svg>
     {/if}

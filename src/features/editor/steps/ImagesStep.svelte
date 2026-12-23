@@ -107,8 +107,8 @@
   <div class="section-title">
     <h2 id="import-heading">Bilder importieren</h2>
     <p class="hint">
-      Stickvorlagen dienen als Grundlage für Raster, Zuordnung und Markieren. Legendenbilder
-      dienen als Referenz und zur Extraktion von Garnen aus der Legende.
+      Stickvorlagen dienen als Grundlage für Raster, Zuordnung und Markieren. Legenden
+      dienen als Referenz und zur Extraktion der Garne.
     </p>
   </div>
 
@@ -126,7 +126,7 @@
         Bildtyp
         <select class="input" bind:value={importKind} disabled={importing}>
           <option value="chart">Stickvorlage</option>
-          <option value="key">Legendenbild</option>
+          <option value="key">Legende</option>
         </select>
       </label>
       <button
@@ -200,7 +200,7 @@
   <section class="image-section" aria-labelledby="key-images-heading">
     <div class="section-title row">
       <div>
-        <h2 id="key-images-heading">Legendenbilder</h2>
+        <h2 id="key-images-heading">Legenden</h2>
         <p class="hint">
           Als Referenz und für die Legenden-Extraktion – werden weder markiert noch bearbeitet.
         </p>
@@ -209,7 +209,7 @@
     </div>
 
     {#if keyImages.length === 0}
-      <p class="empty-section">Keine Legendenbilder vorhanden.</p>
+      <p class="empty-section">Keine Legenden vorhanden.</p>
     {:else}
       <ul class="image-list">
         {#each keyImages as image, index (image.id)}

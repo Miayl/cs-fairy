@@ -2,7 +2,7 @@ import { isGridComplete } from '../../domain/gridding/model';
 import { createId } from '../../domain/id';
 import type { Project } from '../../domain/project/model';
 import { makeUniqueProjectName } from '../../domain/project/project-name';
-import { createEmptyHistory, limitHistory, type ProjectHistory } from '../history/project-history';
+import { createEmptyHistory } from '../history/project-history';
 import { getRectificationKey } from '../image/rectify';
 import type {
   ImportProjectPayload,
@@ -19,24 +19,8 @@ export interface CreateProjectCopyOptions {
   rectifiedImages?: ReadonlyArray<RectifiedImageBlobInput>;
 }
 
-function remapStrings<T>(value: T, remap: (entry: string) => string): T {
-  if (typeof value === 'string') return remap(value) as T;
-  if (Array.isArray(value)) {
-    return value.map((entry) => remapStrings(entry, remap)) as T;
-  }
-  if (value !== null && typeof value === 'object') {
-    const next: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) {
-      next[key] = remapStrings(entry, remap);
-    }
-    return next as T;
-  }
-  return value;
-}
-
 export function createProjectCopy(
   project: Project,
-  history: ProjectHistory | null,
   images: ReadonlyArray<{ imageId: string; blob: Blob }>,
   options: CreateProjectCopyOptions = {},
 ): ImportProjectPayload {
@@ -85,12 +69,6 @@ export function createProjectCopy(
     keyImageId: remapImageId(discard.keyImageId),
   }));
 
-  const copiedHistory = history ? structuredClone(history) : createEmptyHistory(projectId);
-  copiedHistory.projectId = projectId;
-  const limitedHistory = limitHistory(copiedHistory);
-  copiedHistory.past = limitedHistory.past.map((entry) => remapStrings(entry, remapReference));
-  copiedHistory.future = limitedHistory.future.map((entry) => remapStrings(entry, remapReference));
-
   const copiedImages = images.map((image) => {
     const imageId = imageIdMap.get(image.imageId);
     if (!imageId) {
@@ -117,7 +95,7 @@ export function createProjectCopy(
 
   return {
     project: copied,
-    history: copiedHistory,
+    history: createEmptyHistory(projectId),
     images: copiedImages,
     rectifiedImages: copiedRectifiedImages,
   };
@@ -134,12 +112,12 @@ export async function importProjectArchive(
 ): Promise<Project> {
   const payload =
     mode === 'copy'
-      ? createProjectCopy(archive.project, archive.history, archive.images, {
+      ? createProjectCopy(archive.project, archive.images, {
           rectifiedImages: archive.rectifiedImages,
         })
       : {
           project: archive.project,
-          history: limitHistory(archive.history),
+          history: createEmptyHistory(archive.project.id),
           images: archive.images,
           rectifiedImages: archive.rectifiedImages,
         };

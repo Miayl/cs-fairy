@@ -11,10 +11,12 @@ create table if not exists public.projects (
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
   project_json jsonb not null,
-  history_json jsonb not null,
   created_at timestamptz not null default now(),
   unique (user_id, project_id)
 );
+
+-- Undo/redo history stays local-only; drop the legacy synced history column.
+alter table public.projects drop column if exists history_json;
 
 create index if not exists projects_user_id_idx on public.projects (user_id);
 
@@ -107,3 +109,10 @@ create policy "Users delete own project image files"
     bucket_id = 'project-images'
     and (storage.foldername(name))[1] = auth.uid()::text
   );
+
+-- Project JSON/history are gzip-compressed and large inline image assets are
+-- stored separately in the bucket, so upserts stay small. Raise the PostgREST
+-- role timeout from Supabase's 8 s default to 60 s as an extra safety margin
+-- for large projects or slow connections (SQLSTATE 57014).
+alter role authenticated set statement_timeout = '60s';
+notify pgrst, 'reload config';

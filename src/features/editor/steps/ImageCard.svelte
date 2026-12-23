@@ -77,7 +77,7 @@
       Bildtyp
       <select class="input compact-input" bind:value={selectedKind} onchange={handleKindChange}>
         <option value="chart">Stickvorlage</option>
-        <option value="key">Legendenbild</option>
+        <option value="key">Legende</option>
       </select>
     </label>
 
