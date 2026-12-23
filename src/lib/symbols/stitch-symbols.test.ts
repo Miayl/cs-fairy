@@ -67,6 +67,36 @@ describe('bundled stitch symbol library', () => {
     expect(getStitchSymbolByCharacter('A')?.name).toBe('Buchstabe A');
   });
 
+  it('offers a small filled dot and omits the removed complex symbols', () => {
+    expect(getStitchSymbolByCharacter('•')).toMatchObject({
+      id: 'u2022',
+      name: 'Kleiner gefüllter Punkt',
+      category: 'Geometrie & Formen',
+    });
+    const removedNames = [
+      'Gestrichelter Kreis',
+      'Leere Blüte',
+      'Blütenumriss',
+      'Sternchen',
+      'Kreuz mit Umriss',
+      'Umrissenes Kreuz',
+      'Tatzenkreuz',
+      'Davidstern',
+      'Deshalb',
+      'Weil',
+      'Würfel 1',
+      'Würfel 2',
+      'Würfel 3',
+      'Würfel 4',
+      'Würfel 5',
+      'Würfel 6',
+    ];
+    for (const name of removedNames) {
+      expect(STITCH_SYMBOLS.some((symbol) => symbol.name === name)).toBe(false);
+    }
+    expect(STITCH_SYMBOLS.some((symbol) => symbol.category.includes('Würfel'))).toBe(false);
+  });
+
   it('resolves symbols by id and legacy unicode character', () => {
     const star = getStitchSymbolById('u2605');
     expect(star).toMatchObject({ character: '★', name: 'Gefüllter Stern' });
