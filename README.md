@@ -40,12 +40,13 @@ cross-stitch charts.
     (for example a 3-row edge block followed by 10-row blocks) keep consistent
     thin-line counts and labels, and lines are clipped to the deformed outer
     frame (including boundary offsets and waves).
-  - Two color-coded editing layers, one visible at a time (last choice stored
-    locally): blue local wave handles on clicked thick lines or on the outer
-    border blocks (double-click removes one; border waves stay within their
-    10-step block) and green handles for shared thick-line intersections plus
-    free boundary endpoint nodes. Boundary movement bends connected thick
-    lines and the outer border.
+  - Two color-coded editing layers with a colorblind-friendly Okabe-Ito
+    palette, one visible at a time (last choice stored locally): blue local
+    wave handles on clicked thick lines or on the outer border blocks
+    (double-click removes one; border waves stay within their 10-step block)
+    and vermillion handles for shared thick-line intersections plus free
+    boundary endpoint nodes. Boundary movement bends connected thick lines and
+    the outer border.
   - Non-destructive image straightening (**Begradigen**): the chart image is
     rectified in-browser on a Canvas from the current grid geometry —
     perspective corners, moved thick lines, local waves, curves, intersection

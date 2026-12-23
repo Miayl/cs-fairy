@@ -98,6 +98,18 @@
   aktiv ist; die Begradigung selbst wird im Projektstand persistiert und ist
   undo-/redo-fähig.
 
+## Farbkodierung & Barrierefreiheit
+
+- UI-Markierungen verwenden eine farbenblindfreundliche Okabe-Ito-basierte
+  Palette und unterscheiden sich zusätzlich über Form/Randstil.
+- Raster: lokale Wellenpunkte blau (`#0072B2`, beim Ziehen `#005A8E`),
+  Kreuzungen/Randknoten zinnoberrot (`#D55E00`, beim Ziehen `#B34700`) mit
+  weißem Ring/Punkt; die Ebenen-Schalter zeigen dieselben Farben.
+- Zuordnung: aktiver Faden blau (`#0072B2`), andere Fäden rotviolett
+  (`#CC79A7`) mit durchgezogenem Rand, Kandidaten zinnoberrot (`#D55E00`) mit
+  gestricheltem Rand; die Farblegende zeigt die Symbole.
+- Die verbindlichen Regeln für neue/geänderte Farben stehen in `AGENTS.md`.
+
 ## Vorgesehene Modulstruktur
 
 - `src/domain` – reine Domänenmodelle und -logik (Projekte, Grid, Floss)

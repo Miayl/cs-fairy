@@ -537,9 +537,11 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
   await expect(page.locator('.intersection-handle')).toHaveCount(0);
   await expect(page.locator('.curve-handle')).toHaveCount(0);
   await expect(page.locator('.corner-marker.interactive')).toHaveCount(0);
+  await expect(page.locator('.layer-warp')).toHaveCSS('background-color', 'rgb(0, 114, 178)');
 
   await clickMajorLine(page, firstLine);
   await expect(page.locator('.wave-handle')).toHaveCount(1);
+  await expect(page.locator('.wave-handle')).toHaveCSS('background-color', 'rgb(0, 114, 178)');
   const waveHandle = page.getByRole('button', {
     name: 'Wellenpunkt vertikal 1 Nr. 1 verschieben',
   });
@@ -850,6 +852,14 @@ test('moves shared thick line intersections and persists them', async ({ page })
   await expect(page.locator('.intersection-handle')).toHaveCount(12);
   await expect(page.locator('.wave-handle')).toHaveCount(0);
   await expect(page.locator('.curve-handle')).toHaveCount(0);
+  await expect(page.locator('.layer-intersection')).toHaveCSS(
+    'background-color',
+    'rgb(213, 94, 0)',
+  );
+  await expect(page.locator('.intersection-handle').first()).toHaveCSS(
+    'background-color',
+    'rgb(213, 94, 0)',
+  );
 
   const intersection = page.getByRole('button', {
     name: 'Kreuzung vertikal 1 horizontal 1 verschieben',

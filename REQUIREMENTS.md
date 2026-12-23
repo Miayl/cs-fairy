@@ -110,9 +110,9 @@ Schritt 2).
     ganzzahligen Zellgrenzen pro Block (auch für gemischte Blockgrößen wie
     3 Zeilen gefolgt von 10 Zeilen; kleine systematische Drift wird auf
     10er-Schritte gerundet) und am verformten Rahmen geclippt.
-  - Zwei Ebenen: blaue lokale Wellenpunkte auf dicken Linien und
-    Rahmenblöcken (Doppelklick löscht) sowie grüne Kreuzungen und freie
-    Randknoten; lokaler Reset.
+  - Zwei Ebenen in farbenblindfreundlichen Okabe-Ito-Farben: blaue lokale
+    Wellenpunkte auf dicken Linien und Rahmenblöcken (Doppelklick löscht)
+    sowie zinnoberrote Kreuzungen und freie Randknoten; lokaler Reset.
   - Nicht-destruktive Bildbegradigung per Canvas aus Ecken/Perspektive,
     verschobenen dicken Linien, lokalen Wellen/Kurven, Kreuzungen,
     Randverschiebungen/-wellen und Warp-Mesh. Umschaltbare bearbeitbare

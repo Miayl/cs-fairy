@@ -950,7 +950,7 @@
     if (!showOverlay) return 'Overlay ist ausgeblendet.';
     if (warpMode) {
       if (activeWarpLayer === 'intersections') {
-        return 'Wellenmodus · Kreuzungen: grüne Knoten ziehen (Esc beendet).';
+        return 'Wellenmodus · Kreuzungen: orange Knoten ziehen (Esc beendet).';
       }
       return 'Wellenmodus · dicke Linie oder Rahmen anklicken, um einen blauen Punkt zu setzen; Punkte ziehen (Doppelklick löscht, Esc beendet).';
     }
@@ -2730,12 +2730,13 @@
     box-shadow: 0 1px 2px rgb(0 0 0 / 35%);
   }
 
+  /* Colorblind-friendly Okabe-Ito hues: blue (waves) / vermillion (intersections). */
   .layer-warp {
-    background: #0e7490;
+    background: #0072b2;
   }
 
   .layer-intersection {
-    background: #15803d;
+    background: #d55e00;
   }
 
   .active-toggle {
@@ -2920,7 +2921,7 @@
     padding: 0;
     border: 2px solid #ffffff;
     border-radius: 999px;
-    background: #0e7490;
+    background: #0072b2;
     box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
     cursor: grab;
     pointer-events: auto;
@@ -2928,7 +2929,7 @@
   }
 
   .wave-handle.dragging {
-    background: #155e75;
+    background: #005a8e;
     cursor: grabbing;
   }
 
@@ -2950,7 +2951,7 @@
     padding: 0;
     border: 2px solid #ffffff;
     border-radius: 999px;
-    background: #15803d;
+    background: #d55e00;
     box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
     cursor: grab;
     pointer-events: auto;
@@ -2958,7 +2959,7 @@
   }
 
   .intersection-handle.dragging {
-    background: #166534;
+    background: #b34700;
     cursor: grabbing;
   }
 
