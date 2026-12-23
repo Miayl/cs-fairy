@@ -143,8 +143,9 @@ cross-stitch charts.
   to it (hidden while the count is zero). The sidebar sticks inside the viewport
   and only its floss list scrolls independently when many flosses exist. Above
   the list, a search field (stitch type, brand, number and blend number),
-  categorical filters for stitch type and strand count, and a sort select
-  (default, stitch type, number, or stitch type + number; numbers sort
+  categorical filters for stitch type and strand count, the **Nur ohne
+  Kästchen** checkbox (only flosses with zero assigned cells), and a sort
+  select (default, stitch type, number, or stitch type + number; numbers sort
   numerically, entries without a number come last) plus **Zurücksetzen** help
   manage long lists; the header badge then shows `visible / total`. The add
   form uses a compact two-column grid (blend number and button span the full

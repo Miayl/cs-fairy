@@ -61,6 +61,7 @@
   let stitchFilter = $state<StitchTypeId | ''>('');
   let countFilter = $state<number | ''>('');
   let searchQuery = $state('');
+  let unassignedOnly = $state(false);
   let sortMode = $state<FlossSortMode>('default');
   const flossCountOptions = $derived(getFlossCountOptions(flosses));
   const countFilterOptions = $derived(
@@ -73,6 +74,8 @@
       stitchType: stitchFilter,
       count: countFilter,
       search: searchQuery,
+      unassignedOnly,
+      assignedCellCounts,
       sort: sortMode,
     }),
   );
@@ -80,6 +83,7 @@
     stitchFilter !== '' ||
       countFilter !== '' ||
       searchQuery.trim() !== '' ||
+      unassignedOnly ||
       sortMode !== 'default',
   );
   let editingIconId = $state<string | null>(null);
@@ -144,6 +148,7 @@
     stitchFilter = '';
     countFilter = '';
     searchQuery = '';
+    unassignedOnly = false;
     sortMode = 'default';
   }
 
@@ -346,6 +351,13 @@
           </select>
         </label>
       </div>
+      <label
+        class="list-toggle"
+        title="Nur Garne anzeigen, denen noch keine Kästchen zugeordnet sind"
+      >
+        <input type="checkbox" bind:checked={unassignedOnly} />
+        Nur ohne Kästchen
+      </label>
       <div class="list-tool-row sort-row">
         <label class="field-label list-tool-field">
           Sortierung
@@ -645,6 +657,23 @@
     min-height: 2.15rem;
     padding: 0.3rem 0.45rem;
     font-size: 0.82rem;
+  }
+
+  .list-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+
+  .list-toggle input {
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    accent-color: var(--color-accent);
+    cursor: pointer;
   }
 
   .empty-state {

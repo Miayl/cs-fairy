@@ -1766,6 +1766,77 @@ test('filters and sorts flosses and searches stitch type, number and blend numbe
   ]);
 });
 
+test('filters flosses without assigned cells', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-FlossUnassigned', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+
+  const addForm = page.locator('.add-form');
+  const addStitch = addForm.getByRole('combobox', { name: 'Stichart', exact: true });
+  const addNumber = addForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true });
+  const addButton = page.getByRole('button', { name: 'Garn hinzufügen', exact: true });
+
+  await addStitch.selectOption('cross');
+  await addNumber.fill('310');
+  await addButton.click();
+  await addStitch.selectOption('half');
+  await addNumber.fill('500');
+  await addButton.click();
+  await addStitch.selectOption('cross');
+  await addNumber.fill('120');
+  await addButton.click();
+  const items = page.locator('.floss-item');
+  await expect(items).toHaveCount(3);
+
+  await items.nth(0).locator('.floss-select').click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  const box = await assignmentImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.click(box.x + box.width * (0.5 / 20), box.y + box.height * (0.5 / 15));
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(items.nth(0)).toContainText('310');
+  await expect(items.nth(0)).toContainText('1 Kästchen zugeordnet');
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+
+  const sidebar = page.locator('.floss-sidebar');
+  const unassignedFilter = sidebar.getByRole('checkbox', {
+    name: 'Nur ohne Kästchen',
+    exact: true,
+  });
+  const stitchFilter = sidebar.getByRole('combobox', { name: 'Stichart filtern', exact: true });
+  const resetButton = sidebar.getByRole('button', { name: 'Zurücksetzen', exact: true });
+
+  await unassignedFilter.check();
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText('Half');
+  await expect(items.nth(0)).toContainText('500');
+  await expect(items.nth(1)).toContainText('120');
+  await expect(sidebar.locator('.floss-count')).toHaveText('2 / 3');
+
+  await stitchFilter.selectOption('cross');
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText('120');
+  await expect(sidebar.locator('.floss-count')).toHaveText('1 / 3');
+
+  await unassignedFilter.uncheck();
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText('310');
+  await expect(items.nth(0)).toContainText('1 Kästchen zugeordnet');
+  await expect(items.nth(1)).toContainText('120');
+  await expect(sidebar.locator('.floss-count')).toHaveText('2 / 3');
+
+  await resetButton.click();
+  await expect(items).toHaveCount(3);
+  await expect(unassignedFilter).not.toBeChecked();
+  await expect(stitchFilter).toHaveValue('');
+  await expect(sidebar.locator('.floss-count')).toHaveText('3');
+});
+
 test('scrolls long floss lists inside the sidebar without scrolling the page', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-FlossScroll');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();

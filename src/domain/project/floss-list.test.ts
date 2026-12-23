@@ -112,6 +112,31 @@ describe('filterAndSortFlosses', () => {
     ]);
   });
 
+  it('filters flosses without assigned cells and combines with other options', () => {
+    const assignedCellCounts = { 'half-500': 3, 'cross-120': 1 };
+    expect(
+      ids(filterAndSortFlosses(flosses, { unassignedOnly: true, assignedCellCounts })),
+    ).toEqual(['cross-310', 'back-no-number', 'cross-90']);
+    expect(
+      ids(
+        filterAndSortFlosses(flosses, {
+          unassignedOnly: true,
+          assignedCellCounts,
+          stitchType: 'cross',
+          sort: 'number',
+        }),
+      ),
+    ).toEqual(['cross-90', 'cross-310']);
+    expect(
+      filterAndSortFlosses(flosses, {
+        unassignedOnly: true,
+        assignedCellCounts,
+        search: '120',
+      }),
+    ).toEqual([]);
+    expect(ids(filterAndSortFlosses(flosses, { unassignedOnly: true }))).toEqual(ids(flosses));
+  });
+
   it('does not mutate the input list', () => {
     const input = [...flosses];
     const sorted = filterAndSortFlosses(input, { sort: 'number' });

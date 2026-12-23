@@ -62,9 +62,11 @@
   mit `overflow-y: auto`, `min-height: 0` und `overscroll-behavior: contain`
   unabhängig scrollt (auf schmalen Viewports statisch mit `max-height: 70vh`).
   Die Filter-/Sortierlogik liegt in `src/domain/project/floss-list.ts`:
-  `filterAndSortFlosses` filtert nach Stichart und Anzahl Fäden, durchsucht
-  Stichart, Marke, Nummer und Blend-Nummer (groß-/kleinschreibungsunabhängig,
-  alle Suchbegriffe müssen passen) und sortiert stabil nach Stichart
+  `filterAndSortFlosses` filtert nach Stichart und Anzahl Fäden, bei
+  `unassignedOnly` zusätzlich auf Garne ohne zugeordnete Kästchen (anhand der
+  von `EditorView` durchgereichten `assignedCellCounts`), durchsucht Stichart,
+  Marke, Nummer und Blend-Nummer (groß-/kleinschreibungsunabhängig, alle
+  Suchbegriffe müssen passen) und sortiert stabil nach Stichart
   (Reihenfolge aus `STITCH_TYPES`), Nummer (numerisch, Blend-Nummer als
   Tie-Breaker, Einträge ohne Nummer zuletzt) oder beidem. Die Seitenleiste hält
   Suche, Filter und Sortierung als lokalen Zustand; „Zurücksetzen“ stellt den

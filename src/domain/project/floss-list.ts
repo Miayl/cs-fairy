@@ -19,6 +19,8 @@ export interface FlossListOptions {
   stitchType?: StitchTypeId | '';
   count?: number | '';
   search?: string;
+  unassignedOnly?: boolean;
+  assignedCellCounts?: Readonly<Record<string, number>>;
   sort?: FlossSortMode;
 }
 
@@ -92,11 +94,19 @@ export function filterAndSortFlosses(
   flosses: readonly Floss[],
   options: FlossListOptions = {},
 ): Floss[] {
-  const { stitchType = '', count = '', search = '', sort = 'default' } = options;
+  const {
+    stitchType = '',
+    count = '',
+    search = '',
+    unassignedOnly = false,
+    assignedCellCounts = {},
+    sort = 'default',
+  } = options;
   const tokens = getSearchTokens(search);
   const filtered = flosses.filter((floss) => {
     if (stitchType && floss.stitchType !== stitchType) return false;
     if (count !== '' && floss.count !== count) return false;
+    if (unassignedOnly && (assignedCellCounts[floss.id] ?? 0) > 0) return false;
     return matchesSearch(floss, tokens);
   });
   if (sort === 'default') return filtered;
