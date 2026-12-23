@@ -52,6 +52,7 @@ import {
   gridCellKey,
   gridCellRefsConflict,
   type ImageKind,
+  type ImageMarking,
   isCellPart,
   isStitchTypeId,
   type KeyFlossCandidate,
@@ -101,6 +102,35 @@ function normalizeCellRefs(
     result.push(cell);
   }
   return result;
+}
+
+function normalizeMarkedCells(
+  cells: readonly GridCellRef[],
+  grid: ImageGrid | undefined,
+): GridCellRef[] {
+  const result: GridCellRef[] = [];
+  const seen = new Set<string>();
+  for (const candidate of cells) {
+    const cell = normalizeCellRef({ row: candidate.row, column: candidate.column }, grid);
+    if (!cell) continue;
+    const fullCell: GridCellRef = { row: cell.row, column: cell.column };
+    const key = gridCellKey(fullCell);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(fullCell);
+  }
+  return result;
+}
+
+function ensureMarking(draft: Draft<Project>, imageId: string): Draft<ImageMarking> | undefined {
+  const image = draft.images.find((candidate) => candidate.id === imageId);
+  if (image?.kind !== 'chart') return undefined;
+  let marking = draft.markings.find((candidate) => candidate.imageId === imageId);
+  if (!marking) {
+    draft.markings.push({ imageId, cells: [] });
+    marking = draft.markings[draft.markings.length - 1];
+  }
+  return marking;
 }
 
 function removeConflictingCellRefs(
@@ -334,6 +364,8 @@ export type ProjectAction =
       acceptedCells: GridCellRef[];
       dismissedCells: GridCellRef[];
     }
+  | { type: 'toggleMarkedCell'; imageId: string; cell: GridCellRef }
+  | { type: 'markGridCells'; imageId: string; cells: GridCellRef[] }
   | { type: 'setSymbolThreshold'; threshold: number }
   | {
       type: 'setKeyFlossCandidates';
@@ -653,6 +685,44 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       }
       break;
     }
+    case 'toggleMarkedCell': {
+      const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
+      const normalized = normalizeMarkedCells([action.cell], grid);
+      const cell = normalized[0];
+      if (!cell) return;
+      const marking = ensureMarking(draft, action.imageId);
+      if (!marking) return;
+      const key = gridCellKey(cell);
+      const index = marking.cells.findIndex((candidate) => gridCellKey(candidate) === key);
+      if (index >= 0) {
+        marking.cells.splice(index, 1);
+        if (marking.cells.length === 0) {
+          draft.markings = draft.markings.filter(
+            (candidate) => candidate.imageId !== action.imageId,
+          );
+        }
+      } else {
+        marking.cells.push(cell);
+      }
+      break;
+    }
+    case 'markGridCells': {
+      const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
+      const cells = normalizeMarkedCells(action.cells, grid);
+      if (cells.length === 0) return;
+      const existingImage = draft.images.find((image) => image.id === action.imageId);
+      if (existingImage?.kind !== 'chart') return;
+      let marking = draft.markings.find((candidate) => candidate.imageId === action.imageId);
+      const existingKeys = new Set(marking?.cells.map((cell) => gridCellKey(cell)) ?? []);
+      const newCells = cells.filter((cell) => !existingKeys.has(gridCellKey(cell)));
+      if (newCells.length === 0) return;
+      if (!marking) {
+        draft.markings.push({ imageId: action.imageId, cells: [] });
+        marking = draft.markings[draft.markings.length - 1];
+      }
+      marking.cells.push(...newCells);
+      break;
+    }
     case 'setSymbolThreshold': {
       if (!Number.isFinite(action.threshold)) return;
       const threshold = Math.min(1, Math.max(0, action.threshold));
@@ -858,6 +928,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       draft.keyFlossDiscards = draft.keyFlossDiscards.filter(
         (discard) => discard.keyImageId !== action.imageId,
       );
+      draft.markings = draft.markings.filter((marking) => marking.imageId !== action.imageId);
       break;
     }
     case 'setImageKind': {
@@ -871,6 +942,9 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         draft.keyFlossDiscards = draft.keyFlossDiscards.filter(
           (discard) => discard.keyImageId !== action.imageId,
         );
+      }
+      if (action.kind !== 'chart') {
+        draft.markings = draft.markings.filter((marking) => marking.imageId !== action.imageId);
       }
       break;
     }

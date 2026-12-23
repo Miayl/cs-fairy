@@ -245,14 +245,15 @@ Schritt 2).
 - Nach der Zuordnung kann in den Schritt Markieren gewechselt werden.
 - Klick auf einen Garn-Eintrag in der Seitenleiste hebt die zugehörigen
   Kästchen hervor.
-- Klick auf ein Kästchen markiert es farbig als „fertig gestitcht“.
+- Klick auf ein Kästchen markiert es farbig als „fertig gestitcht“; ein
+  erneuter Klick hebt die Markierung wieder auf.
 - **Flächenmodus:** Es gibt einen Modus, um eine Fläche einzuzeichnen; die
-  überstrichenen Kästchen werden als fertig markiert.
+  überstrichenen Kästchen werden als fertig markiert (Ziehen mit gedrückter
+  Maustaste).
 
 ## Offene Punkte
 
 - **Raster:** Behandlung abgeschnittener Randkästchen/Teilzellen.
-- **Markieren:** Kästchen-Markierung, Hervorhebung per Garn und Flächenmodus.
 - **Speicherung & Sync:** PWA/Offline-Unterstützung; der optionale
   geräteübergreifende Sync über Supabase Cloud ist umgesetzt, Konfliktkopien
   statt Last-Write-Wins bleiben eine mögliche spätere Verbesserung.
@@ -406,9 +407,21 @@ Schritt 2).
     Originalpfads. Akzeptierte Symbole landen in `custom-symbols.ts` und stehen
     der App als eigene Bibliothek zur Verfügung.
 
+- **Markieren:** Pro Stickvorlagenbild werden die fertig markierten Kästchen
+  in `Project.markings` gespeichert (volle Kästchen, normalisiert und
+  dedupliziert). Ein Klick auf ein Kästchen schaltet die Markierung um; im
+  **Flächenmodus** werden die überstrichenen Kästchen beim Ziehen mit
+  interpolierter Linie als fertig markiert und in einer Undo-fähigen Aktion
+  übernommen. Fertige Kästchen erscheinen grün (Okabe-Ito `#009E73`), die
+  Kästchen des in der Seitenleiste gewählten Garns werden blau umrandet
+  (`#0072B2`); die Farblegende erklärt beides. Markierungen werden lokal
+  gespeichert, sind undo-/redo-fähig und werden über `.csfairy` sowie Supabase
+  mit dem Projektzustand übertragen. Beim Entfernen oder Umwandeln eines
+  Stickvorlagenbilds werden die zugehörigen Markierungen bereinigt.
+
 ### Noch offen
 
 - Ausschnitt aus der Anforderungsliste „Offene Punkte“ oben sowie die noch
-  nicht implementierten Schritte Markieren, PWA/Offline und Konfliktkopien beim
-  Sync. Der Offline-Transfer per `.csfairy`-Datei und der optionale
+  nicht implementierten Bereiche PWA/Offline und Konfliktkopien beim Sync.
+  Der Offline-Transfer per `.csfairy`-Datei und der optionale
   Supabase-Cloud-Sync sind umgesetzt.

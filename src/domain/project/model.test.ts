@@ -69,6 +69,7 @@ describe('createProject', () => {
       grids: [],
       flosses: [],
       assignments: [],
+      markings: [],
       keyFlossCandidates: [],
       keyFlossDiscards: [],
       symbolThreshold: 0.8,

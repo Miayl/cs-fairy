@@ -166,6 +166,11 @@ export interface FlossAssignment {
   dismissedCandidates: GridCellRef[];
 }
 
+export interface ImageMarking {
+  imageId: string;
+  cells: GridCellRef[];
+}
+
 export function gridCellBaseKey(cell: Pick<GridCellRef, 'row' | 'column'>): string {
   return `${cell.row}:${cell.column}`;
 }
@@ -266,6 +271,7 @@ export interface Project {
   grids: ImageGrid[];
   flosses: Floss[];
   assignments: FlossAssignment[];
+  markings: ImageMarking[];
   keyFlossCandidates: KeyFlossCandidate[];
   keyFlossDiscards: KeyFlossDiscard[];
   symbolThreshold: number;
@@ -338,6 +344,7 @@ export function createProject(name: string, options: CreateProjectOptions = {}):
     grids: [],
     flosses: [],
     assignments: [],
+    markings: [],
     keyFlossCandidates: [],
     keyFlossDiscards: [],
     symbolThreshold: DEFAULT_SYMBOL_THRESHOLD,

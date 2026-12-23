@@ -85,11 +85,16 @@
     assignedCells?: GridCellRef[];
     otherAssignedCells?: GridCellRef[];
     candidateCells?: GridCellRef[];
+    markedCells?: GridCellRef[];
+    highlightedCells?: GridCellRef[];
     onCellClick?: (
       cell: GridCellRef,
       event: MouseEvent | PointerEvent,
       localPoint: { x: number; y: number },
     ) => void;
+    onCellSweepStart?: (cell: GridCellRef) => void;
+    onCellSweepMove?: (cell: GridCellRef) => void;
+    onCellSweepEnd?: () => void;
     readOnly?: boolean;
   }
 
@@ -115,7 +120,12 @@
     assignedCells = [],
     otherAssignedCells = [],
     candidateCells = [],
+    markedCells = [],
+    highlightedCells = [],
     onCellClick,
+    onCellSweepStart,
+    onCellSweepMove,
+    onCellSweepEnd,
     readOnly = false,
   }: Props = $props();
 
@@ -233,6 +243,7 @@
     clientX: number;
     clientY: number;
   } | null>(null);
+  let sweepPointerId: number | null = null;
   let hoveredMajorLine = $state<{ axis: GridAxis; lineIndex: number } | null>(null);
   let addLineMode = $state<GridAxis | null>(null);
   let deleteLineMode = $state(false);
@@ -1110,9 +1121,23 @@
   }
 
   function handleStageClick(event: MouseEvent | PointerEvent, rect: DOMRect): void {
-    if (onCellClick && assignmentRows && assignmentColumns) {
+    if (
+      (onCellClick || onCellSweepStart) &&
+      assignmentRows &&
+      assignmentColumns
+    ) {
       const hit = cellFromImagePoint(toNormalizedPoint(event.clientX, event.clientY, rect));
-      if (hit) onCellClick(hit.cell, event, hit.localPoint);
+      if (hit) {
+        if (onCellSweepStart && event.type === 'pointerdown' && 'pointerId' in event) {
+          sweepPointerId = (event as PointerEvent).pointerId;
+          onCellSweepStart(hit.cell);
+        } else if (onCellSweepStart) {
+          onCellSweepStart(hit.cell);
+          onCellSweepEnd?.();
+        } else {
+          onCellClick?.(hit.cell, event, hit.localPoint);
+        }
+      }
       return;
     }
     if (readOnly || !onSetCorner || !nextCorner || !showOverlay) return;
@@ -1988,6 +2013,14 @@
   }
 
   function handleWindowPointerMove(event: PointerEvent): void {
+    if (sweepPointerId !== null && event.pointerId === sweepPointerId) {
+      const rect = getStageRect();
+      if (rect) {
+        const hit = cellFromImagePoint(toNormalizedPoint(event.clientX, event.clientY, rect));
+        if (hit) onCellSweepMove?.(hit.cell);
+      }
+      return;
+    }
     if (draggingWavePoint && event.pointerId === draggingWavePoint.pointerId) {
       if (!grid || !isGridComplete(grid.corners)) return;
       const rect = getStageRect();
@@ -2154,6 +2187,11 @@
   }
 
   function handleWindowPointerEnd(event: PointerEvent): void {
+    if (sweepPointerId !== null && event.pointerId === sweepPointerId) {
+      sweepPointerId = null;
+      onCellSweepEnd?.();
+      return;
+    }
     if (draggingWavePoint && event.pointerId === draggingWavePoint.pointerId) {
       const { axis, lineIndex, waveIndex, offset, originalOffset } = draggingWavePoint;
       draggingWavePoint = null;
@@ -2288,13 +2326,31 @@
     <div bind:this={overlayElement} class="grid-overlay" aria-hidden="true">
       {@render gridArtwork()}
     </div>
-    {#if assignmentRows && assignmentColumns && (assignedCells.length > 0 || otherAssignedCells.length > 0 || candidateCells.length > 0)}
+    {#if assignmentRows && assignmentColumns && (assignedCells.length > 0 || otherAssignedCells.length > 0 || candidateCells.length > 0 || markedCells.length > 0 || highlightedCells.length > 0)}
       <svg
         class="cell-assignment-layer"
         viewBox={`0 0 ${assignmentColumns} ${assignmentRows}`}
         preserveAspectRatio="none"
         aria-hidden="true"
       >
+        {#each markedCells as cell (gridCellKey(cell))}
+          {#if cell.part}
+            <polygon
+              class="cell-marked"
+              points={cellPartPolygonPoints(cell)}
+              vector-effect="non-scaling-stroke"
+            />
+          {:else}
+            <rect
+              class="cell-marked"
+              x={cell.column}
+              y={cell.row}
+              width="1"
+              height="1"
+              vector-effect="non-scaling-stroke"
+            />
+          {/if}
+        {/each}
         {#each otherAssignedCells as cell (gridCellKey(cell))}
           {#if cell.part}
             <polygon
@@ -2341,6 +2397,24 @@
           {:else}
             <rect
               class="cell-candidate"
+              x={cell.column}
+              y={cell.row}
+              width="1"
+              height="1"
+              vector-effect="non-scaling-stroke"
+            />
+          {/if}
+        {/each}
+        {#each highlightedCells as cell (gridCellKey(cell))}
+          {#if cell.part}
+            <polygon
+              class="cell-marking-highlight"
+              points={cellPartPolygonPoints(cell)}
+              vector-effect="non-scaling-stroke"
+            />
+          {:else}
+            <rect
+              class="cell-marking-highlight"
               x={cell.column}
               y={cell.row}
               width="1"
@@ -2905,6 +2979,18 @@
     stroke: #d55e00;
     stroke-width: 1.5px;
     stroke-dasharray: 4 3;
+  }
+
+  .cell-marked {
+    fill: rgb(0 158 115 / 30%);
+    stroke: #009e73;
+    stroke-width: 1.25px;
+  }
+
+  .cell-marking-highlight {
+    fill: rgb(0 114 178 / 10%);
+    stroke: #0072b2;
+    stroke-width: 2px;
   }
 
   .corner-brackets {

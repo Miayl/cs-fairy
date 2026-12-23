@@ -224,6 +224,14 @@
     editor.dispatch({ type: 'setSymbolThreshold', threshold }, 'Set symbol threshold');
   }
 
+  function toggleMarkedCell(imageId: string, cell: GridCellRef): void {
+    editor.dispatch({ type: 'toggleMarkedCell', imageId, cell }, 'Toggle marked cell');
+  }
+
+  function markGridCells(imageId: string, cells: GridCellRef[]): void {
+    editor.dispatch({ type: 'markGridCells', imageId, cells }, 'Mark grid cells');
+  }
+
   function setKeyFlossCandidates(
     keyImageId: string,
     candidates: KeyFlossCandidate[],
@@ -682,7 +690,16 @@
             onSetSymbolThreshold={setSymbolThreshold}
           />
             {:else}
-              <MarkingStep images={project.images} grids={project.grids ?? []} {repository} />
+              <MarkingStep
+                images={project.images}
+                grids={project.grids ?? []}
+                assignments={project.assignments}
+                markings={project.markings ?? []}
+                activeFlossId={selectedFlossId}
+                {repository}
+                onToggleMarkedCell={toggleMarkedCell}
+                onMarkCells={markGridCells}
+              />
             {/if}
           </div>
           {#if legendImagesOpen}

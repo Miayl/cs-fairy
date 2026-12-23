@@ -367,6 +367,28 @@
   Farblegende im Zuordnungsschritt erklärt sie. Kandidaten sind zusätzlich
   über den gestrichelten Rand von den durchgezogen umrandeten Zuordnungen
   unterscheidbar.
+- **Markieren (`MarkingStep.svelte`, `ChartOverlayViewer.svelte`,
+  `GriddingCanvas.svelte`):** Der Projektzustand speichert pro
+  Stickvorlagenbild volle Kästchen in `Project.markings` (`ImageMarking[]`);
+  `normalizeMarkings` bereinigt alte/ungültige Einträge beim Laden (Teile
+  werden auf volle Kästchen reduziert, Duplikate/leere Bilder entfernt).
+  Die Undo-fähigen Aktionen `toggleMarkedCell` (einzelnes Kästchen) und
+  `markGridCells` (Flächenzug) pflegen die Markierungen; `removeImage` und
+  `setImageKind` auf ein Nicht-Chart-Bild bereinigen sie. Die Ansicht nutzt
+  `createChartImageView` wie Raster/Zuordnung und rendert die Kästchen über
+  die neue Overlay-Schicht im `GriddingCanvas`: fertig markierte Kästchen grün
+  (`cell-marked`, #009E73), die Kästchen des über `activeFlossId` gewählten
+  Garns blau umrandet (`cell-marking-highlight`, #0072B2, auch für
+  Dreiecks-Teile). Die Seitenleiste bleibt für die Garnauswahl sichtbar; ein
+  Klick auf ein Garn hebt dessen zugeordnete Kästchen hervor. Im
+  **Flächenmodus** liefert `GriddingCanvas` Pointer-Sweep-Callbacks
+  (`onCellSweepStart`/`Move`/`End`, Abschluss über das Fenster-Pointerup);
+  `ChartOverlayViewer` interpoliert zwischen den
+  Zellpositionen per Bresenham-Linie, zeigt den Zug als Vorschau und
+  übernimmt ihn beim Loslassen als eine `markGridCells`-Aktion. Außerhalb des
+  Flächenmodus schaltet ein Klick die Markierung des Kästchens um. Die
+  Markierungen sind Teil des normalen Projektzustands und werden daher über
+  `.csfairy` und Supabase-Sync mitgeführt.
 - Legenden-Referenz in Zuordnung/Markieren (`LegendImagesPanel.svelte`):
   EditorView schaltet im Header beider Arbeitsstufen eine optionale
   Seitenleiste mit den Key-Bildern frei (`cs-fairy.show-legend-images` in

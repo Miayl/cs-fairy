@@ -58,14 +58,16 @@ cross-stitch charts.
   symbol column; in-browser OCR (lazy Tesseract worker) recognizes numbers and
   symbol crops; review new/existing flosses, merge or dismiss candidates,
   inspect recoverable discards, and undo/redo everything.
-- **Markieren:** chart view with toggleable grid/straightened overlay (marking
-  tools are still pending).
+- **Markieren:** chart view with toggleable grid/straightened overlay; click
+  cells to toggle finished marks, use **Flächenmodus** to drag-paint an area,
+  click a floss in the sidebar to highlight its assigned cells, with green
+  (finished) and blue (active floss) legend, undo/redo, persistence, archive
+  and sync support.
 - **Legend reference panel:** show/hide legends in Zuordnung and Markieren
   in a sticky, zoomable and pannable side panel.
 
 ## Future features
 
-- **Markieren:** cell marking, highlighting by floss and area mode.
 - **Raster:** handling cropped partial edge cells and partial cells.
 - **PWA/offline app shell:** manifest and service worker.
 - **Sync:** optional conflict copies instead of last-write-wins.

@@ -1,17 +1,42 @@
 <script lang="ts">
-  import { createStraightenedGrid, type ImageGrid } from '../../../domain/gridding/model';
-  import type { ProjectImage } from '../../../domain/project/model';
+  import {
+    createStraightenedGrid,
+    type ImageGrid,
+    isGridComplete,
+  } from '../../../domain/gridding/model';
+  import {
+    type FlossAssignment,
+    type GridCellRef,
+    gridCellKey,
+    type ImageMarking,
+    type ProjectImage,
+  } from '../../../domain/project/model';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
+  import Icon from '../../../ui/Icon.svelte';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
   interface Props {
     images: ProjectImage[];
     grids: ImageGrid[];
+    assignments: FlossAssignment[];
+    markings: ImageMarking[];
+    activeFlossId: string | null;
     repository: ProjectRepository;
+    onToggleMarkedCell: (imageId: string, cell: GridCellRef) => void;
+    onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
   }
 
-  let { images, grids, repository }: Props = $props();
+  let {
+    images,
+    grids,
+    assignments,
+    markings,
+    activeFlossId,
+    repository,
+    onToggleMarkedCell,
+    onMarkCells,
+  }: Props = $props();
 
   const view = createChartImageView(
     () => images,
@@ -19,44 +44,231 @@
     () => repository,
     { imageLogLabel: 'grid image', rectificationLogLabel: 'overlay image' },
   );
+
+  let areaMode = $state(false);
+  let sweepCells = $state<GridCellRef[]>([]);
+  let sweepKeys = new Set<string>();
+  let sweepImageId: string | null = null;
+  let lastSweepCell: GridCellRef | null = null;
+
+  const selectedGrid = $derived(view.grid);
+  const gridComplete = $derived(!!selectedGrid && isGridComplete(selectedGrid.corners));
+  const currentMarkingCells = $derived(
+    view.selectedImage
+      ? (markings.find((marking) => marking.imageId === view.selectedImage?.id)?.cells ?? [])
+      : [],
+  );
+  const displayedMarkedCells = $derived.by(() => {
+    const merged = new Map<string, GridCellRef>();
+    for (const cell of currentMarkingCells) merged.set(gridCellKey(cell), cell);
+    for (const cell of sweepCells) merged.set(gridCellKey(cell), cell);
+    return [...merged.values()];
+  });
+  const highlightedCells = $derived.by(() => {
+    const image = view.selectedImage;
+    if (!image || !activeFlossId) return [];
+    return (
+      assignments.find(
+        (assignment) => assignment.imageId === image.id && assignment.flossId === activeFlossId,
+      )?.cells ?? []
+    );
+  });
+
+  function clearSweep(): void {
+    sweepCells = [];
+    sweepKeys = new Set();
+    sweepImageId = null;
+    lastSweepCell = null;
+  }
+
+  function handleImageSelect(event: Event): void {
+    clearSweep();
+    view.selectImage(event);
+  }
+
+  function toggleAreaMode(): void {
+    clearSweep();
+    areaMode = !areaMode;
+  }
+
+  function handleCellClick(cell: GridCellRef): void {
+    const image = view.selectedImage;
+    if (!image || !selectedGrid) return;
+    onToggleMarkedCell(image.id, { row: cell.row, column: cell.column });
+  }
+
+  function addSweepCell(cell: GridCellRef): void {
+    const normalized: GridCellRef = { row: cell.row, column: cell.column };
+    const key = gridCellKey(normalized);
+    if (sweepKeys.has(key)) return;
+    sweepKeys.add(key);
+    sweepCells = [...sweepCells, normalized];
+  }
+
+  function cellsAlongLine(from: GridCellRef, to: GridCellRef): GridCellRef[] {
+    const cells: GridCellRef[] = [];
+    let column = from.column;
+    let row = from.row;
+    const deltaColumn = Math.abs(to.column - column);
+    const stepColumn = column < to.column ? 1 : -1;
+    const deltaRow = -Math.abs(to.row - row);
+    const stepRow = row < to.row ? 1 : -1;
+    let error = deltaColumn + deltaRow;
+    while (true) {
+      cells.push({ row, column });
+      if (column === to.column && row === to.row) break;
+      const doubled = 2 * error;
+      if (doubled >= deltaRow) {
+        error += deltaRow;
+        column += stepColumn;
+      }
+      if (doubled <= deltaColumn) {
+        error += deltaColumn;
+        row += stepRow;
+      }
+    }
+    return cells;
+  }
+
+  function handleSweepStart(cell: GridCellRef): void {
+    const image = view.selectedImage;
+    if (!image || !selectedGrid) return;
+    clearSweep();
+    sweepImageId = image.id;
+    const start: GridCellRef = { row: cell.row, column: cell.column };
+    lastSweepCell = start;
+    addSweepCell(start);
+  }
+
+  function handleSweepMove(cell: GridCellRef): void {
+    if (!sweepImageId) return;
+    const target: GridCellRef = { row: cell.row, column: cell.column };
+    const from = lastSweepCell ?? target;
+    for (const lineCell of cellsAlongLine(from, target)) addSweepCell(lineCell);
+    lastSweepCell = target;
+  }
+
+  function handleSweepEnd(): void {
+    const imageId = sweepImageId;
+    const cells = sweepCells;
+    clearSweep();
+    if (imageId && cells.length > 0) onMarkCells(imageId, cells);
+  }
 </script>
+
+{#snippet markingCanvas(
+  src: string,
+  fileName: string,
+  canvasGrid: ImageGrid,
+  rows: number,
+  columns: number,
+)}
+  <GriddingCanvas
+    {src}
+    {fileName}
+    grid={canvasGrid}
+    readOnly
+    assignmentRows={rows}
+    assignmentColumns={columns}
+    markedCells={displayedMarkedCells}
+    highlightedCells={highlightedCells}
+    onCellClick={areaMode ? undefined : handleCellClick}
+    onCellSweepStart={areaMode ? handleSweepStart : undefined}
+    onCellSweepMove={areaMode ? handleSweepMove : undefined}
+    onCellSweepEnd={areaMode ? handleSweepEnd : undefined}
+  />
+{/snippet}
 
 <div class="chart-overlay-viewer">
   {#if view.chartImages.length === 0}
-    <p class="empty-hint">Für die Overlay-Ansicht wird zuerst eine Stickvorlage benötigt.</p>
+    <p class="empty-hint">Für das Markieren wird zuerst eine Stickvorlage benötigt.</p>
   {:else}
-    <label class="field-label image-field">
-      Stickvorlage
-      <select class="input" value={view.selectedImage?.id ?? ''} onchange={view.selectImage}>
-        {#each view.chartImages as image (image.id)}
-          <option value={image.id}>{image.fileName}</option>
-        {/each}
-      </select>
-    </label>
+    <div class="marking-toolbar">
+      <label class="field-label image-field">
+        Stickvorlage
+        <select class="input" value={view.selectedImage?.id ?? ''} onchange={handleImageSelect}>
+          {#each view.chartImages as image (image.id)}
+            <option value={image.id}>{image.fileName}</option>
+          {/each}
+        </select>
+      </label>
+
+      <div class="marking-controls">
+        <button
+          class={areaMode ? 'button button-small active-toggle' : 'button button-small'}
+          type="button"
+          onclick={toggleAreaMode}
+          aria-pressed={areaMode}
+          title="Flächenmodus: mit gedrückter Maustaste über Kästchen ziehen, um sie als fertig zu markieren"
+        >
+          <Icon name="pencil" />
+          Flächenmodus
+        </button>
+        {#if selectedGrid && gridComplete}
+          <span class="marking-count" role="status">
+            {currentMarkingCells.length} von {selectedGrid.rows * selectedGrid.columns} Kästchen
+            markiert
+          </span>
+        {/if}
+      </div>
+
+      <p class="marking-hint">
+        {#if areaMode}
+          Mit gedrückter Maustaste über die Kästchen ziehen, um sie als fertig zu markieren.
+        {:else}
+          Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben.
+        {/if}
+      </p>
+
+      <div class="marking-legend" aria-label="Farblegende">
+        <span class="legend-item">
+          <span class="legend-swatch legend-marked" aria-hidden="true"></span>
+          fertig markiert
+        </span>
+        <span class="legend-item">
+          <span class="legend-swatch legend-highlighted" aria-hidden="true"></span>
+          Kästchen des aktiven Garns
+        </span>
+      </div>
+    </div>
 
     {#if view.imageLoading}
       <p class="status-text">Bild wird geladen …</p>
     {:else if view.imageError}
       <p class="error" role="alert">{view.imageError}</p>
     {:else if view.imageUrl && view.selectedImage}
-      {#if view.currentRectifyKey}
-        {#if view.rectifyError}
-          <p class="error" role="alert">{view.rectifyError}</p>
-        {:else if view.rectifying || !view.displayedRectifiedUrl}
-          <p class="status-text">Bild wird begradigt …</p>
+      {#if selectedGrid && gridComplete}
+        {#if view.currentRectifyKey}
+          {#if view.rectifyError}
+            <p class="error" role="alert">{view.rectifyError}</p>
+          {:else if view.rectifying || !view.displayedRectifiedUrl}
+            <p class="status-text">Bild wird begradigt …</p>
+          {:else}
+            {@render markingCanvas(
+              view.displayedRectifiedUrl,
+              view.selectedImage.fileName,
+              createStraightenedGrid(selectedGrid),
+              selectedGrid.rows,
+              selectedGrid.columns,
+            )}
+          {/if}
         {:else}
-          <GriddingCanvas
-            src={view.displayedRectifiedUrl}
-            fileName={view.selectedImage.fileName}
-            grid={createStraightenedGrid(view.grid)}
-            readOnly
-          />
+          {@render markingCanvas(
+            view.imageUrl,
+            view.selectedImage.fileName,
+            selectedGrid,
+            selectedGrid.rows,
+            selectedGrid.columns,
+          )}
         {/if}
       {:else}
+        <p class="status-text">
+          Für das Markieren wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.
+        </p>
         <GriddingCanvas
           src={view.imageUrl}
           fileName={view.selectedImage.fileName}
-          grid={view.grid}
+          grid={selectedGrid}
           readOnly
         />
       {/if}
@@ -70,8 +282,65 @@
     gap: 0.75rem;
   }
 
+  .marking-toolbar {
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.85rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
   .image-field {
     max-width: 22rem;
+  }
+
+  .marking-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .marking-count {
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+  }
+
+  .marking-hint {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+  }
+
+  .marking-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    color: var(--color-text-muted);
+    font-size: 0.82rem;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .legend-swatch {
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 0.2rem;
+  }
+
+  .legend-marked {
+    border: 1px solid #009e73;
+    background: rgb(0 158 115 / 30%);
+  }
+
+  .legend-highlighted {
+    border: 2px solid #0072b2;
+    background: rgb(0 114 179 / 10%);
   }
 
   .empty-hint,

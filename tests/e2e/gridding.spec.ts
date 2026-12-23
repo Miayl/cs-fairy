@@ -1766,6 +1766,119 @@ test('runs symbol recognition for every manually clicked reference cell', async 
   await expect(page.locator('.candidate-count')).toContainText(`${multiReferenceCount} Kandidaten`);
 });
 
+test('marks cells, highlights active floss cells and paints in area mode', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-Marking', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('20');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const clickAssignmentCell = async (row: number, column: number) => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  const closeCandidates = async () => {
+    if (await candidateDialog.isVisible()) {
+      await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    }
+  };
+
+  await clickAssignmentCell(0, 0);
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await closeCandidates();
+
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('310');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  await expect(page.locator('.floss-item').nth(1)).toHaveClass(/active/);
+
+  await clickAssignmentCell(1, 1);
+  await closeCandidates();
+  await clickAssignmentCell(1, 2);
+  await closeCandidates();
+  await expect(page.locator('.floss-item').nth(1)).toContainText('2 Kästchen');
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingViewer = page.locator('.chart-overlay-viewer');
+  const markingImage = markingViewer.locator('.image-stage img');
+  await expect(markingImage).toBeVisible();
+  await expect(markingViewer.locator('.marking-hint')).toHaveText(
+    'Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben.',
+  );
+  await expect(markingViewer.locator('.cell-marking-highlight')).toHaveCount(2);
+
+  const flossItems = page.locator('.floss-item');
+  await flossItems.nth(0).locator('.floss-select').click();
+  await expect(flossItems.nth(0)).toHaveClass(/active/);
+  await expect(markingViewer.locator('.cell-marking-highlight')).toHaveCount(1);
+  await flossItems.nth(1).locator('.floss-select').click();
+  await expect(markingViewer.locator('.cell-marking-highlight')).toHaveCount(2);
+
+  const clickMarkingCell = async (row: number, column: number) => {
+    const box = await markingImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+
+  await clickMarkingCell(2, 2);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(1);
+  await expect(markingViewer.locator('.marking-count')).toContainText('1 von 300 Kästchen');
+  await clickMarkingCell(2, 2);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(0);
+  await clickMarkingCell(2, 2);
+  await clickMarkingCell(3, 3);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
+
+  const areaButton = markingViewer.getByRole('button', { name: 'Flächenmodus', exact: true });
+  await expect(areaButton).toHaveAttribute('aria-pressed', 'false');
+  await areaButton.click();
+  await expect(areaButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(markingViewer.locator('.marking-hint')).toHaveText(
+    'Mit gedrückter Maustaste über die Kästchen ziehen, um sie als fertig zu markieren.',
+  );
+
+  const markingBox = await markingImage.boundingBox();
+  expect(markingBox).not.toBeNull();
+  if (!markingBox) return;
+  await page.mouse.move(
+    markingBox.x + markingBox.width * (0.5 / 20),
+    markingBox.y + markingBox.height * (6.5 / 15),
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    markingBox.x + markingBox.width * (4.5 / 20),
+    markingBox.y + markingBox.height * (6.5 / 15),
+    { steps: 8 },
+  );
+  await page.mouse.up();
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(7);
+  await expect(markingViewer.locator('.marking-count')).toContainText('7 von 300 Kästchen');
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expect(page.locator('.chart-overlay-viewer .image-stage img')).toBeVisible();
+  await expect(page.locator('.chart-overlay-viewer .cell-marked')).toHaveCount(2);
+});
+
 test('removes assigned cells from the active floss in remove mode', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-RemoveCells', gridChartFixture);
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
