@@ -118,7 +118,12 @@ Schritt 2).
 - **Seitenleiste:** Zeigt die bisher benutzten Floss-Einträge. Das Icon eines
   Floss ist das zuerst angeklickte Kästchen. Stichart, Fädenanzahl in Kurzform
   (z. B. „Cross · 2 Fäden“) und optionale Nummer sind dort auf einen Blick
-  sichtbar; die Formularfelder heißen weiterhin „Anzahl Fäden“. Sobald dem Garn Kästchen zugeordnet
+  sichtbar; die Formularfelder heißen weiterhin „Anzahl Fäden“. Oberhalb der
+  Liste stehen eine Suche über Stichart, Marke, Nummer und Blend-Nummer,
+  kategorische Filter nach Stichart und Anzahl Fäden sowie eine Sortierung
+  (Standard, Stichart, Nummer, Stichart & Nummer; Nummern numerisch, Einträge
+  ohne Nummer zuletzt) mit Zurücksetzen; das Anlegeformular ist zweispaltig
+  kompakt. Sobald dem Garn Kästchen zugeordnet
   sind, zeigt der Eintrag zusätzlich die Anzahl der zugeordneten Kästchen
   (z. B. „3 Kästchen zugeordnet“); bei 0 Zuordnungen bleibt die Zeile aus.
   Die Seitenleiste bleibt innerhalb der Viewport-Höhe (sticky) und nur die

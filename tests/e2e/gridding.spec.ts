@@ -1661,6 +1661,111 @@ test('adds and edits floss count with whole positive numbers only', async ({ pag
   await expect(page.locator('.floss-item')).toContainText('4 Fäden');
 });
 
+test('filters and sorts flosses and searches stitch type, number and blend number', async ({
+  page,
+}) => {
+  await createProjectWithChart(page, 'E2E-FlossListTools');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const addForm = page.locator('.add-form');
+  const addStitch = addForm.getByRole('combobox', { name: 'Stichart', exact: true });
+  const addCount = addForm.getByRole('spinbutton', { name: 'Anzahl Fäden', exact: true });
+  const addNumber = addForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true });
+  const addBlend = addForm.getByRole('textbox', { name: 'Blend-Nummer (optional)', exact: true });
+  const addButton = page.getByRole('button', { name: 'Garn hinzufügen', exact: true });
+
+  const addFloss = async (stitchType: string, count: string, number = '', blend = '') => {
+    await addStitch.selectOption(stitchType);
+    await addCount.fill(count);
+    await addNumber.fill(number);
+    await addBlend.fill(blend);
+    await addButton.click();
+  };
+
+  await addFloss('half', '3', '500');
+  await addFloss('cross', '2', '310', '379');
+  await addFloss('backstitch', '1');
+  await addFloss('cross', '3', '120');
+  await addFloss('cross', '2', '90');
+  await expect(page.locator('.floss-item')).toHaveCount(5);
+
+  const sidebar = page.locator('.floss-sidebar');
+  const search = sidebar.getByRole('searchbox', { name: 'Suche', exact: true });
+  const stitchFilter = sidebar.getByRole('combobox', { name: 'Stichart filtern', exact: true });
+  const countFilter = sidebar.getByRole('combobox', {
+    name: 'Anzahl Fäden filtern',
+    exact: true,
+  });
+  const sortSelect = sidebar.getByRole('combobox', { name: 'Sortierung', exact: true });
+  const resetButton = sidebar.getByRole('button', { name: 'Zurücksetzen', exact: true });
+  const items = page.locator('.floss-item');
+  const numbers = page.locator('.floss-item .floss-number');
+
+  await search.fill('HALF');
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText('Half');
+  await expect(items).toContainText('3 Fäden');
+  await expect(items).toContainText('500');
+
+  await search.fill('379');
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText('310 + 379');
+
+  await search.fill('Cross 120');
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText('Cross');
+  await expect(items).toContainText('120');
+
+  await search.fill('french');
+  await expect(items).toHaveCount(0);
+  await expect(page.locator('.empty-state')).toHaveText('Keine Garne für die aktuellen Filter.');
+  await expect(sidebar.locator('.floss-count')).toHaveText('0 / 5');
+
+  await resetButton.click();
+  await expect(items).toHaveCount(5);
+  await expect(search).toHaveValue('');
+  await expect(sidebar.locator('.floss-count')).toHaveText('5');
+
+  await stitchFilter.selectOption('cross');
+  await expect(items).toHaveCount(3);
+  await countFilter.selectOption({ label: '2 Fäden' });
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText('310 + 379');
+  await expect(items.nth(1)).toContainText('90');
+  await expect(sidebar.locator('.floss-count')).toHaveText('2 / 5');
+
+  await resetButton.click();
+  await expect(items).toHaveCount(5);
+  await expect(stitchFilter).toHaveValue('');
+  await expect(countFilter).toHaveValue('');
+
+  await sortSelect.selectOption('number');
+  await expect(numbers).toHaveText([
+    'Anchor · 90',
+    'Anchor · 120',
+    'Anchor · 310 + 379',
+    'Anchor · 500',
+    'Anchor',
+  ]);
+
+  await sortSelect.selectOption('stitchType');
+  await expect(numbers).toHaveText([
+    'Anchor · 310 + 379',
+    'Anchor · 120',
+    'Anchor · 90',
+    'Anchor · 500',
+    'Anchor',
+  ]);
+
+  await sortSelect.selectOption('stitchTypeNumber');
+  await expect(numbers).toHaveText([
+    'Anchor · 90',
+    'Anchor · 120',
+    'Anchor · 310 + 379',
+    'Anchor · 500',
+    'Anchor',
+  ]);
+});
+
 test('scrolls long floss lists inside the sidebar without scrolling the page', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-FlossScroll');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();

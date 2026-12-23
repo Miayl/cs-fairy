@@ -61,6 +61,17 @@
   Kopf, Extraktions-Button und Formular bleiben stehen, während `.floss-list`
   mit `overflow-y: auto`, `min-height: 0` und `overscroll-behavior: contain`
   unabhängig scrollt (auf schmalen Viewports statisch mit `max-height: 70vh`).
+  Die Filter-/Sortierlogik liegt in `src/domain/project/floss-list.ts`:
+  `filterAndSortFlosses` filtert nach Stichart und Anzahl Fäden, durchsucht
+  Stichart, Marke, Nummer und Blend-Nummer (groß-/kleinschreibungsunabhängig,
+  alle Suchbegriffe müssen passen) und sortiert stabil nach Stichart
+  (Reihenfolge aus `STITCH_TYPES`), Nummer (numerisch, Blend-Nummer als
+  Tie-Breaker, Einträge ohne Nummer zuletzt) oder beidem. Die Seitenleiste hält
+  Suche, Filter und Sortierung als lokalen Zustand; „Zurücksetzen“ stellt den
+  Standard wieder her; das Anlegeformular ist zweispaltig (`Blend-Nummer` und
+  Button über die volle Breite), damit die Liste trotz Filterwerkzeugen
+  ausreichend Höhe behält. Die Kopfzahl zeigt bei aktiven Optionen
+  `sichtbar / gesamt`.
   Icon-Bearbeitung (`FlossIconEditorDialog.svelte`): Die mitgelieferte
   Vektor-Symbolbibliothek `src/lib/symbols/stitch-symbols.ts` enthält 216 nach
   Kategorien gruppierte Kreuzstich-Symbole – darunter die Ziffern 0–9

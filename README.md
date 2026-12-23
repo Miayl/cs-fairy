@@ -141,7 +141,14 @@ cross-stitch charts.
   as e.g. `Cross · 2 Fäden`; the form field stays **Anzahl Fäden**). Once
   cells are assigned, each floss entry also shows how many cells are assigned
   to it (hidden while the count is zero). The sidebar sticks inside the viewport
-  and only its floss list scrolls independently when many flosses exist. Each
+  and only its floss list scrolls independently when many flosses exist. Above
+  the list, a search field (stitch type, brand, number and blend number),
+  categorical filters for stitch type and strand count, and a sort select
+  (default, stitch type, number, or stitch type + number; numbers sort
+  numerically, entries without a number come last) plus **Zurücksetzen** help
+  manage long lists; the header badge then shows `visible / total`. The add
+  form uses a compact two-column grid (blend number and button span the full
+  width) so the list keeps enough height for several entries. Each
   floss entry has an **Icon bearbeiten** button: the dialog compares the
   extracted icon with the built-in vector library of 216 curated common
   cross-stitch symbols — including digits 0–9 and uppercase letters A–Z as

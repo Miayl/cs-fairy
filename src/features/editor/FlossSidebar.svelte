@@ -1,6 +1,12 @@
 <script lang="ts">
   import type { FlossChanges } from '../../domain/project/actions';
   import {
+    filterAndSortFlosses,
+    FLOSS_SORT_MODES,
+    type FlossSortMode,
+    getFlossCountOptions,
+  } from '../../domain/project/floss-list';
+  import {
     DEFAULT_FLOSS_BRAND,
     DEFAULT_FLOSS_COUNT,
     DEFAULT_STITCH_TYPE,
@@ -52,6 +58,30 @@
   let newNumber = $state('');
   let newNumber2 = $state('');
   let editingId = $state<string | null>(null);
+  let stitchFilter = $state<StitchTypeId | ''>('');
+  let countFilter = $state<number | ''>('');
+  let searchQuery = $state('');
+  let sortMode = $state<FlossSortMode>('default');
+  const flossCountOptions = $derived(getFlossCountOptions(flosses));
+  const countFilterOptions = $derived(
+    countFilter !== '' && !flossCountOptions.includes(countFilter)
+      ? [...flossCountOptions, countFilter].sort((left, right) => left - right)
+      : flossCountOptions,
+  );
+  const visibleFlosses = $derived(
+    filterAndSortFlosses(flosses, {
+      stitchType: stitchFilter,
+      count: countFilter,
+      search: searchQuery,
+      sort: sortMode,
+    }),
+  );
+  const hasListOptions = $derived(
+    stitchFilter !== '' ||
+      countFilter !== '' ||
+      searchQuery.trim() !== '' ||
+      sortMode !== 'default',
+  );
   let editingIconId = $state<string | null>(null);
   const editingIconFloss = $derived(
     flosses.find((floss) => floss.id === editingIconId) ?? null,
@@ -108,6 +138,13 @@
 
   function getAssignedCellCount(flossId: string): number {
     return assignedCellCounts[flossId] ?? 0;
+  }
+
+  function resetListOptions(): void {
+    stitchFilter = '';
+    countFilter = '';
+    searchQuery = '';
+    sortMode = 'default';
   }
 
   function openIconEditor(floss: Floss): void {
@@ -180,7 +217,16 @@
       >
         <Icon name="download" />
       </button>
-      <span class="floss-count">{flosses.length}</span>
+      <span
+        class="floss-count"
+        title={visibleFlosses.length === flosses.length
+          ? `${flosses.length} Garne`
+          : `${visibleFlosses.length} von ${flosses.length} Garnen sichtbar`}
+      >
+        {visibleFlosses.length === flosses.length
+          ? flosses.length
+          : `${visibleFlosses.length} / ${flosses.length}`}
+      </span>
     </div>
   </div>
 
@@ -247,7 +293,7 @@
       />
     </label>
 
-    <label class="field-label">
+    <label class="field-label field-wide">
       Blend-Nummer (optional)
       <input
         class="input"
@@ -262,17 +308,69 @@
       />
     </label>
 
-    <button class="button button-primary" type="submit">
+    <button class="button button-primary add-submit" type="submit">
       <Icon name="plus" />
       Garn hinzufügen
     </button>
   </form>
 
+  {#if flosses.length > 0}
+    <section class="list-tools" aria-label="Garne filtern und sortieren">
+      <label class="field-label list-tool-field">
+        Suche
+        <input
+          class="input"
+          type="search"
+          placeholder="Stichart, Nummer, Blend-Nr."
+          autocomplete="off"
+          bind:value={searchQuery}
+        />
+      </label>
+      <div class="list-tool-row">
+        <label class="field-label list-tool-field">
+          Stichart filtern
+          <select class="input" bind:value={stitchFilter}>
+            <option value="">Alle</option>
+            {#each STITCH_TYPES as stitchType (stitchType.id)}
+              <option value={stitchType.id}>{stitchType.label}</option>
+            {/each}
+          </select>
+        </label>
+        <label class="field-label list-tool-field">
+          Anzahl Fäden filtern
+          <select class="input" bind:value={countFilter}>
+            <option value="">Alle</option>
+            {#each countFilterOptions as count (count)}
+              <option value={count}>{formatFlossStrandCount(count)}</option>
+            {/each}
+          </select>
+        </label>
+      </div>
+      <div class="list-tool-row sort-row">
+        <label class="field-label list-tool-field">
+          Sortierung
+          <select class="input" bind:value={sortMode}>
+            {#each FLOSS_SORT_MODES as mode (mode.id)}
+              <option value={mode.id}>{mode.label}</option>
+            {/each}
+          </select>
+        </label>
+        {#if hasListOptions}
+          <button class="button button-small" type="button" onclick={resetListOptions}>
+            Zurücksetzen
+          </button>
+        {/if}
+      </div>
+    </section>
+  {/if}
+
   {#if flosses.length === 0}
     <p class="empty-state">Noch kein Garn.</p>
+  {:else if visibleFlosses.length === 0}
+    <p class="empty-state">Keine Garne für die aktuellen Filter.</p>
   {:else}
     <ul class="floss-list">
-      {#each flosses as floss (floss.id)}
+      {#each visibleFlosses as floss (floss.id)}
         <li class={activeFlossId === floss.id ? 'floss-item active' : 'floss-item'}>
           {#if editingId === floss.id}
             <form class="edit-form" onsubmit={(event) => handleSave(event, floss.id)}>
@@ -499,6 +597,54 @@
   .edit-form {
     display: grid;
     gap: 0.65rem;
+  }
+
+  .add-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem 0.6rem;
+    align-items: end;
+  }
+
+  .add-form .field-wide,
+  .add-form .add-submit {
+    grid-column: 1 / -1;
+  }
+
+  .list-tools {
+    display: grid;
+    gap: 0.45rem;
+    padding: 0.55rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+  }
+
+  .list-tool-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+    align-items: end;
+  }
+
+  .list-tool-row.sort-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .list-tool-row.sort-row .button {
+    min-height: 2.15rem;
+  }
+
+  .list-tools .field-label {
+    gap: 0.2rem;
+    min-width: 0;
+    font-size: 0.78rem;
+  }
+
+  .list-tools .input {
+    min-width: 0;
+    min-height: 2.15rem;
+    padding: 0.3rem 0.45rem;
+    font-size: 0.82rem;
   }
 
   .empty-state {
