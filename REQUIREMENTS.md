@@ -324,7 +324,8 @@ Schritt 2).
     Kandidaten und separates Kandidatenfenster mit Symbolvorschauen,
     Koordinaten und Ähnlichkeit. Antippen markiert einen Kandidaten zum
     Verwerfen, ein allgemeiner Akzeptieren-Button übernimmt alle nicht
-    markierten und verwirft die markierten. Nach dem Anklicken eines
+    markierten und verwirft die markierten; zusätzlich verwirft **Alle
+    verwerfen** sämtliche Kandidaten auf einmal. Nach dem Anklicken eines
     Referenzkästchens öffnet sich das Kandidatenfenster automatisch, sobald
     Kandidaten gefunden wurden; werden keine Kandidaten gefunden, bleibt es
     geschlossen und in der Hauptansicht erscheint der Hinweis „Keine

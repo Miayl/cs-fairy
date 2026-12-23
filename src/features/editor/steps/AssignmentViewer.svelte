@@ -373,6 +373,17 @@
     closeCandidateWindow();
   }
 
+  function handleDismissAllCandidates(): void {
+    if (!selectedImage || !activeFloss || candidateList.length === 0) return;
+    onResolveCandidates(
+      selectedImage.id,
+      activeFloss.id,
+      [],
+      candidateList.map((candidate) => copyCellRef(candidate)),
+    );
+    closeCandidateWindow();
+  }
+
   function candidateThumbStyle(candidate: GridCellRef): string {
     if (!grid || !chartView.displayedRectifiedUrl) return '';
     const positionX =
@@ -651,6 +662,16 @@
       {/if}
       <button class="button button-small" type="button" onclick={closeCandidateWindow}>
         Abbrechen
+      </button>
+      <button
+        class="button button-small"
+        type="button"
+        onclick={handleDismissAllCandidates}
+        disabled={candidateList.length === 0}
+        title="Alle Kandidaten verwerfen"
+      >
+        <Icon name="trash" />
+        Alle verwerfen
       </button>
       <button
         class="button button-primary button-small"

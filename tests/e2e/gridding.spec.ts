@@ -1880,6 +1880,33 @@ test('shows symbol candidates in a grid window, marks tiles for dismissal and re
   await expect(page.locator('.candidate-count')).toHaveCount(0);
 });
 
+test('dismisses all symbol candidates at once', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-DismissAllCandidates', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const box = await assignmentImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.click(box.x + box.width * (0.5 / 20), box.y + box.height * (0.5 / 15));
+  await expect(page.locator('.cell-candidate')).toHaveCount(79);
+
+  const dialog = page.locator('dialog.candidate-dialog');
+  await expect(dialog).toBeVisible();
+  const dismissAll = dialog.getByRole('button', { name: 'Alle verwerfen', exact: true });
+  await expect(dismissAll.locator('svg[data-icon="trash"]')).toBeVisible();
+  await dismissAll.click();
+
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-candidate')).toHaveCount(0);
+  await expect(page.locator('.candidate-count')).toHaveCount(0);
+  await expect(page.locator('.candidate-empty-message')).toHaveText('Keine Kandidaten gefunden.');
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen');
+});
+
 test('does not open the candidate window when no candidates are found', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-NoCandidates', gridChartFixture);
   await page.getByRole('button', { name: 'Raster', exact: true }).click();

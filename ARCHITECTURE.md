@@ -318,7 +318,8 @@
   Teilzellen mit geclippter Dreiecksvorschau und Dreiecksangabe); Antippen
   markiert zum Verwerfen, der allgemeine Akzeptieren-Button löst
   Übernehmen/Verwerfen in einer einzelnen Undo-fähigen `resolveSymbolCandidates`-
-  Aktion auf. Übernehmen/Verwerfen ist nur im Kandidatenfenster verfügbar.
+  Aktion auf; **Alle verwerfen** (Papierkorb-Icon) verwirft sämtliche Kandidaten
+  in derselben Aktion. Übernehmen/Verwerfen ist nur im Kandidatenfenster verfügbar.
   Der Modus **3/4-Stich** in `AssignmentViewer` blendet eine Diagonalwahl
   (`\`/`/`) ein; `GriddingCanvas` liefert zur Klickposition die lokalen
   Kästchenkoordinaten, `cellPartFromPoint` bestimmt die Hälfte und
