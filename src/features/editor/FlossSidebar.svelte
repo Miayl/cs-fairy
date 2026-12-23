@@ -359,15 +359,23 @@
 
 <style>
   .floss-sidebar {
-    display: grid;
-    align-content: start;
+    position: sticky;
+    top: 1rem;
+    display: flex;
+    flex-direction: column;
     gap: 1rem;
     min-width: 0;
+    max-height: calc(100vh - 2rem);
     padding: 1.1rem;
+    overflow: hidden;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
     box-shadow: var(--shadow-sm);
+  }
+
+  .floss-sidebar > :not(.floss-list) {
+    flex: 0 0 auto;
   }
 
   .sidebar-header {
@@ -426,9 +434,14 @@
 
   .floss-list {
     display: grid;
+    flex: 0 1 auto;
     gap: 0.55rem;
+    min-height: 0;
     margin: 0;
-    padding: 0;
+    padding: 0.2rem 0.3rem 0.2rem 0.2rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
     list-style: none;
   }
 
@@ -528,5 +541,12 @@
 
   .danger-text {
     color: var(--color-danger);
+  }
+
+  @media (max-width: 900px) {
+    .floss-sidebar {
+      position: static;
+      max-height: min(70vh, 36rem);
+    }
   }
 </style>

@@ -56,7 +56,12 @@
   verworfen wurden; das Icon eines Flosses ist ein PNG-Ausschnitt des zuerst
   zugeordneten Kästchens. `EditorView` summiert die `cells` je Floss über alle
   `assignments` und reicht die Zuordnungszahlen an `FlossSidebar` weiter, die
-  bei Werten > 0 „N Kästchen zugeordnet“ im Floss-Eintrag anzeigt. Das
+  bei Werten > 0 „N Kästchen zugeordnet“ im Floss-Eintrag anzeigt.
+  `FlossSidebar` ist sticky (`top: 1rem`) auf `calc(100vh - 2rem)` begrenzt;
+  Kopf, Extraktions-Button und Formular bleiben stehen, während `.floss-list`
+  mit `overflow-y: auto`, `min-height: 0` und `overscroll-behavior: contain`
+  unabhängig scrollt (auf schmalen Viewports statisch mit `max-height: 70vh`).
+  Das
   Kandidatenfenster zeigt die Kandidaten als Raster aus Symbolvorschauen;
   Antippen markiert zum Verwerfen, der allgemeine Akzeptieren-Button löst
   Übernehmen/Verwerfen in einer einzelnen Undo-fähigen `resolveSymbolCandidates`-

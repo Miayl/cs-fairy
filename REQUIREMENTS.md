@@ -120,6 +120,9 @@ Schritt 2).
   sind dort auf einen Blick sichtbar. Sobald dem Faden Kästchen zugeordnet
   sind, zeigt der Eintrag zusätzlich die Anzahl der zugeordneten Kästchen
   (z. B. „3 Kästchen zugeordnet“); bei 0 Zuordnungen bleibt die Zeile aus.
+  Die Seitenleiste bleibt innerhalb der Viewport-Höhe (sticky) und nur die
+  Fadenliste scrollt bei vielen Fäden eigenständig; das Rad-Scrolling am
+  Listenende springt nicht auf die ganze Seite über.
 
 ## 4. Markieren
 

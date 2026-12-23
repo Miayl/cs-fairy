@@ -1628,6 +1628,45 @@ test('adds and edits floss count with whole positive numbers only', async ({ pag
   await expect(page.locator('.floss-item')).toContainText('Anzahl: 4');
 });
 
+test('scrolls long floss lists inside the sidebar without scrolling the page', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-FlossScroll');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const addButton = page.getByRole('button', { name: 'Faden hinzufügen', exact: true });
+  for (let index = 0; index < 20; index += 1) {
+    await addButton.click();
+  }
+  await expect(page.locator('.floss-item')).toHaveCount(20);
+
+  const sidebar = page.locator('.floss-sidebar');
+  const list = page.locator('.floss-list');
+  const sidebarBox = await sidebar.boundingBox();
+  expect(sidebarBox).not.toBeNull();
+  if (!sidebarBox) return;
+  const viewportHeight = page.viewportSize()?.height ?? 1000;
+  expect(sidebarBox.height).toBeLessThanOrEqual(viewportHeight - 32 + 1);
+  const layout = await list.evaluate((element) => ({
+    overflowY: getComputedStyle(element).overflowY,
+    scrollHeight: element.scrollHeight,
+    clientHeight: element.clientHeight,
+  }));
+  expect(layout.overflowY).toBe('auto');
+  expect(layout.scrollHeight).toBeGreaterThan(layout.clientHeight);
+
+  await list.hover();
+  const before = await page.evaluate(() => ({
+    pageScroll: window.scrollY,
+    listScroll: document.querySelector<HTMLElement>('.floss-list')?.scrollTop ?? 0,
+  }));
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  const after = await page.evaluate(() => ({
+    pageScroll: window.scrollY,
+    listScroll: document.querySelector<HTMLElement>('.floss-list')?.scrollTop ?? 0,
+  }));
+  expect(after.listScroll).toBeGreaterThan(before.listScroll);
+  expect(after.pageScroll).toBe(before.pageScroll);
+});
+
 test('extracts flosses from a key legend, matches existing flosses and persists candidates', async ({
   page,
 }) => {
