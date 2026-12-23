@@ -13,6 +13,7 @@
     DEFAULT_STITCH_TYPE,
     FLOSS_BRANDS,
     STITCH_TYPES,
+    formatFlossStrandCount,
     getFlossBrandLabel,
     getFlossIconText,
     getFlossNumberLabel,
@@ -980,7 +981,7 @@
                       <p class="discarded-reason">
                         {getStitchTypeLabel(candidate.stitchType)} · {getFlossBrandLabel(
                           candidate.brand,
-                        )} · Anzahl Fäden: {candidate.count}
+                        )} · {formatFlossStrandCount(candidate.count)}
                       </p>
                       {#if candidateOcrLabel(candidate)}
                         <span class="meta-badge">{candidateOcrLabel(candidate)}</span>
@@ -1221,8 +1222,8 @@
                 review.match.floss.brand,
               )}
             </strong>
-            · {getFlossNumberLabel(review.match.floss) || 'ohne Nummer'} · Anzahl Fäden: {review.match
-              .floss.count}
+            · {getFlossNumberLabel(review.match.floss) || 'ohne Nummer'} ·
+            {formatFlossStrandCount(review.match.floss.count)}
           </p>
           <div class="match-badges">
             {#if review.match.evaluation.numberMatch}

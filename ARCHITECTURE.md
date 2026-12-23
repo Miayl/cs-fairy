@@ -203,7 +203,10 @@
   und in der Key-Extraktion auf 2, während `updateFloss`/`updateKeyFlossCandidate`
   ungültige Werte (0, negativ, nicht ganzzahlig) folgenlos ignorieren.
   Kandidaten zeigen und bearbeiten die Anzahl Fäden vor der Übernahme; akzeptierte
-  Kandidaten übernehmen sie in das neue Garn.
+  Kandidaten übernehmen sie in das neue Garn. In Übersichtszeilen (Seitenleiste,
+  bestehendes Garn, verworfener Kandidat) wird die Kurzform
+  `formatFlossStrandCount` verwendet („1 Faden“ / „2 Fäden“), während die
+  Formularfelder weiterhin „Anzahl Fäden“ heißen.
 - Rastervorschlag (`src/lib/image/grid-detection.ts`): Der anhand der vier
   Grid-Ecken bilinear entzerrte Grid-Ausschnitt wird in Graustufen analysiert.
   Schmale dunkle Linien werden über Ridge-Profile (Kontrast zu den

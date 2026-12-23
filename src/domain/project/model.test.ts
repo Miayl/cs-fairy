@@ -3,6 +3,7 @@ import {
   createFloss,
   createProject,
   FLOSS_BRANDS,
+  formatFlossStrandCount,
   getFlossBrandLabel,
   getFlossNumberLabel,
   normalizeFlossCount,
@@ -123,6 +124,13 @@ describe('createFloss', () => {
     expect(getFlossNumberLabel({ number: '310' })).toBe('310');
     expect(getFlossNumberLabel({ number2: '379' })).toBe('379');
     expect(getFlossNumberLabel({})).toBe('');
+  });
+});
+
+describe('formatFlossStrandCount', () => {
+  it('uses singular for one strand and plural otherwise', () => {
+    expect(formatFlossStrandCount(1)).toBe('1 Faden');
+    expect(formatFlossStrandCount(2)).toBe('2 Fäden');
   });
 });
 

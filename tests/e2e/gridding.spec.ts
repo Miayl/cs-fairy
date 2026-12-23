@@ -1639,7 +1639,7 @@ test('adds and edits floss count with whole positive numbers only', async ({ pag
   await addCount.fill('3');
   await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(1);
-  await expect(page.locator('.floss-item')).toContainText('Anzahl Fäden: 3');
+  await expect(page.locator('.floss-item')).toContainText('3 Fäden');
   await expect(addCount).toHaveValue('2');
 
   await page
@@ -1658,7 +1658,7 @@ test('adds and edits floss count with whole positive numbers only', async ({ pag
   await expect(editForm).toBeVisible();
   await editCount.fill('4');
   await editForm.getByRole('button', { name: 'Speichern', exact: true }).click();
-  await expect(page.locator('.floss-item')).toContainText('Anzahl Fäden: 4');
+  await expect(page.locator('.floss-item')).toContainText('4 Fäden');
 });
 
 test('scrolls long floss lists inside the sidebar without scrolling the page', async ({ page }) => {
@@ -1769,7 +1769,7 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await expect(newCards).toHaveCount(2);
   await expect(page.locator('.floss-item')).toHaveCount(2);
   await expect(page.locator('.floss-item').nth(1)).toContainText('Half');
-  await expect(page.locator('.floss-item').nth(1)).toContainText('Anzahl Fäden: 3');
+  await expect(page.locator('.floss-item').nth(1)).toContainText('3 Fäden');
   await expect(page.locator('.floss-item').nth(1)).toContainText('311');
   await expect(page.locator('.floss-item').nth(1).locator('.floss-symbol-icon')).toHaveCount(1);
 
@@ -2016,7 +2016,7 @@ test('matches key candidates by normalized symbol icon across different crops', 
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-item')).toContainText('310');
   await expect(page.locator('.floss-item')).toContainText('Half');
-  await expect(page.locator('.floss-item')).toContainText('Anzahl Fäden: 2');
+  await expect(page.locator('.floss-item')).toContainText('2 Fäden');
 });
 
 test('edits floss display icon to a bundled vector symbol while keeping the extracted icon for matching', async ({

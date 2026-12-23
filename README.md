@@ -137,7 +137,8 @@ cross-stitch charts.
   kept when switching between both steps.
 - Floss entries can already be added, edited and removed with a stitch type,
   a count (positive whole number, default **2**, 0 is rejected), brand, optional
-  numeric number and optional second blend number, shown in the sidebar. Once
+  numeric number and optional second blend number, shown in the sidebar (summary
+  as e.g. `Cross · 2 Fäden`; the form field stays **Anzahl Fäden**). Once
   cells are assigned, each floss entry also shows how many cells are assigned
   to it (hidden while the count is zero). The sidebar sticks inside the viewport
   and only its floss list scrolls independently when many flosses exist. Each

@@ -6,6 +6,7 @@
     DEFAULT_STITCH_TYPE,
     FLOSS_BRANDS,
     STITCH_TYPES,
+    formatFlossStrandCount,
     getFlossBrandLabel,
     getFlossIconText,
     getFlossNumberLabel,
@@ -361,7 +362,7 @@
               </span>
               <span class="floss-info">
                 <span class="floss-stitch">
-                  {getStitchTypeLabel(floss.stitchType)} · Anzahl Fäden: {floss.count}
+                  {getStitchTypeLabel(floss.stitchType)} · {formatFlossStrandCount(floss.count)}
                 </span>
                 <span class="floss-number">
                   {getFlossBrandLabel(floss.brand)}{getFlossNumberLabel(floss)

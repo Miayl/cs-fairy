@@ -116,8 +116,9 @@ Schritt 2).
   - Kandidaten, Bearbeitungen, Übernahmen, Zusammenführungen und Verwürfe sind
     undo-/redo-fähig und werden lokal gespeichert.
 - **Seitenleiste:** Zeigt die bisher benutzten Floss-Einträge. Das Icon eines
-  Floss ist das zuerst angeklickte Kästchen. Stichart und optionale Nummer
-  sind dort auf einen Blick sichtbar. Sobald dem Garn Kästchen zugeordnet
+  Floss ist das zuerst angeklickte Kästchen. Stichart, Fädenanzahl in Kurzform
+  (z. B. „Cross · 2 Fäden“) und optionale Nummer sind dort auf einen Blick
+  sichtbar; die Formularfelder heißen weiterhin „Anzahl Fäden“. Sobald dem Garn Kästchen zugeordnet
   sind, zeigt der Eintrag zusätzlich die Anzahl der zugeordneten Kästchen
   (z. B. „3 Kästchen zugeordnet“); bei 0 Zuordnungen bleibt die Zeile aus.
   Die Seitenleiste bleibt innerhalb der Viewport-Höhe (sticky) und nur die

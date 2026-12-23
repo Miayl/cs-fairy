@@ -164,6 +164,10 @@ export function getFlossNumberLabel(floss: { number?: string; number2?: string }
   return numbers.join(' + ');
 }
 
+export function formatFlossStrandCount(count: number): string {
+  return `${count} ${count === 1 ? 'Faden' : 'Fäden'}`;
+}
+
 export interface Project {
   schemaVersion: 1;
   id: string;
