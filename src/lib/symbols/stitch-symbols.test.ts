@@ -180,6 +180,16 @@ describe('bundled stitch symbol library', () => {
     }
   });
 
+  it('offers a hollow ring with a square-ended slanted bar', () => {
+    const symbol = getStitchSymbolById('ue030');
+    expect(symbol).toMatchObject({
+      name: 'Ring mit schrägem Balken',
+      category: 'Geometrie & Formen',
+    });
+    expect(symbol?.path.match(/M/g)).toHaveLength(3);
+    expect(symbol?.path.endsWith('Z')).toBe(true);
+  });
+
   it('resolves symbols by id and legacy unicode character', () => {
     const star = getStitchSymbolById('u2605');
     expect(star).toMatchObject({ character: '★', name: 'Gefüllter Stern' });

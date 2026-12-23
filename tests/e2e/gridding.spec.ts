@@ -2776,6 +2776,9 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   await iconDialog.getByLabel('Suche', { exact: true }).fill('Gefüllter Kreis mit Schräglinie');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
   await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue029');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Ring mit schrägem Balken');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue030');
   await iconDialog.getByLabel('Suche', { exact: true }).fill('Schräges H');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
   await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue026');

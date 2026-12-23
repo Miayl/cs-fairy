@@ -210,7 +210,7 @@ Schritt 2).
   Listenende springt nicht auf die ganze Seite über.
 - **Icon bearbeiten:** Über die Schaltfläche „Icon bearbeiten“ am Garneintrag
   lässt sich das angezeigte Symbol ersetzen. Ein Dialog zeigt die 5 ähnlichsten
-  Symbol-Vorschläge aus einer mitgelieferten Vektor-Symbolbibliothek mit 243
+  Symbol-Vorschläge aus einer mitgelieferten Vektor-Symbolbibliothek mit 244
   Symbolen (häufige Kreuzstich-Zeichen sowie Ziffern 0–9, Großbuchstaben A–Z
   und fette Großbuchstaben als Chart-Symbole; Abgleich mit dem extrahierten Icon, inklusive Ähnlichkeitswert) und eine durchsuchbare, nach Kategorien gruppierte
   Symbol-Übersicht. Die Symbole werden als eigene SVG-Pfade gerendert und sind
@@ -347,7 +347,7 @@ Schritt 2).
     Das Anlegeformular ist zweispaltig kompakt; die Liste scrollt bei vielen
     Garnen eigenständig innerhalb der sticky Seitenleiste.
   - **Icon-Bearbeitung & Vektorbibliothek:** „Icon bearbeiten“ zeigt die 5
-    ähnlichsten Vorschläge aus der mitgelieferten Vektor-Symbolbibliothek (243
+    ähnlichsten Vorschläge aus der mitgelieferten Vektor-Symbolbibliothek (244
     Symbole, inkl. Ziffern 0–9, Großbuchstaben A–Z und fetter Großbuchstaben)
     und eine durchsuchbare,
     nach Kategorien gruppierte Übersicht; die Symbole werden als eigene
