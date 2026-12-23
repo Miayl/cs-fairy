@@ -220,9 +220,10 @@ Schritt 2).
   ist zweispaltig kompakt. Sobald dem Garn Kästchen zugeordnet
   sind, zeigt der Eintrag zusätzlich die Anzahl der zugeordneten Kästchen
   (z. B. „3 Kästchen“); bei 0 Zuordnungen bleibt die Zeile aus.
-  Die Seitenleiste bleibt innerhalb der Viewport-Höhe (sticky) und nur die
-  Garnliste scrollt bei vielen Garnen eigenständig; das Rad-Scrolling am
-  Listenende springt nicht auf die ganze Seite über.
+  Neu angelegte Garne (manuell oder per Legenden-Übernahme) werden automatisch
+  zum aktiven Garn. Die Seitenleiste bleibt innerhalb der Viewport-Höhe
+  (sticky) und nur die Garnliste scrollt bei vielen Garnen eigenständig; das
+  Rad-Scrolling am Listenende springt nicht auf die ganze Seite über.
 - **Icon bearbeiten:** Über die Schaltfläche „Icon bearbeiten“ am Garneintrag
   lässt sich das angezeigte Symbol ersetzen. Ein Dialog zeigt die 5 ähnlichsten
   Symbol-Vorschläge aus einer mitgelieferten Vektor-Symbolbibliothek mit 259

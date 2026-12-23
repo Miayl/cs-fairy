@@ -2228,6 +2228,11 @@ test('prevents duplicate flosses with identical attributes', async ({ page }) =>
   await addCount.fill('4');
   await addButton.click();
   await expect(page.locator('.floss-item')).toHaveCount(2);
+  await expect(page.locator('.floss-item').nth(1)).toHaveClass(/active/);
+  await expect(page.locator('.floss-item').nth(1).locator('.floss-select')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 });
 
 test('confirms before deleting a floss', async ({ page }) => {
@@ -2555,6 +2560,7 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await expect(page.locator('.floss-item').nth(1)).toContainText('3 Fäden');
   await expect(page.locator('.floss-item').nth(1)).toContainText('311');
   await expect(page.locator('.floss-item').nth(1).locator('.floss-symbol-icon')).toHaveCount(1);
+  await expect(page.locator('.floss-item').nth(1)).toHaveClass(/active/);
 
   const blendCard = newCards.nth(1);
   await expect(blendCard.locator('input').nth(0)).toHaveValue('310');

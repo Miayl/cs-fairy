@@ -260,10 +260,15 @@
   }
 
   function acceptKeyFlossCandidates(candidateIds: string[]): void {
-    editor.dispatch(
+    const existingIds = new Set(editor.project?.flosses.map((floss) => floss.id) ?? []);
+    const changed = editor.dispatch(
       { type: 'acceptKeyFlossCandidates', candidateIds },
       'Accept key legend candidates',
     );
+    if (!changed) return;
+    const added = (editor.project?.flosses ?? []).filter((floss) => !existingIds.has(floss.id));
+    const newest = added.at(-1);
+    if (newest) activeFlossId = newest.id;
   }
 
   function mergeKeyFlossCandidate(

@@ -254,7 +254,9 @@
   `acceptKeyFlossCandidates` und `assignGridCells` lehnen doppelte Identitäten
   ab bzw. verwenden beim automatischen Anlegen aus einem Kästchen das
   vorhandene Garn. `FlossSidebar` zeigt bei doppelter Eingabe „Ein Garn mit
-  diesen Angaben existiert bereits.“ und legt keinen Eintrag an. Vor dem
+  diesen Angaben existiert bereits.“ und legt keinen Eintrag an. Neu angelegte
+  Garne (manuell in `EditorView.addFloss` oder per
+  `acceptKeyFlossCandidates`) werden sofort als `activeFlossId` gesetzt. Vor dem
   Entfernen eines Garns fragt `FlossSidebar` per Bestätigungsdialog nach
   (inklusive Anzahl der zugeordneten Kästchen, die mit dem Garn entfernt
   werden).
