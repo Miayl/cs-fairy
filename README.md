@@ -33,8 +33,10 @@ cross-stitch charts.
   vertical lines and on the left for horizontal lines. The image can be
   straightened non-destructively from the grid geometry (perspective, moved
   thick lines, local line waves/curves, crossing shifts and the warp mesh);
-  the straightened view is read-only in Raster
-  and is also used by the later steps. The layer switcher shows
+  the straightened view is read-only in Raster; a separate view toggle switches
+  between the editable original view and the cached straightened view without
+  recalculating unchanged geometry. The straightened view is also used by the
+  later steps. The layer switcher shows
   only one layer at a time and remembers the last used layer locally. Existing
   3×3 mesh and curve data from older projects is still loaded and rendered; all
   of it is cleared together with the wave points and intersections by the reset

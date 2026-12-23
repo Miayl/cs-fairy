@@ -11,6 +11,7 @@ import {
 } from '../../domain/gridding/model';
 import {
   computeRectifiedSize,
+  getRectificationKey,
   getRectifiedSizeForGrid,
   mapRectifiedPointToSource,
 } from './rectify';
@@ -90,5 +91,11 @@ describe('image rectification', () => {
     expect(mapRectifiedPointToSource(grid, 0.2, 0.2)).toEqual(
       mapGridPoint(tiltedCorners, 0.2 + verticalOffset * 0.5, 0.25 + horizontalOffset * 0.5),
     );
+
+    const key = getRectificationKey(grid);
+    grid.straighteningEnabled = true;
+    expect(getRectificationKey(grid)).toBe(key);
+    grid.verticalMajorWaves = [[{ segmentIndex: 0, position: 0.5, offset: 0.12 }]];
+    expect(getRectificationKey(grid)).not.toBe(key);
   });
 });

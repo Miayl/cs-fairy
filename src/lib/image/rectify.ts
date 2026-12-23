@@ -212,6 +212,32 @@ export function mapRectifiedPointToSource(
   return getWaveCurveGridPoint(grid, corners, u, v);
 }
 
+export function getRectificationKey(grid: ImageGrid): string {
+  return JSON.stringify({
+    imageId: grid.imageId,
+    corners: [
+      grid.corners.topLeft,
+      grid.corners.topRight,
+      grid.corners.bottomRight,
+      grid.corners.bottomLeft,
+    ],
+    rows: grid.rows,
+    columns: grid.columns,
+    verticalMajorPositions: grid.verticalMajorPositions,
+    horizontalMajorPositions: grid.horizontalMajorPositions,
+    verticalMajorIndexes: grid.verticalMajorIndexes,
+    horizontalMajorIndexes: grid.horizontalMajorIndexes,
+    verticalMajorCurves: grid.verticalMajorCurves,
+    horizontalMajorCurves: grid.horizontalMajorCurves,
+    verticalMajorWaves: grid.verticalMajorWaves,
+    horizontalMajorWaves: grid.horizontalMajorWaves,
+    majorLineIntersectionOffsets: grid.majorLineIntersectionOffsets,
+    majorLineBoundaryOffsets: grid.majorLineBoundaryOffsets,
+    majorLineBoundaryWaves: grid.majorLineBoundaryWaves,
+    warpPoints: grid.warpPoints,
+  });
+}
+
 export function getRectifiedSizeForGrid(
   grid: ImageGrid,
   imageWidth: number,
