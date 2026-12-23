@@ -68,7 +68,9 @@ Schritt 2).
   Button ein Dialogfenster für Key-Bilder.
   - Legendenbereich im Key-Bild als Rechteck aufziehen (auch für abfotografierte,
     leicht schräge Legenden; automatische Schräglagenkorrektur und
-    Tabellenlinien-Entfernung vor der Erkennung).
+    Tabellenlinien-Entfernung vor der Erkennung). Key-Bild-Vorschau mit Zoom
+    (Buttons, Mausrad, Doppelklick) und Verschieben (Rechtsklick-Ziehen bzw.
+    zwei Finger).
   - Pro Scan eine Marke; Stichart standardmäßig Cross und vor der Übernahme
     pro Kandidat editierbar. Symbolspalte links oder rechts wählbar.
   - OCR läuft lokal im Browser in einem Web Worker; die Bibliothek wird lazy

@@ -73,7 +73,8 @@
   binarisiert, über eine Projektionsvarianz leicht entzerrt (ca. ±8°),
   Tabellenlinien werden über lange dunkle Zeilen-/Spaltenläufe entfernt und
   die OCR läuft über dynamisch geladenes Tesseract.js im Web Worker. Die
-  erkannten Zahlen-Wörter werden zeilenweise geclustert (Symbolspalte
+  Vorschau nutzt `ImageViewport`/`ZoomControls` mit Zoom und Verschieben; die
+  Rechteck-Auswahl liegt als Overlay über der Bildbühne. Die erkannten Zahlen-Wörter werden zeilenweise geclustert (Symbolspalte
   links/rechts), Nummer + optionale Blend-Nummer extrahiert und der
   Symbol-Ausschnitt aus der gegenüberliegenden Tabellenspalte geclippt.
 - Fadenabgleich (`src/domain/project/floss-matching.ts`): Abgleich über

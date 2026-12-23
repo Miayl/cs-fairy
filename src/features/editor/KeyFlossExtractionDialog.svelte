@@ -33,6 +33,9 @@
   } from '../../lib/image/key-legend-recognition';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
   import Icon from '../../ui/Icon.svelte';
+  import ImageViewport from '../../ui/ImageViewport.svelte';
+  import ZoomControls from '../../ui/ZoomControls.svelte';
+  import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from '../../ui/zoom';
 
   interface Props {
     keyImages: ProjectImage[];
@@ -115,6 +118,7 @@
   let scanProgress = $state<number | null>(null);
   let scanStatus = $state('');
   let scanError = $state<string | null>(null);
+  let keyPreviewZoom = $state(MIN_ZOOM);
   let iconSimilarities = $state<Record<string, IconSimilarityEntry>>({});
   let includeIconByCandidate = $state<Record<string, boolean>>({});
 
@@ -321,6 +325,7 @@
     const point = pointerToNormalized(event);
     if (!point || !stageElement) return;
     event.preventDefault();
+    event.stopPropagation();
     stageElement.setPointerCapture(event.pointerId);
     dragStart = point;
     dragOrigin = { ...region };
@@ -357,9 +362,22 @@
   function handleKeyImageSelect(event: Event): void {
     selectedKeyImageId = (event.currentTarget as HTMLSelectElement).value;
     resetRegion();
+    keyPreviewZoom = MIN_ZOOM;
     scanError = null;
     scanStatus = '';
     scanProgress = null;
+  }
+
+  function zoomInKeyPreview(): void {
+    keyPreviewZoom = Math.min(MAX_ZOOM, keyPreviewZoom + ZOOM_STEP);
+  }
+
+  function zoomOutKeyPreview(): void {
+    keyPreviewZoom = Math.max(MIN_ZOOM, keyPreviewZoom - ZOOM_STEP);
+  }
+
+  function resetKeyPreviewZoom(): void {
+    keyPreviewZoom = MIN_ZOOM;
   }
 
   function handleScanProgress(progress: number, status: string): void {
@@ -575,30 +593,31 @@
         </p>
 
         <div class="scan-layout">
-          <div class="key-image-viewport">
-            {#if keyImageLoading}
-              <p class="status-text">Key-Bild wird geladen …</p>
-            {:else if keyImageError}
-              <p class="error" role="alert">{keyImageError}</p>
-            {:else if keyImageUrl && selectedKeyImage}
-              <div
-                bind:this={stageElement}
-                class={draggingRegion ? 'key-image-stage dragging' : 'key-image-stage'}
-                role="application"
-                aria-label="Key-Bild mit auswählbarem Legendenbereich"
-                onpointerdown={handleRegionPointerDown}
-                onpointermove={handleRegionPointerMove}
-                onpointerup={finishRegionDrag}
-                onpointercancel={finishRegionDrag}
-              >
-                <img src={keyImageUrl} alt={selectedKeyImage.fileName} draggable="false" />
-                <div
-                  class="key-region-selection"
-                  style={`left: ${region.x * 100}%; top: ${region.y * 100}%; width: ${region.width * 100}%; height: ${region.height * 100}%;`}
-                  aria-hidden="true"
-                ></div>
-              </div>
-            {/if}
+          <div class="key-image-panel">
+            <div class="key-image-toolbar">
+              <span class="key-image-label">Key-Bild-Vorschau</span>
+              <ZoomControls
+                zoom={keyPreviewZoom}
+                onZoomIn={zoomInKeyPreview}
+                onZoomOut={zoomOutKeyPreview}
+                onReset={resetKeyPreviewZoom}
+              />
+            </div>
+            <div class="key-image-viewport">
+              {#if keyImageLoading}
+                <p class="status-text">Key-Bild wird geladen …</p>
+              {:else if keyImageError}
+                <p class="error" role="alert">{keyImageError}</p>
+              {:else if keyImageUrl && selectedKeyImage}
+                <ImageViewport
+                  src={keyImageUrl}
+                  alt={selectedKeyImage.fileName}
+                  title="Legendenbereich im Key-Bild markieren"
+                  bind:zoom={keyPreviewZoom}
+                  overlay={regionOverlay}
+                />
+              {/if}
+            </div>
           </div>
 
           <div class="scan-actions">
@@ -624,8 +643,10 @@
             {#if scanError}
               <p class="error" role="alert">{scanError}</p>
             {/if}
-            <p class="scan-note">
-              Lokale OCR im Browser (Worker). Beim ersten Scan wird das Erkennungsmodell geladen.
+            <p class="scan-hint">
+              Im Bild zoomen mit den Zoom-Buttons, Mausrad oder Doppelklick; mit der rechten
+              Maustaste bzw. zwei Fingern verschieben. Legendenbereich mit der linken Maustaste
+              aufziehen.
             </p>
           </div>
         </div>
@@ -714,6 +735,25 @@
     <button class="button" type="button" onclick={closeDialog}>Schließen</button>
   </div>
 </dialog>
+
+{#snippet regionOverlay()}
+  <div
+    bind:this={stageElement}
+    class={draggingRegion ? 'key-region-layer dragging' : 'key-region-layer'}
+    role="group"
+    aria-label="Legendenbereich im Key-Bild markieren"
+    onpointerdown={handleRegionPointerDown}
+    onpointermove={handleRegionPointerMove}
+    onpointerup={finishRegionDrag}
+    onpointercancel={finishRegionDrag}
+  >
+    <div
+      class="key-region-selection"
+      style={`left: ${region.x * 100}%; top: ${region.y * 100}%; width: ${region.width * 100}%; height: ${region.height * 100}%;`}
+      aria-hidden="true"
+    ></div>
+  </div>
+{/snippet}
 
 {#snippet candidateSymbol(candidate: KeyFlossCandidate, altPrefix: string)}
   <span class="key-symbol-frame">
@@ -1005,7 +1045,6 @@
   }
 
   .scan-hint,
-  .scan-note,
   .section-hint,
   .review-hint,
   .status-text,
@@ -1022,34 +1061,49 @@
     align-items: start;
   }
 
-  .key-image-viewport {
+  .key-image-panel {
     display: grid;
-    min-height: 8rem;
-    max-height: 18rem;
-    place-content: center;
-    overflow: auto;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .key-image-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .key-image-label {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .key-image-viewport {
+    height: 18rem;
+    overflow: hidden;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-surface-muted);
   }
 
-  .key-image-stage {
-    position: relative;
-    display: inline-block;
-    max-width: 100%;
-    line-height: 0;
+  .key-image-viewport :global(.image-viewport) {
+    height: 100%;
+    border-radius: 0;
+  }
+
+  .key-region-layer {
+    position: absolute;
+    inset: 0;
     cursor: crosshair;
     touch-action: none;
     user-select: none;
   }
 
-  .key-image-stage img {
-    display: block;
-    max-width: 100%;
-    max-height: 17rem;
-    width: auto;
-    height: auto;
-    pointer-events: none;
+  .key-region-layer.dragging {
+    cursor: crosshair;
   }
 
   .key-region-selection {

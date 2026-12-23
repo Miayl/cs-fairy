@@ -91,8 +91,11 @@ cross-stitch charts.
   one brand per scan, a default stitch type (Cross, editable per candidate
   before accepting) and whether the symbol column is left or right. The
   selected photo region is deskewed, table lines are removed, and OCR runs
-  locally in a Web Worker (Tesseract.js is lazy-loaded on the first scan).
-  Each row yields a number, an optional second blend number and a cropped
+  locally in a Web Worker (Tesseract.js is lazy-loaded; the model is fetched on
+  the first scan). The key preview supports zoom (buttons, wheel,
+  double-click), panning (right-drag/two-finger drag) and rectangular legend
+  region selection. Each row yields a number, an optional second blend number
+  and a cropped
   symbol icon. Candidates are reviewed in two separate sections: **Neue
   Fäden** can be accepted/dismissed, with numbers, blend number and stitch
   type editable first; **Bereits vorhanden** matches existing flosses by

@@ -1548,9 +1548,14 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel('Marke')).toHaveValue('anchor');
   await expect(dialog.getByLabel('Stichart (Standard)')).toHaveValue('cross');
-  await expect(dialog.locator('.key-image-stage img')).toBeVisible();
+  await expect(dialog.locator('.key-image-viewport .image-stage img')).toBeVisible();
+  await expect(dialog.locator('.zoom-value')).toHaveText('100 %');
+  await dialog.getByRole('button', { name: 'Vergrößern' }).click();
+  await expect(dialog.locator('.zoom-value')).toHaveText('150 %');
+  await dialog.getByRole('button', { name: 'Ansicht', exact: true }).click();
+  await expect(dialog.locator('.zoom-value')).toHaveText('100 %');
 
-  const stageBox = await dialog.locator('.key-image-stage').boundingBox();
+  const stageBox = await dialog.locator('.key-image-viewport .image-stage').boundingBox();
   expect(stageBox).not.toBeNull();
   if (!stageBox) return;
   await page.mouse.move(stageBox.x + stageBox.width * 0.03, stageBox.y + stageBox.height * 0.03);
@@ -1641,7 +1646,7 @@ test('extracts key legend rows from a slightly tilted photographed legend', asyn
   await page.getByRole('button', { name: /Fäden aus Key-Bild/ }).click();
   const dialog = page.locator('dialog.key-extraction-dialog');
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('.key-image-stage img')).toBeVisible();
+  await expect(dialog.locator('.key-image-viewport .image-stage img')).toBeVisible();
   await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
   await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(4, { timeout: 90_000 });
   const cards = dialog.locator('.key-candidate-card.new');
