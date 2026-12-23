@@ -17,6 +17,7 @@ export interface GridSizeSuggestion {
 
 const MAX_ANALYSIS_DIMENSION = 800;
 const MIN_CELL_PIXELS = 3;
+const MIN_SPECTRUM_PROMINENCE = 10;
 
 function loadImage(blob: Blob): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -34,114 +35,163 @@ function loadImage(blob: Blob): Promise<HTMLImageElement> {
   });
 }
 
-function computeThreshold(data: Uint8ClampedArray): number {
-  const histogram = new Float64Array(256);
-  const pixelCount = Math.floor(data.length / 4);
-  for (let index = 0; index < data.length; index += 4) {
-    const luminance =
-      0.299 * (data[index] ?? 0) + 0.587 * (data[index + 1] ?? 0) + 0.114 * (data[index + 2] ?? 0);
-    histogram[Math.max(0, Math.min(255, Math.round(luminance)))] += 1;
-  }
-  if (pixelCount === 0) return 128;
-
-  let totalSum = 0;
-  for (let value = 0; value < 256; value += 1) {
-    totalSum += value * (histogram[value] ?? 0);
-  }
-
-  let backgroundWeight = 0;
-  let backgroundSum = 0;
-  let bestThreshold = 128;
-  let bestVariance = -1;
-  for (let value = 0; value < 256; value += 1) {
-    const count = histogram[value] ?? 0;
-    backgroundWeight += count;
-    if (backgroundWeight <= 0) continue;
-    const foregroundWeight = pixelCount - backgroundWeight;
-    if (foregroundWeight <= 0) break;
-    backgroundSum += value * count;
-    const backgroundMean = backgroundSum / backgroundWeight;
-    const foregroundMean = (totalSum - backgroundSum) / foregroundWeight;
-    const difference = backgroundMean - foregroundMean;
-    const variance = backgroundWeight * foregroundWeight * difference * difference;
-    if (variance > bestVariance) {
-      bestVariance = variance;
-      bestThreshold = value;
+function solve3x3(matrix: number[][], vector: number[]): [number, number, number] | null {
+  const augmented = matrix.map((row, index) => [...row, vector[index] ?? 0]);
+  for (let column = 0; column < 3; column += 1) {
+    let pivotRow = column;
+    for (let row = column + 1; row < 3; row += 1) {
+      if (Math.abs(augmented[row]?.[column] ?? 0) > Math.abs(augmented[pivotRow]?.[column] ?? 0)) {
+        pivotRow = row;
+      }
+    }
+    const pivot = augmented[pivotRow]?.[column] ?? 0;
+    if (Math.abs(pivot) < 1e-12) return null;
+    if (pivotRow !== column) {
+      const temporary = augmented[column];
+      augmented[column] = augmented[pivotRow] as number[];
+      augmented[pivotRow] = temporary as number[];
+    }
+    const pivotLine = augmented[column] as number[];
+    for (let row = 0; row < 3; row += 1) {
+      if (row === column) continue;
+      const line = augmented[row] as number[];
+      const factor = (line[column] ?? 0) / pivot;
+      for (let entry = column; entry < 4; entry += 1) {
+        line[entry] = (line[entry] ?? 0) - factor * (pivotLine[entry] ?? 0);
+      }
     }
   }
-  return bestThreshold;
-}
-
-function maxAround(profile: Float32Array, position: number, radius: number): number {
-  const start = Math.max(0, Math.floor(position - radius));
-  const end = Math.min(profile.length - 1, Math.ceil(position + radius));
-  let maximum = 0;
-  for (let index = start; index <= end; index += 1) {
-    const value = profile[index] ?? 0;
-    if (value > maximum) maximum = value;
+  const result: [number, number, number] = [0, 0, 0];
+  for (let index = 0; index < 3; index += 1) {
+    result[index] = (augmented[index]?.[3] ?? 0) / (augmented[index]?.[index] ?? 1);
   }
-  return maximum;
+  return result;
 }
 
-function median(values: Float32Array): number {
+function detrendQuadratic(profile: Float32Array): Float32Array {
+  const length = profile.length;
+  const result = new Float32Array(length);
+  if (length < 3) return result;
+  let s0 = 0;
+  let s1 = 0;
+  let s2 = 0;
+  let s3 = 0;
+  let s4 = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  for (let index = 0; index < length; index += 1) {
+    const x = -1 + (2 * index) / (length - 1);
+    const x2 = x * x;
+    const value = profile[index] ?? 0;
+    s0 += 1;
+    s1 += x;
+    s2 += x2;
+    s3 += x2 * x;
+    s4 += x2 * x2;
+    t0 += value;
+    t1 += value * x;
+    t2 += value * x2;
+  }
+  const coefficients = solve3x3(
+    [
+      [s0, s1, s2],
+      [s1, s2, s3],
+      [s2, s3, s4],
+    ],
+    [t0, t1, t2],
+  );
+  if (!coefficients) return result;
+  const [constant, linear, quadratic] = coefficients;
+  for (let index = 0; index < length; index += 1) {
+    const x = -1 + (2 * index) / (length - 1);
+    result[index] = (profile[index] ?? 0) - (constant + linear * x + quadratic * x * x);
+  }
+  return result;
+}
+
+function computeSpectrum(values: Float32Array, maxBin: number): Float64Array {
+  const length = values.length;
+  const power = new Float64Array(maxBin + 1);
+  for (let frequency = 2; frequency <= maxBin; frequency += 1) {
+    const angleStep = (2 * Math.PI * frequency) / length;
+    const cosStep = Math.cos(angleStep);
+    const sinStep = Math.sin(angleStep);
+    let cosine = 1;
+    let sine = 0;
+    let real = 0;
+    let imaginary = 0;
+    for (let index = 0; index < length; index += 1) {
+      const value = values[index] ?? 0;
+      real += value * cosine;
+      imaginary += value * sine;
+      const nextCosine = cosine * cosStep - sine * sinStep;
+      sine = sine * cosStep + cosine * sinStep;
+      cosine = nextCosine;
+    }
+    power[frequency] = real * real + imaginary * imaginary;
+  }
+  return power;
+}
+
+function median(values: Float64Array): number {
   if (values.length === 0) return 0;
   const sorted = Array.from(values).sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)] ?? 0;
 }
 
-function analyzeAxis(
-  profile: Float32Array,
-  allowSingle = false,
-): { count: number; confidence: number } | null {
+function analyzeAxis(profile: Float32Array): { count: number; confidence: number } | null {
   const length = profile.length;
-  if (length < 8) return null;
-  const minCount = allowSingle ? MIN_GRID_SIZE : 2;
+  if (length < 12) return null;
   const maxCount = Math.min(MAX_GRID_SIZE, Math.floor((length - 1) / MIN_CELL_PIXELS));
-  if (maxCount < minCount) return null;
+  if (maxCount < 2) return null;
 
-  const baseline = median(profile);
-  const candidates: Array<{ count: number; confidence: number; lineMean: number }> = [];
-
-  for (let count = minCount; count <= maxCount; count += 1) {
-    const cellSize = (length - 1) / count;
-    const radius = Math.max(1, Math.min(3, Math.round(cellSize * 0.12)));
-    let lineMean = 0;
-    const interiorCount = count - 1;
-    for (let line = 1; line <= interiorCount; line += 1) {
-      lineMean += maxAround(profile, line * cellSize, radius);
+  const detrended = detrendQuadratic(profile);
+  const maxBin = Math.min(Math.floor(length / 2), maxCount * 2);
+  const power = computeSpectrum(detrended, maxBin);
+  const scores = new Float64Array(maxCount + 1);
+  for (let count = 2; count <= maxCount; count += 1) {
+    let score = 0;
+    for (let harmonic = 1; harmonic <= 4; harmonic += 1) {
+      const bin = count * harmonic;
+      if (bin > maxBin) break;
+      score += (power[bin] ?? 0) / harmonic;
     }
-    if (interiorCount > 0) lineMean /= interiorCount;
-    else lineMean = baseline;
-
-    let midMean = 0;
-    const midFractions = [0.25, 0.5, 0.75];
-    for (let cell = 0; cell < count; cell += 1) {
-      let cellTotal = 0;
-      for (const fraction of midFractions) {
-        cellTotal += maxAround(profile, (cell + fraction) * cellSize, radius);
-      }
-      midMean += cellTotal / midFractions.length;
-    }
-    midMean /= count;
-
-    const contrast = lineMean - midMean;
-    if (contrast > 0) candidates.push({ count, confidence: contrast, lineMean });
+    scores[count] = score;
   }
 
-  if (candidates.length === 0) return null;
-  const bestConfidence = Math.max(...candidates.map((candidate) => candidate.confidence));
-  if (bestConfidence < 0.22) return null;
-  const threshold = Math.max(0.22, bestConfidence * 0.85);
-  // Prefer the finest grid (largest count) that still explains the lines;
-  // divisors of the real cell count have similar high contrast.
-  const matching = candidates.filter(
-    (candidate) => candidate.confidence >= threshold && candidate.lineMean >= 0.3,
-  );
-  if (matching.length === 0) return null;
-  const chosen = matching.reduce((best, candidate) =>
-    candidate.count > best.count ? candidate : best,
-  );
-  return { count: chosen.count, confidence: chosen.confidence };
+  let bestCount = 2;
+  let bestScore = scores[2] ?? 0;
+  for (let count = 3; count <= maxCount; count += 1) {
+    const score = scores[count] ?? 0;
+    if (score > bestScore) {
+      bestScore = score;
+      bestCount = count;
+    }
+  }
+  const profileScores = scores.slice(2);
+  const baseline = median(profileScores);
+  if (bestScore <= 0 || baseline <= 0) return null;
+  const prominence = bestScore / baseline;
+  if (prominence < MIN_SPECTRUM_PROMINENCE) return null;
+
+  // Sharp grid lines can make a harmonic (e.g. 2x the cell count) slightly
+  // stronger than the fundamental. Prefer a divisor with substantial energy.
+  for (let divisor = 2; divisor <= bestCount; divisor += 1) {
+    if (bestCount % divisor !== 0) continue;
+    const fundamental = bestCount / divisor;
+    if (fundamental < 2) continue;
+    if ((scores[fundamental] ?? 0) >= bestScore * 0.7) {
+      bestCount = fundamental;
+      bestScore = scores[fundamental] ?? bestScore;
+      break;
+    }
+  }
+
+  return {
+    count: Math.max(MIN_GRID_SIZE, Math.min(MAX_GRID_SIZE, bestCount)),
+    confidence: prominence,
+  };
 }
 
 export function detectGridSizeFromImageData(
@@ -150,25 +200,29 @@ export function detectGridSizeFromImageData(
   height: number,
 ): GridSizeSuggestion | null {
   if (width < 12 || height < 12 || data.length < width * height * 4) return null;
-  const threshold = computeThreshold(data);
-  const dark = new Uint8Array(width * height);
+  const darkness = new Float32Array(width * height);
   for (let pixel = 0; pixel < width * height; pixel += 1) {
     const offset = pixel * 4;
     const luminance =
       0.299 * (data[offset] ?? 0) +
       0.587 * (data[offset + 1] ?? 0) +
       0.114 * (data[offset + 2] ?? 0);
-    dark[pixel] = luminance <= threshold ? 1 : 0;
+    darkness[pixel] = 1 - luminance / 255;
   }
 
   const verticalProfile = new Float32Array(width);
   const horizontalProfile = new Float32Array(height);
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      if (dark[y * width + x] === 1) {
-        verticalProfile[x] = (verticalProfile[x] ?? 0) + 1 / height;
-        horizontalProfile[y] = (horizontalProfile[y] ?? 0) + 1 / width;
-      }
+      const value = darkness[y * width + x] ?? 0;
+      const left = darkness[y * width + Math.max(0, x - 1)] ?? value;
+      const right = darkness[y * width + Math.min(width - 1, x + 1)] ?? value;
+      const up = darkness[Math.max(0, y - 1) * width + x] ?? value;
+      const down = darkness[Math.min(height - 1, y + 1) * width + x] ?? value;
+      const verticalRidge = Math.max(0, value - 0.5 * (left + right));
+      const horizontalRidge = Math.max(0, value - 0.5 * (up + down));
+      verticalProfile[x] = (verticalProfile[x] ?? 0) + verticalRidge / height;
+      horizontalProfile[y] = (horizontalProfile[y] ?? 0) + horizontalRidge / width;
     }
   }
 
