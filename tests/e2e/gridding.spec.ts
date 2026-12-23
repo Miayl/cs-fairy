@@ -1286,6 +1286,7 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
     );
   };
 
+  const candidateDialog = page.locator('dialog.candidate-dialog');
   await clickCell(0, 0);
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
@@ -1295,6 +1296,10 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
   await expect(page.locator('.cell-candidate')).toHaveCount(79);
   await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+  await expect(candidateDialog).toBeVisible();
+  await expect(candidateDialog.locator('.candidate-tile')).toHaveCount(79);
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
 
   await expect(page.getByRole('button', { name: 'Alle übernehmen', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Verwerfen', exact: true })).toHaveCount(0);
@@ -1302,14 +1307,16 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await clickCell(0, 2);
   await expect(page.locator('.cell-assigned')).toHaveCount(2);
   await expect(page.locator('.cell-candidate')).toHaveCount(78);
+  await expect(candidateDialog).toBeVisible();
+  await expect(candidateDialog.locator('.candidate-tile')).toHaveCount(78);
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
 
   await clickCell(0, 4);
   await expect(page.locator('.cell-assigned')).toHaveCount(3);
   await expect(page.locator('.cell-candidate')).toHaveCount(77);
   await expect(page.locator('.floss-item')).toContainText('3 Kästchen zugeordnet');
-
-  await page.getByRole('button', { name: 'Kandidaten ansehen', exact: true }).click();
-  const dialog = page.locator('dialog.candidate-dialog');
+  const dialog = candidateDialog;
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.candidate-tile')).toHaveCount(77);
   await dialog.locator('.candidate-tile').first().click();
@@ -1361,8 +1368,12 @@ test('runs symbol recognition for every manually clicked reference cell', async 
     );
   };
 
+  const candidateDialog = page.locator('dialog.candidate-dialog');
   await clickCell(0, 0);
   await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
 
   // A different symbol cell clicked manually becomes another recognition
   // reference, so its matching cells are added to the candidate set.
@@ -1373,6 +1384,9 @@ test('runs symbol recognition for every manually clicked reference cell', async 
     10,
   );
   expect(multiReferenceCount).toBeGreaterThan(79);
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
 
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
@@ -1402,14 +1416,21 @@ test('removes assigned cells from the active floss in remove mode', async ({ pag
     );
   };
 
+  const candidateDialog = page.locator('dialog.candidate-dialog');
   await clickCell(0, 0);
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
   await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
   await expect(page.locator('.floss-item')).toContainText('1 Kästchen zugeordnet');
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
   await clickCell(0, 2);
   await expect(page.locator('.cell-assigned')).toHaveCount(2);
   await expect(page.locator('.candidate-count')).toHaveText('78 Kandidaten');
   await expect(page.locator('.floss-item')).toContainText('2 Kästchen zugeordnet');
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
 
   const removeButton = page.getByRole('button', { name: 'Entfernen', exact: true });
   await expect(removeButton).toHaveAttribute('aria-pressed', 'false');
@@ -1460,7 +1481,6 @@ test('shows symbol candidates in a grid window, marks tiles for dismissal and re
   await page.mouse.click(box.x + box.width * (0.5 / 20), box.y + box.height * (0.5 / 15));
   await expect(page.locator('.cell-candidate')).toHaveCount(79);
 
-  await page.getByRole('button', { name: 'Kandidaten ansehen', exact: true }).click();
   const dialog = page.locator('dialog.candidate-dialog');
   await expect(dialog).toBeVisible();
   const tiles = dialog.locator('.candidate-tile');
@@ -1489,6 +1509,32 @@ test('shows symbol candidates in a grid window, marks tiles for dismissal and re
   await expect(page.locator('.cell-assigned')).toHaveCount(79);
   await expect(page.locator('.cell-candidate')).toHaveCount(0);
   await expect(page.locator('.candidate-count')).toHaveCount(0);
+});
+
+test('does not open the candidate window when no candidates are found', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-NoCandidates', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  await columnsInput.fill('1');
+  await columnsInput.press('Tab');
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await rowsInput.fill('1');
+  await rowsInput.press('Tab');
+  await placeGridChartCorners(page);
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const box = await assignmentImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+
+  await expect(page.locator('.candidate-empty-message')).toHaveText('Keine Kandidaten gefunden.');
+  await expect(page.locator('dialog.candidate-dialog')).not.toBeVisible();
+  await expect(page.getByRole('button', { name: 'Kandidaten ansehen', exact: true })).toHaveCount(
+    0,
+  );
 });
 
 test('keeps cells of other flosses visible in another color and shows a color legend', async ({
@@ -1520,9 +1566,13 @@ test('keeps cells of other flosses visible in another color and shows a color le
   await expect(legend.locator('.legend-other')).toHaveCount(1);
   await expect(legend.locator('.legend-candidate')).toHaveCount(1);
 
+  const candidateDialog = page.locator('dialog.candidate-dialog');
   await clickCell(0, 0);
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
   await expect(page.locator('.cell-assigned-other')).toHaveCount(0);
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
 
   await page.getByRole('button', { name: 'Faden hinzufügen', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(2);
@@ -1532,6 +1582,9 @@ test('keeps cells of other flosses visible in another color and shows a color le
   await clickCell(0, 2);
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
   await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
 
   await page.locator('.floss-select').first().click();
   await expect(page.locator('.cell-assigned')).toHaveAttribute('x', '0');

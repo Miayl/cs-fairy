@@ -60,7 +60,12 @@
   Kandidatenfenster zeigt die Kandidaten als Raster aus Symbolvorschauen;
   Antippen markiert zum Verwerfen, der allgemeine Akzeptieren-Button löst
   Übernehmen/Verwerfen in einer einzelnen Undo-fähigen `resolveSymbolCandidates`-
-  Aktion auf. Übernehmen/Verwerfen ist nur im Kandidatenfenster verfügbar. Der Modus **Entfernen** nutzt die Undo-fähige Aktion
+  Aktion auf. Übernehmen/Verwerfen ist nur im Kandidatenfenster verfügbar.
+  Nach einem Referenz-Klick setzt `AssignmentViewer` ein Auto-Open-Flag; ein
+  Effect öffnet das Dialog-Element per `showModal()`, sobald die Auswertung
+  bereit ist und `candidateList.length > 0`. Bei leerer Kandidatenliste bleibt
+  das Fenster geschlossen und die Hauptansicht zeigt „Keine Kandidaten
+  gefunden.“ (`candidateEvaluationReady`). Der Modus **Entfernen** nutzt die Undo-fähige Aktion
   `unassignGridCells`, die Kästchen aus `cells` und `referenceCells` entfernt
   und leere Zuordnungen ohne Verwurfs-Historie bereinigt. In der Ansicht werden
   alle Zuordnungen des Bildes gerendert: aktiver Faden blau

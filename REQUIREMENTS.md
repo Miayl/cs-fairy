@@ -186,9 +186,13 @@ Schritt 2).
   (Standard 80 %), gestrichelte Kandidaten und separates Kandidatenfenster mit
   Raster aus Symbolvorschauen, Koordinaten und Ähnlichkeit; Antippen markiert
   einen Kandidaten zum Verwerfen, ein allgemeiner Akzeptieren-Button übernimmt
-  alle nicht markierten und verwirft die markierten. Übernehmen/Verwerfen ist
+  alle nicht markierten und verwirft die markierten. Nach dem Anklicken eines
+  Referenzkästchens öffnet sich das Kandidatenfenster automatisch, sobald
+  Kandidaten gefunden wurden; werden keine Kandidaten gefunden, bleibt es
+  geschlossen und in der Hauptansicht erscheint der Hinweis „Keine Kandidaten
+  gefunden.“. Übernehmen/Verwerfen ist
   ausschließlich im Kandidatenfenster möglich; die Hauptansicht bietet nur
-  „Kandidaten ansehen“ und den Entfernen-Modus. Alle zugeordneten Kästchen
+  „Kandidaten ansehen“ (zum erneuten Öffnen) und den Entfernen-Modus. Alle zugeordneten Kästchen
   anderer Fäden bleiben sichtbar (rotviolett), während der aktive Faden blau
   und Kandidaten gestrichelt zinnoberrot markiert werden (farbenblindfreundliche
   Okabe-Ito-basierte Palette); eine Farblegende erklärt die Farben. Manuelles Hinzufügen

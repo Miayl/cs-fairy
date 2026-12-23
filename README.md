@@ -73,11 +73,15 @@ cross-stitch charts.
     candidate list is the union of matches across all manual references.
     Similar cells are found in-browser by normalized cell-patch comparison and
     shown as dashed candidates; the adjustable similarity threshold (default
-    80 %, saved in the project) controls matching. Candidates are reviewed only
+    80 %, saved in the project) controls matching. After clicking a reference
+    cell, the candidate dialog opens automatically whenever candidates are
+    found. If no candidates are found, the dialog stays closed and the main view
+    shows **Keine Kandidaten gefunden.** Candidates are reviewed only
     in the separate dialog as a grid of symbol tiles: tapping a tile marks it
     for dismissal, and one general accept button accepts all unmarked
-    candidates while dismissing the marked ones; the main view only offers
-    **Kandidaten ansehen** and the **Entfernen** mode for assigned cells.
+    candidates while dismissing the marked ones; the main view also offers
+    **Kandidaten ansehen** (to reopen the dialog) and the **Entfernen** mode for
+    assigned cells.
     Assigned cells of other flosses stay visible while a floss is active, with
     a color legend in a colorblind-friendly Okabe-Ito-based palette: blue
     (solid outline) = active floss, reddish purple (solid outline) = other

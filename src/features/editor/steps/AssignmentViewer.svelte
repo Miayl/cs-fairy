@@ -159,6 +159,24 @@
       return { ...candidate, cell, key, marked: markedCandidates.has(key) };
     }),
   );
+  const candidateEvaluationReady = $derived(
+    Boolean(activeFloss) &&
+      recognitionReferences.length > 0 &&
+      cellFeatures !== null &&
+      !analysisLoading &&
+      !analysisError,
+  );
+  let autoOpenCandidates = $state(false);
+
+  $effect(() => {
+    if (!autoOpenCandidates || !candidateEvaluationReady) return;
+    autoOpenCandidates = false;
+    const candidates = candidateList;
+    const dialog = candidateDialog;
+    if (candidates.length === 0 || !dialog || dialog.open) return;
+    markedCandidates = new Set();
+    dialog.showModal();
+  });
 
   $effect(() => {
     thresholdPercent = Math.round(symbolThreshold * 100);
@@ -333,6 +351,7 @@
 
     if (!activeFloss) {
       const newFloss = createFloss();
+      autoOpenCandidates = true;
       onAssignCells({
         imageId: selectedImage.id,
         flossId: newFloss.id,
@@ -344,6 +363,7 @@
     }
 
     const symbolIcon = activeFloss.symbolIcon ? undefined : createIcon(cell);
+    autoOpenCandidates = true;
     onAssignCells({
       imageId: selectedImage.id,
       flossId: activeFloss.id,
@@ -467,6 +487,8 @@
               <Icon name="eye" />
               Kandidaten ansehen
             </button>
+          {:else if candidateEvaluationReady}
+            <span class="candidate-empty-message" role="status">Keine Kandidaten gefunden.</span>
           {/if}
           {#if activeCells.length > 0}
             <button
@@ -777,6 +799,13 @@
   }
 
   .candidate-count {
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  .candidate-empty-message {
+    margin: 0;
     color: var(--color-text-muted);
     font-size: 0.88rem;
     font-weight: 600;
