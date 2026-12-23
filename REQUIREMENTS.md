@@ -62,22 +62,29 @@ zunächst auf Firefox.
     Projekts werden zusammengefasst, Bilder einmalig vorgemerkt. Ist Supabase
     nicht erreichbar oder pausiert, arbeitet die App lokal weiter; der
     Sync-Status zeigt die ausstehenden Änderungen, Wiederholversuche laufen mit
-    Backoff (zusätzlich bei Online-/Sichtbarkeitswechsel, 30-s-Poll und
-    „Jetzt synchronisieren“).
+    Backoff (zusätzlich bei Online-/Sichtbarkeitswechsel, 60-s-Poll nur bei
+    sichtbarem Tab und „Jetzt synchronisieren“). Kurz aufeinanderfolgende
+    lokale Änderungen werden über eine 1-s-Entprellung gebündelt, bevor
+    geschrieben wird.
   - **Übertragung:** Nur der Projektzustand (ohne lokalen Undo-/Redo-Verlauf)
     wird in `public.projects` gespiegelt; eingebettete Data-URL-Assets (Symbol-Icons,
     Legenden-Vorschauen) werden vorher extrahiert und als eigener
     komprimierter, inhaltsadressierter Storage-Blob unter
-    `<userId>/project-assets/<projectId>/<sha256>.json.gz` abgelegt, die
-    JSONB-Spalten selbst werden gzip-komprimiert/Base64 als Wrapper mit
-    optionaler Asset-Referenz gespeichert (unkomprimierte Altzeilen bleiben
-    lesbar). Originalbilder liegen im privaten Storage-Bucket
+    `<userId>/project-assets/<projectId>/<sha256>.json.gz` abgelegt; bereits
+    erfolgreich hochgeladene Asset-Hashes werden lokal gemerkt und nicht
+    erneut in Storage geschrieben. Die JSONB-Spalten selbst werden
+    gzip-komprimiert/Base64 als Wrapper mit optionaler Asset-Referenz
+    gespeichert (unkomprimierte Altzeilen bleiben lesbar). Ein Projekt-Upsert
+    wird übersprungen, wenn der Remote-Stand bereits denselben Zeitstempel und
+    dieselbe Revision trägt (kein unnötiger No-op-Schreibvorgang). Originalbilder liegen im privaten Storage-Bucket
     `project-images` unter `<userId>/<imageId>.<ext>` mit Metadaten in
     `public.project_images`. Beim Anmelden/Start/Aktualisieren werden
     Remote-Änderungen samt referenzierter Assets geladen, fehlende Bilder
     heruntergeladen und lokal fehlende oder neuere Projekte hochgeladen.
     `supabase/schema.sql` erhöht zudem das `statement_timeout` der Rolle
-    `authenticated` auf 60 s (Standard 8 s) und lädt PostgREST neu.
+    `authenticated` auf 60 s (Standard 8 s) und lädt PostgREST neu; die alte
+    `history_json`-Spalte wird entfernt, damit der Projekt-Upsert keine großen
+    Verlaufswerte mehr umschreibt.
   - **Konflikte/Löschungen:** Last-Write-Wins anhand `updatedAt`; Tombstones
     (`deleted_at`) verbreiten Löschungen. Kollidierende Remote-Namen werden mit
     `(2)`, `(3)` usw. lokal eindeutig gemacht. Gelöschte lokale Projekte werden

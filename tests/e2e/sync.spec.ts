@@ -64,11 +64,15 @@ class MockSupabase {
           rows = rows.filter((row) => row.project_id === id);
         }
         rows.sort((left, right) => left.project_id.localeCompare(right.project_id));
-        if (select === 'updated_at') {
+        if (select === 'updated_at' || select === 'updated_at,revision') {
           await route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify(rows.map((row) => ({ updated_at: row.updated_at }))),
+            body: JSON.stringify(
+              select === 'updated_at'
+                ? rows.map((row) => ({ updated_at: row.updated_at }))
+                : rows.map((row) => ({ updated_at: row.updated_at, revision: row.revision })),
+            ),
           });
           return;
         }

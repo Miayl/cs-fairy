@@ -106,9 +106,19 @@
   - Lazy-Import von `@supabase/supabase-js`; Auth-Session überwacht;
     E-Mail/Passwort-Login, Registrierung, Logout.
   - Zeitlimits (15 s für Abfragen, 60 s für Projekt-/Bildtransfers),
-    Retry-Backoff (2 s → 30 s), Events `online`/`visibilitychange`, 30-s-Poll
-    und manuelles `syncNow`; Offline-Fehler setzen `offline` und lassen die App
-    lokal weiterarbeiten.
+    Retry-Backoff (2 s → 30 s), Events `online`/`visibilitychange`,
+    60-s-Poll nur bei sichtbarem Tab und manuelles `syncNow`; Offline-Fehler
+    setzen `offline` und lassen die App lokal weiterarbeiten. Lokale
+    Änderungen (`queueChanged`) werden 1 s entprellt, sodass schnelle
+    Bearbeitungsfolgen nur einen Projekt-Upsert auslösen; Änderungen während
+    eines laufenden Syncs werden danach ebenfalls entprellt nachgezogen.
+  - `pushProject` prüft vor dem Upload `updated_at` und `revision` der
+    Remote-Zeile: Ist der Remote-Stand neuer oder exakt gleich (Zeitstempel +
+    Revision, z. B. nach einem Retry eines bereits committeten Upserts), wird
+    der Upsert übersprungen. Hochgeladene Asset-Refs werden pro Nutzer/Projekt
+    in `localStorage` (`cs-fairy.sync-asset:<userId>:<projectId>`) gemerkt;
+    ist derselbe inhaltsadressierte Asset-Blob bereits hochgeladen, entfällt
+    der erneute Storage-Upsert.
   - `sync-json.ts` extrahiert eingebettete `data:image/...`-Data-URLs
     (extrahierte Symbol-Icons, Legenden-Vorschauen) rekursiv aus dem
     Projektzustand, ersetzt sie durch `__csFairyAsset:<sha256>`-Sentinels und legt

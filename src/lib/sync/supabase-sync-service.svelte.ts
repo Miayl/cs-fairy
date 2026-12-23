@@ -29,8 +29,10 @@ const STORAGE_BUCKET = 'project-images';
 const REQUEST_TIMEOUT_MS = 15000;
 const TRANSFER_TIMEOUT_MS = 60000;
 const MAX_RETRY_DELAY_MS = 30000;
-const POLL_INTERVAL_MS = 30000;
+const SYNC_DEBOUNCE_MS = 1000;
+const POLL_INTERVAL_MS = 60000;
 const PAGE_SIZE = 500;
+const UPLOADED_ASSET_KEY_PREFIX = 'cs-fairy.sync-asset:';
 
 const MIME_EXTENSIONS: Record<string, string> = {
   'image/png': 'png',
@@ -239,6 +241,26 @@ function projectAssetsStoragePath(userId: string, projectId: string, assetRef: s
   return `${userId}/project-assets/${projectId}/${assetRef}.json.gz`;
 }
 
+function uploadedAssetStorageKey(userId: string, projectId: string): string {
+  return `${UPLOADED_ASSET_KEY_PREFIX}${userId}:${projectId}`;
+}
+
+function readUploadedAssetRef(userId: string, projectId: string): string | null {
+  try {
+    return localStorage.getItem(uploadedAssetStorageKey(userId, projectId));
+  } catch {
+    return null;
+  }
+}
+
+function writeUploadedAssetRef(userId: string, projectId: string, assetRef: string): void {
+  try {
+    localStorage.setItem(uploadedAssetStorageKey(userId, projectId), assetRef);
+  } catch {
+    // Local storage may be unavailable; the next push simply uploads again.
+  }
+}
+
 function extensionForMimeType(mimeType: string): string {
   const normalized = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
   return MIME_EXTENSIONS[normalized] ?? 'bin';
@@ -260,6 +282,7 @@ export class SupabaseSyncService {
   private client: SupabaseClient | null = null;
   private unsubscribeAuth: (() => void) | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private syncDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   private retryDelay = 2000;
   private nextRetryAt = 0;
   private syncQueued = false;
@@ -301,6 +324,7 @@ export class SupabaseSyncService {
     if (mode === 'supabase') {
       this.requestSync(true);
     } else {
+      this.clearSyncDebounce();
       this.syncQueued = false;
     }
   }
@@ -312,12 +336,13 @@ export class SupabaseSyncService {
       this.syncQueued = true;
       return;
     }
-    this.requestSync();
+    this.scheduleQueuedSync();
   }
 
   requestSync(force = false): void {
     if (!this.syncEnabled || !this.client || !this.userId || this.syncing) return;
     if (!force && Date.now() < this.nextRetryAt) return;
+    this.clearSyncDebounce();
     void this.runSync();
   }
 
@@ -329,6 +354,7 @@ export class SupabaseSyncService {
     if (!this.client || !this.userId) {
       throw new Error('Bitte zuerst bei Supabase anmelden.');
     }
+    this.clearSyncDebounce();
     this.nextRetryAt = 0;
     await this.runSync();
   }
@@ -358,6 +384,7 @@ export class SupabaseSyncService {
     this.offline = false;
     this.lastError = null;
     this.clearRetry();
+    this.clearSyncDebounce();
     if (client) {
       try {
         await client.auth.signOut();
@@ -412,6 +439,7 @@ export class SupabaseSyncService {
   dispose(): void {
     this.disposeClient();
     this.clearRetry();
+    this.clearSyncDebounce();
     if (this.pollTimer) {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
@@ -434,6 +462,7 @@ export class SupabaseSyncService {
       });
     }
     this.pollTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if (this.config && this.userId) this.requestSync();
     }, POLL_INTERVAL_MS);
     await this.configureClient();
@@ -518,7 +547,10 @@ export class SupabaseSyncService {
   private applySession(session: Session | null): void {
     this.userId = session?.user.id ?? null;
     this.userEmail = session?.user.email ?? null;
-    if (!session) this.clearRetry();
+    if (!session) {
+      this.clearRetry();
+      this.clearSyncDebounce();
+    }
   }
 
   private clearRetry(): void {
@@ -527,6 +559,22 @@ export class SupabaseSyncService {
       this.retryTimer = null;
     }
     this.nextRetryAt = 0;
+  }
+
+  private clearSyncDebounce(): void {
+    if (this.syncDebounceTimer) {
+      clearTimeout(this.syncDebounceTimer);
+      this.syncDebounceTimer = null;
+    }
+  }
+
+  private scheduleQueuedSync(): void {
+    if (!this.syncEnabled || !this.client || !this.userId || this.retryTimer) return;
+    this.clearSyncDebounce();
+    this.syncDebounceTimer = setTimeout(() => {
+      this.syncDebounceTimer = null;
+      this.requestSync();
+    }, SYNC_DEBOUNCE_MS);
   }
 
   private scheduleRetry(): void {
@@ -574,7 +622,7 @@ export class SupabaseSyncService {
       await this.refreshPendingCount();
       if (this.syncQueued) {
         this.syncQueued = false;
-        this.requestSync(true);
+        this.scheduleQueuedSync();
       }
     }
   }
@@ -671,16 +719,21 @@ export class SupabaseSyncService {
     if (!project) return;
 
     const remote = await withTimeout(
-      client.from('projects').select('updated_at').eq('project_id', project.id).maybeSingle(),
+      client
+        .from('projects')
+        .select('updated_at,revision')
+        .eq('project_id', project.id)
+        .maybeSingle(),
       'Supabase-Abfrage dauert zu lange.',
     );
     if (remote.error) throw remote.error;
-    if (
-      remote.data &&
-      typeof remote.data.updated_at === 'string' &&
-      Date.parse(remote.data.updated_at) > Date.parse(project.updatedAt)
-    ) {
-      return;
+    if (remote.data && typeof remote.data.updated_at === 'string') {
+      const remoteTime = Date.parse(remote.data.updated_at);
+      const localTime = Date.parse(project.updatedAt);
+      if (Number.isFinite(remoteTime) && Number.isFinite(localTime)) {
+        if (remoteTime > localTime) return;
+        if (remoteTime === localTime && remote.data.revision === project.revision) return;
+      }
     }
 
     const prepared = await extractSyncAssets(project);
@@ -692,16 +745,19 @@ export class SupabaseSyncService {
         throw new Error('Symbol-Assets konnten nicht vorbereitet werden.');
       }
       assetRef = assetHash;
-      const assetPath = projectAssetsStoragePath(userId, project.id, assetHash);
-      const upload = await withTimeout(
-        client.storage.from(STORAGE_BUCKET).upload(assetPath, assetBytes, {
-          upsert: true,
-          contentType: 'application/gzip',
-        }),
-        'Symbol-Assets-Upload zu Supabase dauert zu lange.',
-        TRANSFER_TIMEOUT_MS,
-      );
-      if (upload.error) throw upload.error;
+      if (readUploadedAssetRef(userId, project.id) !== assetRef) {
+        const assetPath = projectAssetsStoragePath(userId, project.id, assetHash);
+        const upload = await withTimeout(
+          client.storage.from(STORAGE_BUCKET).upload(assetPath, assetBytes, {
+            upsert: true,
+            contentType: 'application/gzip',
+          }),
+          'Symbol-Assets-Upload zu Supabase dauert zu lange.',
+          TRANSFER_TIMEOUT_MS,
+        );
+        if (upload.error) throw upload.error;
+        writeUploadedAssetRef(userId, project.id, assetRef);
+      }
     }
 
     const { error } = await withTimeout(
