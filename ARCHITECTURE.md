@@ -50,7 +50,11 @@
   per Kosinus-Ähnlichkeit mit dem Referenzkästchen des aktiven Flosses
   verglichen. Kandidaten oberhalb der gespeicherten Schwelle werden
   ausgeschlossen, sobald sie zugeordnet oder verworfen wurden; das Icon eines
-  Flosses ist ein PNG-Ausschnitt des zuerst zugeordneten Kästchens.
+  Flosses ist ein PNG-Ausschnitt des zuerst zugeordneten Kästchens. Das
+  Kandidatenfenster zeigt die Kandidaten als Raster aus Symbolvorschauen;
+  Antippen markiert zum Verwerfen, der allgemeine Akzeptieren-Button löst
+  Übernehmen/Verwerfen in einer einzelnen Undo-fähigen `resolveSymbolCandidates`-
+  Aktion auf.
 - Rastervorschlag (`src/lib/image/grid-detection.ts`): Der anhand der vier
   Grid-Ecken bilinear entzerrte Grid-Ausschnitt wird in Graustufen analysiert.
   Schmale dunkle Linien werden über Ridge-Profile (Kontrast zu den

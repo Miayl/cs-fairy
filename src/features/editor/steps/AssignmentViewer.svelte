@@ -48,6 +48,12 @@
     repository: ProjectRepository;
     onAssignCells: (input: AssignCellsInput) => void;
     onDismissCandidates: (imageId: string, flossId: string, cells: GridCellRef[]) => void;
+    onResolveCandidates: (
+      imageId: string,
+      flossId: string,
+      acceptedCells: GridCellRef[],
+      dismissedCells: GridCellRef[],
+    ) => void;
     onSetSymbolThreshold: (threshold: number) => void;
   }
 
@@ -61,6 +67,7 @@
     repository,
     onAssignCells,
     onDismissCandidates,
+    onResolveCandidates,
     onSetSymbolThreshold,
   }: Props = $props();
 
@@ -80,6 +87,7 @@
   let dismissMode = $state(false);
   let thresholdPercent = $state(80);
   let candidateDialog = $state<HTMLDialogElement>();
+  let markedCandidates = $state<Set<string>>(new Set());
 
   const chartImages = $derived(images.filter((image) => image.kind === 'chart'));
   const selectedImage = $derived(
@@ -122,6 +130,13 @@
   });
   const candidateCells = $derived(
     candidateList.map((candidate) => ({ row: candidate.row, column: candidate.column })),
+  );
+  const candidateItems = $derived(
+    candidateList.map((candidate) => {
+      const cell = { row: candidate.row, column: candidate.column };
+      const key = gridCellKey(cell);
+      return { ...candidate, cell, key, marked: markedCandidates.has(key) };
+    }),
   );
 
   $effect(() => {
@@ -319,31 +334,37 @@
 
   function openCandidateWindow(): void {
     if (!candidateDialog || candidateDialog.open) return;
+    markedCandidates = new Set();
     candidateDialog.showModal();
   }
 
   function closeCandidateWindow(): void {
+    markedCandidates = new Set();
     candidateDialog?.close();
   }
 
-  function handleAcceptCandidate(candidate: SymbolCandidate): void {
-    if (!selectedImage || !activeFloss) return;
-    const symbolIcon = activeFloss.symbolIcon
-      ? undefined
-      : createIcon({ row: candidate.row, column: candidate.column });
-    onAssignCells({
-      imageId: selectedImage.id,
-      flossId: activeFloss.id,
-      cells: [{ row: candidate.row, column: candidate.column }],
-      symbolIcon,
-    });
+  function toggleCandidateMark(candidate: GridCellRef): void {
+    const next = new Set(markedCandidates);
+    const key = gridCellKey(candidate);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    markedCandidates = next;
   }
 
-  function handleDismissCandidate(candidate: SymbolCandidate): void {
-    if (!selectedImage || !activeFloss) return;
-    onDismissCandidates(selectedImage.id, activeFloss.id, [
-      { row: candidate.row, column: candidate.column },
-    ]);
+  function handleAcceptReviewedCandidates(): void {
+    if (!selectedImage || !activeFloss || candidateList.length === 0) return;
+    const acceptedCells: GridCellRef[] = [];
+    const dismissedCells: GridCellRef[] = [];
+    for (const candidate of candidateList) {
+      const cell = { row: candidate.row, column: candidate.column };
+      if (markedCandidates.has(gridCellKey(cell))) {
+        dismissedCells.push(cell);
+      } else {
+        acceptedCells.push(cell);
+      }
+    }
+    onResolveCandidates(selectedImage.id, activeFloss.id, acceptedCells, dismissedCells);
+    closeCandidateWindow();
   }
 
   function candidateThumbStyle(candidate: GridCellRef): string {
@@ -498,56 +519,65 @@
       </button>
     </div>
 
+    <p class="candidate-dialog-hint">
+      Kandidaten antippen, um sie zum Verwerfen zu markieren. <strong>Akzeptieren</strong>
+      übernimmt alle nicht markierten Kandidaten und verwirft die markierten.
+    </p>
+
     {#if candidateList.length === 0}
       <p class="candidate-dialog-empty">Keine Kandidaten mehr vorhanden.</p>
     {:else}
-      <ul class="candidate-list">
-        {#each candidateList as candidate (`${candidate.row}:${candidate.column}`)}
-          <li class="candidate-row">
-            <span
-              class="candidate-thumb"
-              style={candidateThumbStyle(candidate)}
-              aria-hidden="true"
-            ></span>
-            <span class="candidate-info">
-              <strong>Zeile {candidate.row + 1}, Spalte {candidate.column + 1}</strong>
-              <span>{Math.round(candidate.similarity * 100)} % Ähnlichkeit</span>
-            </span>
-            <span class="candidate-row-actions">
-              <button
-                class="button button-small"
-                type="button"
-                onclick={() => handleAcceptCandidate(candidate)}
-              >
-                <Icon name="check" />
-                Übernehmen
-              </button>
-              <button
-                class="button button-small"
-                type="button"
-                onclick={() => handleDismissCandidate(candidate)}
-              >
-                <Icon name="close" />
-                Verwerfen
-              </button>
-            </span>
+      <ul class="candidate-grid">
+        {#each candidateItems as candidate (candidate.key)}
+          <li>
+            <button
+              class={candidate.marked ? 'candidate-tile marked' : 'candidate-tile'}
+              type="button"
+              aria-pressed={candidate.marked}
+              aria-label={`Kandidat Zeile ${candidate.row + 1}, Spalte ${candidate.column + 1}${candidate.marked ? ', zum Verwerfen markiert' : ''}`}
+              title={candidate.marked
+                ? 'Zum Verwerfen markiert – erneut anklicken zum Aufheben'
+                : 'Zum Verwerfen markieren'}
+              onclick={() => toggleCandidateMark(candidate.cell)}
+            >
+              <span
+                class="candidate-thumb"
+                style={candidateThumbStyle(candidate)}
+                aria-hidden="true"
+              ></span>
+              <span class="candidate-tile-info">
+                <span>Zeile {candidate.row + 1}</span>
+                <span>Spalte {candidate.column + 1}</span>
+                <span>{Math.round(candidate.similarity * 100)} %</span>
+              </span>
+              {#if candidate.marked}
+                <span class="candidate-tile-badge">Verwerfen</span>
+              {/if}
+            </button>
           </li>
         {/each}
       </ul>
     {/if}
 
     <div class="candidate-dialog-footer">
+      <span class="candidate-selection-info">
+        {#if markedCandidates.size > 0}
+          {markedCandidates.size} zum Verwerfen markiert
+        {:else}
+          Kandidat antippen zum Markieren
+        {/if}
+      </span>
+      <button class="button button-small" type="button" onclick={closeCandidateWindow}>
+        Abbrechen
+      </button>
       <button
-        class="button button-small"
+        class="button button-primary button-small"
         type="button"
-        onclick={handleAcceptAll}
+        onclick={handleAcceptReviewedCandidates}
         disabled={candidateList.length === 0}
       >
         <Icon name="check" />
-        Alle übernehmen
-      </button>
-      <button class="button button-small" type="button" onclick={closeCandidateWindow}>
-        Schließen
+        Akzeptieren
       </button>
     </div>
   </dialog>
@@ -653,7 +683,7 @@
 
   .candidate-dialog[open] {
     display: grid;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto auto 1fr auto;
   }
 
   .candidate-dialog::backdrop {
@@ -680,6 +710,13 @@
     font-size: 0.88rem;
   }
 
+  .candidate-dialog-hint {
+    margin: 0;
+    padding: 0.6rem 1rem;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+  }
+
   .candidate-dialog-empty {
     margin: 0;
     padding: 1.5rem 1rem;
@@ -687,61 +724,99 @@
     text-align: center;
   }
 
-  .candidate-list {
+  .candidate-grid {
     display: grid;
-    gap: 0;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: 0.55rem;
     margin: 0;
-    padding: 0;
+    padding: 0.25rem 1rem 0.9rem;
     overflow: auto;
     list-style: none;
   }
 
-  .candidate-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.65rem;
-    padding: 0.45rem 1rem;
-    border-bottom: 1px solid var(--color-border);
+  .candidate-grid > li {
+    min-width: 0;
   }
 
-  .candidate-row:last-child {
-    border-bottom: 0;
+  .candidate-tile {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.35rem;
+    width: 100%;
+    padding: 0.5rem 0.4rem 0.55rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: center;
+  }
+
+  .candidate-tile:hover {
+    border-color: var(--color-accent);
+  }
+
+  .candidate-tile:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .candidate-tile.marked {
+    border-color: var(--color-danger, #b91c1c);
+    background: rgb(185 28 28 / 10%);
+    box-shadow: inset 0 0 0 1px var(--color-danger, #b91c1c);
+  }
+
+  .candidate-tile.marked .candidate-thumb {
+    opacity: 0.45;
+    filter: grayscale(1);
   }
 
   .candidate-thumb {
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 3.25rem;
+    height: 3.25rem;
     border: 1px solid var(--color-border);
     border-radius: 0.35rem;
     background-color: #ffffff;
     background-repeat: no-repeat;
   }
 
-  .candidate-info {
+  .candidate-tile-info {
     display: grid;
-    min-width: 0;
-    font-size: 0.88rem;
+    gap: 0.05rem;
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
   }
 
-  .candidate-info span {
+  .candidate-tile-info span:last-child {
     color: var(--color-text-muted);
-    font-size: 0.82rem;
   }
 
-  .candidate-row-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.3rem;
+  .candidate-tile-badge {
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    background: var(--color-danger, #b91c1c);
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 700;
   }
 
   .candidate-dialog-footer {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
     gap: 0.5rem;
     padding: 0.65rem 1rem 0.85rem;
     border-top: 1px solid var(--color-border);
+  }
+
+  .candidate-selection-info {
+    margin-right: auto;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
   }
 </style>

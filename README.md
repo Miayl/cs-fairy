@@ -71,7 +71,9 @@ cross-stitch charts.
     dashed candidates; the adjustable similarity threshold (default 80 %, saved
     in the project) controls matching. Candidates can be accepted individually
     or all at once, dismissed via the **Verwerfen** mode (or Shift-click), and
-    inspected/accepted/dismissed individually in a separate candidate dialog;
+    inspected in a separate dialog as a grid of symbol tiles: tapping a tile
+    marks it for dismissal, and one general accept button accepts all
+    unmarked candidates while dismissing the marked ones;
     manually adding further cells to the active floss is always possible.
 - **Markieren** currently shows the chart with the toggleable grid/straightened
   overlay; its marking features are still a placeholder.

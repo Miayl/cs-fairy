@@ -126,8 +126,10 @@ Schritt 2).
   normierte Zellbild-Vergleiche, einstellbare gespeicherte Schwelle
   (Standard 80 %), gestrichelte Kandidaten, einzelnes/gesamtes Übernehmen,
   Verwerfen per Modus oder Shift-Klick sowie separates Kandidatenfenster mit
-  Symbolvorschau, Koordinaten, Ähnlichkeit und Übernehmen/Verwerfen je
-  Kandidat; manuelles Hinzufügen weiterer Kästchen. Faden-Auswahl und
+  Raster aus Symbolvorschauen, Koordinaten und Ähnlichkeit; Antippen markiert
+  einen Kandidaten zum Verwerfen, ein allgemeiner Akzeptieren-Button übernimmt
+  alle nicht markierten und verwirft die markierten; manuelles Hinzufügen
+  weiterer Kästchen. Faden-Auswahl und
   Symbol-Icon in der Seitenleiste; Einträge
   anlegen, bearbeiten, löschen mit Stichart, Marke und optionaler Nummer.
 

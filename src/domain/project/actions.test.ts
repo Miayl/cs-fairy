@@ -1215,6 +1215,96 @@ describe('transitionProject', () => {
     expect(removedImage.project.assignments).toEqual([]);
   });
 
+  it('resolves accepted and dismissed candidates in one action', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const resized = transitionProject(withImage, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 10,
+      columns: 12,
+    }).project;
+    const withFlosses = transitionProject(
+      transitionProject(resized, {
+        type: 'addFloss',
+        floss: {
+          id: 'floss-1',
+          stitchType: 'cross',
+          brand: 'anchor',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      }).project,
+      {
+        type: 'addFloss',
+        floss: {
+          id: 'floss-2',
+          stitchType: 'half',
+          brand: 'dmc',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      },
+    ).project;
+    const assigned = transitionProject(
+      transitionProject(withFlosses, {
+        type: 'assignGridCells',
+        imageId: chartImage.id,
+        flossId: 'floss-1',
+        cells: [{ row: 0, column: 0 }],
+      }).project,
+      {
+        type: 'assignGridCells',
+        imageId: chartImage.id,
+        flossId: 'floss-2',
+        cells: [{ row: 3, column: 4 }],
+      },
+    ).project;
+
+    const resolved = transitionProject(assigned, {
+      type: 'resolveSymbolCandidates',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      acceptedCells: [
+        { row: 1, column: 1 },
+        { row: 3, column: 4 },
+        { row: 20, column: 0 },
+      ],
+      dismissedCells: [
+        { row: 2, column: 2 },
+        { row: 2, column: 2 },
+        { row: 1, column: 1 },
+      ],
+    });
+    expect(resolved.project.assignments).toEqual([
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-1',
+        cells: [
+          { row: 0, column: 0 },
+          { row: 1, column: 1 },
+          { row: 3, column: 4 },
+        ],
+        dismissedCandidates: [{ row: 2, column: 2 }],
+      },
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-2',
+        cells: [],
+        dismissedCandidates: [],
+      },
+    ]);
+
+    const empty = transitionProject(resolved.project, {
+      type: 'resolveSymbolCandidates',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      acceptedCells: [{ row: 20, column: 0 }],
+      dismissedCells: [],
+    });
+    expect(empty.patches).toHaveLength(0);
+  });
+
   it('removes the grid together with its image', () => {
     const withCorner = transitionProject(
       transitionProject(baseProject, { type: 'addImage', image: chartImage }).project,

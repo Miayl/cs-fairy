@@ -231,6 +231,13 @@ export type ProjectAction =
       flossId: string;
       cells: GridCellRef[];
     }
+  | {
+      type: 'resolveSymbolCandidates';
+      imageId: string;
+      flossId: string;
+      acceptedCells: GridCellRef[];
+      dismissedCells: GridCellRef[];
+    }
   | { type: 'setSymbolThreshold'; threshold: number }
   | { type: 'addImage'; image: ProjectImage }
   | { type: 'removeImage'; imageId: string }
@@ -464,6 +471,59 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         if (assignment.cells.some((candidate) => gridCellKey(candidate) === key)) continue;
         if (!assignment.dismissedCandidates.some((candidate) => gridCellKey(candidate) === key)) {
           assignment.dismissedCandidates.push({ row: cell.row, column: cell.column });
+        }
+      }
+      break;
+    }
+    case 'resolveSymbolCandidates': {
+      const image = draft.images.find((candidate) => candidate.id === action.imageId);
+      if (image?.kind !== 'chart') return;
+      const floss = draft.flosses.find((candidate) => candidate.id === action.flossId);
+      if (!floss) return;
+      const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
+      const isValidCell = (cell: GridCellRef): boolean =>
+        Number.isInteger(cell.row) &&
+        Number.isInteger(cell.column) &&
+        cell.row >= 0 &&
+        cell.column >= 0 &&
+        (grid === undefined || (cell.row < grid.rows && cell.column < grid.columns));
+      const acceptedCells = action.acceptedCells.filter(isValidCell);
+      const dismissedCells = action.dismissedCells.filter(isValidCell);
+      if (acceptedCells.length === 0 && dismissedCells.length === 0) return;
+
+      let assignment = draft.assignments.find(
+        (candidate) => candidate.imageId === action.imageId && candidate.flossId === action.flossId,
+      );
+      if (!assignment) {
+        draft.assignments.push({
+          imageId: action.imageId,
+          flossId: action.flossId,
+          cells: [],
+          dismissedCandidates: [],
+        });
+        assignment = draft.assignments[draft.assignments.length - 1];
+      }
+      if (!assignment) return;
+      const target = assignment;
+
+      for (const cell of acceptedCells) {
+        const key = gridCellKey(cell);
+        if (!target.cells.some((candidate) => gridCellKey(candidate) === key)) {
+          target.cells.push({ row: cell.row, column: cell.column });
+        }
+        target.dismissedCandidates = target.dismissedCandidates.filter(
+          (candidate) => gridCellKey(candidate) !== key,
+        );
+        for (const other of draft.assignments) {
+          if (other.imageId !== action.imageId || other.flossId === action.flossId) continue;
+          other.cells = other.cells.filter((candidate) => gridCellKey(candidate) !== key);
+        }
+      }
+      for (const cell of dismissedCells) {
+        const key = gridCellKey(cell);
+        if (target.cells.some((candidate) => gridCellKey(candidate) === key)) continue;
+        if (!target.dismissedCandidates.some((candidate) => gridCellKey(candidate) === key)) {
+          target.dismissedCandidates.push({ row: cell.row, column: cell.column });
         }
       }
       break;

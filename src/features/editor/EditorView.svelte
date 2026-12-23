@@ -120,6 +120,18 @@
     );
   }
 
+  function resolveSymbolCandidates(
+    imageId: string,
+    flossId: string,
+    acceptedCells: GridCellRef[],
+    dismissedCells: GridCellRef[],
+  ): void {
+    editor.dispatch(
+      { type: 'resolveSymbolCandidates', imageId, flossId, acceptedCells, dismissedCells },
+      'Resolve symbol candidates',
+    );
+  }
+
   function setSymbolThreshold(threshold: number): void {
     editor.dispatch({ type: 'setSymbolThreshold', threshold }, 'Set symbol threshold');
   }
@@ -495,6 +507,7 @@
             {repository}
             onAssignCells={assignGridCells}
             onDismissCandidates={dismissSymbolCandidates}
+            onResolveCandidates={resolveSymbolCandidates}
             onSetSymbolThreshold={setSymbolThreshold}
           />
         {:else}

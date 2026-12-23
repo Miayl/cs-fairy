@@ -27,6 +27,12 @@
     repository: ProjectRepository;
     onAssignCells: (input: AssignCellsInput) => void;
     onDismissCandidates: (imageId: string, flossId: string, cells: GridCellRef[]) => void;
+    onResolveCandidates: (
+      imageId: string,
+      flossId: string,
+      acceptedCells: GridCellRef[],
+      dismissedCells: GridCellRef[],
+    ) => void;
     onSetSymbolThreshold: (threshold: number) => void;
   }
 
@@ -40,6 +46,7 @@
     repository,
     onAssignCells,
     onDismissCandidates,
+    onResolveCandidates,
     onSetSymbolThreshold,
   }: Props = $props();
 </script>
@@ -55,6 +62,7 @@
     {repository}
     {onAssignCells}
     {onDismissCandidates}
+    {onResolveCandidates}
     {onSetSymbolThreshold}
   />
 </div>
