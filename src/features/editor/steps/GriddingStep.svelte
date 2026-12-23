@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import {
     DEFAULT_GRID_COLUMNS,
     DEFAULT_GRID_ROWS,
@@ -12,9 +13,17 @@
     type NormalizedPoint,
     createStraightenedGrid,
     getPlacedCornerCount,
+    isDefaultMajorLineBoundaryOffsets,
+    isDefaultMajorLineBoundaryWaves,
+    isDefaultMajorLineIntersections,
+    isDefaultWarpPoints,
     isGridComplete,
     normalizeGridSize,
   } from '../../../domain/gridding/model';
+  import {
+    detectGridSizeFromBlob,
+    type GridSizeSuggestion,
+  } from '../../../lib/image/grid-detection';
   import {
     getCachedRectifiedImageUrl,
     getRectificationKey,
@@ -149,6 +158,9 @@
   let rectifiedKey = $state<string | null>(null);
   let rectifying = $state(false);
   let rectifyError = $state<string | null>(null);
+  let gridSuggestion = $state<GridSizeSuggestion | null>(null);
+  let suggestionLoading = $state(false);
+  let autoSuggestedKey: string | null = null;
 
   const chartImages = $derived(images.filter((image) => image.kind === 'chart'));
   const selectedImage = $derived(
@@ -172,6 +184,13 @@
   const displayedRectifiedUrl = $derived(
     rectifiedKey === currentRectifyKey && rectifiedUrl ? rectifiedUrl : cachedRectifiedUrl,
   );
+  const cornerSignature = $derived.by(() => {
+    const corners = grid?.corners;
+    if (!corners || !isGridComplete(corners)) return '';
+    return [corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft]
+      .map((point) => `${point?.x.toFixed(6)},${point?.y.toFixed(6)}`)
+      .join(';');
+  });
 
   $effect(() => {
     const image = selectedImage;
@@ -215,6 +234,67 @@
     return () => {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  });
+
+  function isPristineDefaultGrid(candidate: ImageGrid): boolean {
+    return (
+      candidate.rows === DEFAULT_GRID_ROWS &&
+      candidate.columns === DEFAULT_GRID_COLUMNS &&
+      candidate.verticalMajorPositions.length === 0 &&
+      candidate.horizontalMajorPositions.length === 0 &&
+      candidate.verticalMajorCurves.length === 0 &&
+      candidate.horizontalMajorCurves.length === 0 &&
+      candidate.verticalMajorWaves.length === 0 &&
+      candidate.horizontalMajorWaves.length === 0 &&
+      isDefaultMajorLineIntersections(candidate.majorLineIntersectionOffsets) &&
+      isDefaultMajorLineBoundaryOffsets(candidate.majorLineBoundaryOffsets) &&
+      isDefaultMajorLineBoundaryWaves(candidate.majorLineBoundaryWaves) &&
+      isDefaultWarpPoints(candidate.warpPoints) &&
+      !candidate.straighteningEnabled
+    );
+  }
+
+  $effect(() => {
+    const image = selectedImage;
+    const blob = sourceBlob;
+    const signature = cornerSignature;
+    if (!image || !blob || !signature) {
+      gridSuggestion = null;
+      suggestionLoading = false;
+      return;
+    }
+    const corners = untrack(() => grid?.corners);
+    if (!corners) return;
+
+    let cancelled = false;
+    suggestionLoading = true;
+    detectGridSizeFromBlob(blob, corners)
+      .then((suggestion) => {
+        if (cancelled) return;
+        gridSuggestion = suggestion;
+        suggestionLoading = false;
+        if (!suggestion) return;
+        const currentGrid = untrack(() => grid);
+        if (!currentGrid) return;
+        const suggestionKey = `${image.id}:${signature}`;
+        if (autoSuggestedKey === suggestionKey) return;
+        if (!isPristineDefaultGrid(currentGrid)) return;
+        autoSuggestedKey = suggestionKey;
+        if (suggestion.columns !== currentGrid.columns || suggestion.rows !== currentGrid.rows) {
+          onSetGridSize(image.id, { columns: suggestion.columns, rows: suggestion.rows });
+        }
+      })
+      .catch((error) => {
+        console.error('Failed to detect grid size', image.id, error);
+        if (!cancelled) {
+          gridSuggestion = null;
+          suggestionLoading = false;
+        }
+      });
+
+    return () => {
+      cancelled = true;
     };
   });
 
@@ -302,6 +382,14 @@
 
   function handleResetCorners(): void {
     if (selectedImage) onResetGridCorners(selectedImage.id);
+  }
+
+  function handleApplySuggestion(): void {
+    if (!selectedImage || !gridSuggestion) return;
+    onSetGridSize(selectedImage.id, {
+      columns: gridSuggestion.columns,
+      rows: gridSuggestion.rows,
+    });
   }
 
   function handleToggleStraightening(): void {
@@ -521,6 +609,28 @@
       </div>
     </div>
 
+    {#if placedCorners === 4}
+      <div class="grid-suggestion" role="status">
+        {#if suggestionLoading}
+          <span>Raster wird per Bilderkennung geprüft …</span>
+        {:else if gridSuggestion}
+          <span>
+            Vorschlag der Bilderkennung: {gridSuggestion.columns} Spalten × {gridSuggestion.rows} Zeilen
+          </span>
+          {#if grid && (grid.columns !== gridSuggestion.columns || grid.rows !== gridSuggestion.rows)}
+            <button class="button button-small" type="button" onclick={handleApplySuggestion}>
+              <Icon name="check" />
+              Vorschlag übernehmen
+            </button>
+          {:else}
+            <span class="suggestion-applied">übernommen</span>
+          {/if}
+        {:else}
+          <span>Kein Rastervorschlag erkannt – Spalten und Zeilen manuell einstellen.</span>
+        {/if}
+      </div>
+    {/if}
+
     {#if imageLoading}
       <p class="status-text">Bild wird geladen …</p>
     {:else if imageError}
@@ -612,6 +722,20 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: 0.5rem;
+  }
+
+  .grid-suggestion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+  }
+
+  .suggestion-applied {
+    color: var(--color-success, #2e7d32);
+    font-weight: 600;
   }
 
   .empty-state {

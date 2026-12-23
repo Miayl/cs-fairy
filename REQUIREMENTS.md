@@ -76,8 +76,7 @@ Schritt 2).
 
 ## Offene Punkte
 
-- **Raster:** automatischer Initialvorschlag für Zeilen/Spalten per
-  Bilderkennung, Behandlung abgeschnittener Randkästchen/Teilzellen und ein
+- **Raster:** Behandlung abgeschnittener Randkästchen/Teilzellen und ein
   persistenter Begradigungs-Cache über vollständige Seiten-Reloads hinweg.
 - **Zuordnung:** Symbolzuordnung, Symbolerkennung, manuelles Hinzufügen von
   Kästchen und Floss-Icons aus Kästchen-Ausschnitten.
@@ -100,6 +99,10 @@ Schritt 2).
     Overlay.
   - Spalten-/Zeilenanzahl (Spalten zuerst) mit Spalten-/Zeilen-Icons und
     Tooltips; Standardwerte und 10er-Rasterlinien.
+  - Automatischer Initialvorschlag für Spalten/Zeilen aus dem anhand der
+    Grid-Ecken entzerrten Chart-Ausschnitt (Linienanalyse trotz Symbolen);
+    Anzeige mit Übernehmen-Button, automatische Übernahme nur bei unberührtem
+    10×10-Standardraster, manuelle Anpassung jederzeit möglich.
   - Dicke 10er-Linien verschieben, hinzufügen, löschen; ganze
     Kästchen-Beschriftungen außerhalb des Rasters (über vertikalen, links von
     horizontalen Linien); dünne Linien proportional zwischen Rahmen und

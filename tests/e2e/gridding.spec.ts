@@ -2,14 +2,19 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 const chartFixture = fileURLToPath(new URL('./fixtures/chart.svg', import.meta.url));
+const gridChartFixture = fileURLToPath(new URL('./fixtures/chart-grid.svg', import.meta.url));
 
-async function createProjectWithChart(page: Page, name: string): Promise<void> {
+async function createProjectWithImage(page: Page, name: string, fixture: string): Promise<void> {
   await page.goto('/');
   await page.getByLabel('Projektname').fill(name);
   await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
   await page.locator('input[type="file"]').waitFor({ state: 'attached' });
-  await page.locator('input[type="file"]').setInputFiles(chartFixture);
+  await page.locator('input[type="file"]').setInputFiles(fixture);
   await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+}
+
+async function createProjectWithChart(page: Page, name: string): Promise<void> {
+  await createProjectWithImage(page, name, chartFixture);
 }
 
 async function placeFourCorners(page: Page): Promise<void> {
@@ -1165,6 +1170,47 @@ test('straightens chart image non-destructively and keeps it in later steps', as
       return `${info.width}x${info.height}`;
     })
     .toBe('320x240');
+});
+
+test('suggests grid columns and rows automatically from the chart image', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-GridDetection', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const image = page.locator('.image-stage img');
+  await expect(image).toBeVisible();
+  const imageBox = await image.boundingBox();
+  expect(imageBox).not.toBeNull();
+  if (!imageBox) return;
+
+  for (const [nx, ny] of [
+    [50 / 500, 50 / 400],
+    [450 / 500, 50 / 400],
+    [450 / 500, 350 / 400],
+    [50 / 500, 350 / 400],
+  ]) {
+    await page.mouse.click(imageBox.x + imageBox.width * nx, imageBox.y + imageBox.height * ny);
+  }
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await expect(page.locator('.grid-suggestion')).toContainText(
+    'Vorschlag der Bilderkennung: 20 Spalten × 15 Zeilen',
+  );
+  await expect(columnsInput).toHaveValue('20');
+  await expect(rowsInput).toHaveValue('15');
+  await expect(page.locator('.grid-suggestion')).toContainText('übernommen');
+
+  await columnsInput.fill('12');
+  await columnsInput.press('Tab');
+  const applyButton = page.getByRole('button', { name: 'Vorschlag übernehmen', exact: true });
+  await expect(applyButton).toBeVisible();
+  await applyButton.click();
+  await expect(columnsInput).toHaveValue('20');
+  await expect(rowsInput).toHaveValue('15');
+
+  await rowsInput.fill('14');
+  await rowsInput.press('Tab');
+  await expect(rowsInput).toHaveValue('14');
 });
 
 test('supports right-drag panning only while the right button is held', async ({ page }) => {

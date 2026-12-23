@@ -23,6 +23,11 @@ cross-stitch charts.
   - Grid dimensions with **Spalten** before **Zeilen**, each with a dedicated
     column/row icon and orientation tooltip. Changing the size resets the
     thick lines to the default 10-step positions.
+  - Automatic initial column/row suggestion from the chart image after the four
+    grid corners are placed: the rectified grid region is analyzed for regular
+    grid lines (robust against symbols inside cells), the suggestion is shown
+    with its column/row counts, applied automatically only to an untouched
+    10×10 grid, and can always be applied manually or adjusted in the fields.
   - Continuously movable thick 10-step grid lines, including adding and
     removing vertical/horizontal thick lines (toolbar order: **Horizontal**,
     **Vertikal**).
@@ -64,8 +69,7 @@ cross-stitch charts.
   right-click drag or two-finger drag), switched between chart/key, reordered,
   and removed. Key images are reference-only. HEIC/HEIF files are converted
   losslessly to PNG at full resolution on import using a lazy-loaded decoder.
-- Not implemented yet: automatic initial column/row suggestion from image
-  recognition, cropped partial edge cells, symbol assignment/recognition,
+- Not implemented yet: cropped partial edge cells, symbol assignment/recognition,
   marking/area mode, PWA/offline support and cloud sync.
 
 ## Installation
