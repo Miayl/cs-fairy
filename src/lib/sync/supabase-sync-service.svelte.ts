@@ -3,6 +3,7 @@ import type { Project } from '../../domain/project/model';
 import { makeUniqueProjectName } from '../../domain/project/project-name';
 import { sha256Hex } from '../crypto/sha256';
 import { createEmptyHistory } from '../history/project-history';
+import { t } from '../i18n.svelte';
 import type { ProjectRepository } from '../storage/project-repository';
 import {
   loadSupabaseSyncConfig,
@@ -124,19 +125,21 @@ function isAuthError(error: unknown): boolean {
 function mapAuthError(message: string): string {
   const lower = message.toLowerCase();
   if (lower.includes('invalid login credentials')) {
-    return 'E-Mail-Adresse oder Passwort ist falsch.';
+    return t('E-Mail-Adresse oder Passwort ist falsch.');
   }
   if (lower.includes('email not confirmed')) {
-    return 'Bitte zuerst die E-Mail-Adresse bestätigen oder im Supabase-Projekt die Bestätigung deaktivieren.';
+    return t(
+      'Bitte zuerst die E-Mail-Adresse bestätigen oder im Supabase-Projekt die Bestätigung deaktivieren.',
+    );
   }
   if (lower.includes('user already registered')) {
-    return 'Diese E-Mail-Adresse ist bereits registriert.';
+    return t('Diese E-Mail-Adresse ist bereits registriert.');
   }
   if (lower.includes('password should be at least')) {
-    return 'Das Passwort ist zu kurz (mindestens 6 Zeichen).';
+    return t('Das Passwort ist zu kurz (mindestens 6 Zeichen).');
   }
   if (lower.includes('signups not allowed')) {
-    return 'Registrierungen sind in diesem Supabase-Projekt deaktiviert.';
+    return t('Registrierungen sind in diesem Supabase-Projekt deaktiviert.');
   }
   return `Supabase-Anmeldung fehlgeschlagen: ${message}`;
 }
@@ -149,7 +152,14 @@ function withTimeout<T>(
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(
       () =>
-        reject(new Error(`${message} (Zeitüberschreitung nach ${Math.round(timeoutMs / 1000)} s)`)),
+        reject(
+          new Error(
+            t('{message} (Zeitüberschreitung nach {seconds} s)', {
+              message,
+              seconds: Math.round(timeoutMs / 1000),
+            }),
+          ),
+        ),
       timeoutMs,
     );
     Promise.resolve(promise).then(
@@ -171,19 +181,19 @@ function toStringOrThrow(value: unknown, message: string): string {
 }
 
 function toRemoteProjectMeta(raw: unknown): RemoteProjectMeta {
-  if (!isRecord(raw)) throw new Error('Ungültige Projektdaten von Supabase erhalten.');
+  if (!isRecord(raw)) throw new Error(t('Ungültige Projektdaten von Supabase erhalten.'));
   return {
-    project_id: toStringOrThrow(raw.project_id, 'Ungültige Projekt-ID von Supabase erhalten.'),
+    project_id: toStringOrThrow(raw.project_id, t('Ungültige Projekt-ID von Supabase erhalten.')),
     name: typeof raw.name === 'string' ? raw.name : '',
     revision: typeof raw.revision === 'number' ? raw.revision : 1,
-    updated_at: toStringOrThrow(raw.updated_at, 'Ungültiger Zeitstempel von Supabase erhalten.'),
+    updated_at: toStringOrThrow(raw.updated_at, t('Ungültiger Zeitstempel von Supabase erhalten.')),
     deleted_at: typeof raw.deleted_at === 'string' ? raw.deleted_at : null,
   };
 }
 
 function toRemoteProjectRow(raw: unknown): RemoteProjectRow {
   const meta = toRemoteProjectMeta(raw);
-  if (!isRecord(raw)) throw new Error('Ungültige Projektdaten von Supabase erhalten.');
+  if (!isRecord(raw)) throw new Error(t('Ungültige Projektdaten von Supabase erhalten.'));
   return {
     ...meta,
     project_json: raw.project_json,
@@ -191,13 +201,16 @@ function toRemoteProjectRow(raw: unknown): RemoteProjectRow {
 }
 
 function toRemoteImageRow(raw: unknown): RemoteImageRow {
-  if (!isRecord(raw)) throw new Error('Ungültige Bilddaten von Supabase erhalten.');
+  if (!isRecord(raw)) throw new Error(t('Ungültige Bilddaten von Supabase erhalten.'));
   return {
-    project_id: toStringOrThrow(raw.project_id, 'Ungültige Bilddaten von Supabase erhalten.'),
-    image_id: toStringOrThrow(raw.image_id, 'Ungültige Bilddaten von Supabase erhalten.'),
+    project_id: toStringOrThrow(raw.project_id, t('Ungültige Bilddaten von Supabase erhalten.')),
+    image_id: toStringOrThrow(raw.image_id, t('Ungültige Bilddaten von Supabase erhalten.')),
     mime_type: typeof raw.mime_type === 'string' ? raw.mime_type : 'application/octet-stream',
     size: typeof raw.size === 'number' ? raw.size : 0,
-    storage_path: toStringOrThrow(raw.storage_path, 'Ungültige Bilddaten von Supabase erhalten.'),
+    storage_path: toStringOrThrow(
+      raw.storage_path,
+      t('Ungültige Bilddaten von Supabase erhalten.'),
+    ),
   };
 }
 
@@ -211,12 +224,12 @@ async function parseRemoteProject(
   let rawProject = decodedProject;
   if (assetHashes.length > 0) {
     if (!assetRef) {
-      throw new Error('Verknüpfte Symbol-Assets von Supabase fehlen (Asset-Referenz fehlt).');
+      throw new Error(t('Verknüpfte Symbol-Assets von Supabase fehlen (Asset-Referenz fehlt).'));
     }
     const assets = await loadAssets(assetRef);
     for (const hash of assetHashes) {
       if (typeof assets[hash] !== 'string') {
-        throw new Error('Symbol-Assets von Supabase sind unvollständig.');
+        throw new Error(t('Symbol-Assets von Supabase sind unvollständig.'));
       }
     }
     rawProject = restoreSyncAssets(decodedProject, assets);
@@ -232,7 +245,7 @@ async function parseRemoteProject(
     !Array.isArray(rawProject.flosses) ||
     !Array.isArray(rawProject.assignments)
   ) {
-    throw new Error('Ungültiger Projektzustand von Supabase erhalten.');
+    throw new Error(t('Ungültiger Projektzustand von Supabase erhalten.'));
   }
   return structuredClone(rawProject) as unknown as Project;
 }
@@ -314,7 +327,7 @@ export class SupabaseSyncService {
 
   setMode(mode: SupabaseSyncMode): void {
     if (mode === 'supabase' && !this.config) {
-      throw new Error('Bitte zuerst die Supabase-Konfiguration speichern.');
+      throw new Error(t(t(t('Bitte zuerst die Supabase-Konfiguration speichern.'))));
     }
     this.mode = mode;
     saveSupabaseSyncMode(mode);
@@ -347,12 +360,12 @@ export class SupabaseSyncService {
   }
 
   async syncNow(): Promise<void> {
-    if (!this.config) throw new Error('Keine Supabase-Konfiguration gespeichert.');
+    if (!this.config) throw new Error(t('Keine Supabase-Konfiguration gespeichert.'));
     if (this.mode !== 'supabase') {
-      throw new Error('Der Supabase-Sync ist im lokalen Modus deaktiviert.');
+      throw new Error(t('Der Supabase-Sync ist im lokalen Modus deaktiviert.'));
     }
     if (!this.client || !this.userId) {
-      throw new Error('Bitte zuerst bei Supabase anmelden.');
+      throw new Error(t('Bitte zuerst bei Supabase anmelden.'));
     }
     this.clearSyncDebounce();
     this.nextRetryAt = 0;
@@ -398,7 +411,7 @@ export class SupabaseSyncService {
     const client = this.requireClient();
     const { data, error } = await withTimeout(
       client.auth.signInWithPassword({ email: email.trim(), password }),
-      'Die Anmeldung dauert zu lange.',
+      t('Die Anmeldung dauert zu lange.'),
     );
     if (error) throw new Error(mapAuthError(error.message));
     if (data.session) {
@@ -421,9 +434,9 @@ export class SupabaseSyncService {
       this.lastError = null;
       this.offline = false;
       if (this.syncEnabled) await this.runSync();
-      return 'Konto erstellt und angemeldet.';
+      return t('Konto erstellt und angemeldet.');
     }
-    return 'Konto erstellt. Bitte bestätige die E-Mail-Adresse und melde dich danach an.';
+    return t('Konto erstellt. Bitte bestätige die E-Mail-Adresse und melde dich danach an.');
   }
 
   async signOut(): Promise<void> {
@@ -469,7 +482,8 @@ export class SupabaseSyncService {
   }
 
   private requireClient(): SupabaseClient {
-    if (!this.client) throw new Error('Bitte zuerst die Supabase-Konfiguration speichern.');
+    if (!this.client)
+      throw new Error(t(t(t('Bitte zuerst die Supabase-Konfiguration speichern.'))));
     return this.client;
   }
 
@@ -489,7 +503,7 @@ export class SupabaseSyncService {
     } catch (error) {
       if (generation !== this.configGeneration) return;
       console.error('Failed to load Supabase client', error);
-      this.lastError = 'Supabase-Client konnte nicht geladen werden.';
+      this.lastError = t('Supabase-Client konnte nicht geladen werden.');
       this.authLoading = false;
       return;
     }
@@ -515,7 +529,7 @@ export class SupabaseSyncService {
     try {
       const { data, error } = await withTimeout(
         client.auth.getSession(),
-        'Die Anmeldung dauert zu lange.',
+        t('Die Anmeldung dauert zu lange.'),
       );
       if (generation !== this.configGeneration) return;
       if (error) throw error;
@@ -661,7 +675,7 @@ export class SupabaseSyncService {
         .from('projects')
         .update({ deleted_at: now, updated_at: now })
         .eq('project_id', item.projectId),
-      'Supabase-Löschung dauert zu lange.',
+      t('Supabase-Löschung dauert zu lange.'),
     );
     if (error) throw error;
   }
@@ -686,7 +700,7 @@ export class SupabaseSyncService {
         upsert: true,
         contentType: mimeType,
       }),
-      'Bild-Upload zu Supabase dauert zu lange.',
+      t('Bild-Upload zu Supabase dauert zu lange.'),
       TRANSFER_TIMEOUT_MS,
     );
     if (upload.error) throw upload.error;
@@ -704,7 +718,7 @@ export class SupabaseSyncService {
         },
         { onConflict: 'user_id,image_id' },
       ),
-      'Bild-Metadaten konnten nicht zu Supabase übertragen werden.',
+      t('Bild-Metadaten konnten nicht zu Supabase übertragen werden.'),
       TRANSFER_TIMEOUT_MS,
     );
     if (error) throw error;
@@ -724,7 +738,7 @@ export class SupabaseSyncService {
         .select('updated_at,revision')
         .eq('project_id', project.id)
         .maybeSingle(),
-      'Supabase-Abfrage dauert zu lange.',
+      t('Supabase-Abfrage dauert zu lange.'),
     );
     if (remote.error) throw remote.error;
     if (remote.data && typeof remote.data.updated_at === 'string') {
@@ -742,7 +756,7 @@ export class SupabaseSyncService {
       const assetBytes = encodeSyncAssets(prepared.assets);
       const assetHash = await sha256Hex(assetBytes);
       if (!assetHash) {
-        throw new Error('Symbol-Assets konnten nicht vorbereitet werden.');
+        throw new Error(t('Symbol-Assets konnten nicht vorbereitet werden.'));
       }
       assetRef = assetHash;
       if (readUploadedAssetRef(userId, project.id) !== assetRef) {
@@ -752,7 +766,7 @@ export class SupabaseSyncService {
             upsert: true,
             contentType: 'application/gzip',
           }),
-          'Symbol-Assets-Upload zu Supabase dauert zu lange.',
+          t('Symbol-Assets-Upload zu Supabase dauert zu lange.'),
           TRANSFER_TIMEOUT_MS,
         );
         if (upload.error) throw upload.error;
@@ -773,7 +787,7 @@ export class SupabaseSyncService {
         },
         { onConflict: 'user_id,project_id' },
       ),
-      'Projekt konnte nicht zu Supabase übertragen werden.',
+      t('Projekt konnte nicht zu Supabase übertragen werden.'),
       TRANSFER_TIMEOUT_MS,
     );
     if (error) throw error;
@@ -785,16 +799,16 @@ export class SupabaseSyncService {
   ): Promise<Record<string, string>> {
     const client = this.requireClient();
     const userId = this.userId;
-    if (!userId) throw new Error('Nicht bei Supabase angemeldet.');
+    if (!userId) throw new Error(t('Nicht bei Supabase angemeldet.'));
     const assetPath = projectAssetsStoragePath(userId, projectId, assetRef);
     const result = await withTimeout(
       client.storage.from(STORAGE_BUCKET).download(assetPath),
-      'Symbol-Assets von Supabase konnten nicht geladen werden.',
+      t('Symbol-Assets von Supabase konnten nicht geladen werden.'),
       TRANSFER_TIMEOUT_MS,
     );
     if (result.error) throw result.error;
     if (!result.data) {
-      throw new Error('Symbol-Assets konnten nicht von Supabase geladen werden.');
+      throw new Error(t('Symbol-Assets konnten nicht von Supabase geladen werden.'));
     }
     return decodeSyncAssets(new Uint8Array(await result.data.arrayBuffer()));
   }
@@ -809,7 +823,7 @@ export class SupabaseSyncService {
           .select('project_id,name,revision,updated_at,deleted_at')
           .order('project_id', { ascending: true })
           .range(from, from + PAGE_SIZE - 1),
-        'Projektliste von Supabase konnte nicht geladen werden.',
+        t('Projektliste von Supabase konnte nicht geladen werden.'),
       );
       if (result.error) throw result.error;
       const page = result.data ?? [];
@@ -828,7 +842,7 @@ export class SupabaseSyncService {
           .select('project_id,image_id,mime_type,size,storage_path')
           .order('image_id', { ascending: true })
           .range(from, from + PAGE_SIZE - 1),
-        'Supabase-Abfrage dauert zu lange.',
+        t('Supabase-Abfrage dauert zu lange.'),
       );
       if (result.error) throw result.error;
       const page = result.data ?? [];
@@ -849,7 +863,7 @@ export class SupabaseSyncService {
         .select('project_id,name,revision,updated_at,deleted_at,project_json')
         .eq('project_id', projectId)
         .limit(1),
-      'Projektinhalt von Supabase konnte nicht geladen werden.',
+      t('Projektinhalt von Supabase konnte nicht geladen werden.'),
       TRANSFER_TIMEOUT_MS,
     );
     if (result.error) throw result.error;
@@ -921,7 +935,11 @@ export class SupabaseSyncService {
       );
       if (result.error) throw result.error;
       if (!result.data) {
-        throw new Error(`Bilddatei für „${image.fileName}“ konnte nicht heruntergeladen werden.`);
+        throw new Error(
+          t('Bilddatei für „{name}“ konnte nicht heruntergeladen werden.', {
+            name: image.fileName,
+          }),
+        );
       }
       const downloaded = result.data;
       const blob =

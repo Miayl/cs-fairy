@@ -25,6 +25,7 @@
     type GridSizeSuggestion,
   } from '../../../lib/image/grid-detection';
   import type { ProjectImage } from '../../../domain/project/model';
+  import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
@@ -391,24 +392,23 @@
 
 <section class="gridding-step" aria-labelledby="gridding-heading">
   <div class="section-title">
-    <h2 id="gridding-heading">Raster</h2>
+    <h2 id="gridding-heading">{t('Raster')}</h2>
     <p class="hint">
-      Vier Raster-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten
-      festlegen. Dicke Linien lassen sich im Raster verschieben und bei Bedarf hinzufügen.
+      {t('Vier Raster-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten festlegen. Dicke Linien lassen sich im Raster verschieben und bei Bedarf hinzufügen.')}
     </p>
   </div>
 
   {#if chartImages.length === 0}
     <div class="empty-state">
-      <p>Für das Raster wird zuerst eine Stickvorlage benötigt.</p>
+      <p>{t('Für das Raster wird zuerst eine Stickvorlage benötigt.')}</p>
       <button class="button button-primary" type="button" onclick={onOpenImages}>
-        Zu den Bildern
+        {t('Zu den Bildern')}
       </button>
     </div>
   {:else}
     <div class="controls-panel">
       <label class="field-label image-field">
-        Stickvorlage
+        {t('Stickvorlage')}
         <select class="input" value={selectedImage?.id ?? ''} onchange={chartView.selectImage}>
           {#each chartImages as image (image.id)}
             <option value={image.id}>{image.fileName}</option>
@@ -418,9 +418,9 @@
 
       <label
         class="field-label size-field"
-        title="Spalten: Anzahl der senkrechten Reihen"
+        title={t('Spalten: Anzahl der senkrechten Reihen')}
       >
-        <span class="size-label"><Icon name="columns" /> Spalten</span>
+        <span class="size-label"><Icon name="columns" /> {t('Spalten')}</span>
         <input
           class="input"
           type="number"
@@ -434,9 +434,9 @@
 
       <label
         class="field-label size-field"
-        title="Zeilen: Anzahl der waagerechten Reihen"
+        title={t('Zeilen: Anzahl der waagerechten Reihen')}
       >
-        <span class="size-label"><Icon name="rows" /> Zeilen</span>
+        <span class="size-label"><Icon name="rows" /> {t('Zeilen')}</span>
         <input
           class="input"
           type="number"
@@ -457,12 +457,12 @@
           aria-pressed={grid?.straighteningEnabled ?? false}
           title={
             grid?.straighteningEnabled
-              ? 'Begradigung deaktivieren (Originalbild bleibt erhalten)'
-              : 'Bild anhand des Rasters nicht-destruktiv begradigen'
+              ? t('Begradigung deaktivieren (Originalbild bleibt erhalten)')
+              : t('Bild anhand des Rasters nicht-destruktiv begradigen')
           }
         >
           <Icon name="straighten" />
-          {grid?.straighteningEnabled ? 'Begradigt' : 'Begradigen'}
+          {grid?.straighteningEnabled ? t('Begradigt') : t('Begradigen')}
         </button>
         {#if grid?.straighteningEnabled && isGridComplete(grid.corners)}
           <button
@@ -470,11 +470,11 @@
             type="button"
             onclick={handleToggleRasterView}
             title={isStraightenedView
-              ? 'Zur bearbeitbaren Originalansicht wechseln (Begradigung bleibt erhalten)'
-              : 'Bereits berechnete begradigte Ansicht anzeigen'}
+              ? t('Zur bearbeitbaren Originalansicht wechseln (Begradigung bleibt erhalten)')
+              : t('Bereits berechnete begradigte Ansicht anzeigen')}
           >
             <Icon name={isStraightenedView ? 'pencil' : 'straighten'} />
-            {isStraightenedView ? 'Originalansicht' : 'Begradigte Ansicht'}
+            {isStraightenedView ? t('Originalansicht') : t('Begradigte Ansicht')}
           </button>
         {/if}
         <button
@@ -484,7 +484,7 @@
           disabled={placedCorners === 0}
         >
           <Icon name="rotate-ccw" />
-          Ecken zurücksetzen
+          {t('Ecken zurücksetzen')}
         </button>
       </div>
     </div>
@@ -492,27 +492,30 @@
     {#if placedCorners === 4}
       <div class="grid-suggestion" role="status">
         {#if suggestionLoading}
-          <span>Raster wird per Bilderkennung geprüft …</span>
+          <span>{t('Raster wird per Bilderkennung geprüft …')}</span>
         {:else if gridSuggestion}
           <span>
-            Vorschlag der Bilderkennung: {gridSuggestion.columns} Spalten × {gridSuggestion.rows} Zeilen
+            {t('Vorschlag der Bilderkennung: {columns} Spalten × {rows} Zeilen', {
+              columns: gridSuggestion.columns,
+              rows: gridSuggestion.rows,
+            })}
           </span>
           {#if grid && (grid.columns !== gridSuggestion.columns || grid.rows !== gridSuggestion.rows)}
             <button class="button button-small" type="button" onclick={handleApplySuggestion}>
               <Icon name="check" />
-              Vorschlag übernehmen
+              {t('Vorschlag übernehmen')}
             </button>
           {:else}
-            <span class="suggestion-applied">übernommen</span>
+            <span class="suggestion-applied">{t('übernommen')}</span>
           {/if}
         {:else}
-          <span>Kein Rastervorschlag erkannt – Spalten und Zeilen manuell einstellen.</span>
+          <span>{t('Kein Rastervorschlag erkannt – Spalten und Zeilen manuell einstellen.')}</span>
         {/if}
       </div>
     {/if}
 
     {#if chartView.imageLoading}
-      <p class="status-text">Bild wird geladen …</p>
+      <p class="status-text">{t('Bild wird geladen …')}</p>
     {:else if chartView.imageError}
       <p class="error" role="alert">{chartView.imageError}</p>
     {:else if chartView.imageUrl && selectedImage}
@@ -520,7 +523,7 @@
         {#if chartView.rectifyError}
           <p class="error" role="alert">{chartView.rectifyError}</p>
         {:else if chartView.rectifying || !chartView.displayedRectifiedUrl}
-          <p class="status-text">Bild wird begradigt …</p>
+          <p class="status-text">{t('Bild wird begradigt …')}</p>
         {:else}
           <GriddingCanvas
             src={chartView.displayedRectifiedUrl}

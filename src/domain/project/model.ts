@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n.svelte';
 import { normalizeStitchSymbolId } from '../../lib/symbols/stitch-symbols';
 import type { ImageGrid } from '../gridding/model';
 import { createId } from '../id';
@@ -6,12 +7,16 @@ export const PROJECT_STEPS = ['images', 'gridding', 'tracing', 'marking'] as con
 
 export type ProjectStep = (typeof PROJECT_STEPS)[number];
 
-export const PROJECT_STEP_LABELS: Record<ProjectStep, string> = {
+const PROJECT_STEP_LABEL_KEYS: Record<ProjectStep, string> = {
   images: 'Bilder',
   gridding: 'Raster',
   tracing: 'Zuordnung',
   marking: 'Markieren',
 };
+
+export function getProjectStepLabel(step: ProjectStep): string {
+  return t(PROJECT_STEP_LABEL_KEYS[step]);
+}
 
 export const IMAGE_KINDS = ['chart', 'key'] as const;
 
@@ -66,7 +71,7 @@ export function resolveFlossBrand(brand: string | undefined): FlossBrandId {
 
 export function getFlossBrandLabel(brand: string | undefined): string {
   const brandId = resolveFlossBrand(brand);
-  return FLOSS_BRANDS.find((candidate) => candidate.id === brandId)?.label ?? 'Sonstige';
+  return t(FLOSS_BRANDS.find((candidate) => candidate.id === brandId)?.label ?? 'Sonstige');
 }
 
 export interface ProjectImage {
@@ -256,7 +261,7 @@ export function getFlossNumberLabel(floss: { number?: string; number2?: string }
 }
 
 export function formatFlossStrandCount(count: number): string {
-  return `${count} ${count === 1 ? 'Faden' : 'Fäden'}`;
+  return `${count} ${count === 1 ? t('Faden') : t('Fäden')}`;
 }
 
 export interface Project {

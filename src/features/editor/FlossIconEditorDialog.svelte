@@ -18,6 +18,7 @@
     STITCH_SYMBOLS,
     type StitchSymbol,
   } from '../../lib/symbols/stitch-symbols';
+  import { t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
   import StitchSymbolSvg from '../../ui/StitchSymbolSvg.svelte';
 
@@ -97,7 +98,7 @@
         console.error('Failed to compare stitch symbols', error);
         if (cancelled) return;
         suggestions = [];
-        suggestionsError = 'Vorschläge konnten nicht berechnet werden.';
+        suggestionsError = t('Vorschläge konnten nicht berechnet werden.');
         suggestionsLoading = false;
       });
     return () => {
@@ -135,22 +136,22 @@
 >
   <div class="dialog-header">
     <div>
-      <h2 id="icon-editor-heading">Icon bearbeiten</h2>
+      <h2 id="icon-editor-heading">{t('Icon bearbeiten')}</h2>
       <p class="dialog-subtitle">{flossLabel}</p>
     </div>
     <button
       class="button button-ghost icon-button"
       type="button"
       onclick={closeDialog}
-      aria-label="Icon-Bearbeitung schließen"
-      title="Schließen"
+      aria-label={t('Icon-Bearbeitung schließen')}
+      title={t('Schließen')}
     >
       <Icon name="close" />
     </button>
   </div>
 
   <div class="dialog-body">
-    <section class="preview-panel" aria-label="Icon-Vorschau">
+    <section class="preview-panel" aria-label={t('Icon-Vorschau')}>
       <div class="icon-preview-frame" aria-hidden="true">
         {#if selectedSymbolId}
           <StitchSymbolSvg symbolId={selectedSymbolId} class="icon-preview-vector" />
@@ -158,38 +159,36 @@
           <img
             class="icon-preview-image"
             src={floss.symbolIcon}
-            alt="Extrahiertes Symbol-Icon"
+            alt={t('Extrahiertes Symbol-Icon')}
           />
         {:else}
           <span class="icon-preview-text">{getFlossIconText(floss)}</span>
         {/if}
       </div>
       <div class="preview-info">
-        <h3>Vorschau</h3>
+        <h3>{t('Vorschau')}</h3>
         {#if selectedSymbol}
           <p class="preview-selection">
-            Symbol <strong>{selectedSymbol.name}</strong>
+            {t('Symbol')} <strong>{selectedSymbol.name}</strong>
             {#if selectedSymbol.character}
               <span class="preview-symbol-ref">{selectedSymbol.character}</span>
             {/if}
           </p>
         {:else if floss.symbolIcon}
-          <p class="preview-selection">Extrahiertes Icon</p>
+          <p class="preview-selection">{t('Extrahiertes Icon')}</p>
         {:else}
-          <p class="preview-selection">Noch kein Icon vorhanden</p>
+          <p class="preview-selection">{t('Noch kein Icon vorhanden')}</p>
         {/if}
         {#if floss.symbolIcon}
           <div class="extracted-reference">
             <img src={floss.symbolIcon} alt="" aria-hidden="true" />
             <p>
-              Das extrahierte Icon bleibt intern für den Abgleich bei der
-              Extraktion aus der Legende gespeichert und wird nur in der Anzeige ersetzt.
+              {t('Das extrahierte Icon bleibt intern für den Abgleich bei der Extraktion aus der Legende gespeichert und wird nur in der Anzeige ersetzt.')}
             </p>
           </div>
         {:else}
           <p class="hint">
-            Für dieses Garn ist noch kein extrahiertes Icon gespeichert. Die Vorschläge
-            orientieren sich daher am aktuell gewählten Symbol.
+            {t('Für dieses Garn ist noch kein extrahiertes Icon gespeichert. Die Vorschläge orientieren sich daher am aktuell gewählten Symbol.')}
           </p>
         {/if}
       </div>
@@ -199,30 +198,27 @@
       <div class="section-header">
         <div>
           <h3 id="symbol-suggestions-heading">
-            Ähnliche Symbol-Vorschläge
+            {t('Ähnliche Symbol-Vorschläge')}
             <span class="section-count">
               {suggestionsLoading ? 5 : suggestions.length}
             </span>
           </h3>
           <p class="section-hint">
-            Abgleich mit dem extrahierten Symbol aus der mitgelieferten Vektor-
-            Symbolbibliothek (unabhängig von Systemschriften); die ähnlichsten
-            Symbole werden zuerst vorgeschlagen.
+            {t('Abgleich mit dem extrahierten Symbol aus der mitgelieferten Vektor-Symbolbibliothek (unabhängig von Systemschriften); die ähnlichsten Symbole werden zuerst vorgeschlagen.')}
           </p>
         </div>
       </div>
 
       {#if suggestionsLoading}
-        <p class="status-text" role="status">Vorschläge werden berechnet …</p>
+        <p class="status-text" role="status">{t('Vorschläge werden berechnet …')}</p>
       {:else if suggestionsError}
         <p class="error" role="alert">{suggestionsError}</p>
       {:else if !floss.symbolIcon && !floss.symbolId}
         <p class="empty-state">
-          Kein extrahiertes Icon für den Abgleich vorhanden – wähle ein Symbol aus der
-          Übersicht.
+          {t('Kein extrahiertes Icon für den Abgleich vorhanden – wähle ein Symbol aus der Übersicht.')}
         </p>
       {:else if suggestions.length === 0}
-        <p class="empty-state">Keine ähnlichen Symbole gefunden.</p>
+        <p class="empty-state">{t('Keine ähnlichen Symbole gefunden.')}</p>
       {:else}
         <div class="suggestion-grid">
           {#each suggestions as suggestion (suggestion.symbol.id)}
@@ -250,19 +246,19 @@
       <div class="overview-header">
         <div>
           <h3 id="symbol-overview-heading">
-            Symbol-Übersicht
+            {t('Symbol-Übersicht')}
             <span class="section-count">{STITCH_SYMBOLS.length}</span>
           </h3>
           <p class="section-hint">
-            Häufige Symbole für Kreuzstich-Vorlagen, gruppiert nach Kategorien.
+            {t('Häufige Symbole für Kreuzstich-Vorlagen, gruppiert nach Kategorien.')}
           </p>
         </div>
         <label class="field-label search-field">
-          Suche
+          {t('Suche')}
           <input
             class="input"
             type="search"
-            placeholder="Name oder Zeichen …"
+            placeholder={t('Name oder Zeichen …')}
             bind:value={searchQuery}
           />
         </label>
@@ -270,12 +266,12 @@
 
       <div class="overview-scroll">
         {#if filteredGroups.length === 0}
-          <p class="empty-state">Keine Symbole gefunden.</p>
+          <p class="empty-state">{t('Keine Symbole gefunden.')}</p>
         {:else}
           {#each filteredGroups as group (group.category)}
             <section class="overview-group">
               <h4>
-                {group.category}
+                {t(group.category)}
                 <span class="section-count">{group.symbols.length}</span>
               </h4>
               <div class="symbol-grid">
@@ -308,14 +304,14 @@
       disabled={!floss.symbolIcon && !floss.symbolId}
       title={
         floss.symbolIcon
-          ? 'Das extrahierte Symbol-Icon wieder anzeigen'
-          : 'Das Symbol entfernen'
+          ? t('Das extrahierte Symbol-Icon wieder anzeigen')
+          : t('Das Symbol entfernen')
       }
     >
-      {floss.symbolIcon ? 'Extrahiertes Icon verwenden' : 'Symbol entfernen'}
+      {floss.symbolIcon ? t('Extrahiertes Icon verwenden') : t('Symbol entfernen')}
     </button>
     <span class="footer-spacer"></span>
-    <button class="button button-small" type="button" onclick={closeDialog}>Abbrechen</button>
+    <button class="button button-small" type="button" onclick={closeDialog}>{t('Abbrechen')}</button>
     <button
       class="button button-primary button-small"
       type="button"
@@ -323,7 +319,7 @@
       disabled={!selectedSymbolId}
     >
       <Icon name="check" />
-      Übernehmen
+      {t('Übernehmen')}
     </button>
   </div>
 </dialog>

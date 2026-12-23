@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { t } from '../../lib/i18n.svelte';
   import {
     FLOSS_BRANDS,
     type FlossBrandId,
+    getFlossBrandLabel,
     STITCH_TYPES,
     type StitchTypeId,
   } from '../../domain/project/model';
@@ -48,7 +50,7 @@
 
 <div class={layout === 'two-column' ? 'floss-fields two-column' : 'floss-fields'}>
   <label class="field-label">
-    Stichart
+    {t('Stichart')}
     <select class="input" bind:value={stitchType}>
       {#each STITCH_TYPES as option (option.id)}
         <option value={option.id}>{option.label}</option>
@@ -57,7 +59,7 @@
   </label>
 
   <label class="field-label">
-    Anzahl Fäden
+    {t('Anzahl Fäden')}
     <input
       class="input"
       type="number"
@@ -71,22 +73,22 @@
   </label>
 
   <label class="field-label">
-    Marke
+    {t('Marke')}
     <select class="input" bind:value={brand}>
       {#each FLOSS_BRANDS as option (option.id)}
-        <option value={option.id}>{option.label}</option>
+        <option value={option.id}>{getFlossBrandLabel(option.id)}</option>
       {/each}
     </select>
   </label>
 
   <label class="field-label">
-    Nummer (optional)
+    {t('Nummer (optional)')}
     <input
       class="input"
       type="text"
       inputmode="numeric"
       pattern="[0-9]*"
-      placeholder={showNumberPlaceholders ? 'z. B. 310' : undefined}
+      placeholder={showNumberPlaceholders ? t('z. B. 310') : undefined}
       maxlength="10"
       autocomplete="off"
       value={number}
@@ -95,13 +97,13 @@
   </label>
 
   <label class={layout === 'two-column' ? 'field-label wide' : 'field-label'}>
-    Blend-Nummer (optional)
+    {t('Blend-Nummer (optional)')}
     <input
       class="input"
       type="text"
       inputmode="numeric"
       pattern="[0-9]*"
-      placeholder={showNumberPlaceholders ? 'z. B. 379' : undefined}
+      placeholder={showNumberPlaceholders ? t('z. B. 379') : undefined}
       maxlength="10"
       autocomplete="off"
       value={number2}

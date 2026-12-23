@@ -1,567 +1,563 @@
-# Architektur & Stack – cs-fairy
+# Architecture & Stack – cs-fairy
 
-## Rahmenbedingungen
+## Constraints
 
-- Browserbasierte, plattformagnostische und leichtgewichtige Anwendung.
-- Nutzung am PC und Tablet; primärer Fokus zunächst auf Firefox.
-- Modular und maintainable aufgebaut.
+- Browser-based, platform-agnostic and lightweight application.
+- Use on PC and tablet; primary focus initially on Firefox.
+- Built modularly and maintainably.
 
 ## Stack
 
-| Bereich | Entscheidung |
+| Area | Decision |
 |---|---|
-| Sprache | TypeScript (strict) |
+| Language | TypeScript (strict) |
 | Build | Vite |
 | UI | Svelte 5 |
-| Styling | CSS mit Custom Properties (responsiv, touch-freundlich) |
-| Canvas/Interaktion | SVG/DOM für Raster, Overlay und Pointer Events; Canvas 2D für nicht-destruktive Bildbegradigung |
-| Schwere Berechnung | Aktuell Canvas-2D-Pixelabbildung im Browser; Web Worker / OffscreenCanvas als Optimierung vorgesehen |
-| Bilderkennung | Komplett im Browser, hinter einer austauschbaren Schnittstelle |
-| OCR Legende | Tesseract.js lazy im Web Worker, Vorverarbeitung per Canvas 2D |
-| Zustand & Undo/Redo | Eigene Domänenmodule + Command-/History-Pattern |
-| Lokale Persistenz | IndexedDB (Bilder als Blobs) |
-| Projekt-Transfer | `.csfairy`-ZIP (manifest.json, project.json, images/, optional rectified/) mit `fflate` |
-| Cloud-Sync | Supabase Free (Auth, Postgres, Storage) |
-| PWA | Manifest + Service Worker |
-| Tests | Vitest (Unit), Playwright mit Firefox (E2E), optionaler Waterfox-Smoke-Test |
-| Qualität | TypeScript strict, Lint/Format-Tool |
+| Styling | CSS with custom properties (responsive, touch-friendly) |
+| Canvas/Interaction | SVG/DOM for grid, overlay and pointer events; Canvas 2D for non-destructive image rectification |
+| Heavy computation | Currently Canvas 2D pixel mapping in the browser; Web Worker / OffscreenCanvas planned as optimization |
+| Image recognition | Entirely in the browser, behind a replaceable interface |
+| OCR legend | Tesseract.js lazy in a Web Worker, preprocessing via Canvas 2D |
+| State & Undo/Redo | Custom domain modules + command/history pattern |
+| Local persistence | IndexedDB (images as blobs) |
+| Project transfer | `.csfairy` ZIP (manifest.json, project.json, images/, optional rectified/) with `fflate` |
+| Cloud sync | Supabase Free (Auth, Postgres, Storage) |
+| PWA | Manifest + service worker |
+| Tests | Vitest (unit), Playwright with Firefox (E2E), optional Waterfox smoke test |
+| Quality | TypeScript strict, lint/format tool |
 
-## Sync & Speicherung
+## Sync & Storage
 
-- **Local-first:** IndexedDB ist die lokale Quelle. Jede Eingabe wird sofort
-  lokal gespeichert. Reines Wechseln der Prozessschritte ist davon ausgenommen:
-  `EditorView` hält den aktiven Schritt als lokalen UI-Zustand
-  (`cs-fairy.active-step:<projectId>` in `localStorage`) und dispatcht keine
-  `setActiveStep`-Aktion; dadurch bleiben `updatedAt`/`revision`, Undo-Verlauf,
-  Outbox und Supabase-Sync unberührt. Das historische Feld
-  `Project.activeStep` bleibt für alte Projekte/Archive erhalten, wird in der
-  Oberfläche aber nicht mehr fortgeschrieben.
-- **Synchronisation:** Optionaler Hintergrund-Sync mit Supabase Cloud (Free);
-  der Client `@supabase/supabase-js` wird nur bei gespeicherter Konfiguration
-  dynamisch nachgeladen (eigener Chunk). Ohne Konfiguration bleibt die App rein
-  lokal.
-- **Auth:** Supabase Auth mit E-Mail/Passwort (Anmeldung und Registrierung);
-  spätere OAuth-Provider sind über dieselbe Supabase-Client-Session
-  erweiterbar. Jeder Nutzer sieht über RLS nur seine eigenen Projekte.
-- **Datenaufteilung:** Projektzustand (ohne Undo-/Redo-Verlauf) in Postgres
-  (`public.projects`), Bilder im privaten Storage-Bucket `project-images` plus
-  Metadaten in `public.project_images`; der Undo-/Redo-Verlauf bleibt lokal in
-  IndexedDB.
-- **Payload-Leitlinien:** Große oder abgeleitete Daten gehören in Blob-/
-  Storage-Speicher statt ins Projekt-JSON; Listenabfragen laden nur Metadaten,
-  große JSONB-Payloads werden komprimiert übertragen und pro Projekt
-  nachgeladen. Die verbindlichen Prüfpunkte stehen in `AGENTS.md` unter
-  „Datenmengen & Sync-Performance“.
-- **Konfliktbehandlung:** Einzelnutzer-Szenario mit
-  Last-Write-Wins anhand `updatedAt`, Tombstones für Löschungen und lokal
-  eindeutigen Namen; bei Bedarf später durch Konfliktkopien/CRDTs ersetzbar.
-- **Grenzen des Free-Tarifs:** 1 GB Dateispeicher, 500 MB Datenbank,
-  max. 50 MB pro Datei; Pause nach ca. 7 Tagen geringer Aktivität mit
-  Wiederherstellung im Dashboard (aktuell 1 Jahr Fenster). `.csfairy` bleibt
-  unabhängiges Backup. Details unter „Supabase-Cloud-Sync“.
+- **Localization:** `src/lib/i18n.svelte.ts` holds the active language as a
+  Svelte rune (`en` as default, `de` selectable, persisted in
+  `localStorage` under `cs-fairy.language`). `t('German key')` reads
+  the active language reactively and returns the English translation from the
+  central table or the German source text; domain labels
+  (`getProjectStepLabel`, `getFlossBrandLabel`,
+  `formatFlossStrandCount`) use the same mechanism.
+  `LanguageControl.svelte` provides the flag-based language switch in the
+  headers of the project overview and editor.
+- **Local-first:** IndexedDB is the local source. Every input is saved locally
+  immediately. Merely switching process steps is excluded: `EditorView`
+  keeps the active step as local UI state
+  (`cs-fairy.active-step:<projectId>` in `localStorage`) and dispatches no
+  `setActiveStep` action; therefore `updatedAt`/`revision`, undo history,
+  outbox and Supabase sync remain untouched. The historical field
+  `Project.activeStep` is kept for old projects/archives but is no longer
+  updated in the UI.
+- **Synchronization:** Optional background sync with Supabase Cloud (Free);
+  the `@supabase/supabase-js` client is loaded dynamically only when a
+  configuration is stored (separate chunk). Without configuration the app
+  remains purely local.
+- **Auth:** Supabase Auth with email/password (sign-in and sign-up);
+  later OAuth providers can be added via the same Supabase client session.
+  Each user sees only their own projects via RLS.
+- **Data split:** Project state (without undo/redo history) in Postgres
+  (`public.projects`), images in the private storage bucket `project-images`
+  plus metadata in `public.project_images`; the undo/redo history remains
+  local in IndexedDB.
+- **Payload guidelines:** Large or derived data belongs in blob/storage
+  storage instead of project JSON; list queries load only metadata,
+  large JSONB payloads are transferred compressed and loaded per project.
+  The binding checkpoints are in `AGENTS.md` under
+  "Datenmengen & Sync-Performance".
+- **Conflict handling:** Single-user scenario with last-write-wins based on
+  `updatedAt`, tombstones for deletions and locally unique names; can later be
+  replaced by conflict copies/CRDTs if needed.
+- **Free tier limits:** 1 GB file storage, 500 MB database,
+  max. 50 MB per file; pause after approx. 7 days of low activity with
+  restoration in the dashboard (currently 1 year window). `.csfairy` remains
+  an independent backup. Details under "Supabase Cloud Sync".
 
-## Supabase-Cloud-Sync (optional)
+## Supabase Cloud Sync (optional)
 
 - **Schema (`supabase/schema.sql`):**
   - `public.projects`: `user_id`, `project_id`, `name`, `revision`,
-    `updated_at`, `deleted_at` (Tombstone), `project_json` (JSONB); Unique
-    `(user_id, project_id)`, RLS `auth.uid() = user_id`. Die frühere Spalte
-    `history_json` wird per `alter table … drop column if exists` entfernt;
-    der Undo-/Redo-Verlauf bleibt rein lokal.
+    `updated_at`, `deleted_at` (tombstone), `project_json` (JSONB); unique
+    `(user_id, project_id)`, RLS `auth.uid() = user_id`. The former column
+    `history_json` is removed via `alter table … drop column if exists`;
+    undo/redo history remains purely local.
   - `public.project_images`: `user_id`, `project_id`, `image_id`, `mime_type`,
-    `size`, `sha256`, `storage_path`; Unique `(user_id, image_id)`, RLS wie
-    oben.
-  - Privater Bucket `project-images` mit Storage-Policies auf
-    `storage.foldername(name)[1] = auth.uid()`; Ablage unter
-    `<userId>/<imageId>.<ext>` sowie komprimierten, inhaltsadressierten
-    Symbol-/Vorschau-Assets unter
+    `size`, `sha256`, `storage_path`; unique `(user_id, image_id)`, RLS as
+    above.
+  - Private bucket `project-images` with storage policies on
+    `storage.foldername(name)[1] = auth.uid()`; storage under
+    `<userId>/<imageId>.<ext>` as well as compressed, content-addressed
+    symbol/preview assets under
     `<userId>/project-assets/<projectId>/<sha256>.json.gz`.
-  - `schema.sql` erhöht zusätzlich `statement_timeout` der Rolle
-    `authenticated` auf 60 s (Supabase-Standard 8 s) und lädt die
-    PostgREST-Konfiguration neu.
-- **Konfiguration (`src/lib/sync/supabase-config.ts`):** URL + Anon-Key in
-  `localStorage` (`cs-fairy.supabase-sync`) oder optional per
-  `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`; Validierung von URL/Key,
-  Ablehnung von `sb_secret_`- und Service-Role-JWTs; `null`-Marker für
-  explizites Entfernen.
-- **Outbox (`syncOutbox` in `database.ts`, Version 3):** Persistente
-  Datensätze `project:<id>`, `image:<imageId>`, `delete:<projectId>` mit
-  `token`, `attempts`, `lastError`, Index `by-projectId`. Speichern desselben
-  Projekts/Bilds wird zusammengefasst; `enqueueDelete` entfernt offene
-  Projekt-/Bildarbeit und legt einen Tombstone-Auftrag an; `removeIfCurrent`/
-  `markAttempt` prüfen das Token, damit während eines laufenden Syncs neu
-  gespeicherte Änderungen nicht verloren gehen; `clearProject` entfernt
-  Aufträge nach Remote-Löschung.
-- **Repository-Decorator (`synced-project-repository.ts`):** Umschließt das
-  lokale IndexedDB-Repository; Schreiboperationen (`saveEditorState`,
-  `importProject`, `putImageBlob`, `deleteProject`) speichern zuerst lokal und
-  reihen danach Outbox-Einträge ein. Der Sync-Manager selbst schreibt per
-  Roh-Repository zurück, damit Pulls keine neuen Aufträge erzeugen.
-- **Sync-Service (`supabase-sync-service.svelte.ts`):**
-  - **Speichermodus:** `mode: 'local' | 'supabase'` wird in
-    `localStorage` (`cs-fairy.sync-mode`) persistiert; Standard ist Supabase,
-    sobald eine Konfiguration vorhanden ist, sonst lokal. `setMode('local')`
-    beendet Retries/Poll-Sync (Status `local-only`), behält Session und Outbox
-    und sammelt weiter lokale Änderungen; `setMode('supabase')` stößt sofort
-    einen Sync an. `saveConfig` aktiviert Supabase, `clearConfig` schaltet auf
-    lokal. `requestSync`/`queueChanged`/`runSync`/`syncNow` respektieren den
-    Modus.
-  - Reaktiver Status (`local-only`, `connecting`, `signed-out`, `syncing`,
+  - `schema.sql` additionally raises `statement_timeout` of the role
+    `authenticated` to 60 s (Supabase default 8 s) and reloads the
+    PostgREST configuration.
+- **Configuration (`src/lib/sync/supabase-config.ts`):** URL + anon key in
+  `localStorage` (`cs-fairy.supabase-sync`) or optionally via
+  `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`; validation of URL/key,
+  rejection of `sb_secret_` and service-role JWTs; `null` marker for
+  explicit removal.
+- **Outbox (`syncOutbox` in `database.ts`, version 3):** Persistent
+  records `project:<id>`, `image:<imageId>`, `delete:<projectId>` with
+  `token`, `attempts`, `lastError`, index `by-projectId`. Saving the same
+  project/image is coalesced; `enqueueDelete` removes open project/image
+  work and creates a tombstone job; `removeIfCurrent`/`markAttempt` check
+  the token so changes saved during a running sync are not lost;
+  `clearProject` removes jobs after remote deletion.
+- **Repository decorator (`synced-project-repository.ts`):** Wraps the
+  local IndexedDB repository; write operations (`saveEditorState`,
+  `importProject`, `putImageBlob`, `deleteProject`) save locally first and
+  then enqueue outbox entries. The sync manager itself writes back via the
+  raw repository so pulls do not create new jobs.
+- **Sync service (`supabase-sync-service.svelte.ts`):**
+  - **Storage mode:** `mode: 'local' | 'supabase'` is persisted in
+    `localStorage` (`cs-fairy.sync-mode`); the default is Supabase as soon as
+    a configuration exists, otherwise local. `setMode('local')` stops
+    retries/poll sync (status `local-only`), keeps the session and outbox
+    and continues collecting local changes; `setMode('supabase')` triggers
+    a sync immediately. `saveConfig` activates Supabase, `clearConfig`
+    switches to local. `requestSync`/`queueChanged`/`runSync`/`syncNow`
+    respect the mode.
+  - Reactive status (`local-only`, `connecting`, `signed-out`, `syncing`,
     `synced`, `pending`, `offline`, `error`), `pendingCount`, `lastSyncAt`,
     `lastError`, `dataVersion`.
-  - Lazy-Import von `@supabase/supabase-js`; Auth-Session überwacht;
-    E-Mail/Passwort-Login, Registrierung, Logout.
-  - Zeitlimits (15 s für Abfragen, 60 s für Projekt-/Bildtransfers),
-    Retry-Backoff (2 s → 30 s), Events `online`/`visibilitychange`,
-    60-s-Poll nur bei sichtbarem Tab und manuelles `syncNow`; Offline-Fehler
-    setzen `offline` und lassen die App lokal weiterarbeiten. Lokale
-    Änderungen (`queueChanged`) werden 1 s entprellt, sodass schnelle
-    Bearbeitungsfolgen nur einen Projekt-Upsert auslösen; Änderungen während
-    eines laufenden Syncs werden danach ebenfalls entprellt nachgezogen.
-  - `pushProject` prüft vor dem Upload `updated_at` und `revision` der
-    Remote-Zeile: Ist der Remote-Stand neuer oder exakt gleich (Zeitstempel +
-    Revision, z. B. nach einem Retry eines bereits committeten Upserts), wird
-    der Upsert übersprungen. Hochgeladene Asset-Refs werden pro Nutzer/Projekt
-    in `localStorage` (`cs-fairy.sync-asset:<userId>:<projectId>`) gemerkt;
-    ist derselbe inhaltsadressierte Asset-Blob bereits hochgeladen, entfällt
-    der erneute Storage-Upsert.
-  - `sync-json.ts` extrahiert eingebettete `data:image/...`-Data-URLs
-    (extrahierte Symbol-Icons, Legenden-Vorschauen) rekursiv aus dem
-    Projektzustand, ersetzt sie durch `__csFairyAsset:<sha256>`-Sentinels und legt
-    die eindeutigen Assets gzip-komprimiert als eigenen Storage-Blob unter
-    `<userId>/project-assets/<projectId>/<assetSha256>.json.gz` ab.
-    `project_json` wird anschließend per gzip+Base64 zu
+  - Lazy import of `@supabase/supabase-js`; auth session monitored;
+    email/password login, sign-up, logout.
+  - Timeouts (15 s for queries, 60 s for project/image transfers),
+    retry backoff (2 s → 30 s), events `online`/`visibilitychange`,
+    60-s poll only with a visible tab and manual `syncNow`; offline errors
+    set `offline` and let the app keep working locally. Local changes
+    (`queueChanged`) are debounced by 1 s so rapid edit sequences trigger
+    only one project upsert; changes during a running sync are also caught up
+    debounced afterwards.
+  - `pushProject` checks the remote row's `updated_at` and `revision`
+    before upload: if the remote state is newer or exactly equal (timestamp +
+    revision, e.g. after a retry of an already committed upsert), the upsert
+    is skipped. Uploaded asset refs are remembered per user/project in
+    `localStorage` (`cs-fairy.sync-asset:<userId>:<projectId>`); if the
+    same content-addressed asset blob is already uploaded, the repeated
+    storage upsert is omitted.
+  - `sync-json.ts` extracts embedded `data:image/...` data URLs
+    (extracted symbol icons, legend previews) recursively from the
+    project state, replaces them with `__csFairyAsset:<sha256>` sentinels and
+    stores the unique assets gzip-compressed as a separate storage blob under
+    `<userId>/project-assets/<projectId>/<assetSha256>.json.gz`.
+    `project_json` is then compressed via gzip+Base64 to
     `{ \"__csFairyGzip\": \"…\", \"__csFairyAssets\": \"<sha256>\" }`
-    komprimiert (weiterhin JSONB); beim Lesen werden die Assets aus Storage
-    geladen und die Sentinels wieder durch die Data-URLs ersetzt.
-    Unkomprimierte Altzeilen bleiben lesbar; der lokale Undo-/Redo-Verlauf
-    wird weder hoch- noch heruntergeladen. Das verhindert große JSONB-Payloads
-    und Postgres-Statement-Timeouts (`57014`) beim Projekt-Upsert.
-  - `performSync`: Outbox leeren (Delete-Tombstone, Bild-Upload in Storage +
-    `project_images`-Upsert, Projekt-Upsert mit Konfliktprüfung gegen remote
-    `updated_at`), Remote-Zustand paginiert laden (500er-Seiten), lokale
-    Projekte/Bilder abgleichen (fehlende/neuere einreihen), Remote-Zustand
-    pullen: Zuerst wird nur die leichte Projekt-Metadatenliste
-    (`project_id`, `name`, `revision`, `updated_at`, `deleted_at`) geladen;
-    `project_json` wird erst pro Projekt einzeln nachgeladen,
-    wenn es lokal fehlt oder remote neuer ist (verhindert Statement-Timeouts
-    durch große JSONB-Spalten in Listenabfragen). Tombstones löschen lokale
-    Projekte (älter als Tombstone) und räumen die Outbox auf; aktivere
-    Remote-Projekte gewinnen per `updatedAt`; referenzierte Symbol-Assets
-    werden vor dem Speichern aus Storage geladen und rehydriert;
-    Namenskollisionen werden über `makeUniqueProjectName` aufgelöst; fehlende Bilder werden heruntergeladen
-    und mit dem Projekt-MIME-Typ normalisiert. Bilder, die noch nicht in den
-    Projektmetadaten stehen (Race zwischen `putImageBlob` und `addImage`),
-    bleiben in der Outbox (`pushImage` gibt `false` zurück) und werden beim
-    nächsten Lauf hochgeladen.
-  - `dataVersion` löst in `ProjectsView` ein Neuladen der Projektliste aus.
-- **UI (`src/features/sync/SyncControl.svelte`):** Status-Button in
-  Projektübersicht und Editor-Header; modaler Dialog mit
-  Umschalter **Lokal / Supabase** (persistiert, Supabase ohne Konfiguration
-  deaktiviert), Status, ausstehenden Änderungen, letztem Sync,
-  Supabase-Konfiguration, E-Mail/Passwort-Anmeldung, Registrierung, Abmelden,
-  „Jetzt synchronisieren“ und „Konfiguration entfernen“. URL und
-  Anon-/Publishable-Key sind standardmäßig maskiert und werden nur über ein
-  gemeinsames Augensymbol im Klartext angezeigt (auch die URL in der
-  Statuszeile); browser-eigene Augensymbole in Passwortfeldern sind per CSS
-  ausgeblendet. Fehlermeldungen und Erfolgsstatus werden direkt im Dialog
-  angezeigt; bei lokalem Modus erklärt ein Hinweis, dass ausstehende
-  Änderungen beim Wechsel zu Supabase übertragen werden.
-- **Tests:** Unit-Tests für Outbox, Konfigurationsprüfung und Repository-
-  Decorator; Playwright-E2E mit gemockter Supabase-API (Auth, PostgREST,
-  Storage) für Konfiguration/Login, Offline-Warteschlange mit Backoff-Fallback,
-  Pull/Push von Projekten und Bildern.
-- **Grenzen:** Konflikte sind Last-Write-Wins; ein gerade geöffneter Editor
-  übernimmt Remote-Änderungen am selben Projekt nicht live in den lokalen
-  Speicher, sondern beim nächsten Laden. Pausierte Free-Projekte erfordern
-  „Resume project“ im Dashboard; die App arbeitet bis dahin lokal weiter.
+    (still JSONB); on read the assets are loaded from storage and the
+    sentinels replaced with the data URLs again.
+    Uncompressed legacy rows remain readable; local undo/redo history is
+    neither uploaded nor downloaded. This prevents large JSONB payloads
+    and Postgres statement timeouts (`57014`) during project upsert.
+  - `performSync`: drain outbox (delete tombstone, image upload to storage +
+    `project_images` upsert, project upsert with conflict check against remote
+    `updated_at`), load remote state paginated (500-item pages), reconcile local
+    projects/images (queue missing/newer ones), pull remote state: first only
+    the light project metadata list
+    (`project_id`, `name`, `revision`, `updated_at`, `deleted_at`) is loaded;
+    `project_json` is only fetched individually per project
+    when missing locally or newer remotely (prevents statement timeouts
+    from large JSONB columns in list queries). Tombstones delete local
+    projects (older than tombstone) and clean up the outbox; more recent
+    remote projects win by `updatedAt`; referenced symbol assets
+    are loaded from storage and rehydrated before saving;
+    name collisions are resolved via `makeUniqueProjectName`; missing images are downloaded
+    and normalized to the project MIME type. Images not yet present in
+    project metadata (race between `putImageBlob` and `addImage`)
+    remain in the outbox (`pushImage` returns `false`) and are uploaded on the
+    next run.
+  - `dataVersion` triggers a reload of the project list in `ProjectsView`.
+- **UI (`src/features/sync/SyncControl.svelte`):** Status button in
+  project overview and editor header; modal dialog with
+  toggle **Local / Supabase** (persisted, Supabase disabled without configuration),
+  status, pending changes, last sync,
+  Supabase configuration, email/password sign-in, sign-up, sign-out,
+  "Sync now" and "Remove configuration". URL and
+  anon/publishable key are masked by default and shown in plain text only via a
+  shared eye icon (including the URL in the status line); browser-native eye
+  icons in password fields are hidden via CSS. Error messages and success status are shown directly in the dialog;
+  in local mode a note explains that pending
+  changes are transferred when switching to Supabase.
+- **Tests:** Unit tests for outbox, configuration validation and repository
+  decorator; Playwright E2E with mocked Supabase API (Auth, PostgREST,
+  Storage) for configuration/login, offline queue with backoff fallback,
+  pull/push of projects and images.
+- **Limits:** Conflicts are last-write-wins; an editor that is currently open
+  does not apply remote changes to the same project live into local
+  storage, but on the next load. Paused Free projects require
+  "Resume project" in the dashboard; until then the app continues working locally.
 
-## Projekt-Export & -Import (`.csfairy`)
+## Project export & import (`.csfairy`)
 
-- **Format (`src/lib/project-transfer/project-archive.ts`):** ZIP-Container mit
-  `manifest.json`, `project.json`, `images/<nummer>-<imageId>.<ext>`
-  und optional `rectified/<nummer>-<imageId>.<ext>` für zwischengespeicherte
-  begradigte PNGs. Der lokale Undo-/Redo-Verlauf ist nicht Teil des Archivs;
-  alte Archive mit `history.json` bleiben lesbar und werden ohne Verlauf
-  importiert. Das Manifest trägt `format: "cs-fairy-project"`,
-  `formatVersion: 1`, `exportedAt`, `appVersion`, eine Projekthülle (`id`,
-  `name`, `schemaVersion`, `revision`) sowie `entries` mit den Pfaden zu
-  Projekt, Bildern und optional `rectifiedImages` (Bild-ID,
-  `gridKey`, MIME-Typ, Größe, optionale SHA-256-Prüfsumme über WebCrypto).
-  Bilder werden mit Kompressionsstufe 0 als Rohbytes abgelegt; JSON-Dateien
-  werden normal komprimiert. Archive ohne `rectifiedImages` bleiben lesbar;
-  ältere Reader ignorieren die optionalen Zusatzdateien.
-- **Versionierung & Erweiterbarkeit:** `formatVersion` versioniert den
-  Container, `Project.schemaVersion` den Projektzustand. Der Decoder prüft den
-  Container zuerst, lehnt neuere Formatversionen ab und wendet danach die
-  Projekt-Schema-Prüfung an. Optional hinzugefügte Manifest-Felder oder
-  zusätzliche Einträge dürfen von älteren Readern ignoriert werden; Breaking
-  Changes erhöhen `formatVersion`. Die Validierung prüft sichere relative Pfade,
-  doppelte Einträge, Größenlimits (512 MiB Archiv, 1 GiB entpackt, max. 2048
-  Bilder), JSON-Größen, eindeutige Bild-IDs und die Übereinstimmung von
-  Manifest, Projektzustand und Bilddateien; der Import startet immer mit
-  leerem lokalem Verlauf.
-- **Export (`project-export.ts`):** `exportProjectToArchive` lädt die
-  Bildblobs und optional die zwischengespeicherten begradigten Bilder über das
-  Repository und baut das Archiv; `downloadProjectArchive` löst den Browser-Download mit
-  bereinigtem Dateinamen (`<Projekt>-<Datum>.csfairy`) aus.
-- **Import (`project-import.ts`):** `decodeProjectArchiveFile` liest und
-  validiert die Datei. `importProjectArchive` schreibt im Modus `new`/`replace`
-  die Original-IDs, im Modus `copy` eine über `createProjectCopy` erzeugte
-  Kopie: neue Projekt-ID, neue Bild-IDs und umgeschriebene Referenzen in
-  Rastern, Zuordnungen, Kandidaten/Verwürfen (`<imageId>:legend-…`-Präfixe);
-  Zeitstempel/Revision werden neu gesetzt, der lokale Verlauf startet leer.
-- **Repository (`src/lib/storage`):** `ProjectRepository.importProject` schreibt
-  Projekt, leeren lokalen Verlauf und Bildblobs in einer IndexedDB-Transaktion. Ohne
-  `replaceExisting` wirft es `ProjectAlreadyExistsError`; mit
-  `replaceExisting` werden zuerst alle alten Bildblobs des Projekts (inkl.
-  Waisen), Verlauf und Projekt gelöscht. Bild-IDs, die bereits einem anderen
-  Projekt gehören, werden abgelehnt. `getHistory`/`saveEditorState` schneiden
-  Verläufe auf 30 Einträge zu.
-- **Undo-/Redo-Limit (`src/lib/history/project-history.ts`):**
+- **Format (`src/lib/project-transfer/project-archive.ts`):** ZIP container with
+  `manifest.json`, `project.json`, `images/<number>-<imageId>.<ext>`
+  and optionally `rectified/<number>-<imageId>.<ext>` for cached
+  rectified PNGs. Local undo/redo history is not part of the archive;
+  old archives with `history.json` remain readable and are imported without history. The manifest carries `format: "cs-fairy-project"`,
+  `formatVersion: 1`, `exportedAt`, `appVersion`, a project envelope (`id`,
+  `name`, `schemaVersion`, `revision`) as well as `entries` with the paths to
+  project, images and optionally `rectifiedImages` (image ID,
+  `gridKey`, MIME type, size, optional SHA-256 checksum via WebCrypto).
+  Images are stored as raw bytes with compression level 0; JSON files
+  are compressed normally. Archives without `rectifiedImages` remain readable;
+  older readers ignore the optional additional files.
+- **Versioning & extensibility:** `formatVersion` versions the
+  container, `Project.schemaVersion` the project state. The decoder checks the
+  container first, rejects newer format versions and then applies the
+  project schema validation. Optionally added manifest fields or
+  additional entries may be ignored by older readers; breaking
+  changes increase `formatVersion`. Validation checks safe relative paths,
+  duplicate entries, size limits (512 MiB archive, 1 GiB unpacked, max. 2048
+  images), JSON sizes, unique image IDs and consistency of
+  manifest, project state and image files; import always starts with an
+  empty local history.
+- **Export (`project-export.ts`):** `exportProjectToArchive` loads the
+  image blobs and optionally the cached rectified images via the
+  repository and builds the archive; `downloadProjectArchive` triggers the browser download with a
+  sanitized filename (`<project>-<date>.csfairy`).
+- **Import (`project-import.ts`):** `decodeProjectArchiveFile` reads and
+  validates the file. `importProjectArchive` writes the original IDs in
+  `new`/`replace` mode, and in `copy` mode a copy created via
+  `createProjectCopy`: new project ID, new image IDs and rewritten references in
+  grids, assignments, candidates/discards (`<imageId>:legend-…` prefixes);
+  timestamps/revision are set anew, local history starts empty.
+- **Repository (`src/lib/storage`):** `ProjectRepository.importProject` writes
+  project, empty local history and image blobs in one IndexedDB transaction. Without
+  `replaceExisting` it throws `ProjectAlreadyExistsError`; with
+  `replaceExisting` all old image blobs of the project (including
+  orphans), history and project are deleted first. Image IDs that already belong to another
+  project are rejected. `getHistory`/`saveEditorState` trim
+  histories to 30 entries.
+- **Undo/Redo limit (`src/lib/history/project-history.ts`):**
   `MAX_HISTORY_ENTRIES = 30`; `recordHistoryEntry`, `undoProject`, `redoProject`
-  und `limitHistory` halten `past` und `future` auf maximal 30 Einträge. Der
-  Controller speichert den Verlauf nur lokal; Export/Import und Supabase-Sync
-  enthalten keine Verlaufseinträge.
-- **UI (`ProjectsView.svelte`):** Export-Button pro Projektkarte, Import-Button
-  mit verstecktem Datei-Input (`.csfairy`) in der Kopfzeile. Bei
-  ID-Kollision öffnet ein modales `<dialog>` den Konfliktdialog mit **Als Kopie
-  importieren**, **Ersetzen** und **Abbrechen**; **Ersetzen** wechselt zu einer
-  zweiten Warnstufe (**Ja, endgültig ersetzen** / **Zurück**), die auf die
-  dauerhafte Löschung des lokalen Projekts samt Bildern und lokalem Verlauf
-  hinweist.
-- **Eindeutige Projektnamen (`src/domain/project/project-name.ts`):**
-  `projectNameKey` normalisiert getrimmt und kleingeschrieben;
-  `isProjectNameTaken` prüft auf Kollisionen (optional mit ausgeschlossener
-  Projekt-ID) und wird beim Anlegen (`ProjectsView`) sowie Umbenennen
-  (`EditorView`) genutzt. `makeUniqueProjectName` ermittelt bei kollidierenden
-  Importnamen die nächste freie Kopie (`Name (2)`, `Name (3)`, …; vorhandene
-  `(n)`-Suffixe werden fortgeführt statt verschachtelt). `importProjectArchive`
-  passt den Namen vor dem Schreiben an; beim Ersetzen wird die eigene Projekt-ID
-  von der Kollisionsprüfung ausgenommen.
+  and `limitHistory` keep `past` and `future` at max. 30 entries. The
+  controller stores history only locally; export/import and Supabase sync
+  contain no history entries.
+- **UI (`ProjectsView.svelte`):** Export button per project card, import button
+  with hidden file input (`.csfairy`) in the header. On
+  ID collision a modal `<dialog>` opens the conflict dialog with **Import as
+  copy**, **Replace** and **Cancel**; **Replace** switches to a
+  second warning level (**Yes, replace permanently** / **Back**), which points
+  to permanent deletion of the local project including images and local history.
+- **Unique project names (`src/domain/project/project-name.ts`):**
+  `projectNameKey` normalizes trimmed and lowercased;
+  `isProjectNameTaken` checks for collisions (optionally with excluded
+  project ID) and is used when creating (`ProjectsView`) and renaming
+  (`EditorView`). `makeUniqueProjectName` determines the next free copy
+  name for colliding import names (`Name (2)`, `Name (3)`, …; existing
+  `(n)` suffixes are continued instead of nested). `importProjectArchive`
+  adjusts the name before writing; on replacing, the project's own ID
+  is excluded from the collision check.
 
-## Bilderkennung
+## Image recognition
 
-- Läuft vollständig im Browser (Web Worker), keine Serverabhängigkeit.
-- Austauschbare Erkennungs-Schnittstelle; initial Ähnlichkeitsvergleich
-  normierter Kästchen-Ausschnitte.
-- Threshold standardmäßig 80 %, einstellbar und gespeichert.
-- Symbolzuordnung (`src/lib/image/symbol-recognition.ts`): Das begradigte Bild
-  wird in einheitliche Kästchen zerlegt, der Innenbereich jedes Kästchens auf
-  ein 12×12-Graustufenmerkmal normiert (Mittelwertabzug, L2-Normalisierung) und
-  per Kosinus-Ähnlichkeit mit den Referenzkästchen des aktiven Flosses
-  verglichen. Für 3/4-Stiche extrahiert die Analyse zusätzlich vier maskierte
-  Dreiecksmerkmale je Kästchen (mit Abstand zur Diagonale); eine Teilzelle
+- Runs entirely in the browser (Web Worker), no server dependency.
+- Replaceable recognition interface; initially similarity comparison
+  of normalized cell crops.
+- Threshold 80 % by default, adjustable and saved.
+- Symbol assignment (`src/lib/image/symbol-recognition.ts`): The rectified image
+  is split into uniform cells, the inner area of each cell is normalized to
+  a 12×12 grayscale feature (mean subtraction, L2 normalization) and
+  compared via cosine similarity with the reference cells of the active floss.
+  For 3/4 stitches, the analysis additionally extracts four masked
+  triangle features per cell (with distance to the diagonal); a partial cell
   (`GridCellRef.part`: `topLeft`/`topRight`/`bottomLeft`/`bottomRight`)
-  vergleicht nur dieselbe Dreiecksposition. `gridCellKey` enthält die
-  Dreiecksangabe, `gridCellRefsConflict` erlaubt nur die komplementären Hälften
-  derselben Diagonale und schließt volle Kästchen sowie wechselnde Diagonalen
-  aus. Jedes manuell angeklickte Kästchen bzw. Dreieck wird in
-  `referenceCells` als eigene Referenz gespeichert; die Kandidaten werden über
-  alle Referenzen vereinigt (höchste Ähnlichkeit je Kästchen/Teil).
-  Kandidaten oberhalb der
-  gespeicherten Schwelle werden ausgeschlossen, sobald sie zugeordnet oder
-  verworfen wurden; das Icon eines Flosses ist ein PNG-Ausschnitt des zuerst
-  zugeordneten Kästchens (bei Teilzellen auf das Dreieck geclippt). `EditorView` summiert die `cells` je Floss über alle
-  `assignments` und reicht die Zuordnungszahlen an `FlossSidebar` weiter, die
-  bei Werten > 0 „N Kästchen“ im Floss-Eintrag anzeigt.
-  `flossIdentityKey` (`src/domain/project/model.ts`) normalisiert Stichart,
-  Fadenanzahl, Marke, Nummer und Blend-Nummer; `addFloss`,
-  `acceptKeyFlossCandidates` und `assignGridCells` lehnen doppelte Identitäten
-  ab bzw. verwenden beim automatischen Anlegen aus einem Kästchen das
-  vorhandene Garn. `FlossSidebar` zeigt bei doppelter Eingabe „Ein Garn mit
-  diesen Angaben existiert bereits.“ und legt keinen Eintrag an. Neu angelegte
-  Garne (manuell in `EditorView.addFloss` oder per
-  `acceptKeyFlossCandidates`) werden sofort als `activeFlossId` gesetzt. Vor dem
-  Entfernen eines Garns fragt `FlossSidebar` per Bestätigungsdialog nach
-  (inklusive Anzahl der zugeordneten Kästchen, die mit dem Garn entfernt
-  werden).
-  `FlossSidebar` ist sticky (`top: 1rem`) auf `calc(100vh - 2rem)` begrenzt;
-  Kopf, Extraktions-Button und Formular bleiben stehen, während `.floss-list`
-  mit `overflow-y: auto`, `min-height: 0` und `overscroll-behavior: contain`
-  unabhängig scrollt (auf schmalen Viewports statisch mit `max-height: 70vh`).
-  Die Filter-/Sortierlogik liegt in `src/domain/project/floss-list.ts`:
-  `filterAndSortFlosses` filtert nach Stichart und Anzahl Fäden, bei
-  `unassignedOnly` zusätzlich auf Garne ohne zugeordnete Kästchen (anhand der
-  von `EditorView` durchgereichten `assignedCellCounts`), durchsucht Stichart,
-  Marke, Nummer, Blend-Nummer und den Namen des gewählten Bibliotheks-Icons
-  (groß-/kleinschreibungsunabhängig, alle
-  Suchbegriffe müssen passen) und sortiert stabil nach Stichart
-  (Reihenfolge aus `STITCH_TYPES`), Nummer (numerisch, Blend-Nummer als
-  Tie-Breaker, Einträge ohne Nummer zuletzt) oder beidem. Die Seitenleiste hält
-  Suche, Filter und Sortierung als lokalen Zustand; „Zurücksetzen“ stellt den
-  Standard wieder her; das Anlegeformular ist zweispaltig (`Blend-Nummer` und
-  Button über die volle Breite), damit die Liste trotz Filterwerkzeugen
-  ausreichend Höhe behält; Anlegen und Bearbeiten teilen sich die Feldgruppe
-  `FlossFormFields.svelte`. Die Kopfzahl zeigt bei aktiven Optionen
-  `sichtbar / gesamt`.
-  Icon-Bearbeitung (`FlossIconEditorDialog.svelte`): Die mitgelieferte
-  Vektor-Symbolbibliothek `src/lib/symbols/stitch-symbols.ts` enthält 259 nach
-  Kategorien gruppierte Kreuzstich-Symbole – darunter die Ziffern 0–9
-  (`Zahlen`), Großbuchstaben A–Z, fette Großbuchstaben A–Z, ein schräges
-  fettes H und ein Doppel-W (`Buchstaben`)
-  sowie kurze Pfeile in acht Richtungen und Pfeile mit gefülltem Dreieck in acht
-  Richtungen (`Pfeile`), gefüllte/leere schräge
-  Kapseln, Ringe mit schrägem Stiel, schräge Abzweige (auch gespiegelt), einen
-  gefüllten Kreis mit Schräglinie, einen Ring mit schrägem Balken, Dreistrahl,
-  Dreieck-Stiel-Balken-Formen und ein gefülltes Doppeldreieck
-  (`Geometrie & Formen`) sowie einen Hexenhut (`Wetter & Gegenstände`)
-  als Chart-Symbole – mit
-  stabilen IDs (`uXXXX`/`ueXXX`),
-  Legacy-Zeichen-Mapping, Namen und normalisierten SVG-Pfaden in einer
-  64×64-viewBox. Die Pfade wurden aus Noto Sans Symbols 2, Noto Sans Symbols,
-  Noto Sans Math sowie Noto Sans / Noto Sans Bold (SIL Open Font License 1.1, siehe
-  `src/lib/symbols/OFL.txt`) erzeugt; eine einheitliche Skalierung erhält
-  relative Größenunterschiede. `StitchSymbolSvg.svelte` rendert sie als Inline-
-  SVG. `stitch-symbol-matching.ts` zeichnet Pfade per `Path2D` auf ein
-  64er-Canvas und vergleicht die mit `icon-matching.ts` inhaltsnormierten
-  Merkmale – unabhängig von Systemschriften; die 5 ähnlichsten Vorschläge
-  erscheinen neben der durchsuchbaren Übersicht. Auswahl/Aufheben laufen über
-  `updateFloss` (`symbolId`), das ausschließlich das Anzeigefeld
-  `Floss.symbolId` setzt oder löscht; `Floss.symbolIcon` bleibt als extrahiertes
-  Icon für den Legendenabgleich unverändert erhalten. Die Repository-
-  Normalisierung migriert ältere `unicodeSymbol`-Werte über das Zeichen-Mapping
-  zu `symbolId` und entfernt das Legacy-Feld. Sidebar und aktives Garn
-  bevorzugen `symbolId` nur bei der Darstellung.
-  Entwicklungs-Workflow für eigene Vektorsymbole: Die Garnseitenleiste bietet
-  „Extrahierte Icons exportieren“ (`src/lib/images/extracted-icons-export.ts`)
-  und lädt alle Flosses mit `symbolIcon` als JSON (`cs-fairy-extracted-icons.json`,
-  inkl. `flossId`, Name, Stichart, Marke, Nummern und Data-URL; auch wenn die
-  Anzeige bereits `symbolId` nutzt). Potrace-Aufruf, SVG-Pfad-/Transform-Extraktion
-  und ViewBox-Transformation bündelt `scripts/symbol_trace_common.py`.
-  `scripts/vectorize-symbol-icons.py` nimmt dieses JSON oder Bildordner, schätzt den Papierhintergrund aus den
-  Nicht-Tinten-Pixeln, glättet per Gauß-Blur (1.6 px), filtert kleine
-  Störkomponenten relativ zur größten Symbolkomponente (Papierflecken
-  verschwinden, gewollte Punkte bleiben), glättet die Binärmaske zusätzlich mit
-  Median- und morphologischem Schließen/Öffnen (5er-Kernel), vektorisiert mit
-  `potrace` (`--turdsize 24`, `--alphamax 1.34`, `--opttolerance 1.5`), normiert die Pfade in die
-  64×64-ViewBox und schreibt Kandidaten nach `.symbol-review/review.json`.
-  `scripts/symbol-review-server.mjs` serviert die lokale Review-Seite
-  `scripts/symbol-review.html` (Akzeptieren/Verwerfen, Name bearbeiten,
-  Kategorie-Auswahl aus den vorhandenen Bibliothekskategorien per
-  `/api/categories` oder Anlage einer neuen Kategorie), liefert über
-  `/api/library-symbols` die Pfade/Namen der bestehenden Bibliothek und zeigt
-  je Kandidat einen per Vektorähnlichkeit berechneten Namensvorschlag
-  (16×16-Merkmale wie im Icon-Matching, Schwellwert 45 %, ein Klick übernimmt
-  den Namen), und einen manuellen Vektor-Editor: Der Kandidat wird auf ein 384er-Canvas (64-ViewBox × 6)
-  gerendert; Werkzeuge „Entfernen“ (weißer Pinsel), „Zeichnen“ (schwarzer
-  Freihandpinsel) und „Linie“ (gerade schwarze Linie) mit Pinselgröße,
-  Rückgängig und Original-Reset bearbeiten die Rasterdarstellung. POST
-  `/api/candidates/:id/retrace` schickt das Canvas als PNG an
-  `scripts/retrace-symbol-icon.py`, das mit `potrace` ohne erneute
-  Bounding-Box-Normierung im 64er-Koordinatensystem neu vektorisiert; der erste
-  Pfad bleibt als `originalPath` erhalten (`/restore-original` stellt ihn
-  wieder her). „Akzeptierte übernehmen“ schreibt die Auswahl in
-  `src/lib/symbols/custom-symbols.ts`. Deren `CUSTOM_STITCH_SYMBOLS` werden in
-  `STITCH_SYMBOLS` eingemischt und stehen damit Vorschlägen, Übersicht und
-  Anzeige zur Verfügung. Der Review-Ordner ist gitignored.
-  Das
-  Kandidatenfenster zeigt die Kandidaten als Raster aus Symbolvorschauen (bei
-  Teilzellen mit geclippter Dreiecksvorschau und Dreiecksangabe); Antippen
-  markiert zum Verwerfen, der allgemeine Akzeptieren-Button (beim Öffnen
-  fokussiert, im Dialog auch per Eingabetaste auslösbar) löst
-  Übernehmen/Verwerfen in einer einzelnen Undo-fähigen `resolveSymbolCandidates`-
-  Aktion auf; **Alle verwerfen** (Papierkorb-Icon) verwirft sämtliche Kandidaten
-  in derselben Aktion. Übernehmen/Verwerfen ist nur im Kandidatenfenster verfügbar.
-  Der Modus **3/4-Stich** in `AssignmentViewer` blendet eine Diagonalwahl
-  (`\`/`/`) ein; `GriddingCanvas` liefert zur Klickposition die lokalen
-  Kästchenkoordinaten, `cellPartFromPoint` bestimmt die Hälfte und
-  `handleCellClick` ordnet nur diese Teilzelle zu. Im **Entfernen**-Modus
-  entfernt ein Klick gezielt die angeklickte Hälfte (`isPointInCellPart`), die
-  Overlay-Ebene zeichnet Dreiecke als `<polygon>`.
-  Nach einem Referenz-Klick setzt `AssignmentViewer` ein Auto-Open-Flag; ein
-  Effect öffnet das Dialog-Element per `showModal()`, sobald die Auswertung
-  bereit ist und `candidateList.length > 0`. Bei leerer Kandidatenliste bleibt
-  das Fenster geschlossen und die Hauptansicht zeigt „Keine Kandidaten
-  gefunden.“ (`candidateEvaluationReady`). Der Modus **Entfernen** nutzt die Undo-fähige Aktion
-  `unassignGridCells`, die Kästchen aus `cells` und `referenceCells` entfernt
-  und leere Zuordnungen ohne Verwurfs-Historie bereinigt. Derselbe Effekt ist
-  per Rechtsklick möglich: `ImageViewport` meldet `onstagerightclick` nur nach
-  einem Pointerup ohne Bewegung (Rechtsklick-Ziehen bleibt Panning),
-  `GriddingCanvas` reicht Zelle und lokalen Punkt an `handleCellRightClick`
-  weiter, und `AssignmentViewer` sucht in allen Bildzuordnungen das passende
-  volle Kästchen bzw. die getroffene Dreieckshälfte (`isPointInCellPart`) und
-  entfernt sie über den zugehörigen Floss. In der Ansicht werden
-  alle Zuordnungen des Bildes gerendert: aktives Garn blau
-  (`cell-assigned`, #0072B2), andere Garne rotviolett (`cell-assigned-other`,
-  #CC79A7) und Kandidaten gestrichelt zinnoberrot (`cell-candidate`, #D55E00)
-  in einer farbenblindfreundlichen Okabe-Ito-basierten Palette; die
-  Farblegende im Zuordnungsschritt erklärt sie. Kandidaten sind zusätzlich
-  über den gestrichelten Rand von den durchgezogen umrandeten Zuordnungen
-  unterscheidbar.
-- **Markieren (`MarkingStep.svelte`, `ChartOverlayViewer.svelte`,
-  `GriddingCanvas.svelte`):** Der Projektzustand speichert pro
-  Stickvorlagenbild volle Kästchen in `Project.markings` (`ImageMarking[]`);
-  `normalizeMarkings` bereinigt alte/ungültige Einträge beim Laden (Teile
-  werden auf volle Kästchen reduziert, Duplikate/leere Bilder entfernt).
-  Die Undo-fähigen Aktionen `toggleMarkedCell` (einzelnes Kästchen),
-  `markGridCells` (Flächenzug) und `unmarkGridCells` (Entfernen-Modus oder
-  Rechtsklick) pflegen die Markierungen; `removeImage` und `setImageKind` auf
-  ein Nicht-Chart-Bild bereinigen sie. Die Ansicht nutzt
-  `createChartImageView` wie Raster/Zuordnung und rendert die Kästchen über
-  die neue Overlay-Schicht im `GriddingCanvas`: fertig markierte Kästchen blau
-  schraffiert (`cell-marked`, #0072B2), die Kästchen des über `activeFlossId`
-  gewählten Garns gestrichelt zinnoberrot umrandet (`cell-marking-highlight`,
-  #D55E00, auch für Dreiecks-Teile). Die Seitenleiste bleibt für die Garnauswahl sichtbar; ein
-  Klick auf ein Garn hebt dessen zugeordnete Kästchen hervor; in der
-  Markieren-Ansicht wählt ein erneuter Klick das aktive Garn ab
-  (`FlossSidebar`-Prop `allowDeselect`, `selectedFlossId` fällt dort nicht
-  auf das erste Garn zurück, sodass `activeFlossId` null sein kann).
-  `ChartOverlayViewer` kennt drei Werkzeuge: `toggle` (Klick schaltet die
-  Markierung um), `area` (Flächenmodus) und `erase` (Entfernen-Modus). Die
-  Markierungs-Schicht ist farbenblindfreundlich und zusätzlich über Muster
-  unterscheidbar: fertige Kästchen nutzen ein blaues Schraffur-`<pattern>`
-  (`#0072B2`, `cell-marked`), die Kästchen des aktiven Garns eine gestrichelte
-  zinnoberrote Umrandung (`#D55E00`, `cell-marking-highlight`). Für
-  beide Sweep-Werkzeuge liefert `GriddingCanvas` Pointer-Sweep-Callbacks
-  (`onCellSweepStart`/`Move`/`End`, Abschluss über das Fenster-Pointerup);
-  `ChartOverlayViewer` interpoliert zwischen den Zellpositionen per
-  Bresenham-Linie, zeigt den Zug als Vorschau (bei `erase` werden getroffene
-  Kästchen sofort ausgeblendet) und übernimmt ihn beim Loslassen als eine
-  `markGridCells`- bzw. `unmarkGridCells`-Aktion. Rechtsklick auf dem PC wird
-  von `ImageViewport` erst nach einem Pointerup ohne Bewegung als
-  `onstagerightclick` gemeldet (Rechtsklick-Ziehen bleibt Panning) und
-  entfernt die Markierung des getroffenen Kästchens. Die Markierungen sind
-  Teil des normalen Projektzustands und werden daher über `.csfairy` und
-  Supabase-Sync mitgeführt.
-- Legenden-Referenz in Zuordnung/Markieren (`LegendImagesPanel.svelte`):
-  EditorView schaltet im Header beider Arbeitsstufen eine optionale
-  Seitenleiste mit den Key-Bildern frei (`cs-fairy.show-legend-images` in
-  `localStorage`). Das Panel nutzt `ImageViewport`/`ZoomControls` für Zoom und
-  Verschieben, lädt die Key-Bilder über die Repository-Blobs und bietet bei
-  mehreren Legenden eine Auswahl.
-- Legendenextraktion (`src/lib/image/key-legend-recognition.ts`):
-  Der vom Nutzer markierte Legendenausschnitt wird auf ganze Quellpixel
-  gerundet und (außer bei sehr großen Ausschnitten > 2200 px) ohne
-  Herunterskalierung verwendet, per Otsu-Schwelle binarisiert, über eine
-  Projektionsvarianz leicht entzerrt (ca. ±8°), Tabellenlinien werden über
-  lange dunkle Zeilen-/Spaltenläufe entfernt und die OCR läuft über dynamisch
-  geladenes Tesseract.js im Web Worker. Die Vorschau nutzt
-  `ImageViewport`/`ZoomControls` mit Zoom und Verschieben; die
-  Rechteck-Auswahl liegt als Overlay über der Bildbühne.
-- Kastenbasierte Legenden: `detectSymbolBoxes` schließt kleine Lücken in der
-  Binärmaske, extrahiert horizontale/vertikale Liniensegmente, clustert sie
-  und findet rechteckige Symbolkästen über passende Seitenlinien. Kandidaten
-  werden nach Seitenverhältnis gefiltert und nach ähnlicher Größe gruppiert;
-  gewählt wird die Gruppe mit der größten Gesamtfläche, damit Text-/Ziffern-
-  schleifen die echten (größeren) Symbolkästen nicht verdrängen. Die Kästen
-  werden zeilenweise von links nach rechts sortiert (Lesereihenfolge), damit
-  auch rechte Spalten/Seiten korrekt erfasst werden. Für jeden Kasten wird der
-  Nummernbereich bis zum nächsten Kasten derselben Zeile (bzw. begrenzt)
-  ausgeschnitten, kleine Rauschkomponenten werden entfernt, die Ziffern werden
-  eng zugeschnitten und auf einem Nummern-Sheet gesammelt. Zwei OCR-Durchläufe
-  (PSM 6 und 11, Whitelist `0-9+`) werden je Kasten abgeglichen (führende Null
-  bzw. längere Ziffernfolge werden bevorzugt). Zusätzlich liest ein
-  Einzelkasten-Durchlauf (PSM 13) jeden Ausschnitt separat; eine 0->6-
-  Korrektur mit höherer Konfidenz fängt die typische 6/0-Verwechslung ab.
-  Das Symbol-Icon wird aus dem
-  Inneren des gefundenen Kastens geclippt. Kästen ohne lesbare Nummer werden
-  mit Grund (`number-area-too-small`, `number-unreadable`,
-  `no-number-recognized`), Symbol-Ausschnitt und einem breiteren
-  Zeilen-Ausschnitt (`previewImage`, Symbol plus Nummernfeld) in `discarded`
-  zurückgegeben und im Dialog unter „Automatisch verworfen“ als Karten mit
-  Detailansicht (großes Bild, Grund, Angaben) gezeigt. Manuell verworfene
-  Kandidaten erscheinen ebenfalls als Karten mit vergrößerbarer Vorschau und
-  Metadaten; „Entfernen“ löscht den verworfenen Kandidaten (Aktion
-  `removeDismissedKeyFlossCandidates`), sodass die Zeile bei einem erneuten
-  Scan nicht mehr über die verworfene ID unterdrückt wird und wieder als
-  Kandidat vorgeschlagen werden kann. Für Legenden ohne
-  Symbolkästen bleibt der bisherige OCR-Zeilenparser als Fallback erhalten;
-  jeder Modus nutzt einen eigenen OCR-Worker, damit Parameter sich nicht
-  vermischen.
-- Garnabgleich (`src/domain/project/floss-matching.ts`): Abgleich über
-  Marke + normalisierte Nummernmenge sowie Symbol-Icon-Ähnlichkeit
-  (`src/lib/image/icon-matching.ts`). Die Icon-Merkmale werden im 64er-
-  Arbeitsbild auf den dunklen Tintenbereich zugeschnitten, auf 16×16
-  resampelt und mean-centered normiert, sodass Versatz, Skalierung und
-  Papier-/Zellhintergrund zwischen Stickvorlagen- und Legenden-Ausschnitt
-  ausgeglichen werden. Zusätzlich wird ein Hintergrundwert als Median eines
-  Rings um die grobe Tinten-Bounding-Box geschätzt und vor der Merkmalsbildung
-  abgezogen; Papiertextur und leichte Schatten verfälschen die Symbolform
-  dadurch deutlich weniger. Treffer
-  werden im Dialog getrennt als „Bereits vorhanden“ angezeigt; fehlende
-  Nummern/Marke werden per Merge-Plan ergänzt, ein fehlendes/abweichendes
-  Symbol-Icon nur mit bestätigter Checkbox (`includeSymbolIcon`). Projektmodell:
-  `Floss.number2`, `Project.keyFlossCandidates` (inkl. `dismissed`,
-  Normalisierung/Migration) und `Project.keyFlossDiscards` (automatisch
-  verworfene Kästen mit Grund, Symbol-Ausschnitt und Zeilen-Vorschau,
-  Migration auf `[]`);
-  Undo-fähige Aktionen `setKeyFlossCandidates` (setzt optional auch die
-  Discards je Key-Bild), `updateKeyFlossCandidate`, `dismissKeyFlossCandidates`,
-  `removeDismissedKeyFlossCandidates` (löscht verworfene Einträge, damit sie
-  beim nächsten Scan wieder vorgeschlagen werden), `acceptKeyFlossCandidates`,
+  compares only the same triangle position. `gridCellKey` contains the
+  triangle specification, `gridCellRefsConflict` allows only the complementary halves
+  of the same diagonal and excludes full cells as well as changing diagonals.
+  Each manually clicked cell or triangle is stored in
+  `referenceCells` as its own reference; candidates are unified across
+  all references (highest similarity per cell/part).
+  Candidates above the
+  stored threshold are excluded as soon as they are assigned or
+  dismissed; the icon of a floss is a PNG crop of the first
+  assigned cell (clipped to the triangle for partial cells). `EditorView` sums the `cells` per floss across all
+  `assignments` and passes the assignment counts to `FlossSidebar`, which
+  shows "N cells" in the floss entry for values > 0.
+  `flossIdentityKey` (`src/domain/project/model.ts`) normalizes stitch type,
+  strand count, brand, number and blend number; `addFloss`,
+  `acceptKeyFlossCandidates` and `assignGridCells` reject duplicate identities
+  or use the existing floss when automatically creating one from a cell.
+  On duplicate input, `FlossSidebar` shows "A floss with these details already exists." and creates no entry. Newly created
+  flosses (manually in `EditorView.addFloss` or via
+  `acceptKeyFlossCandidates`) are immediately set as `activeFlossId`. Before
+  removing a floss, `FlossSidebar` asks for confirmation via dialog
+  (including the number of assigned cells that will be removed with the floss).
+  `FlossSidebar` is sticky (`top: 1rem`) limited to `calc(100vh - 2rem)`;
+  header, extraction button and form stay in place while `.floss-list`
+  scrolls independently with `overflow-y: auto`, `min-height: 0` and
+  `overscroll-behavior: contain` (static on narrow viewports with `max-height: 70vh`).
+  The filter/sort logic is in `src/domain/project/floss-list.ts`:
+  `filterAndSortFlosses` filters by stitch type and strand count, with
+  `unassignedOnly` additionally for flosses without assigned cells (based on the
+  `assignedCellCounts` passed through from `EditorView`), searches stitch type,
+  brand, number, blend number and the name of the selected library icon
+  (case-insensitive, all
+  search terms must match) and sorts stably by stitch type
+  (order from `STITCH_TYPES`), number (numerically, blend number as
+  tie-breaker, entries without number last) or both. The sidebar keeps
+  search, filters and sorting as local state; "Reset" restores the
+  default; the creation form is two-column (`Blend number` and
+  button across full width) so the list retains enough height despite filter tools;
+  creating and editing share the field group
+  `FlossFormFields.svelte`. With active options the header count shows
+  `visible / total`.
+  Icon editing (`FlossIconEditorDialog.svelte`): The bundled
+  vector symbol library `src/lib/symbols/stitch-symbols.ts` contains 259 cross-stitch symbols grouped by
+  category – including digits 0–9
+  (`Numbers`), uppercase letters A–Z, bold uppercase letters A–Z, a slanted
+  bold H and a double W (`Letters`)
+  as well as short arrows in eight directions and arrows with filled triangle in eight
+  directions (`Arrows`), filled/outline slanted
+  capsules, rings with slanted stem, slanted branches (also mirrored), a
+  filled circle with slanted line, a ring with slanted bar, three-pronged,
+  triangle-stem-bar shapes and a filled double triangle
+  (`Geometry & Shapes`) as well as a witch's hat (`Weather & Objects`)
+  as chart symbols – with
+  stable IDs (`uXXXX`/`ueXXX`),
+  legacy character mapping, names and normalized SVG paths in a
+  64×64 viewBox. The paths were generated from Noto Sans Symbols 2, Noto Sans Symbols,
+  Noto Sans Math and Noto Sans / Noto Sans Bold (SIL Open Font License 1.1, see
+  `src/lib/symbols/OFL.txt`); uniform scaling preserves
+  relative size differences. `StitchSymbolSvg.svelte` renders them as inline
+  SVG. `stitch-symbol-matching.ts` draws paths via `Path2D` onto a
+  64-unit canvas and compares the features content-normalized with `icon-matching.ts`
+  – independent of system fonts; the 5 most similar suggestions
+  appear next to the searchable overview. Selection/deselection run via
+  `updateFloss` (`symbolId`), which exclusively sets or clears the display field
+  `Floss.symbolId`; `Floss.symbolIcon` remains unchanged as the extracted
+  icon for legend matching. Repository
+  normalization migrates older `unicodeSymbol` values via the character mapping
+  to `symbolId` and removes the legacy field. Sidebar and active floss
+  prefer `symbolId` only for display.
+  Development workflow for custom vector symbols: The floss sidebar offers
+  "Export extracted icons" (`src/lib/images/extracted-icons-export.ts`)
+  and downloads all flosses with `symbolIcon` as JSON (`cs-fairy-extracted-icons.json`,
+  incl. `flossId`, name, stitch type, brand, numbers and data URL; even when
+  the display already uses `symbolId`). Potrace invocation, SVG path/transform extraction
+  and viewBox transformation are bundled in `scripts/symbol_trace_common.py`.
+  `scripts/vectorize-symbol-icons.py` takes this JSON or image folders, estimates the
+  paper background from non-ink pixels, smooths via Gaussian blur (1.6 px), filters small
+  noise components relative to the largest symbol component (paper specks
+  disappear, intended dots remain), additionally smooths the binary mask with
+  median and morphological closing/opening (5-pixel kernel), vectorizes with
+  `potrace` (`--turdsize 24`, `--alphamax 1.34`, `--opttolerance 1.5`), normalizes the paths into the
+  64×64 viewBox and writes candidates to `.symbol-review/review.json`.
+  `scripts/symbol-review-server.mjs` serves the local review page
+  `scripts/symbol-review.html` (accept/dismiss, edit name,
+  category selection from existing library categories via
+  `/api/categories` or creation of a new category), provides via
+  `/api/library-symbols` the paths/names of the existing library and shows
+  per candidate a name suggestion computed by vector similarity
+  (16×16 features as in icon matching, threshold 45 %, one click adopts
+  the name), and a manual vector editor: The candidate is rendered onto a 384-unit canvas (64 viewBox × 6);
+  tools "Remove" (white brush), "Draw" (black
+  freehand brush) and "Line" (straight black line) with brush size,
+  undo and original reset edit the raster representation. POST
+  `/api/candidates/:id/retrace` sends the canvas as PNG to
+  `scripts/retrace-symbol-icon.py`, which re-vectorizes with `potrace` without renewed
+  bounding-box normalization in the 64-unit coordinate system; the first
+  path is preserved as `originalPath` (`/restore-original` restores it).
+  "Apply accepted" writes the selection to
+  `src/lib/symbols/custom-symbols.ts`. Their `CUSTOM_STITCH_SYMBOLS` are mixed
+  into `STITCH_SYMBOLS` and are thus available for suggestions, overview and
+  display. The review folder is gitignored.
+  The candidate window shows the candidates as a grid of symbol previews (for
+  partial cells with clipped triangle preview and triangle label); tapping
+  marks them for dismissal, the general accept button (focused on open, also
+  triggerable by Enter in the dialog) resolves
+  accept/dismiss in a single undoable `resolveSymbolCandidates`
+  action; **Dismiss all** (trash icon) dismisses all candidates
+  in the same action. Accepting/dismissing is only available in the candidate window.
+  The **3/4 stitch** mode in `AssignmentViewer` reveals a diagonal selector
+  (`\`/`/`); `GriddingCanvas` returns the local
+  cell coordinates for the click position, `cellPartFromPoint` determines
+  the half and `handleCellClick` assigns only that partial cell. In **Remove** mode,
+  a click removes the clicked half specifically (`isPointInCellPart`),
+  the overlay layer draws triangles as `<polygon>`.
+  After a reference click, `AssignmentViewer` sets an auto-open flag; an
+  effect opens the dialog element via `showModal()` as soon as evaluation is
+  ready and `candidateList.length > 0`. With an empty candidate list
+  the window stays closed and the main view shows "No candidates
+  found." (`candidateEvaluationReady`). **Remove** mode uses the undoable action
+  `unassignGridCells`, which removes cells from `cells` and `referenceCells`
+  and cleans up empty assignments without discard history. The same effect is
+  available via right-click: `ImageViewport` reports `onstagerightclick` only after
+  a pointerup without movement (right-click dragging remains panning),
+  `GriddingCanvas` passes the cell and local point to `handleCellRightClick`,
+  and `AssignmentViewer` searches all image assignments for the matching
+  full cell or the hit triangle half (`isPointInCellPart`) and
+  removes it via the associated floss. In the view,
+  all assignments of the image are rendered: active floss blue
+  (`cell-assigned`, #0072B2), other flosses red-violet (`cell-assigned-other`,
+  #CC79A7) and candidates dashed vermilion (`cell-candidate`, #D55E00)
+  in a colorblind-friendly Okabe-Ito-based palette; the
+  color legend in the assignment step explains them. Candidates are additionally
+  distinguishable from solid-outlined assignments by their dashed border.
+- **Marking (`MarkingStep.svelte`, `ChartOverlayViewer.svelte`,
+  `GriddingCanvas.svelte`):** The project state stores per
+  chart image full cells in `Project.markings` (`ImageMarking[]`);
+  `normalizeMarkings` cleans old/invalid entries on load (parts
+  are reduced to full cells, duplicates/empty images removed).
+  The undoable actions `toggleMarkedCell` (single cell),
+  `markGridCells` (area sweep) and `unmarkGridCells` (remove mode or
+  right-click) maintain the markings; `removeImage` and `setImageKind` to
+  a non-chart image clean them up. The view uses
+  `createChartImageView` like grid/assignment and renders the cells via
+  the new overlay layer in `GriddingCanvas`: fully marked cells blue
+  hatched (`cell-marked`, #0072B2), the cells of the floss selected via
+  `activeFlossId` outlined dashed vermilion (`cell-marking-highlight`,
+  #D55E00, also for triangle parts). The sidebar remains visible for floss selection; a
+  click on a floss highlights its assigned cells; in the
+  Marking view, clicking again deselects the active floss
+  (`FlossSidebar` prop `allowDeselect`, `selectedFlossId` does not fall
+  back to the first floss there, so `activeFlossId` can be null).
+  `ChartOverlayViewer` knows three tools: `toggle` (click toggles the
+  marking), `area` (area mode) and `erase` (remove mode). The
+  marking layer is colorblind-friendly and additionally distinguishable
+  by pattern: finished cells use a blue hatching `<pattern>`
+  (`#0072B2`, `cell-marked`), the cells of the active floss a dashed
+  vermilion outline (`#D55E00`, `cell-marking-highlight`). For
+  both sweep tools, `GriddingCanvas` provides pointer sweep callbacks
+  (`onCellSweepStart`/`Move`/`End`, completion via window pointerup);
+  `ChartOverlayViewer` interpolates between cell positions via
+  Bresenham line, shows the stroke as preview (with `erase`, hit
+  cells are hidden immediately) and commits it on release as one
+  `markGridCells` or `unmarkGridCells` action. Right-click on PC is
+  reported by `ImageViewport` as `onstagerightclick` only after a pointerup without movement
+  (right-click dragging remains panning) and
+  removes the marking of the hit cell. The markings are
+  part of the normal project state and are therefore carried along via `.csfairy` and
+  Supabase sync.
+- Legend reference in assignment/marking (`LegendImagesPanel.svelte`):
+  EditorView toggles an optional
+  sidebar with the key images in the header of both work steps (`cs-fairy.show-legend-images` in
+  `localStorage`). The panel uses `ImageViewport`/`ZoomControls` for zoom and
+  pan, loads the key images via repository blobs and offers a selection
+  when there are multiple legends.
+- Legend extraction (`src/lib/image/key-legend-recognition.ts`):
+  The legend region marked by the user is rounded to whole source pixels and
+  (except for very large regions > 2200 px) used without
+  downscaling, binarized via Otsu threshold, slightly deskewed via
+  projection variance (approx. ±8°), table lines are removed via
+  long dark row/column runs and OCR runs via dynamically
+  loaded Tesseract.js in a Web Worker. The preview uses
+  `ImageViewport`/`ZoomControls` with zoom and pan; the
+  rectangle selection lies as an overlay over the image stage.
+- Box-based legends: `detectSymbolBoxes` closes small gaps in the
+  binary mask, extracts horizontal/vertical line segments, clusters them
+  and finds rectangular symbol boxes via matching side lines. Candidates
+  are filtered by aspect ratio and grouped by similar size;
+  the group with the largest total area is chosen so text/digit
+  loops do not displace the real (larger) symbol boxes. The boxes
+  are sorted row by row from left to right (reading order) so
+  right-hand columns/pages are also captured correctly. For each box, the
+  number area up to the next box of the same row (or limited) is
+  cropped, small noise components are removed, the digits are
+  tightly cropped and collected on a number sheet. Two OCR runs
+  (PSM 6 and 11, whitelist `0-9+`) are reconciled per box (leading zero
+  or longer digit sequence preferred). Additionally, a single-box run (PSM 13) reads
+  each crop separately; a 0->6 correction with higher confidence catches the
+  typical 6/0 confusion.
+  The symbol icon is clipped from the
+  interior of the found box. Boxes without a readable number are
+  returned in `discarded` with a reason (`number-area-too-small`, `number-unreadable`,
+  `no-number-recognized`), symbol crop and a wider row crop (`previewImage`, symbol plus number field)
+  and shown in the dialog under "Automatically discarded" as cards with
+  detail view (large image, reason, details). Manually dismissed
+  candidates also appear as cards with an enlargable preview and
+  metadata; "Remove" deletes the dismissed candidate (action
+  `removeDismissedKeyFlossCandidates`), so the row is no longer suppressed via the dismissed ID
+  on a rescan and can be suggested as a candidate again. For legends without
+  symbol boxes, the previous OCR line parser remains as fallback;
+  each mode uses its own OCR worker so parameters do not mix.
+- Floss matching (`src/domain/project/floss-matching.ts`): matching via
+  brand + normalized number set as well as symbol icon similarity
+  (`src/lib/image/icon-matching.ts`). The icon features are cropped to the dark ink area
+  in the 64-unit working image, resampled to 16×16 and mean-centered normalized,
+  so offset, scale and paper/cell background between chart and legend crop
+  are compensated. Additionally, a background value is estimated as the median of a
+  ring around the rough ink bounding box and subtracted
+  before feature generation; paper texture and slight shadows distort the symbol shape
+  much less as a result. Matches
+  are shown separately in the dialog as "Already present"; missing
+  numbers/brand are supplemented via merge plan, a missing/deviating
+  symbol icon only with confirmed checkbox (`includeSymbolIcon`). Project model:
+  `Floss.number2`, `Project.keyFlossCandidates` (incl. `dismissed`,
+  normalization/migration) and `Project.keyFlossDiscards` (automatically
+  discarded boxes with reason, symbol crop and row preview,
+  migration to `[]`);
+  Undoable actions `setKeyFlossCandidates` (optionally also sets the
+  discards per key image), `updateKeyFlossCandidate`, `dismissKeyFlossCandidates`,
+  `removeDismissedKeyFlossCandidates` (deletes dismissed entries so they
+  are suggested again on the next scan), `acceptKeyFlossCandidates`,
   `mergeKeyFlossCandidate`.
-- Garnmodell: `Floss.count` ist eine positive ganze Zahl (Standard 2, 0 ist
-  ungültig); `normalizeFlossCount` setzt fehlende/ungültige Werte beim Laden
-  und in der Key-Extraktion auf 2, während `updateFloss`/`updateKeyFlossCandidate`
-  ungültige Werte (0, negativ, nicht ganzzahlig) folgenlos ignorieren.
-  Kandidaten zeigen und bearbeiten die Anzahl Fäden vor der Übernahme; akzeptierte
-  Kandidaten übernehmen sie in das neue Garn. In Übersichtszeilen (Seitenleiste,
-  bestehendes Garn, verworfener Kandidat) wird die Kurzform
-  `formatFlossStrandCount` verwendet („1 Faden“ / „2 Fäden“), während die
-  Formularfelder weiterhin „Anzahl Fäden“ heißen. In der Oberfläche heißen die
-  Einträge durchgängig „Garn/Garne“; `Floss`/`flosses` bleiben interne
-  Code-Bezeichner.
-- Rastervorschlag (`src/lib/image/grid-detection.ts`): Der anhand der vier
-  Raster-Ecken bilinear entzerrte Raster-Ausschnitt wird in Graustufen analysiert.
-  Schmale dunkle Linien werden über Ridge-Profile (Kontrast zu den
-  Quernachbarn) von breiten Symbolen/Füllflächen getrennt; nach
-  Quadrat-Detrending liefert eine DFT mit harmonischer Summenbildung die
-  Zellanzahl, wobei Teiler gegenüber Oberwellen bevorzugt werden. Der
-  Vorschlag wird nur auf ein unberührtes 10×10-Standardraster automatisch
-  angewendet und bleibt manuell anpassbar.
+- Floss model: `Floss.count` is a positive integer (default 2, 0 is
+  invalid); `normalizeFlossCount` sets missing/invalid values on load
+  and in key extraction to 2, while `updateFloss`/`updateKeyFlossCandidate`
+  silently ignore invalid values (0, negative, non-integer).
+  Candidates show and edit the strand count before adoption; accepted
+  candidates carry it over into the new floss. In summary rows (sidebar,
+  existing floss, dismissed candidate) the short form
+  `formatFlossStrandCount` is used ("1 strand" / "2 strands"), while the
+  form fields are still called "Strand count". In the UI the
+  entries are consistently called "floss/flosses"; `Floss`/`flosses` remain internal
+  code identifiers.
+- Grid suggestion (`src/lib/image/grid-detection.ts`): The grid crop rectified bilinearly
+  based on the four grid corners is analyzed in grayscale.
+  Narrow dark lines are separated from wide symbols/fills via ridge profiles
+  (contrast to the
+  transverse neighbors); after square detrending, a DFT with harmonic sum formation yields the
+  cell count, preferring divisors over harmonics. The
+  suggestion is only applied automatically to an untouched 10×10 default grid
+  and remains manually adjustable.
 
-## Rastergeometrie & Bildbegradigung
+## Grid geometry & image rectification
 
-- Die Rasterdomäne (`src/domain/gridding`) modelliert Ecken, Spalten/Zeilen,
-  dicke 10er-Linien mit aus der Position abgeleiteten nominalen Zellgrenzen
-  (ganzzahlig gerundet; kleine systematische Drift wird auf übliche
-  10er-Blockabstände gerundet, damit auch gemischte Blockgrößen wie 3 Zeilen
-  gefolgt von 10 Zeilen konsistente dünne Linien und Beschriftungen erhalten),
-  proportionale dünne Linien, lokale Wellen/Kurven, Kreuzungsverschiebungen,
-  Randknoten/-wellen und das ältere 3×3-Warp-Mesh.
-- Die Begradigung (`src/lib/image/rectify.ts`) ist nicht-destruktiv: Das
-  Original-Bildblob bleibt unverändert. Für jeden Ausgabepixel wird über die
-  aktuelle Rastergeometrie (inklusive Wellen/Kurven/Kreuzungen/Rand und Mesh)
-  auf das Quellbild abgebildet und bilinear gesampelt. Bildblobs werden in den
-  Ansichten über die gemeinsame Ressource `image-blob-resource.svelte.ts`
-  geladen (Object-URL, Lade-/Fehlerzustand, Cleanup); Raster-, Overlay- und
-  Zuordnungsansicht nutzen den gemeinsamen Controller
-  `chart-image-view.svelte.ts` für Auswahl, Laden und Begradigungs-Cache.
-  `src/lib/image/image-loading.ts` bündelt das Laden von Bild-URLs und -Blobs.
-- Die begradigte Ansicht wird mit einem einheitlichen Raster dargestellt und
-  in Raster, Zuordnung und Markieren weiterverwendet. Ergebnisse werden über
-  `primeRectifiedImageCache`/`renderRectifiedImageCached` in einem
-  speicherinternen LRU-Cache nach Bild-ID + kompletter Rastergeometrie
-  vorgehalten und zusätzlich im IndexedDB-Store `rectifiedImages` (Key
-  `imageId`, Felder `gridKey`, `blob`, `createdAt`) persistiert.
-  `chart-image-view.svelte.ts` prüft beim Bedarf zuerst den Speicher-Cache,
-  lädt dann einen passenden persistenten Eintrag (`gridKey` == aktueller
-  `getRectificationKey`) und berechnet erst bei fehlendem/veraltetem Eintrag
-  neu; das Ergebnis wird asynchron gespeichert. `importProject` schreibt
-  mitgelieferte `rectifiedImages` in derselben Transaktion, `deleteProject`/
-  `deleteImageBlob` entfernen sie; der Projekt-Export nimmt nur passende
-  Einträge (aktueller `gridKey`, vollständige Ecken) mit ins `.csfairy`-Archiv
-  auf. Supabase synchronisiert diese abgeleiteten Bilder bewusst nicht.
-- Die Rasteransicht merkt sich lokal, ob Original- oder begradigte Ansicht
-  aktiv ist; die Begradigung selbst wird im Projektstand persistiert und ist
-  undo-/redo-fähig.
+- The grid domain (`src/domain/gridding`) models corners, columns/rows,
+  thick 10-unit lines with nominal cell boundaries derived from position
+  (rounded to integers; small systematic drift is rounded to usual
+  10-unit block spacings so mixed block sizes like 3 rows
+  followed by 10 rows get consistent thin lines and labels),
+  proportional thin lines, local waves/curves, crossing shifts,
+  edge nodes/waves and the older 3×3 warp mesh.
+- Rectification (`src/lib/image/rectify.ts`) is non-destructive: The
+  original image blob remains unchanged. For each output pixel, the
+  current grid geometry (including waves/curves/crossings/edge and mesh)
+  is mapped onto the source image and sampled bilinearly. Image blobs are loaded
+  in the views via the shared resource `image-blob-resource.svelte.ts`
+  (object URL, loading/error state, cleanup); grid, overlay and
+  assignment views use the shared controller
+  `chart-image-view.svelte.ts` for selection, loading and rectification cache.
+  `src/lib/image/image-loading.ts` bundles the loading of image URLs and blobs.
+- The rectified view is displayed with a uniform grid and
+  reused in grid, assignment and marking. Results are kept via
+  `primeRectifiedImageCache`/`renderRectifiedImageCached` in an in-memory LRU cache
+  keyed by image ID + full grid geometry and additionally persisted in the IndexedDB store `rectifiedImages` (key
+  `imageId`, fields `gridKey`, `blob`, `createdAt`).
+  `chart-image-view.svelte.ts` checks the memory cache first when needed,
+  then loads a matching persistent entry (`gridKey` == current
+  `getRectificationKey`) and only recomputes if the entry is missing/outdated;
+  the result is saved asynchronously. `importProject` writes
+  supplied `rectifiedImages` in the same transaction, `deleteProject`/
+  `deleteImageBlob` remove them; project export includes only matching
+  entries (current `gridKey`, complete corners) in the `.csfairy` archive.
+  Supabase deliberately does not sync these derived images.
+- The grid view remembers locally whether original or rectified view
+  is active; the rectification itself is persisted in project state and is
+  undo/redo-capable.
 
-## Farbkodierung & Barrierefreiheit
+## Color coding & accessibility
 
-- UI-Markierungen verwenden eine farbenblindfreundliche Okabe-Ito-basierte
-  Palette und unterscheiden sich zusätzlich über Form/Randstil.
-- Raster: lokale Wellenpunkte blau (`#0072B2`, beim Ziehen `#005A8E`),
-  Kreuzungen/Randknoten zinnoberrot (`#D55E00`, beim Ziehen `#B34700`) mit
-  weißem Ring/Punkt; die Ebenen-Schalter zeigen dieselben Farben.
-- Zuordnung: aktives Garn blau (`#0072B2`), andere Garne rotviolett
-  (`#CC79A7`) mit durchgezogenem Rand, Kandidaten zinnoberrot (`#D55E00`) mit
-  gestricheltem Rand; die Farblegende zeigt die Symbole.
-- Die verbindlichen Regeln für neue/geänderte Farben stehen in `AGENTS.md`.
+- UI markings use a colorblind-friendly Okabe-Ito-based
+  palette and are additionally distinguished by shape/border style.
+- Grid: local wave points blue (`#0072B2`, while dragging `#005A8E`),
+  crossings/edge nodes vermilion (`#D55E00`, while dragging `#B34700`) with
+  white ring/dot; the layer toggles show the same colors.
+- Assignment: active floss blue (`#0072B2`), other flosses red-violet
+  (`#CC79A7`) with solid border, candidates vermilion (`#D55E00`) with
+  dashed border; the color legend shows the symbols.
+- The binding rules for new/changed colors are in `AGENTS.md`.
 
-## Vorgesehene Modulstruktur
+## Planned module structure
 
-- `src/domain` – reine Domänenmodelle und -logik (Projekte, Raster, Garne/`Floss`)
-- `src/features` – Fachmodule (Bilder, Raster, Zuordnung, Markieren)
-- `src/lib` – Infrastruktur (Persistenz, Projekt-Transfer, Sync, Bilderkennung, Geometrie/Bild)
-- `src/ui` – wiederverwendbare UI-Komponenten
+- `src/domain` – pure domain models and logic (projects, grid, flosses/`Floss`)
+- `src/features` – feature modules (Images, Grid, Assignment, Marking)
+- `src/lib` – infrastructure (persistence, project transfer, sync, image recognition, geometry/image)
+- `src/ui` – reusable UI components

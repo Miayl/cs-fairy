@@ -205,6 +205,78 @@ async function clickMajorLine(page: Page, line: Locator): Promise<void> {
   await page.mouse.click(point.x, point.y);
 }
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('e2e-language-touched')) {
+      localStorage.setItem('cs-fairy.language', 'de');
+    }
+  });
+});
+
+test('defaults to English and switches between English and German', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('e2e-language-test-initialized')) {
+      localStorage.removeItem('cs-fairy.language');
+      sessionStorage.setItem('e2e-language-test-initialized', '1');
+    }
+    sessionStorage.setItem('e2e-language-touched', '1');
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create project', exact: true })).toBeVisible();
+  const language = page.getByRole('group', { name: 'Language', exact: true });
+  await expect(language.getByRole('button', { name: 'English', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(language.getByRole('button', { name: 'Deutsch', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect(language.locator('svg.language-flag')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Synchronization: Local only', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Supabase synchronization' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close synchronization settings', exact: true }).click();
+
+  await page.getByLabel('Project name', { exact: true }).fill('E2E-Language');
+  await page.getByRole('button', { name: 'Create project', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'E2E-Language' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Assignment', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Marking', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+
+  await page
+    .getByRole('group', { name: 'Language', exact: true })
+    .getByRole('button', { name: 'Deutsch', exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole('group', { name: 'Sprache', exact: true })
+      .getByRole('button', { name: 'Deutsch', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Zuordnung', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Markieren', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Rückgängig', exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Neues Projekt' })).toBeVisible();
+  await expect(
+    page
+      .getByRole('group', { name: 'Sprache', exact: true })
+      .getByRole('button', { name: 'Deutsch', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await page
+    .getByRole('group', { name: 'Sprache', exact: true })
+    .getByRole('button', { name: 'English', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
+  await expect(
+    page
+      .getByRole('group', { name: 'Language', exact: true })
+      .getByRole('button', { name: 'English', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('exports a project as .csfairy and imports it back', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Archiv');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();

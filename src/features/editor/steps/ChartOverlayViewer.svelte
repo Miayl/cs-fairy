@@ -11,6 +11,7 @@
     type ImageMarking,
     type ProjectImage,
   } from '../../../domain/project/model';
+  import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
@@ -200,11 +201,11 @@
 
 <div class="chart-overlay-viewer">
   {#if view.chartImages.length === 0}
-    <p class="empty-hint">Für das Markieren wird zuerst eine Stickvorlage benötigt.</p>
+    <p class="empty-hint">{t('Für das Markieren wird zuerst eine Stickvorlage benötigt.')}</p>
   {:else}
     <div class="marking-toolbar">
       <label class="field-label image-field">
-        Stickvorlage
+        {t('Stickvorlage')}
         <select class="input" value={view.selectedImage?.id ?? ''} onchange={handleImageSelect}>
           {#each view.chartImages as image (image.id)}
             <option value={image.id}>{image.fileName}</option>
@@ -218,61 +219,61 @@
           type="button"
           onclick={() => toggleTool('area')}
           aria-pressed={toolMode === 'area'}
-          title="Flächenmodus: mit gedrückter Maustaste über Kästchen ziehen, um sie als fertig zu markieren"
+          title={t('Flächenmodus: mit gedrückter Maustaste über Kästchen ziehen, um sie als fertig zu markieren')}
         >
           <Icon name="pencil" />
-          Flächenmodus
+          {t('Flächenmodus')}
         </button>
         <button
           class={toolMode === 'erase' ? 'button button-small active-toggle' : 'button button-small'}
           type="button"
           onclick={() => toggleTool('erase')}
           aria-pressed={toolMode === 'erase'}
-          title="Markierungen entfernen: Kästchen anklicken oder mit gedrückter Maustaste überstreichen; Rechtsklick entfernt eine Markierung"
+          title={t('Markierungen entfernen: Kästchen anklicken oder mit gedrückter Maustaste überstreichen; Rechtsklick entfernt eine Markierung')}
         >
           <Icon name="minus" />
-          Entfernen
+          {t('Entfernen')}
         </button>
         {#if selectedGrid && gridComplete}
           <span class="marking-count" role="status">
-            {currentMarkingCells.length} von {selectedGrid.rows * selectedGrid.columns} Kästchen
-            markiert
+            {t('{marked} von {total} Kästchen markiert', {
+              marked: currentMarkingCells.length,
+              total: selectedGrid.rows * selectedGrid.columns,
+            })}
           </span>
         {/if}
       </div>
 
       <p class="marking-hint">
         {#if toolMode === 'area'}
-          Mit gedrückter Maustaste über die Kästchen ziehen, um sie als fertig zu markieren.
+          {t('Mit gedrückter Maustaste über die Kästchen ziehen, um sie als fertig zu markieren.')}
         {:else if toolMode === 'erase'}
-          Kästchen anklicken oder mit gedrückter Maustaste überstreichen, um Markierungen zu
-          entfernen. Rechtsklick entfernt eine Markierung.
+          {t('Kästchen anklicken oder mit gedrückter Maustaste überstreichen, um Markierungen zu entfernen. Rechtsklick entfernt eine Markierung.')}
         {:else}
-          Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben.
-          Rechtsklick entfernt eine Markierung.
+          {t('Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt eine Markierung.')}
         {/if}
       </p>
 
-      <div class="marking-legend" aria-label="Farblegende">
+      <div class="marking-legend" aria-label={t('Farblegende')}>
         <span class="legend-item">
           <span class="legend-swatch legend-marked" aria-hidden="true"></span>
-          fertig markiert
+          {t('fertig markiert')}
         </span>
         {#if activeFlossId}
           <span class="legend-item">
             <span class="legend-swatch legend-highlighted" aria-hidden="true"></span>
-            Kästchen des aktiven Garns (Garn erneut anklicken zum Abwählen)
+            {t('Kästchen des aktiven Garns (Garn erneut anklicken zum Abwählen)')}
           </span>
         {:else}
           <span class="legend-item legend-muted">
-            Kein Garn aktiv – Garn in der Seitenleiste anklicken zum Hervorheben
+            {t('Kein Garn aktiv – Garn in der Seitenleiste anklicken zum Hervorheben')}
           </span>
         {/if}
       </div>
     </div>
 
     {#if view.imageLoading}
-      <p class="status-text">Bild wird geladen …</p>
+      <p class="status-text">{t('Bild wird geladen …')}</p>
     {:else if view.imageError}
       <p class="error" role="alert">{view.imageError}</p>
     {:else if view.imageUrl && view.selectedImage}
@@ -281,7 +282,7 @@
           {#if view.rectifyError}
             <p class="error" role="alert">{view.rectifyError}</p>
           {:else if view.rectifying || !view.displayedRectifiedUrl}
-            <p class="status-text">Bild wird begradigt …</p>
+            <p class="status-text">{t('Bild wird begradigt …')}</p>
           {:else}
             {@render markingCanvas(
               view.displayedRectifiedUrl,
@@ -302,7 +303,7 @@
         {/if}
       {:else}
         <p class="status-text">
-          Für das Markieren wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.
+          {t('Für das Markieren wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
         </p>
         <GriddingCanvas
           src={view.imageUrl}

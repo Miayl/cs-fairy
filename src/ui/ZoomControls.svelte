@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n.svelte';
   import Icon from './Icon.svelte';
   import { MAX_ZOOM, MIN_ZOOM } from './zoom';
 
@@ -20,8 +21,8 @@
     type="button"
     onclick={onZoomOut}
     disabled={zoom <= MIN_ZOOM}
-    aria-label="Verkleinern"
-    title="Verkleinern"
+    aria-label={t('Verkleinern')}
+    title={t('Verkleinern')}
   >
     <Icon name="minus" />
   </button>
@@ -31,8 +32,8 @@
     type="button"
     onclick={onZoomIn}
     disabled={zoom >= MAX_ZOOM}
-    aria-label="Vergrößern"
-    title="Vergrößern"
+    aria-label={t('Vergrößern')}
+    title={t('Vergrößern')}
   >
     <Icon name="plus" />
   </button>
@@ -41,10 +42,10 @@
     type="button"
     onclick={onReset}
     disabled={zoom === MIN_ZOOM}
-    title="Zoom zurücksetzen und Bild wieder ganz anzeigen"
+    title={t('Zoom zurücksetzen und Bild wieder ganz anzeigen')}
   >
     <Icon name="expand" />
-    Ansicht
+    {t('Ansicht')}
   </button>
 </div>
 

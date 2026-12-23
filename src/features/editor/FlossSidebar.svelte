@@ -23,6 +23,7 @@
     type FlossInput,
     type StitchTypeId,
   } from '../../domain/project/model';
+  import { t } from '../../lib/i18n.svelte';
   import { downloadExtractedIconsExport } from '../../lib/images/extracted-icons-export';
   import Icon from '../../ui/Icon.svelte';
   import StitchSymbolSvg from '../../ui/StitchSymbolSvg.svelte';
@@ -114,7 +115,7 @@
     };
     const key = flossIdentityKey(identity);
     if (flosses.some((floss) => flossIdentityKey(floss) === key)) {
-      addError = 'Ein Garn mit diesen Angaben existiert bereits.';
+      addError = t('Ein Garn mit diesen Angaben existiert bereits.');
       return;
     }
     addError = null;
@@ -159,9 +160,9 @@
     const assignedCount = getAssignedCellCount(floss.id);
     const assignmentNote =
       assignedCount === 1
-        ? ' Dabei wird auch 1 zugeordnetes Kästchen entfernt.'
+        ? ` ${t('Dabei wird auch 1 zugeordnetes Kästchen entfernt.')}`
         : assignedCount > 1
-          ? ` Dabei werden auch ${assignedCount} zugeordnete Kästchen entfernt.`
+          ? ` ${t('Dabei werden auch {count} zugeordnete Kästchen entfernt.', { count: assignedCount })}`
           : '';
     const summary = [
       getStitchTypeLabel(floss.stitchType),
@@ -170,7 +171,7 @@
     ]
       .filter((part) => part.length > 0)
       .join(' · ');
-    if (!window.confirm(`Garn „${summary}“ wirklich löschen?${assignmentNote}`)) return;
+    if (!window.confirm(`${t('Garn „{summary}“ wirklich löschen?', { summary })}${assignmentNote}`)) return;
     onRemove(floss.id);
   }
 
@@ -207,25 +208,28 @@
 
 <aside class="floss-sidebar" aria-labelledby="floss-heading">
   <div class="sidebar-header">
-    <h2 id="floss-heading">Garne</h2>
+    <h2 id="floss-heading">{t('Garne')}</h2>
     <div class="sidebar-header-actions">
       <button
         class="button button-ghost button-small icon-button"
         type="button"
         onclick={exportExtractedIcons}
         disabled={extractedIconCount === 0}
-        aria-label="Extrahierte Icons exportieren"
+        aria-label={t('Extrahierte Icons exportieren')}
         title={extractedIconCount === 0
-          ? 'Keine extrahierten Icons vorhanden'
-          : 'Extrahierte Icons als JSON für den Vektor-Workflow exportieren'}
+          ? t('Keine extrahierten Icons vorhanden')
+          : t('Extrahierte Icons als JSON für den Vektor-Workflow exportieren')}
       >
         <Icon name="download" />
       </button>
       <span
         class="floss-count"
         title={visibleFlosses.length === flosses.length
-          ? `${flosses.length} Garne`
-          : `${visibleFlosses.length} von ${flosses.length} Garnen sichtbar`}
+          ? t('{count} Garne', { count: flosses.length })
+          : t('{visible} von {total} Garnen sichtbar', {
+              visible: visibleFlosses.length,
+              total: flosses.length,
+            })}
       >
         {visibleFlosses.length === flosses.length
           ? flosses.length
@@ -239,10 +243,10 @@
       class="button button-small key-extract-button"
       type="button"
       onclick={onOpenKeyExtraction}
-      title="Garne aus einer Legende extrahieren"
+      title={t('Garne aus einer Legende extrahieren')}
     >
       <Icon name="scan" />
-      Garne aus Legende extrahieren
+      {t('Garne aus Legende extrahieren')}
       {#if keyExtractionCount > 0}
         <span class="key-candidate-badge">{keyExtractionCount}</span>
       {/if}
@@ -263,36 +267,36 @@
     {/if}
     <button class="button button-primary" type="submit">
       <Icon name="plus" />
-      Garn hinzufügen
+      {t('Garn hinzufügen')}
     </button>
   </form>
 
   {#if flosses.length > 0}
-    <section class="list-tools" aria-label="Garne filtern und sortieren">
+    <section class="list-tools" aria-label={t('Garne filtern und sortieren')}>
       <label class="field-label list-tool-field">
-        Suche
+        {t('Suche')}
         <input
           class="input"
           type="search"
-          placeholder="Stichart, Nummer, Blend-Nr., Icon-Name"
+          placeholder={t('Stichart, Nummer, Blend-Nr., Icon-Name')}
           autocomplete="off"
           bind:value={searchQuery}
         />
       </label>
       <div class="list-tool-row">
         <label class="field-label list-tool-field">
-          Stichart filtern
+          {t('Stichart filtern')}
           <select class="input" bind:value={stitchFilter}>
-            <option value="">Alle</option>
+            <option value="">{t('Alle')}</option>
             {#each STITCH_TYPES as stitchType (stitchType.id)}
               <option value={stitchType.id}>{stitchType.label}</option>
             {/each}
           </select>
         </label>
         <label class="field-label list-tool-field">
-          Anzahl Fäden filtern
+          {t('Anzahl Fäden filtern')}
           <select class="input" bind:value={countFilter}>
-            <option value="">Alle</option>
+            <option value="">{t('Alle')}</option>
             {#each countFilterOptions as count (count)}
               <option value={count}>{formatFlossStrandCount(count)}</option>
             {/each}
@@ -301,23 +305,23 @@
       </div>
       <label
         class="list-toggle"
-        title="Nur Garne anzeigen, denen noch keine Kästchen zugeordnet sind"
+        title={t('Nur Garne anzeigen, denen noch keine Kästchen zugeordnet sind')}
       >
         <input type="checkbox" bind:checked={unassignedOnly} />
-        Nur ohne Kästchen
+        {t('Nur ohne Kästchen')}
       </label>
       <div class="list-tool-row sort-row">
         <label class="field-label list-tool-field">
-          Sortierung
+          {t('Sortierung')}
           <select class="input" bind:value={sortMode}>
             {#each FLOSS_SORT_MODES as mode (mode.id)}
-              <option value={mode.id}>{mode.label}</option>
+              <option value={mode.id}>{t(mode.label)}</option>
             {/each}
           </select>
         </label>
         {#if hasListOptions}
           <button class="button button-small" type="button" onclick={resetListOptions}>
-            Zurücksetzen
+            {t('Zurücksetzen')}
           </button>
         {/if}
       </div>
@@ -325,9 +329,9 @@
   {/if}
 
   {#if flosses.length === 0}
-    <p class="empty-state">Noch kein Garn.</p>
+    <p class="empty-state">{t('Noch kein Garn.')}</p>
   {:else if visibleFlosses.length === 0}
-    <p class="empty-state">Keine Garne für die aktuellen Filter.</p>
+    <p class="empty-state">{t('Keine Garne für die aktuellen Filter.')}</p>
   {:else}
     <ul class="floss-list">
       {#each visibleFlosses as floss (floss.id)}
@@ -343,9 +347,9 @@
                 bind:number2={editNumber2}
               />
               <div class="edit-actions">
-                <button class="button button-primary button-small" type="submit">Speichern</button>
+                <button class="button button-primary button-small" type="submit">{t('Speichern')}</button>
                 <button class="button button-small" type="button" onclick={cancelEdit}>
-                  Abbrechen
+                  {t('Abbrechen')}
                 </button>
               </div>
             </form>
@@ -356,8 +360,8 @@
               aria-pressed={activeFlossId === floss.id}
               onclick={() => onSelect?.(floss.id)}
               title={allowDeselect && activeFlossId === floss.id
-                ? 'Garn abwählen'
-                : 'Garn auswählen'}
+                ? t('Garn abwählen')
+                : t('Garn auswählen')}
             >
               <span class="floss-icon" aria-hidden="true">
                 {#if floss.symbolId}
@@ -379,7 +383,7 @@
                 </span>
                 {#if getAssignedCellCount(floss.id) > 0}
                   <span class="floss-assigned">
-                    {getAssignedCellCount(floss.id)} Kästchen
+                    {t('{count} Kästchen', { count: getAssignedCellCount(floss.id) })}
                   </span>
                 {/if}
               </span>
@@ -390,10 +394,10 @@
                 class="button button-ghost button-small icon-button"
                 type="button"
                 onclick={() => openIconEditor(floss)}
-                aria-label={`Icon von ${getStitchTypeLabel(floss.stitchType)}${
-                  floss.number ? ` ${floss.number}` : ''
-                } bearbeiten`}
-                title="Icon bearbeiten"
+                aria-label={t('Icon von {floss} bearbeiten', {
+                  floss: `${getStitchTypeLabel(floss.stitchType)}${floss.number ? ` ${floss.number}` : ''}`,
+                })}
+                title={t('Icon bearbeiten')}
               >
                 <Icon name="shapes" />
               </button>
@@ -401,8 +405,10 @@
                 class="button button-ghost button-small icon-button"
                 type="button"
                 onclick={() => startEdit(floss)}
-                aria-label={`Garn ${getStitchTypeLabel(floss.stitchType)} bearbeiten`}
-                title="Bearbeiten"
+                aria-label={t('Garn {floss} bearbeiten', {
+                  floss: getStitchTypeLabel(floss.stitchType),
+                })}
+                title={t('Bearbeiten')}
               >
                 <Icon name="pencil" />
               </button>
@@ -410,8 +416,10 @@
                 class="button button-ghost button-small icon-button danger-text"
                 type="button"
                 onclick={() => removeFloss(floss)}
-                aria-label={`Garn ${getStitchTypeLabel(floss.stitchType)} entfernen`}
-                title="Löschen"
+                aria-label={t('Garn {floss} entfernen', {
+                  floss: getStitchTypeLabel(floss.stitchType),
+                })}
+                title={t('Löschen')}
               >
                 <Icon name="trash" />
               </button>

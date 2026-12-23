@@ -41,6 +41,7 @@
     type GridCellRef,
     gridCellKey,
   } from '../../../domain/project/model';
+  import { t } from '../../../lib/i18n.svelte';
   import Icon from '../../../ui/Icon.svelte';
   import ImageViewport from '../../../ui/ImageViewport.svelte';
   import ZoomControls from '../../../ui/ZoomControls.svelte';
@@ -514,7 +515,7 @@
         x: point.x,
         y: point.y,
         text,
-        title: `${text} Kästchen von links`,
+        title: t('{count} Kästchen von links', { count: text }),
       });
     });
     displayedHorizontalMajorLines.forEach((position, lineIndex) => {
@@ -542,7 +543,7 @@
         x: point.x,
         y: point.y,
         text,
-        title: `${text} Kästchen von oben`,
+        title: t('{count} Kästchen von oben', { count: text }),
       });
     });
     return labels;
@@ -973,31 +974,39 @@
   );
   const canResetWarp = $derived(canWarpMode && !!onResetWarp && hasWarpChanges);
   const hintText = $derived.by(() => {
-    if (!showOverlay) return 'Overlay ist ausgeblendet.';
+    if (!showOverlay) return t('Overlay ist ausgeblendet.');
     if (warpMode) {
       if (activeWarpLayer === 'intersections') {
-        return 'Wellenmodus · Kreuzungen: orange Knoten ziehen (Esc beendet).';
+        return t('Wellenmodus · Kreuzungen: orange Knoten ziehen (Esc beendet).');
       }
-      return 'Wellenmodus · dicke Linie oder Rahmen anklicken, um einen blauen Punkt zu setzen; Punkte ziehen (Doppelklick löscht, Esc beendet).';
+      return t('Wellenmodus · dicke Linie oder Rahmen anklicken, um einen blauen Punkt zu setzen; Punkte ziehen (Doppelklick löscht, Esc beendet).');
     }
     if (deleteLineMode) {
-      return 'Dicke Linie zum Löschen anklicken (Esc bricht ab).';
+      return t('Dicke Linie zum Löschen anklicken (Esc bricht ab).');
     }
     if (addLineMode) {
-      return `${addLineMode === 'vertical' ? 'Vertikale' : 'Horizontale'} dicke Linie: Position im Bild anklicken (Esc bricht ab).`;
+      return t('{axis} dicke Linie: Position im Bild anklicken (Esc bricht ab).', {
+        axis: addLineMode === 'vertical' ? t('Vertikale') : t('Horizontale'),
+      });
     }
     if (readOnly) {
       return grid && isGridComplete(grid.corners)
-        ? `Raster: ${grid.columns} Spalten × ${grid.rows} Zeilen.`
-        : 'Für dieses Bild ist noch kein vollständiges Grid vorhanden.';
+        ? t('Raster: {columns} Spalten × {rows} Zeilen.', {
+            columns: grid.columns,
+            rows: grid.rows,
+          })
+        : t('Für dieses Bild ist noch kein vollständiges Grid vorhanden.');
     }
     if (nextCorner) {
-      return `Ecke ${placedCount + 1} von 4: ${GRID_CORNER_LABELS[nextCorner]} im Bild anklicken.`;
+      return t('Ecke {index} von 4: {corner} im Bild anklicken.', {
+        index: placedCount + 1,
+        corner: t(GRID_CORNER_LABELS[nextCorner]),
+      });
     }
     const hasMajorLines = verticalMajorPositions.length > 0 || horizontalMajorPositions.length > 0;
     return hasMajorLines
-      ? 'Alle 4 Ecken gesetzt – Ecken und dicke Linien können verschoben werden.'
-      : 'Alle 4 Ecken gesetzt – Marker können verschoben werden.';
+      ? t('Alle 4 Ecken gesetzt – Ecken und dicke Linien können verschoben werden.')
+      : t('Alle 4 Ecken gesetzt – Marker können verschoben werden.');
   });
   const majorLineBadge = $derived.by(() => {
     if (!draggingMajorLine || !grid) return null;
@@ -2474,8 +2483,8 @@
           style={`left: ${point.x * 100}%; top: ${point.y * 100}%;`}
           onpointerdown={(event) => handleMarkerPointerDown(event, cornerId)}
           onclick={(event) => event.stopPropagation()}
-          aria-label={`Ecke ${index + 1} (${GRID_CORNER_LABELS[cornerId]}) verschieben`}
-          title={`Ecke ${index + 1} verschieben`}
+          aria-label={t('Ecke {index} ({corner}) verschieben', { index: index + 1, corner: t(GRID_CORNER_LABELS[cornerId]) })}
+          title={t('Ecke {index} verschieben', { index: index + 1 })}
         >
           {index + 1}
         </button>
@@ -2598,10 +2607,10 @@
             onclick={() => toggleAddLineMode('horizontal')}
             disabled={!canAddLine}
             aria-pressed={addLineMode === 'horizontal'}
-            title="Horizontale dicke Linie hinzufügen"
+            title={t('Horizontale dicke Linie hinzufügen')}
           >
             <Icon name="plus" />
-            Horizontal
+            {t('Horizontal')}
           </button>
           <button
             class={addLineMode === 'vertical'
@@ -2611,10 +2620,10 @@
             onclick={() => toggleAddLineMode('vertical')}
             disabled={!canAddLine}
             aria-pressed={addLineMode === 'vertical'}
-            title="Vertikale dicke Linie hinzufügen"
+            title={t('Vertikale dicke Linie hinzufügen')}
           >
             <Icon name="plus" />
-            Vertikal
+            {t('Vertikal')}
           </button>
           <button
             class={deleteLineMode
@@ -2624,10 +2633,10 @@
             onclick={toggleDeleteLineMode}
             disabled={!canDeleteLine}
             aria-pressed={deleteLineMode}
-            title="Dicke Linie löschen"
+            title={t('Dicke Linie löschen')}
           >
             <Icon name="trash-line" />
-            Löschen
+            {t('Löschen')}
           </button>
           <button
             class={warpMode ? 'button button-small active-toggle' : 'button button-small'}
@@ -2635,10 +2644,10 @@
             onclick={toggleWarpMode}
             disabled={!canWarpMode && !warpMode}
             aria-pressed={warpMode}
-            title="Linien wellen"
+            title={t('Linien wellen')}
           >
             <Icon name="waves" />
-            Wellenmodus
+            {t('Wellenmodus')}
           </button>
           <button
             class={warpMode
@@ -2649,10 +2658,10 @@
             disabled={!warpMode || !canResetWarp}
             aria-hidden={!warpMode}
             tabindex={warpMode ? 0 : -1}
-            title="Wellen zurücksetzen"
+            title={t('Wellen zurücksetzen')}
           >
             <Icon name="reset-waves" />
-            Zurücksetzen
+            {t('Zurücksetzen')}
           </button>
         {/if}
       </div>
@@ -2662,10 +2671,10 @@
           type="button"
           onclick={toggleOverlay}
           aria-pressed={showOverlay}
-          title={showOverlay ? 'Overlay ausblenden' : 'Overlay einblenden'}
+          title={showOverlay ? t('Overlay ausblenden') : t('Overlay einblenden')}
         >
           <Icon name={showOverlay ? 'eye-off' : 'eye'} />
-          {showOverlay ? 'Ausblenden' : 'Einblenden'}
+          {showOverlay ? t('Ausblenden') : t('Einblenden')}
         </button>
         <ZoomControls
           {zoom}
@@ -2681,10 +2690,10 @@
     <div
       class={warpMode ? 'layer-legend' : 'layer-legend layer-legend-hidden'}
       role="group"
-      aria-label="Ebenen der Linienbearbeitung"
+      aria-label={t('Ebenen der Linienbearbeitung')}
       aria-hidden={!warpMode}
     >
-      <span class="layer-legend-title">Ebenen:</span>
+      <span class="layer-legend-title">{t('Ebenen:')}</span>
       {#each WARP_LAYER_BUTTONS as layer (layer.id)}
         <button
           class="layer-button"
@@ -2692,10 +2701,10 @@
           aria-pressed={activeWarpLayer === layer.id}
           onclick={() => selectWarpLayer(layer.id)}
           tabindex={warpMode ? 0 : -1}
-          title={`Nur ${layer.label} anzeigen`}
+          title={t('Nur {label} anzeigen', { label: t(layer.label) })}
         >
           <span class={`layer-dot ${layer.dotClass}`}></span>
-          {layer.label}
+          {t(layer.label)}
         </button>
       {/each}
     </div>
@@ -2707,7 +2716,7 @@
       bind:zoom
       {src}
       alt={fileName}
-      title="Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben"
+      title={t('Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben')}
       {overlay}
       onstageclick={handleStageClick}
       onstagerightclick={handleStageRightClick}

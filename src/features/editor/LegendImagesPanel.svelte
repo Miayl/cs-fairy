@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ProjectImage } from '../../domain/project/model';
+  import { t } from '../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
   import Icon from '../../ui/Icon.svelte';
   import ImageViewport from '../../ui/ImageViewport.svelte';
@@ -33,8 +34,8 @@
   });
 
   const legendImage = createImageBlobResource(() => repository, () => selectedImage?.id, {
-    notFoundError: 'Legendendatei wurde nicht gefunden.',
-    loadError: 'Legende konnte nicht geladen werden.',
+    notFoundError: t('Legendendatei wurde nicht gefunden.'),
+    loadError: t('Legende konnte nicht geladen werden.'),
     logLabel: 'legend image',
   });
 
@@ -59,15 +60,15 @@
 <aside class="legend-images-panel" aria-labelledby="legend-images-heading">
   <div class="panel-header">
     <div>
-      <h2 id="legend-images-heading">Legenden</h2>
-      <p class="panel-subtitle">{images.length} {images.length === 1 ? 'Bild' : 'Bilder'}</p>
+      <h2 id="legend-images-heading">{t('Legenden')}</h2>
+      <p class="panel-subtitle">{images.length} {images.length === 1 ? t('Bild') : t('Bilder')}</p>
     </div>
     <button
       class="button button-ghost icon-button"
       type="button"
       onclick={onClose}
-      aria-label="Legenden schließen"
-      title="Legenden schließen"
+      aria-label={t('Legenden schließen')}
+      title={t('Legenden schließen')}
     >
       <Icon name="close" />
     </button>
@@ -75,7 +76,7 @@
 
   {#if images.length > 1}
     <label class="field-label panel-select">
-      Legende
+      {t('Legende')}
       <select class="input" value={selectedImage?.id ?? ''} onchange={handleSelect}>
         {#each images as image (image.id)}
           <option value={image.id}>{image.fileName}</option>
@@ -85,27 +86,27 @@
   {/if}
 
   <div class="panel-toolbar">
-    <span class="legend-file-name">{selectedImage?.fileName ?? 'Kein Bild'}</span>
+    <span class="legend-file-name">{selectedImage?.fileName ?? t('Kein Bild')}</span>
     <ZoomControls zoom={zoom} onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={resetZoom} />
   </div>
 
   <div class="legend-viewport">
     {#if legendImage.loading}
-      <p class="status-text">Legende wird geladen …</p>
+      <p class="status-text">{t('Legende wird geladen …')}</p>
     {:else if legendImage.error}
       <p class="error" role="alert">{legendImage.error}</p>
     {:else if legendImage.url && selectedImage}
       <ImageViewport
         src={legendImage.url}
         alt={selectedImage.fileName}
-        title="Legende als Referenz"
+        title={t('Legende als Referenz')}
         bind:zoom
       />
     {/if}
   </div>
 
   <p class="panel-hint">
-    Mit Mausrad, Doppelklick oder Zoom-Buttons vergrößern; mit Rechtsklick-Ziehen verschieben.
+    {t('Mit Mausrad, Doppelklick oder Zoom-Buttons vergrößern; mit Rechtsklick-Ziehen verschieben.')}
   </p>
 </aside>
 

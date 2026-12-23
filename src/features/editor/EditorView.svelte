@@ -11,7 +11,6 @@
   import type { FlossChanges, KeyFlossCandidateChanges } from '../../domain/project/actions';
   import {
     PROJECT_STEPS,
-    PROJECT_STEP_LABELS,
     type Floss,
     type FlossInput,
     type GridCellRef,
@@ -21,10 +20,14 @@
     type ProjectStep,
     createFloss,
     flossIdentityKey,
+    getProjectStepLabel,
+    getFlossBrandLabel,
   } from '../../domain/project/model';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
   import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
+  import { t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
+  import LanguageControl from '../LanguageControl.svelte';
   import SyncControl from '../sync/SyncControl.svelte';
   import { ProjectEditorController } from './ProjectEditorController.svelte.ts';
   import FlossSidebar from './FlossSidebar.svelte';
@@ -169,7 +172,7 @@
       }
     } catch (error) {
       console.error('Failed to check project name', error);
-      renameError = 'Der Projektname konnte nicht geprüft werden.';
+      renameError = t('Der Projektname konnte nicht geprüft werden.');
       return;
     }
     editor.dispatch({ type: 'renameProject', name }, 'Rename project');
@@ -556,19 +559,19 @@
 
 {#if editor.loadStatus === 'loading'}
   <div class="editor-state">
-    <p>Projekt wird geladen …</p>
+    <p>{t('Projekt wird geladen …')}</p>
   </div>
 {:else if editor.loadStatus === 'not-found'}
   <div class="editor-state">
-    <p>Projekt nicht gefunden.</p>
-    <button class="button" type="button" onclick={onBack}>Zurück zu den Projekten</button>
+    <p>{t('Projekt nicht gefunden.')}</p>
+    <button class="button" type="button" onclick={onBack}>{t('Zurück zu den Projekten')}</button>
   </div>
 {:else if editor.loadStatus === 'error'}
   <div class="editor-state">
     <p>
-      Projekt konnte nicht geladen werden{editor.loadError ? `: ${editor.loadError}` : ''}.
+      {t('Projekt konnte nicht geladen werden')}{editor.loadError ? `: ${editor.loadError}` : ''}.
     </p>
-    <button class="button" type="button" onclick={onBack}>Zurück zu den Projekten</button>
+    <button class="button" type="button" onclick={onBack}>{t('Zurück zu den Projekten')}</button>
   </div>
 {:else if project}
   <div class="editor-page">
@@ -576,13 +579,13 @@
       <div class="header-row">
         <button class="button button-ghost" type="button" onclick={onBack}>
           <Icon name="arrow-left" />
-          Projekte
+          {t('Projekte')}
         </button>
 
         <div class="project-title">
           {#if renaming}
             <form class="rename-form" onsubmit={submitRename}>
-              <label class="sr-only" for="rename-project">Projektname</label>
+              <label class="sr-only" for="rename-project">{t('Projektname')}</label>
               <input
                 id="rename-project"
                 class="input"
@@ -596,10 +599,10 @@
                 type="submit"
                 disabled={renameValue.trim().length === 0}
               >
-                Speichern
+                {t('Speichern')}
               </button>
               <button class="button" type="button" onclick={cancelRename}>
-                Abbrechen
+                {t('Abbrechen')}
               </button>
               {#if renameError}
                 <p class="error rename-error" role="alert">{renameError}</p>
@@ -611,14 +614,15 @@
               class="button button-ghost icon-button"
               type="button"
               onclick={startRename}
-              title="Umbenennen"
-              aria-label="Projekt umbenennen"
+              title={t('Umbenennen')}
+              aria-label={t('Projekt umbenennen')}
             >
               <Icon name="pencil" />
             </button>
           {/if}
         </div>
 
+        <LanguageControl />
         <SyncControl {syncService} />
 
         {#if canShowLegendImages}
@@ -629,13 +633,13 @@
             disabled={keyImages.length === 0}
             onclick={toggleLegendImages}
             title={keyImages.length === 0
-              ? 'Keine Legenden vorhanden'
+              ? t('Keine Legenden vorhanden')
               : legendImagesOpen
-                ? 'Legenden ausblenden'
-                : 'Legenden einblenden'}
+                ? t('Legenden ausblenden')
+                : t('Legenden einblenden')}
           >
             <Icon name={legendImagesOpen ? 'eye-off' : 'eye'} />
-            {legendImagesOpen ? 'Legenden ausblenden' : 'Legenden einblenden'}
+            {legendImagesOpen ? t('Legenden ausblenden') : t('Legenden einblenden')}
           </button>
         {/if}
 
@@ -645,8 +649,8 @@
             type="button"
             onclick={() => editor.undo()}
             disabled={!editor.canUndo}
-            title="Rückgängig (Strg+Z)"
-            aria-label="Rückgängig"
+            title={t('Rückgängig (Strg+Z)')}
+            aria-label={t('Rückgängig')}
           >
             <Icon name="undo" />
           </button>
@@ -655,8 +659,8 @@
             type="button"
             onclick={() => editor.redo()}
             disabled={!editor.canRedo}
-            title="Wiederholen (Strg+Shift+Z)"
-            aria-label="Wiederholen"
+            title={t('Wiederholen (Strg+Shift+Z)')}
+            aria-label={t('Wiederholen')}
           >
             <Icon name="redo" />
           </button>
@@ -664,7 +668,7 @@
         </div>
       </div>
 
-      <nav class="step-nav" aria-label="Prozessschritte">
+      <nav class="step-nav" aria-label={t('Prozessschritte')}>
         {#each PROJECT_STEPS as step (step)}
           <button
             class={activeStep === step ? 'step-button active' : 'step-button'}
@@ -672,7 +676,7 @@
             aria-current={activeStep === step ? 'step' : undefined}
             onclick={() => selectStep(step)}
           >
-            {PROJECT_STEP_LABELS[step]}
+            {getProjectStepLabel(step)}
           </button>
         {/each}
       </nav>
@@ -788,7 +792,7 @@
 {:else}
   <div class="editor-state">
     <p>Projekt konnte nicht geladen werden.</p>
-    <button class="button" type="button" onclick={onBack}>Zurück zu den Projekten</button>
+    <button class="button" type="button" onclick={onBack}>{t('Zurück zu den Projekten')}</button>
   </div>
 {/if}
 

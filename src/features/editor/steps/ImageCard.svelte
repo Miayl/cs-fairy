@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ImageKind, ProjectImage } from '../../../domain/project/model';
+  import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
   import { createImageBlobResource } from '../image-blob-resource.svelte.ts';
@@ -28,8 +29,8 @@
 
   let selectedKind = $state<ImageKind>('chart');
   const preview = createImageBlobResource(() => repository, () => image.id, {
-    notFoundError: 'Vorschau nicht verfügbar',
-    loadError: 'Vorschau nicht verfügbar',
+    notFoundError: t('Vorschau nicht verfügbar'),
+    loadError: t('Vorschau nicht verfügbar'),
     logLabel: 'image preview',
   });
 
@@ -58,14 +59,14 @@
     type="button"
     onclick={handleOpen}
     disabled={!preview.url}
-    aria-label={`${image.fileName} im Vollbild ansehen`}
+    aria-label={t('{name} im Vollbild ansehen', { name: image.fileName })}
   >
     {#if preview.url}
       <img src={preview.url} alt="" />
     {:else if preview.error !== null}
-      <span class="preview-state">Vorschau nicht verfügbar</span>
+      <span class="preview-state">{t('Vorschau nicht verfügbar')}</span>
     {:else}
-      <span class="preview-state">Vorschau lädt …</span>
+      <span class="preview-state">{t('Vorschau lädt …')}</span>
     {/if}
   </button>
 
@@ -74,10 +75,10 @@
     <p class="image-meta">{image.width} × {image.height} px · {formatFileSize(image.size)}</p>
 
     <label class="field-label compact-field">
-      Bildtyp
+      {t('Bildtyp')}
       <select class="input compact-input" bind:value={selectedKind} onchange={handleKindChange}>
-        <option value="chart">Stickvorlage</option>
-        <option value="key">Legende</option>
+        <option value="chart">{t('Stickvorlage')}</option>
+        <option value="key">{t('Legende')}</option>
       </select>
     </label>
 
@@ -87,8 +88,8 @@
         type="button"
         onclick={handleOpen}
         disabled={!preview.url}
-        aria-label={`${image.fileName} im Vollbild ansehen`}
-        title="Vollbild"
+        aria-label={t('{name} im Vollbild ansehen', { name: image.fileName })}
+        title={t('Vollbild')}
       >
         <Icon name="expand" />
       </button>
@@ -97,8 +98,8 @@
         type="button"
         onclick={() => onMove(image.id, 'up')}
         disabled={!canMoveUp}
-        aria-label={`${image.fileName} nach oben verschieben`}
-        title="Nach oben"
+        aria-label={t('{name} nach oben verschieben', { name: image.fileName })}
+        title={t('Nach oben')}
       >
         <Icon name="arrow-up" />
       </button>
@@ -107,8 +108,8 @@
         type="button"
         onclick={() => onMove(image.id, 'down')}
         disabled={!canMoveDown}
-        aria-label={`${image.fileName} nach unten verschieben`}
-        title="Nach unten"
+        aria-label={t('{name} nach unten verschieben', { name: image.fileName })}
+        title={t('Nach unten')}
       >
         <Icon name="arrow-down" />
       </button>
@@ -116,8 +117,8 @@
         class="button button-small icon-button danger-text"
         type="button"
         onclick={() => onRemove(image.id)}
-        aria-label={`${image.fileName} entfernen`}
-        title="Entfernen"
+        aria-label={t('{name} entfernen', { name: image.fileName })}
+        title={t('Entfernen')}
       >
         <Icon name="trash" />
       </button>

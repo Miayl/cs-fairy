@@ -247,6 +247,14 @@ async function prepareSyncStorage(
   );
 }
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('e2e-language-touched')) {
+      localStorage.setItem('cs-fairy.language', 'de');
+    }
+  });
+});
+
 test('switches between local and Supabase mode and syncs queued changes on return', async ({
   page,
 }) => {
