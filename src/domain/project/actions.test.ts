@@ -256,6 +256,7 @@ describe('transitionProject', () => {
         majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(0, 0),
         majorLineBoundaryWaves: createDefaultMajorLineBoundaryWaves(),
         warpPoints: createDefaultWarpPoints(),
+        straighteningEnabled: false,
       },
     ]);
   });
@@ -1053,6 +1054,45 @@ describe('transitionProject', () => {
         imageId: chartImage.id,
       }).patches,
     ).toHaveLength(0);
+  });
+
+  it('toggles straightening, keeps it through warp reset and clears it with corners', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const withCorner = transitionProject(withImage, {
+      type: 'setGridCorner',
+      imageId: chartImage.id,
+      corner: 'topLeft',
+      point: { x: 0.1, y: 0.2 },
+    }).project;
+
+    const enabled = transitionProject(withCorner, {
+      type: 'setGridStraightening',
+      imageId: chartImage.id,
+      enabled: true,
+    });
+    expect(enabled.project.grids[0].straighteningEnabled).toBe(true);
+    expect(
+      transitionProject(enabled.project, {
+        type: 'setGridStraightening',
+        imageId: chartImage.id,
+        enabled: true,
+      }).patches,
+    ).toHaveLength(0);
+
+    const resetWarp = transitionProject(enabled.project, {
+      type: 'resetGridWarp',
+      imageId: chartImage.id,
+    });
+    expect(resetWarp.project.grids[0].straighteningEnabled).toBe(true);
+
+    const resetCorners = transitionProject(resetWarp.project, {
+      type: 'resetGridCorners',
+      imageId: chartImage.id,
+    });
+    expect(resetCorners.project.grids[0].straighteningEnabled).toBe(false);
   });
 
   it('removes the grid together with its image', () => {

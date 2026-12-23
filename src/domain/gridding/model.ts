@@ -98,6 +98,8 @@ export interface ImageGrid {
   majorLineBoundaryWaves: MajorLineBoundaryWaves;
   // 3x3 mesh of grid-coordinate positions, row-major from top-left.
   warpPoints: GridWarpPoints;
+  // Non-destructive straightened view of the image using the grid geometry.
+  straighteningEnabled: boolean;
 }
 
 export interface GridLine {
@@ -979,6 +981,40 @@ export function createImageGrid(imageId: string): ImageGrid {
     ),
     majorLineBoundaryWaves: createDefaultMajorLineBoundaryWaves(),
     warpPoints: createDefaultWarpPoints(),
+    straighteningEnabled: false,
+  };
+}
+
+export function createStraightenedGrid(grid: ImageGrid): ImageGrid {
+  const corners: CompleteGridCorners = {
+    topLeft: { x: 0, y: 0 },
+    topRight: { x: 1, y: 0 },
+    bottomRight: { x: 1, y: 1 },
+    bottomLeft: { x: 0, y: 1 },
+  };
+  const verticalCount = grid.verticalMajorIndexes.length;
+  const horizontalCount = grid.horizontalMajorIndexes.length;
+  return {
+    imageId: grid.imageId,
+    corners,
+    rows: grid.rows,
+    columns: grid.columns,
+    verticalMajorPositions: grid.verticalMajorIndexes.map((index) => index / grid.columns),
+    horizontalMajorPositions: grid.horizontalMajorIndexes.map((index) => index / grid.rows),
+    verticalMajorIndexes: [...grid.verticalMajorIndexes],
+    horizontalMajorIndexes: [...grid.horizontalMajorIndexes],
+    verticalMajorCurves: createDefaultMajorCurves(verticalCount, horizontalCount + 1),
+    horizontalMajorCurves: createDefaultMajorCurves(horizontalCount, verticalCount + 1),
+    verticalMajorWaves: createDefaultMajorWaves(verticalCount),
+    horizontalMajorWaves: createDefaultMajorWaves(horizontalCount),
+    majorLineIntersectionOffsets: createDefaultMajorLineIntersections(
+      verticalCount,
+      horizontalCount,
+    ),
+    majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(verticalCount, horizontalCount),
+    majorLineBoundaryWaves: createDefaultMajorLineBoundaryWaves(),
+    warpPoints: createDefaultWarpPoints(),
+    straighteningEnabled: true,
   };
 }
 

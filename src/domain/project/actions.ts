@@ -131,6 +131,9 @@ function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | 
   if (!Array.isArray(grid.warpPoints) || grid.warpPoints.length !== GRID_WARP_POINT_COUNT) {
     grid.warpPoints = createDefaultWarpPoints();
   }
+  if (typeof grid.straighteningEnabled !== 'boolean') {
+    grid.straighteningEnabled = false;
+  }
   grid.verticalMajorCurves = normalizeMajorCurves(
     grid.verticalMajorCurves,
     grid.verticalMajorPositions.length,
@@ -264,7 +267,8 @@ export type ProjectAction =
       pointIndex: number;
       point: NormalizedPoint;
     }
-  | { type: 'resetGridWarp'; imageId: string };
+  | { type: 'resetGridWarp'; imageId: string }
+  | { type: 'setGridStraightening'; imageId: string; enabled: boolean };
 
 export interface ProjectTransition {
   project: Project;
@@ -363,6 +367,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
       if (!grid || Object.keys(grid.corners).length === 0) return;
       grid.corners = {};
+      grid.straighteningEnabled = false;
       break;
     }
     case 'setGridSize': {
@@ -881,6 +886,13 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       resetAllMajorCurves(grid);
       resetAllMajorWaves(grid);
       resetAllMajorLineIntersections(grid);
+      break;
+    }
+    case 'setGridStraightening': {
+      const grid = ensureGrid(draft, action.imageId);
+      if (!grid) return;
+      if (grid.straighteningEnabled === action.enabled) return;
+      grid.straighteningEnabled = action.enabled;
       break;
     }
   }

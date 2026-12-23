@@ -10,9 +10,16 @@
     type GridCornerId,
     type ImageGrid,
     type NormalizedPoint,
+    createStraightenedGrid,
     getPlacedCornerCount,
+    isGridComplete,
     normalizeGridSize,
   } from '../../../domain/gridding/model';
+  import {
+    getCachedRectifiedImageUrl,
+    getRectificationKey,
+    renderRectifiedImageCached,
+  } from '../../../lib/image/rectify';
   import type { ProjectImage } from '../../../domain/project/model';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
@@ -82,6 +89,7 @@
       waveIndex: number,
     ) => void;
     onResetGridWarp: (imageId: string) => void;
+    onSetGridStraightening: (imageId: string, enabled: boolean) => void;
     onOpenImages: () => void;
   }
 
@@ -104,13 +112,43 @@
     onSetGridMajorLineWavePoint,
     onRemoveGridMajorLineWavePoint,
     onResetGridWarp,
+    onSetGridStraightening,
     onOpenImages,
   }: Props = $props();
 
+  type RasterView = 'straightened' | 'original';
+  const RASTER_VIEW_STORAGE_KEY = 'cs-fairy.raster-view';
+
+  function loadRasterView(): RasterView {
+    try {
+      if (typeof localStorage === 'undefined') return 'straightened';
+      return localStorage.getItem(RASTER_VIEW_STORAGE_KEY) === 'original'
+        ? 'original'
+        : 'straightened';
+    } catch {
+      return 'straightened';
+    }
+  }
+
+  function saveRasterView(view: RasterView): void {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(RASTER_VIEW_STORAGE_KEY, view);
+    } catch {
+      return;
+    }
+  }
+
   let selectedImageId = $state<string | null>(null);
   let imageUrl = $state<string | null>(null);
+  let sourceBlob = $state<Blob | null>(null);
   let imageLoading = $state(false);
   let imageError = $state<string | null>(null);
+  let rasterView = $state<RasterView>(loadRasterView());
+  let rectifiedUrl = $state<string | null>(null);
+  let rectifiedKey = $state<string | null>(null);
+  let rectifying = $state(false);
+  let rectifyError = $state<string | null>(null);
 
   const chartImages = $derived(images.filter((image) => image.kind === 'chart'));
   const selectedImage = $derived(
@@ -120,11 +158,26 @@
     selectedImage ? grids.find((candidate) => candidate.imageId === selectedImage.id) : undefined,
   );
   const placedCorners = $derived(grid ? getPlacedCornerCount(grid.corners) : 0);
+  const currentRectifyKey = $derived.by(() => {
+    if (!grid || !grid.straighteningEnabled || !isGridComplete(grid.corners)) return null;
+    return getRectificationKey(grid);
+  });
+  const isStraightenedView = $derived(
+    currentRectifyKey !== null && rasterView === 'straightened',
+  );
+  const cachedRectifiedUrl = $derived.by(() => {
+    if (!grid || !grid.straighteningEnabled || !isGridComplete(grid.corners)) return null;
+    return getCachedRectifiedImageUrl(grid);
+  });
+  const displayedRectifiedUrl = $derived(
+    rectifiedKey === currentRectifyKey && rectifiedUrl ? rectifiedUrl : cachedRectifiedUrl,
+  );
 
   $effect(() => {
     const image = selectedImage;
     if (!image) {
       imageUrl = null;
+      sourceBlob = null;
       imageLoading = false;
       imageError = null;
       return;
@@ -133,6 +186,7 @@
     let cancelled = false;
     let objectUrl: string | null = null;
     imageUrl = null;
+    sourceBlob = null;
     imageLoading = true;
     imageError = null;
 
@@ -146,6 +200,7 @@
           return;
         }
         objectUrl = URL.createObjectURL(blob);
+        sourceBlob = blob;
         imageUrl = objectUrl;
         imageLoading = false;
       })
@@ -160,6 +215,59 @@
     return () => {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  });
+
+  $effect(() => {
+    const blob = sourceBlob;
+    const currentGrid = grid;
+    const key = currentRectifyKey;
+    if (!blob || !currentGrid || !key) {
+      rectifiedUrl = null;
+      rectifiedKey = null;
+      rectifying = false;
+      rectifyError = null;
+      return;
+    }
+    if (rasterView !== 'straightened') {
+      rectifying = false;
+      return;
+    }
+    const cachedUrl = getCachedRectifiedImageUrl(currentGrid);
+    if (cachedUrl) {
+      rectifiedUrl = cachedUrl;
+      rectifiedKey = key;
+      rectifying = false;
+      rectifyError = null;
+      return;
+    }
+    if (rectifiedKey === key && rectifiedUrl) {
+      rectifying = false;
+      rectifyError = null;
+      return;
+    }
+
+    let cancelled = false;
+    rectifying = true;
+    rectifyError = null;
+
+    renderRectifiedImageCached(blob, currentGrid)
+      .then((url) => {
+        if (cancelled) return;
+        rectifiedUrl = url;
+        rectifiedKey = key;
+        rectifying = false;
+      })
+      .catch((error) => {
+        console.error('Failed to straighten grid image', currentGrid.imageId, error);
+        if (!cancelled) {
+          rectifyError = 'Bild konnte nicht begradigt werden.';
+          rectifying = false;
+        }
+      });
+
+    return () => {
+      cancelled = true;
     };
   });
 
@@ -194,6 +302,21 @@
 
   function handleResetCorners(): void {
     if (selectedImage) onResetGridCorners(selectedImage.id);
+  }
+
+  function handleToggleStraightening(): void {
+    if (!selectedImage || !grid) return;
+    const nextEnabled = !grid.straighteningEnabled;
+    if (nextEnabled) {
+      rasterView = 'straightened';
+      saveRasterView(rasterView);
+    }
+    onSetGridStraightening(selectedImage.id, nextEnabled);
+  }
+
+  function handleToggleRasterView(): void {
+    rasterView = rasterView === 'straightened' ? 'original' : 'straightened';
+    saveRasterView(rasterView);
   }
 
   function handleMoveMajorLine(axis: GridAxis, lineIndex: number, position: number): void {
@@ -359,6 +482,34 @@
 
       <div class="reset-field">
         <button
+          class={grid?.straighteningEnabled ? 'button active-toggle' : 'button'}
+          type="button"
+          onclick={handleToggleStraightening}
+          disabled={placedCorners < 4}
+          aria-pressed={grid?.straighteningEnabled ?? false}
+          title={
+            grid?.straighteningEnabled
+              ? 'Begradigung deaktivieren (Originalbild bleibt erhalten)'
+              : 'Bild anhand des Rasters nicht-destruktiv begradigen'
+          }
+        >
+          <Icon name="straighten" />
+          {grid?.straighteningEnabled ? 'Begradigt' : 'Begradigen'}
+        </button>
+        {#if grid?.straighteningEnabled && isGridComplete(grid.corners)}
+          <button
+            class="button"
+            type="button"
+            onclick={handleToggleRasterView}
+            title={isStraightenedView
+              ? 'Zur bearbeitbaren Originalansicht wechseln (Begradigung bleibt erhalten)'
+              : 'Bereits berechnete begradigte Ansicht anzeigen'}
+          >
+            <Icon name={isStraightenedView ? 'pencil' : 'straighten'} />
+            {isStraightenedView ? 'Originalansicht' : 'Begradigte Ansicht'}
+          </button>
+        {/if}
+        <button
           class="button"
           type="button"
           onclick={handleResetCorners}
@@ -375,24 +526,39 @@
     {:else if imageError}
       <p class="error" role="alert">{imageError}</p>
     {:else if imageUrl && selectedImage}
-      <GriddingCanvas
-        src={imageUrl}
-        fileName={selectedImage.fileName}
-        {grid}
-        onSetCorner={handleSetCorner}
-        onMoveMajorLine={handleMoveMajorLine}
-        onAddMajorLine={handleAddMajorLine}
-        onRemoveMajorLine={handleRemoveMajorLine}
-        onSetMajorLineIntersection={handleSetMajorLineIntersection}
-        onSetMajorLineBoundaryPoint={handleSetMajorLineBoundaryPoint}
-        onAddGridBoundaryWavePoint={handleAddBoundaryWavePoint}
-        onSetGridBoundaryWavePoint={handleSetBoundaryWavePoint}
-        onRemoveGridBoundaryWavePoint={handleRemoveBoundaryWavePoint}
-        onAddMajorLineWavePoint={handleAddMajorLineWavePoint}
-        onSetMajorLineWavePoint={handleSetMajorLineWavePoint}
-        onRemoveMajorLineWavePoint={handleRemoveMajorLineWavePoint}
-        onResetWarp={handleResetWarp}
-      />
+      {#if isStraightenedView}
+        {#if rectifyError}
+          <p class="error" role="alert">{rectifyError}</p>
+        {:else if rectifying || !displayedRectifiedUrl}
+          <p class="status-text">Bild wird begradigt …</p>
+        {:else}
+          <GriddingCanvas
+            src={displayedRectifiedUrl}
+            fileName={selectedImage.fileName}
+            grid={createStraightenedGrid(grid)}
+            readOnly
+          />
+        {/if}
+      {:else}
+        <GriddingCanvas
+          src={imageUrl}
+          fileName={selectedImage.fileName}
+          {grid}
+          onSetCorner={handleSetCorner}
+          onMoveMajorLine={handleMoveMajorLine}
+          onAddMajorLine={handleAddMajorLine}
+          onRemoveMajorLine={handleRemoveMajorLine}
+          onSetMajorLineIntersection={handleSetMajorLineIntersection}
+          onSetMajorLineBoundaryPoint={handleSetMajorLineBoundaryPoint}
+          onAddGridBoundaryWavePoint={handleAddBoundaryWavePoint}
+          onSetGridBoundaryWavePoint={handleSetBoundaryWavePoint}
+          onRemoveGridBoundaryWavePoint={handleRemoveBoundaryWavePoint}
+          onAddMajorLineWavePoint={handleAddMajorLineWavePoint}
+          onSetMajorLineWavePoint={handleSetMajorLineWavePoint}
+          onRemoveMajorLineWavePoint={handleRemoveMajorLineWavePoint}
+          onResetWarp={handleResetWarp}
+        />
+      {/if}
     {/if}
   {/if}
 </section>
@@ -443,7 +609,9 @@
 
   .reset-field {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
+    gap: 0.5rem;
   }
 
   .empty-state {

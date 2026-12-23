@@ -127,6 +127,11 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   await expect(page.locator('.corner-bracket')).toHaveCount(4);
   await expect(page.locator('.canvas-hint')).toContainText('Alle 4 Ecken gesetzt');
   await expect(page.locator('.grid-line')).toHaveCount(22);
+  await expect(page.locator('.grid-line:not(.major)').first()).toHaveAttribute(
+    'clip-path',
+    /url\(#grid-clip-/,
+  );
+  await expect(page.locator('.grid-line.major').first()).not.toHaveAttribute('clip-path', /.*/);
   await expect(page.locator('.canvas-actions-primary > button').nth(0)).toContainText('Horizontal');
   await expect(page.locator('.canvas-actions-primary > button').nth(1)).toContainText('Vertikal');
 
@@ -1038,6 +1043,128 @@ test('keeps hint above buttons and image position stable when toggling wave mode
   const afterImage = await imageStage.boundingBox();
   expect(afterImage).not.toBeNull();
   if (afterImage) expect(Math.abs(afterImage.y - initialImage.y)).toBeLessThan(0.5);
+});
+
+test('straightens chart image non-destructively and keeps it in later steps', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-Straighten');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+
+  const straightenButton = page.getByRole('button', { name: 'Begradigen', exact: true });
+  await expect(straightenButton).toBeDisabled();
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('25');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('25');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+  await expect(straightenButton).toBeEnabled();
+
+  const readImageInfo = () =>
+    page.locator('.image-stage img').evaluate((element) => {
+      const image = element as HTMLImageElement;
+      return { src: image.src, width: image.naturalWidth, height: image.naturalHeight };
+    });
+  const original = await readImageInfo();
+  expect(original).toMatchObject({ width: 320, height: 240 });
+
+  await straightenButton.click();
+  const activeButton = page.getByRole('button', { name: 'Begradigt', exact: true });
+  await expect(activeButton).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForFunction((previousSource) => {
+    const image = document.querySelector('.image-stage img');
+    return (
+      image instanceof HTMLImageElement &&
+      image.src !== previousSource &&
+      image.complete &&
+      image.naturalWidth > 0
+    );
+  }, original.src);
+  const rectified = await readImageInfo();
+  expect(rectified.width).toBeLessThan(original.width);
+  expect(rectified.height).toBeLessThan(original.height);
+  await expect(page.locator('.major-line-handle')).toHaveCount(0);
+  await expect(page.locator('.grid-line')).toHaveCount(48);
+
+  const originalViewButton = page.getByRole('button', { name: 'Originalansicht', exact: true });
+  await expect(originalViewButton).toBeVisible();
+  await originalViewButton.click();
+  await expect(page.getByRole('button', { name: 'Begradigte Ansicht', exact: true })).toBeVisible();
+  await expect(page.locator('.major-line-handle').first()).toBeVisible();
+  await expect
+    .poll(async () => {
+      const info = await readImageInfo();
+      return `${info.width}x${info.height}`;
+    })
+    .toBe('320x240');
+
+  await page.getByRole('button', { name: 'Begradigte Ansicht', exact: true }).click();
+  await expect(originalViewButton).toBeVisible();
+  await expect.poll(async () => (await readImageInfo()).src).toBe(rectified.src);
+  await expect(page.locator('.major-line-handle')).toHaveCount(0);
+
+  await originalViewButton.click();
+  const firstVerticalLine = page.locator('.major-line-handle.vertical').first();
+  await firstVerticalLine.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('button', { name: 'Begradigte Ansicht', exact: true }).click();
+  await page.waitForFunction((previousSource) => {
+    const image = document.querySelector('.image-stage img');
+    return image instanceof HTMLImageElement && image.src !== previousSource;
+  }, rectified.src);
+  const updatedRectified = await readImageInfo();
+  expect(updatedRectified.width).toBe(rectified.width);
+  expect(updatedRectified.height).toBe(rectified.height);
+
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Begradigt', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect
+    .poll(async () => {
+      const info = await readImageInfo();
+      return `${info.width}x${info.height}`;
+    })
+    .toBe(`${rectified.width}x${rectified.height}`);
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect
+    .poll(async () => {
+      const info = await readImageInfo();
+      return `${info.width}x${info.height}`;
+    })
+    .toBe(`${rectified.width}x${rectified.height}`);
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const currentRectifiedSource = (await readImageInfo()).src;
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Begradigt', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect.poll(async () => (await readImageInfo()).src).toBe(currentRectifiedSource);
+
+  await page.getByRole('button', { name: 'Begradigt', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Begradigen', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect
+    .poll(async () => {
+      const info = await readImageInfo();
+      return `${info.width}x${info.height}`;
+    })
+    .toBe('320x240');
 });
 
 test('supports right-drag panning only while the right button is held', async ({ page }) => {

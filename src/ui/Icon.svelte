@@ -16,6 +16,7 @@
       | 'rotate-ccw'
       | 'rows'
       | 'columns'
+      | 'straighten'
       | 'trash'
       | 'trash-line'
       | 'undo'
@@ -111,5 +112,9 @@
     <rect x="5" y="3" width="14" height="18" rx="2" />
     <path d="M9.7 3v18" />
     <path d="M14.3 3v18" />
+  {:else if name === 'straighten'}
+    <path d="M5 4h14l2 16H3L5 4Z" />
+    <path d="M12 4v16" />
+    <path d="M4 12h16" />
   {/if}
 </svg>
