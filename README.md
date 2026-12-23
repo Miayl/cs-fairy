@@ -78,9 +78,10 @@ cross-stitch charts.
     candidates while dismissing the marked ones; the main view only offers
     **Kandidaten ansehen** and the **Entfernen** mode for assigned cells.
     Assigned cells of other flosses stay visible while a floss is active, with
-    the color legend explaining the overlays: green = active floss, blue =
-    other flosses, dashed orange = candidates. Manually adding further cells
-    to the active floss stays possible in the main view.
+    a color legend in a colorblind-friendly Okabe-Ito-based palette: blue
+    (solid outline) = active floss, reddish purple (solid outline) = other
+    flosses, vermillion (dashed outline) = candidates. Manually adding further
+    cells to the active floss stays possible in the main view.
     The **Entfernen** mode removes clicked assigned cells from the active
     floss again (including their recognition reference); removed cells can
     reappear as candidates for the remaining references.

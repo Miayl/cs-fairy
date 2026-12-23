@@ -753,19 +753,20 @@
     border-radius: 0.2rem;
   }
 
+  /* Matches the Okabe-Ito based overlay colors in GriddingCanvas. */
   .legend-active {
-    border: 1px solid rgb(22 163 74 / 75%);
-    background: rgb(22 163 74 / 38%);
+    border: 1px solid #0072b2;
+    background: rgb(0 114 178 / 38%);
   }
 
   .legend-other {
-    border: 1px solid rgb(37 99 235 / 60%);
-    background: rgb(37 99 235 / 28%);
+    border: 1px solid #9c4f86;
+    background: rgb(204 121 167 / 40%);
   }
 
   .legend-candidate {
-    border: 1px dashed #ea580c;
-    background: rgb(234 88 12 / 20%);
+    border: 1px dashed #d55e00;
+    background: rgb(213 94 0 / 20%);
   }
 
   .candidate-actions {

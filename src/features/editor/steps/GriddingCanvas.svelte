@@ -2280,6 +2280,7 @@
             y={cell.row}
             width="1"
             height="1"
+            vector-effect="non-scaling-stroke"
           />
         {/each}
         {#each assignedCells as cell (`${cell.row}:${cell.column}`)}
@@ -2289,6 +2290,7 @@
             y={cell.row}
             width="1"
             height="1"
+            vector-effect="non-scaling-stroke"
           />
         {/each}
         {#each candidateCells as cell (`${cell.row}:${cell.column}`)}
@@ -2837,17 +2839,23 @@
     pointer-events: none;
   }
 
+  /* Colorblind-friendly palette based on Okabe-Ito hues: blue (active),
+     reddish purple (other flosses) and vermillion (candidates, dashed). */
   .cell-assigned {
-    fill: rgb(22 163 74 / 34%);
+    fill: rgb(0 114 178 / 30%);
+    stroke: #0072b2;
+    stroke-width: 1.25px;
   }
 
   .cell-assigned-other {
-    fill: rgb(37 99 235 / 24%);
+    fill: rgb(204 121 167 / 32%);
+    stroke: #9c4f86;
+    stroke-width: 1px;
   }
 
   .cell-candidate {
-    fill: rgb(234 88 12 / 16%);
-    stroke: #ea580c;
+    fill: rgb(213 94 0 / 16%);
+    stroke: #d55e00;
     stroke-width: 1.5px;
     stroke-dasharray: 4 3;
   }

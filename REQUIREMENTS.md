@@ -135,9 +135,9 @@ Schritt 2).
   alle nicht markierten und verwirft die markierten. Übernehmen/Verwerfen ist
   ausschließlich im Kandidatenfenster möglich; die Hauptansicht bietet nur
   „Kandidaten ansehen“ und den Entfernen-Modus. Alle zugeordneten Kästchen
-  anderer Fäden bleiben sichtbar (blau), während der aktive Faden grün und
-  Kandidaten gestrichelt orange markiert werden; eine Farblegende erklärt die
-  Farben. Manuelles Hinzufügen
+  anderer Fäden bleiben sichtbar (rotviolett), während der aktive Faden blau
+  und Kandidaten gestrichelt zinnoberrot markiert werden (farbenblindfreundliche
+  Okabe-Ito-basierte Palette); eine Farblegende erklärt die Farben. Manuelles Hinzufügen
   weiterer Kästchen. Modus **Entfernen** entfernt zugeordnete Kästchen per
   Klick wieder vom aktiven Faden (inklusive Erkennungsreferenz; verbleibende
   Kästchen können erneut als Kandidaten erscheinen). Faden-Auswahl und
