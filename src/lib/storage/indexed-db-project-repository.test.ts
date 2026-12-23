@@ -164,6 +164,7 @@ describe('IndexedDbProjectRepository', () => {
       majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(2, 2),
       majorLineBoundaryWaves: createDefaultMajorLineBoundaryWaves(),
       warpPoints: createDefaultWarpPoints(),
+      straighteningEnabled: false,
     });
   });
 
@@ -240,6 +241,7 @@ describe('IndexedDbProjectRepository', () => {
           right: [],
         },
         warpPoints: createDefaultWarpPoints(),
+        straighteningEnabled: true,
       },
     ];
 
@@ -264,6 +266,7 @@ describe('IndexedDbProjectRepository', () => {
     });
     expect(loaded?.grids[0].verticalMajorIndexes).toEqual([12]);
     expect(loaded?.grids[0].horizontalMajorIndexes).toEqual([15]);
+    expect(loaded?.grids[0].straighteningEnabled).toBe(true);
   });
 
   it('derives 10-step cell indexes for legacy moved thick lines', async () => {

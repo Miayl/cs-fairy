@@ -10,9 +10,12 @@
     type GridCornerId,
     type ImageGrid,
     type NormalizedPoint,
+    createStraightenedGrid,
     getPlacedCornerCount,
+    isGridComplete,
     normalizeGridSize,
   } from '../../../domain/gridding/model';
+  import { renderRectifiedImage } from '../../../lib/image/rectify';
   import type { ProjectImage } from '../../../domain/project/model';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
@@ -82,6 +85,7 @@
       waveIndex: number,
     ) => void;
     onResetGridWarp: (imageId: string) => void;
+    onSetGridStraightening: (imageId: string, enabled: boolean) => void;
     onOpenImages: () => void;
   }
 
@@ -104,13 +108,18 @@
     onSetGridMajorLineWavePoint,
     onRemoveGridMajorLineWavePoint,
     onResetGridWarp,
+    onSetGridStraightening,
     onOpenImages,
   }: Props = $props();
 
   let selectedImageId = $state<string | null>(null);
   let imageUrl = $state<string | null>(null);
+  let sourceBlob = $state<Blob | null>(null);
   let imageLoading = $state(false);
   let imageError = $state<string | null>(null);
+  let rectifiedUrl = $state<string | null>(null);
+  let rectifying = $state(false);
+  let rectifyError = $state<string | null>(null);
 
   const chartImages = $derived(images.filter((image) => image.kind === 'chart'));
   const selectedImage = $derived(
@@ -125,6 +134,7 @@
     const image = selectedImage;
     if (!image) {
       imageUrl = null;
+      sourceBlob = null;
       imageLoading = false;
       imageError = null;
       return;
@@ -133,6 +143,7 @@
     let cancelled = false;
     let objectUrl: string | null = null;
     imageUrl = null;
+    sourceBlob = null;
     imageLoading = true;
     imageError = null;
 
@@ -146,6 +157,7 @@
           return;
         }
         objectUrl = URL.createObjectURL(blob);
+        sourceBlob = blob;
         imageUrl = objectUrl;
         imageLoading = false;
       })
@@ -154,6 +166,48 @@
         if (!cancelled) {
           imageError = 'Bild konnte nicht geladen werden.';
           imageLoading = false;
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  });
+
+  $effect(() => {
+    const blob = sourceBlob;
+    const currentGrid = grid;
+    const shouldRectify =
+      blob !== null &&
+      currentGrid !== undefined &&
+      currentGrid.straighteningEnabled &&
+      isGridComplete(currentGrid.corners);
+    if (!blob || !currentGrid || !shouldRectify) {
+      rectifiedUrl = null;
+      rectifying = false;
+      rectifyError = null;
+      return;
+    }
+
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    rectifiedUrl = null;
+    rectifying = true;
+    rectifyError = null;
+
+    renderRectifiedImage(blob, currentGrid)
+      .then((rectifiedBlob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(rectifiedBlob);
+        rectifiedUrl = objectUrl;
+        rectifying = false;
+      })
+      .catch((error) => {
+        console.error('Failed to straighten grid image', currentGrid.imageId, error);
+        if (!cancelled) {
+          rectifyError = 'Bild konnte nicht begradigt werden.';
+          rectifying = false;
         }
       });
 
@@ -194,6 +248,12 @@
 
   function handleResetCorners(): void {
     if (selectedImage) onResetGridCorners(selectedImage.id);
+  }
+
+  function handleToggleStraightening(): void {
+    if (selectedImage && grid) {
+      onSetGridStraightening(selectedImage.id, !grid.straighteningEnabled);
+    }
   }
 
   function handleMoveMajorLine(axis: GridAxis, lineIndex: number, position: number): void {
@@ -359,6 +419,21 @@
 
       <div class="reset-field">
         <button
+          class={grid?.straighteningEnabled ? 'button active-toggle' : 'button'}
+          type="button"
+          onclick={handleToggleStraightening}
+          disabled={placedCorners < 4}
+          aria-pressed={grid?.straighteningEnabled ?? false}
+          title={
+            grid?.straighteningEnabled
+              ? 'Begradigte Ansicht verlassen und Raster weiter bearbeiten'
+              : 'Bild anhand des Rasters nicht-destruktiv begradigen'
+          }
+        >
+          <Icon name="straighten" />
+          {grid?.straighteningEnabled ? 'Begradigt' : 'Begradigen'}
+        </button>
+        <button
           class="button"
           type="button"
           onclick={handleResetCorners}
@@ -375,24 +450,39 @@
     {:else if imageError}
       <p class="error" role="alert">{imageError}</p>
     {:else if imageUrl && selectedImage}
-      <GriddingCanvas
-        src={imageUrl}
-        fileName={selectedImage.fileName}
-        {grid}
-        onSetCorner={handleSetCorner}
-        onMoveMajorLine={handleMoveMajorLine}
-        onAddMajorLine={handleAddMajorLine}
-        onRemoveMajorLine={handleRemoveMajorLine}
-        onSetMajorLineIntersection={handleSetMajorLineIntersection}
-        onSetMajorLineBoundaryPoint={handleSetMajorLineBoundaryPoint}
-        onAddGridBoundaryWavePoint={handleAddBoundaryWavePoint}
-        onSetGridBoundaryWavePoint={handleSetBoundaryWavePoint}
-        onRemoveGridBoundaryWavePoint={handleRemoveBoundaryWavePoint}
-        onAddMajorLineWavePoint={handleAddMajorLineWavePoint}
-        onSetMajorLineWavePoint={handleSetMajorLineWavePoint}
-        onRemoveMajorLineWavePoint={handleRemoveMajorLineWavePoint}
-        onResetWarp={handleResetWarp}
-      />
+      {#if grid?.straighteningEnabled && isGridComplete(grid.corners)}
+        {#if rectifying || !rectifiedUrl}
+          <p class="status-text">Bild wird begradigt …</p>
+        {:else if rectifyError}
+          <p class="error" role="alert">{rectifyError}</p>
+        {:else}
+          <GriddingCanvas
+            src={rectifiedUrl}
+            fileName={selectedImage.fileName}
+            grid={createStraightenedGrid(grid)}
+            readOnly
+          />
+        {/if}
+      {:else}
+        <GriddingCanvas
+          src={imageUrl}
+          fileName={selectedImage.fileName}
+          {grid}
+          onSetCorner={handleSetCorner}
+          onMoveMajorLine={handleMoveMajorLine}
+          onAddMajorLine={handleAddMajorLine}
+          onRemoveMajorLine={handleRemoveMajorLine}
+          onSetMajorLineIntersection={handleSetMajorLineIntersection}
+          onSetMajorLineBoundaryPoint={handleSetMajorLineBoundaryPoint}
+          onAddGridBoundaryWavePoint={handleAddBoundaryWavePoint}
+          onSetGridBoundaryWavePoint={handleSetBoundaryWavePoint}
+          onRemoveGridBoundaryWavePoint={handleRemoveBoundaryWavePoint}
+          onAddMajorLineWavePoint={handleAddMajorLineWavePoint}
+          onSetMajorLineWavePoint={handleSetMajorLineWavePoint}
+          onRemoveMajorLineWavePoint={handleRemoveMajorLineWavePoint}
+          onResetWarp={handleResetWarp}
+        />
+      {/if}
     {/if}
   {/if}
 </section>
@@ -443,7 +533,9 @@
 
   .reset-field {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
+    gap: 0.5rem;
   }
 
   .empty-state {
