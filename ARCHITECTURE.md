@@ -44,13 +44,24 @@
 - Austauschbare Erkennungs-Schnittstelle; initial Ähnlichkeitsvergleich
   normierter Kästchen-Ausschnitte.
 - Threshold standardmäßig 80 %, einstellbar und gespeichert.
+- Rastervorschlag (`src/lib/image/grid-detection.ts`): Der anhand der vier
+  Grid-Ecken bilinear entzerrte Grid-Ausschnitt wird in Graustufen analysiert.
+  Schmale dunkle Linien werden über Ridge-Profile (Kontrast zu den
+  Quernachbarn) von breiten Symbolen/Füllflächen getrennt; nach
+  Quadrat-Detrending liefert eine DFT mit harmonischer Summenbildung die
+  Zellanzahl, wobei Teiler gegenüber Oberwellen bevorzugt werden. Der
+  Vorschlag wird nur auf ein unberührtes 10×10-Standardraster automatisch
+  angewendet und bleibt manuell anpassbar.
 
 ## Rastergeometrie & Bildbegradigung
 
 - Die Rasterdomäne (`src/domain/gridding`) modelliert Ecken, Spalten/Zeilen,
-  dicke 10er-Linien mit nominalen Zellindizes, proportionale dünne Linien,
-  lokale Wellen/Kurven, Kreuzungsverschiebungen, Randknoten/-wellen und das
-  ältere 3×3-Warp-Mesh.
+  dicke 10er-Linien mit aus der Position abgeleiteten nominalen Zellgrenzen
+  (ganzzahlig gerundet; kleine systematische Drift wird auf übliche
+  10er-Blockabstände gerundet, damit auch gemischte Blockgrößen wie 3 Zeilen
+  gefolgt von 10 Zeilen konsistente dünne Linien und Beschriftungen erhalten),
+  proportionale dünne Linien, lokale Wellen/Kurven, Kreuzungsverschiebungen,
+  Randknoten/-wellen und das ältere 3×3-Warp-Mesh.
 - Die Begradigung (`src/lib/image/rectify.ts`) ist nicht-destruktiv: Das
   Original-Bildblob bleibt unverändert. Für jeden Ausgabepixel wird über die
   aktuelle Rastergeometrie (inklusive Wellen/Kurven/Kreuzungen/Rand und Mesh)

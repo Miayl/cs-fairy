@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="400" viewBox="0 0 500 400">
+  <title>Grid detection chart</title>
+  <rect width="500" height="400" fill="#f7f1e3"/>
+  <defs>
+    <pattern id="chart-cells" x="50" y="50" width="40" height="40" patternUnits="userSpaceOnUse">
+      <rect width="40" height="40" fill="#f2e6d0"/>
+      <path d="M0.5 0v40M20.5 0v40M0 0.5h40M0 20.5h40" fill="none" stroke="#4a4a4a" stroke-width="1.5"/>
+      <path d="M6 6l8 8M14 6l-8 8" fill="none" stroke="#333333" stroke-width="1.5"/>
+      <circle cx="30" cy="10" r="3.5" fill="none" stroke="#333333" stroke-width="1.4"/>
+      <path d="M24 10h4M32 10h4" fill="none" stroke="#333333" stroke-width="1.4"/>
+      <path d="M5 35l10-10M8 30l7 4" fill="none" stroke="#333333" stroke-width="1.4"/>
+      <circle cx="10" cy="28" r="1.2" fill="#333333"/>
+      <path d="M24 33l6-9 6 9Z" fill="none" stroke="#333333" stroke-width="1.4"/>
+      <path d="M31 26v8" fill="none" stroke="#333333" stroke-width="1.2"/>
+    </pattern>
+  </defs>
+  <rect x="50" y="50" width="400" height="300" fill="url(#chart-cells)" stroke="#333333" stroke-width="2"/>
+</svg>
