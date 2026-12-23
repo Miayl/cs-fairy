@@ -100,13 +100,18 @@
     `project_images`-Upsert, Projekt-Upsert mit Konfliktprüfung gegen remote
     `updated_at`), Remote-Zustand paginiert laden (500er-Seiten), lokale
     Projekte/Bilder abgleichen (fehlende/neuere einreihen), Remote-Zustand
-    pullen: Tombstones löschen lokale Projekte (älter als Tombstone) und räumen
-    die Outbox auf; aktivere Remote-Projekte gewinnen per `updatedAt`;
-    Namenskollisionen werden über `makeUniqueProjectName` aufgelöst; fehlende
-    Bilder werden heruntergeladen und mit dem Projekt-MIME-Typ normalisiert.
-    Bilder, die noch nicht in den Projektmetadaten stehen (Race zwischen
-    `putImageBlob` und `addImage`), bleiben in der Outbox (`pushImage` gibt
-    `false` zurück) und werden beim nächsten Lauf hochgeladen.
+    pullen: Zuerst wird nur die leichte Projekt-Metadatenliste
+    (`project_id`, `name`, `revision`, `updated_at`, `deleted_at`) geladen;
+    `project_json`/`history_json` werden erst pro Projekt einzeln nachgeladen,
+    wenn es lokal fehlt oder remote neuer ist (verhindert Statement-Timeouts
+    durch große JSONB-Spalten in Listenabfragen). Tombstones löschen lokale
+    Projekte (älter als Tombstone) und räumen die Outbox auf; aktivere
+    Remote-Projekte gewinnen per `updatedAt`; Namenskollisionen werden über
+    `makeUniqueProjectName` aufgelöst; fehlende Bilder werden heruntergeladen
+    und mit dem Projekt-MIME-Typ normalisiert. Bilder, die noch nicht in den
+    Projektmetadaten stehen (Race zwischen `putImageBlob` und `addImage`),
+    bleiben in der Outbox (`pushImage` gibt `false` zurück) und werden beim
+    nächsten Lauf hochgeladen.
   - `dataVersion` löst in `ProjectsView` ein Neuladen der Projektliste aus.
 - **UI (`src/features/sync/SyncControl.svelte`):** Status-Button in
   Projektübersicht und Editor-Header; modaler Dialog mit

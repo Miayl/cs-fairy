@@ -44,12 +44,15 @@ export type SupabaseSyncStatus =
   | 'offline'
   | 'error';
 
-interface RemoteProjectRow {
+interface RemoteProjectMeta {
   project_id: string;
   name: string;
   revision: number;
   updated_at: string;
   deleted_at: string | null;
+}
+
+interface RemoteProjectRow extends RemoteProjectMeta {
   project_json: unknown;
   history_json: unknown;
 }
@@ -63,7 +66,7 @@ interface RemoteImageRow {
 }
 
 interface RemoteState {
-  projects: Map<string, RemoteProjectRow>;
+  projects: Map<string, RemoteProjectMeta>;
   images: Map<string, RemoteImageRow>;
 }
 
@@ -156,7 +159,7 @@ function toStringOrThrow(value: unknown, message: string): string {
   return value;
 }
 
-function toRemoteProjectRow(raw: unknown): RemoteProjectRow {
+function toRemoteProjectMeta(raw: unknown): RemoteProjectMeta {
   if (!isRecord(raw)) throw new Error('Ungültige Projektdaten von Supabase erhalten.');
   return {
     project_id: toStringOrThrow(raw.project_id, 'Ungültige Projekt-ID von Supabase erhalten.'),
@@ -164,6 +167,14 @@ function toRemoteProjectRow(raw: unknown): RemoteProjectRow {
     revision: typeof raw.revision === 'number' ? raw.revision : 1,
     updated_at: toStringOrThrow(raw.updated_at, 'Ungültiger Zeitstempel von Supabase erhalten.'),
     deleted_at: typeof raw.deleted_at === 'string' ? raw.deleted_at : null,
+  };
+}
+
+function toRemoteProjectRow(raw: unknown): RemoteProjectRow {
+  const meta = toRemoteProjectMeta(raw);
+  if (!isRecord(raw)) throw new Error('Ungültige Projektdaten von Supabase erhalten.');
+  return {
+    ...meta,
     project_json: raw.project_json,
     history_json: raw.history_json,
   };
@@ -680,20 +691,20 @@ export class SupabaseSyncService {
 
   private async fetchRemoteState(): Promise<RemoteState> {
     const client = this.requireClient();
-    const projects = new Map<string, RemoteProjectRow>();
+    const projects = new Map<string, RemoteProjectMeta>();
     for (let from = 0; ; from += PAGE_SIZE) {
       const result = await withTimeout(
         client
           .from('projects')
-          .select('project_id,name,revision,updated_at,deleted_at,project_json,history_json')
+          .select('project_id,name,revision,updated_at,deleted_at')
           .order('project_id', { ascending: true })
           .range(from, from + PAGE_SIZE - 1),
-        'Supabase-Abfrage dauert zu lange.',
+        'Projektliste von Supabase konnte nicht geladen werden.',
       );
       if (result.error) throw result.error;
       const page = result.data ?? [];
       for (const raw of page) {
-        const row = toRemoteProjectRow(raw);
+        const row = toRemoteProjectMeta(raw);
         projects.set(row.project_id, row);
       }
       if (page.length < PAGE_SIZE) break;
@@ -718,6 +729,23 @@ export class SupabaseSyncService {
       if (page.length < PAGE_SIZE) break;
     }
     return { projects, images };
+  }
+
+  private async fetchRemoteProjectContent(projectId: string): Promise<RemoteProjectRow | null> {
+    const client = this.requireClient();
+    const result = await withTimeout(
+      client
+        .from('projects')
+        .select('project_id,name,revision,updated_at,deleted_at,project_json,history_json')
+        .eq('project_id', projectId)
+        .limit(1),
+      'Projektinhalt von Supabase konnte nicht geladen werden.',
+      TRANSFER_TIMEOUT_MS,
+    );
+    if (result.error) throw result.error;
+    const page = result.data ?? [];
+    const raw = page[0];
+    return raw ? toRemoteProjectRow(raw) : null;
   }
 
   private async enqueueProjectWithImages(
@@ -817,7 +845,6 @@ export class SupabaseSyncService {
         continue;
       }
 
-      const remoteProject = parseRemoteProject(remote);
       const local = localById.get(remote.project_id);
       if (local) {
         const localTime = Date.parse(local.updatedAt);
@@ -826,6 +853,10 @@ export class SupabaseSyncService {
           continue;
         }
       }
+
+      const fullRow = await this.fetchRemoteProjectContent(remote.project_id);
+      if (!fullRow || fullRow.deleted_at !== null) continue;
+      const remoteProject = parseRemoteProject(fullRow);
 
       const otherNames = [...localById.values()]
         .filter((project) => project.id !== remoteProject.project.id)

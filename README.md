@@ -326,7 +326,9 @@ my-project.csfairy
   transfers). Check the browser Network tab, whether the Supabase project is
   paused, and how large the project is (many key-legend preview data URLs can
   make the JSON payload large). A minimal project can help distinguish a
-  network/configuration problem from a payload size problem.
+  network/configuration problem from a payload size problem. Project listing
+  only requests lightweight metadata and loads `project_json`/`history_json`
+  per project on demand, so large project bodies do not weigh down every sync.
 - The Sync dialog shows the last Supabase error message (including details and
   hints); browser devtools → Network and Supabase → Logs show the failing
   request.
