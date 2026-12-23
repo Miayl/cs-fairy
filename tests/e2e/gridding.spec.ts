@@ -2779,6 +2779,14 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   await iconDialog.getByLabel('Suche', { exact: true }).fill('Ring mit schrägem Balken');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
   await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue030');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Dreistrahl auf Balken');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue031');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Gefülltes Doppeldreieck');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue033');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Sanduhr');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(0);
   await iconDialog.getByLabel('Suche', { exact: true }).fill('Schräges H');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
   await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue026');

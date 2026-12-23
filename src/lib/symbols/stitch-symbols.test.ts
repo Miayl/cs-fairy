@@ -190,6 +190,23 @@ describe('bundled stitch symbol library', () => {
     expect(symbol?.path.endsWith('Z')).toBe(true);
   });
 
+  it('offers the new geometric symbols and omits the old sand glass', () => {
+    const expected = [
+      ['ue031', 'Dreistrahl auf Balken'],
+      ['ue032', 'Gefülltes Dreieck mit Stiel und Balken'],
+      ['ue033', 'Gefülltes Doppeldreieck'],
+      ['ue034', 'Leeres Dreieck mit Stiel und Balken'],
+    ] as const;
+    for (const [id, name] of expected) {
+      const symbol = getStitchSymbolById(id);
+      expect(symbol).toMatchObject({ name, category: 'Geometrie & Formen' });
+      expect(symbol?.path.startsWith('M')).toBe(true);
+      expect(symbol?.path.endsWith('Z')).toBe(true);
+    }
+    expect(getStitchSymbolById('x-83d6f4e7')).toBeUndefined();
+    expect(STITCH_SYMBOLS.some((symbol) => symbol.name === 'Sanduhr')).toBe(false);
+  });
+
   it('resolves symbols by id and legacy unicode character', () => {
     const star = getStitchSymbolById('u2605');
     expect(star).toMatchObject({ character: '★', name: 'Gefüllter Stern' });
