@@ -157,6 +157,29 @@ describe('bundled stitch symbol library', () => {
     expect(symbol?.path.endsWith('Z')).toBe(true);
   });
 
+  it('offers slanted branch and filled circle with diagonal line symbols', () => {
+    const branch = getStitchSymbolById('ue027');
+    const mirrored = getStitchSymbolById('ue028');
+    const circleLine = getStitchSymbolById('ue029');
+    expect(branch).toMatchObject({
+      name: 'Schräger Abzweig',
+      category: 'Geometrie & Formen',
+    });
+    expect(mirrored).toMatchObject({
+      name: 'Schräger Abzweig gespiegelt',
+      category: 'Geometrie & Formen',
+    });
+    expect(circleLine).toMatchObject({
+      name: 'Gefüllter Kreis mit Schräglinie',
+      category: 'Geometrie & Formen',
+    });
+    expect(branch?.path).not.toBe(mirrored?.path);
+    for (const symbol of [branch, mirrored, circleLine]) {
+      expect(symbol?.path.startsWith('M')).toBe(true);
+      expect(symbol?.path.endsWith('Z')).toBe(true);
+    }
+  });
+
   it('resolves symbols by id and legacy unicode character', () => {
     const star = getStitchSymbolById('u2605');
     expect(star).toMatchObject({ character: '★', name: 'Gefüllter Stern' });

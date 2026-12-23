@@ -1657,6 +1657,24 @@ const BASE_STITCH_SYMBOLS: readonly StitchSymbol[] = [
     category: 'Buchstaben',
     path: 'M36.77 11.67L39.74 14.64L31.61 22.77L41.23 32.39L49.36 24.26L52.33 27.23L27.23 52.33L24.26 49.36L32.39 41.23L22.77 31.61L14.64 39.74L11.67 36.77Z',
   },
+  {
+    id: 'ue027',
+    name: 'Schräger Abzweig',
+    category: 'Geometrie & Formen',
+    path: 'M44.52 16.23 47.77 19.48 35.25 32 45.29 42.04 42.04 45.29 32 35.25 19.48 47.77 16.23 44.52 44.52 16.23Z',
+  },
+  {
+    id: 'ue028',
+    name: 'Schräger Abzweig gespiegelt',
+    category: 'Geometrie & Formen',
+    path: 'M19.48 16.23 16.23 19.48 28.75 32 18.71 42.04 21.96 45.29 32 35.25 44.52 47.77 47.77 44.52 19.48 16.23Z',
+  },
+  {
+    id: 'ue029',
+    name: 'Gefüllter Kreis mit Schräglinie',
+    category: 'Geometrie & Formen',
+    path: 'M40.82 26.29 47.7 19.41C48.56 18.55 48.56 17.16 47.7 16.3C46.84 15.44 45.45 15.44 44.59 16.3L37.71 23.18C33.55 20.5 28.08 21.08 24.58 24.58C21.08 28.08 20.5 33.55 23.18 37.71L16.3 44.59C15.44 45.45 15.44 46.84 16.3 47.7C17.16 48.56 18.55 48.56 19.41 47.7L26.29 40.82C30.45 43.5 35.92 42.92 39.42 39.42C42.92 35.92 43.5 30.45 40.82 26.29Z',
+  },
 ];
 
 export const STITCH_SYMBOLS: readonly StitchSymbol[] = [

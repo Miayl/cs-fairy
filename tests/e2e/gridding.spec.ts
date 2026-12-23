@@ -2763,6 +2763,19 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
       .getByRole('button', { name: 'Ring mit schrägem Stiel leer', exact: true })
       .locator('svg'),
   ).toHaveAttribute('data-symbol-id', 'ue025');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Schräger Abzweig');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(2);
+  await expect(
+    iconDialog.getByRole('button', { name: 'Schräger Abzweig', exact: true }).locator('svg'),
+  ).toHaveAttribute('data-symbol-id', 'ue027');
+  await expect(
+    iconDialog
+      .getByRole('button', { name: 'Schräger Abzweig gespiegelt', exact: true })
+      .locator('svg'),
+  ).toHaveAttribute('data-symbol-id', 'ue028');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Gefüllter Kreis mit Schräglinie');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue029');
   await iconDialog.getByLabel('Suche', { exact: true }).fill('Schräges H');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
   await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue026');
