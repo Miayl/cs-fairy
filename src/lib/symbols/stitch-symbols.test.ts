@@ -52,6 +52,21 @@ describe('bundled stitch symbol library', () => {
     });
   });
 
+  it('offers bold uppercase letters alongside regular letters', () => {
+    for (let index = 0; index < 26; index += 1) {
+      const letter = String.fromCharCode(65 + index);
+      const symbol = getStitchSymbolById(`ue${index.toString(16).padStart(3, '0')}`);
+      expect(symbol).toMatchObject({
+        name: `Buchstabe ${letter} (fett)`,
+        category: 'Buchstaben',
+      });
+      expect(symbol?.character).toBeUndefined();
+      expect(symbol?.path.length).toBeGreaterThan(0);
+      expect(symbol?.path).not.toBe(getStitchSymbolByCharacter(letter)?.path);
+    }
+    expect(getStitchSymbolByCharacter('A')?.name).toBe('Buchstabe A');
+  });
+
   it('resolves symbols by id and legacy unicode character', () => {
     const star = getStitchSymbolById('u2605');
     expect(star).toMatchObject({ character: '★', name: 'Gefüllter Stern' });

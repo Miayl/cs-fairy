@@ -46,7 +46,8 @@ cross-stitch charts.
   legend.
 - **Floss list (Garne):** add/edit/remove with stitch type, count, brand,
   numbers and blend number; search, filters, sorting and reset; icon editor
-  with similarity suggestions, 216 bundled vector symbols and custom symbols.
+  with similarity suggestions, 242 bundled vector symbols (including bold
+  uppercase letters) and custom symbols.
 - **Key legend extraction:** select the legend region, brand, stitch type and
   symbol column; in-browser OCR (lazy Tesseract worker) recognizes numbers and
   symbol crops; review new/existing flosses, merge or dismiss candidates,

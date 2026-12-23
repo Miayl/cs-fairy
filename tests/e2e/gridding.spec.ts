@@ -2735,6 +2735,9 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   await iconDialog.getByLabel('Suche', { exact: true }).fill('Ziffer 4');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
   await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'u0034');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('fett');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(26);
+  await expect(iconDialog.locator('.symbol-tile').first()).toContainText('Buchstabe A (fett)');
   await iconDialog.getByLabel('Suche', { exact: true }).fill('★');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
   await iconDialog.locator('.symbol-tile').click();

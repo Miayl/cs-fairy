@@ -247,13 +247,14 @@
   `FlossFormFields.svelte`. Die Kopfzahl zeigt bei aktiven Optionen
   `sichtbar / gesamt`.
   Icon-Bearbeitung (`FlossIconEditorDialog.svelte`): Die mitgelieferte
-  Vektor-Symbolbibliothek `src/lib/symbols/stitch-symbols.ts` enthält 216 nach
+  Vektor-Symbolbibliothek `src/lib/symbols/stitch-symbols.ts` enthält 242 nach
   Kategorien gruppierte Kreuzstich-Symbole – darunter die Ziffern 0–9
-  (`Zahlen`) und Großbuchstaben A–Z (`Buchstaben`) als Chart-Symbole – mit
-  stabilen IDs (`uXXXX`),
+  (`Zahlen`), Großbuchstaben A–Z und fette Großbuchstaben A–Z (`Buchstaben`)
+  als Chart-Symbole – mit
+  stabilen IDs (`uXXXX`/`ueXXX`),
   Legacy-Zeichen-Mapping, Namen und normalisierten SVG-Pfaden in einer
   64×64-viewBox. Die Pfade wurden aus Noto Sans Symbols 2, Noto Sans Symbols,
-  Noto Sans Math und Noto Sans (SIL Open Font License 1.1, siehe
+  Noto Sans Math sowie Noto Sans / Noto Sans Bold (SIL Open Font License 1.1, siehe
   `src/lib/symbols/OFL.txt`) erzeugt; eine einheitliche Skalierung erhält
   relative Größenunterschiede. `StitchSymbolSvg.svelte` rendert sie als Inline-
   SVG. `stitch-symbol-matching.ts` zeichnet Pfade per `Path2D` auf ein
