@@ -9,6 +9,7 @@
     zoom?: number;
     overlay?: Snippet;
     onstageclick?: (event: MouseEvent | PointerEvent, imageRect: DOMRect) => void;
+    onstagerightclick?: (event: MouseEvent | PointerEvent, imageRect: DOMRect) => void;
     onstagepointermove?: (event: PointerEvent, imageRect: DOMRect) => void;
     onstagepointerleave?: () => void;
   }
@@ -20,6 +21,7 @@
     zoom = $bindable(1),
     overlay,
     onstageclick,
+    onstagerightclick,
     onstagepointermove,
     onstagepointerleave,
   }: Props = $props();
@@ -37,6 +39,10 @@
 
   const touchPointers = new Map<number, { x: number; y: number }>();
   let mousePanPointerId: number | null = null;
+  let rightPointerId: number | null = null;
+  let rightStartX = 0;
+  let rightStartY = 0;
+  let rightMoved = false;
   let panLastX = 0;
   let panLastY = 0;
   let panMoved = false;
@@ -241,6 +247,10 @@
       }
       if (event.button !== 2) return;
       event.preventDefault();
+      rightPointerId = event.pointerId;
+      rightStartX = event.clientX;
+      rightStartY = event.clientY;
+      rightMoved = false;
       mousePanPointerId = event.pointerId;
       panLastX = event.clientX;
       panLastY = event.clientY;
@@ -260,6 +270,13 @@
   }
 
   function handlePointerMove(event: PointerEvent): void {
+    if (rightPointerId === event.pointerId && !rightMoved) {
+      const dx = event.clientX - rightStartX;
+      const dy = event.clientY - rightStartY;
+      if (dx * dx + dy * dy > CLICK_MOVE_TOLERANCE * CLICK_MOVE_TOLERANCE) {
+        rightMoved = true;
+      }
+    }
     if (primaryPointer && event.pointerId === primaryPointer.id && !primaryPointer.moved) {
       const dx = event.clientX - primaryPointer.x;
       const dy = event.clientY - primaryPointer.y;
@@ -295,8 +312,19 @@
       !primaryPointer.moved &&
       !panMoved &&
       !isInteractiveTarget(event.target);
+    const shouldRightActivate =
+      event.type === 'pointerup' &&
+      event.pointerType === 'mouse' &&
+      rightPointerId === event.pointerId &&
+      !rightMoved &&
+      !panMoved &&
+      !isInteractiveTarget(event.target);
     if (primaryPointer?.id === event.pointerId) {
       primaryPointer = null;
+    }
+    if (rightPointerId === event.pointerId) {
+      rightPointerId = null;
+      rightMoved = false;
     }
 
     if (event.pointerType === 'mouse') {
@@ -321,10 +349,18 @@
     if (shouldActivate) {
       activateStage(event);
     }
+    if (shouldRightActivate) {
+      const rect = imageElement?.getBoundingClientRect();
+      if (rect && rect.width > 0 && rect.height > 0) {
+        onstagerightclick?.(event, rect);
+      }
+    }
   }
 
   function resetPan(): void {
     mousePanPointerId = null;
+    rightPointerId = null;
+    rightMoved = false;
     touchPointers.clear();
     panMoved = false;
     panning = false;

@@ -24,6 +24,7 @@ import {
   type FlossAssignment,
   type GridCellRef,
   gridCellKey,
+  type ImageMarking,
   isCellPart,
   isStitchTypeId,
   type KeyFlossCandidate,
@@ -259,6 +260,60 @@ function normalizeAssignments(value: unknown): FlossAssignment[] {
   return result;
 }
 
+function normalizeMarkedCellList(value: unknown): GridCellRef[] | null {
+  if (!Array.isArray(value)) return null;
+  const seen = new Set<string>();
+  const result: GridCellRef[] = [];
+  let changed = false;
+  for (const candidate of value) {
+    if (!isValidGridCell(candidate)) {
+      changed = true;
+      continue;
+    }
+    if (candidate.part !== undefined) changed = true;
+    const cell: GridCellRef = { row: candidate.row, column: candidate.column };
+    const key = gridCellKey(cell);
+    if (seen.has(key)) {
+      changed = true;
+      continue;
+    }
+    seen.add(key);
+    result.push(cell);
+  }
+  return changed ? result : (value as GridCellRef[]);
+}
+
+function normalizeMarkings(value: unknown): ImageMarking[] {
+  if (!Array.isArray(value)) return [];
+  const seenImages = new Set<string>();
+  const result: ImageMarking[] = [];
+  let changed = false;
+  for (const candidate of value) {
+    if (typeof candidate !== 'object' || candidate === null) {
+      changed = true;
+      continue;
+    }
+    const entry = candidate as Partial<ImageMarking>;
+    if (typeof entry.imageId !== 'string' || entry.imageId.length === 0) {
+      changed = true;
+      continue;
+    }
+    const cells = normalizeMarkedCellList(entry.cells);
+    if (!cells || cells.length === 0 || seenImages.has(entry.imageId)) {
+      changed = true;
+      continue;
+    }
+    seenImages.add(entry.imageId);
+    if (cells !== entry.cells) {
+      changed = true;
+      result.push({ imageId: entry.imageId, cells });
+    } else {
+      result.push(candidate as ImageMarking);
+    }
+  }
+  return changed ? result : (value as ImageMarking[]);
+}
+
 function normalizeKeyFlossCandidates(value: unknown): KeyFlossCandidate[] {
   if (!Array.isArray(value)) return [];
   const valid = value.every((candidate) => {
@@ -460,6 +515,9 @@ function normalizeProject(project: Project): Project {
   const storedAssignments = (stored as Partial<Project>).assignments;
   const assignments = normalizeAssignments(storedAssignments);
   const assignmentsChanged = assignments !== storedAssignments;
+  const storedMarkings = (stored as Partial<Project>).markings;
+  const markings = normalizeMarkings(storedMarkings);
+  const markingsChanged = markings !== storedMarkings;
   const storedKeyFlossCandidates = (stored as Partial<Project>).keyFlossCandidates;
   const keyFlossCandidates = normalizeKeyFlossCandidates(storedKeyFlossCandidates);
   const keyFlossCandidatesChanged = keyFlossCandidates !== storedKeyFlossCandidates;
@@ -475,6 +533,7 @@ function normalizeProject(project: Project): Project {
     !gridsChanged &&
     !('threads' in stored) &&
     !assignmentsChanged &&
+    !markingsChanged &&
     !keyFlossCandidatesChanged &&
     !keyFlossDiscardsChanged &&
     !thresholdChanged
@@ -487,6 +546,7 @@ function normalizeProject(project: Project): Project {
     grids: normalizedGrids,
     flosses,
     assignments,
+    markings,
     keyFlossCandidates,
     keyFlossDiscards,
     symbolThreshold,

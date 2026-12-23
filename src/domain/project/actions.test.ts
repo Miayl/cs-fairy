@@ -6,6 +6,7 @@ import {
   createDefaultMajorLineIntersections,
   createDefaultMajorWaves,
   createDefaultWarpPoints,
+  createImageGrid,
   isDefaultWarpPoints,
   MAX_GRID_SIZE,
 } from '../gridding/model';
@@ -2126,5 +2127,139 @@ describe('transitionProject', () => {
     });
     expect(removed.project.keyFlossCandidates).toEqual([]);
     expect(removed.project.keyFlossDiscards).toEqual([]);
+  });
+
+  it('toggles, adds and clears markings per image', () => {
+    const grid = createImageGrid('image-1');
+    grid.rows = 2;
+    grid.columns = 3;
+    const project: Project = {
+      ...baseProject,
+      images: [chartImage],
+      grids: [grid],
+    };
+
+    const toggled = transitionProject(project, {
+      type: 'toggleMarkedCell',
+      imageId: 'image-1',
+      cell: { row: 1, column: 2, part: 'topRight' },
+    });
+    expect(toggled.project.markings).toEqual([
+      { imageId: 'image-1', cells: [{ row: 1, column: 2 }] },
+    ]);
+
+    const unmarked = transitionProject(toggled.project, {
+      type: 'toggleMarkedCell',
+      imageId: 'image-1',
+      cell: { row: 1, column: 2 },
+    });
+    expect(unmarked.project.markings).toEqual([]);
+    expect(unmarked.patches.length).toBeGreaterThan(0);
+
+    const invalid = transitionProject(project, {
+      type: 'toggleMarkedCell',
+      imageId: 'image-1',
+      cell: { row: 5, column: 0 },
+    });
+    expect(invalid.patches).toHaveLength(0);
+
+    const swept = transitionProject(project, {
+      type: 'markGridCells',
+      imageId: 'image-1',
+      cells: [
+        { row: 1, column: 2 },
+        { row: 0, column: 0 },
+        { row: 1, column: 2 },
+        { row: 9, column: 9 },
+      ],
+    });
+    expect(swept.project.markings).toEqual([
+      {
+        imageId: 'image-1',
+        cells: [
+          { row: 1, column: 2 },
+          { row: 0, column: 0 },
+        ],
+      },
+    ]);
+
+    const secondSweep = transitionProject(swept.project, {
+      type: 'markGridCells',
+      imageId: 'image-1',
+      cells: [
+        { row: 1, column: 2 },
+        { row: 0, column: 1 },
+      ],
+    });
+    expect(secondSweep.project.markings[0]?.cells).toEqual([
+      { row: 1, column: 2 },
+      { row: 0, column: 0 },
+      { row: 0, column: 1 },
+    ]);
+
+    const repeatedSweep = transitionProject(swept.project, {
+      type: 'markGridCells',
+      imageId: 'image-1',
+      cells: [{ row: 1, column: 2 }],
+    });
+    expect(repeatedSweep.patches).toHaveLength(0);
+
+    const partiallyUnmarked = transitionProject(swept.project, {
+      type: 'unmarkGridCells',
+      imageId: 'image-1',
+      cells: [
+        { row: 1, column: 2 },
+        { row: 1, column: 2 },
+      ],
+    });
+    expect(partiallyUnmarked.project.markings).toEqual([
+      { imageId: 'image-1', cells: [{ row: 0, column: 0 }] },
+    ]);
+
+    const fullyUnmarked = transitionProject(partiallyUnmarked.project, {
+      type: 'unmarkGridCells',
+      imageId: 'image-1',
+      cells: [{ row: 0, column: 0 }],
+    });
+    expect(fullyUnmarked.project.markings).toEqual([]);
+    expect(fullyUnmarked.patches.length).toBeGreaterThan(0);
+
+    const missingUnmarked = transitionProject(swept.project, {
+      type: 'unmarkGridCells',
+      imageId: 'image-1',
+      cells: [{ row: 9, column: 9 }],
+    });
+    expect(missingUnmarked.patches).toHaveLength(0);
+
+    const keyImage: ProjectImage = { ...chartImage, id: 'image-key', kind: 'key' };
+    const keyGrid = createImageGrid('image-key');
+    keyGrid.rows = 2;
+    keyGrid.columns = 2;
+    const withKeyMarking = transitionProject(
+      {
+        ...project,
+        images: [chartImage, keyImage],
+        grids: [grid, keyGrid],
+      },
+      {
+        type: 'toggleMarkedCell',
+        imageId: 'image-key',
+        cell: { row: 0, column: 0 },
+      },
+    );
+    expect(withKeyMarking.patches).toHaveLength(0);
+
+    const removed = transitionProject(swept.project, {
+      type: 'removeImage',
+      imageId: 'image-1',
+    });
+    expect(removed.project.markings).toEqual([]);
+
+    const changedKind = transitionProject(swept.project, {
+      type: 'setImageKind',
+      imageId: 'image-1',
+      kind: 'key',
+    });
+    expect(changedKind.project.markings).toEqual([]);
   });
 });

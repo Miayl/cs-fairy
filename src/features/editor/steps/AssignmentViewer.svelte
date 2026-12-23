@@ -99,6 +99,25 @@
       : { row: cell.row, column: cell.column };
   }
 
+  function findCellTarget(
+    cells: readonly GridCellRef[],
+    row: number,
+    column: number,
+    localPoint: { x: number; y: number },
+  ): GridCellRef | undefined {
+    const inCell = cells.filter(
+      (candidate) => candidate.row === row && candidate.column === column,
+    );
+    return (
+      inCell.find((candidate) => !candidate.part) ??
+      inCell.find(
+        (candidate) =>
+          candidate.part !== undefined &&
+          isPointInCellPart(candidate.part, localPoint.x, localPoint.y),
+      )
+    );
+  }
+
   function addAllCellKeys(excluded: Set<string>, cell: GridCellRef): void {
     const base = { row: cell.row, column: cell.column };
     excluded.add(gridCellKey(base));
@@ -290,16 +309,7 @@
     if (!selectedImage || !grid) return;
     if (removeMode) {
       if (!activeFloss) return;
-      const activeInCell = activeCells.filter(
-        (candidate) => candidate.row === cell.row && candidate.column === cell.column,
-      );
-      const target =
-        activeInCell.find((candidate) => !candidate.part) ??
-        activeInCell.find(
-          (candidate) =>
-            candidate.part !== undefined &&
-            isPointInCellPart(candidate.part, localPoint.x, localPoint.y),
-        );
+      const target = findCellTarget(activeCells, cell.row, cell.column, localPoint);
       if (target) {
         onRemoveCells(selectedImage.id, activeFloss.id, [copyCellRef(target)]);
       }
@@ -335,6 +345,20 @@
       cells: [clickedCell],
       symbolIcon,
     });
+  }
+
+  function handleCellRightClick(
+    cell: GridCellRef,
+    _event?: MouseEvent | PointerEvent,
+    localPoint: { x: number; y: number } = { x: 0.5, y: 0.5 },
+  ): void {
+    if (!selectedImage || !grid) return;
+    for (const assignment of imageAssignments) {
+      const target = findCellTarget(assignment.cells, cell.row, cell.column, localPoint);
+      if (!target) continue;
+      onRemoveCells(selectedImage.id, assignment.flossId, [copyCellRef(target)]);
+      return;
+    }
   }
 
   function showCandidateDialog(): void {
@@ -481,11 +505,13 @@
       <p class="assignment-hint">
         {#if removeMode && activeFloss}
           Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu
-          entfernen.
+          entfernen. Rechtsklick entfernt eine Zuordnung.
         {:else if splitMode}
-          Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen.
+          Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick
+          entfernt eine Zuordnung.
         {:else}
-          Kästchen anklicken, um es dem aktiven Garn zuzuordnen.
+          Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine
+          Zuordnung.
         {/if}
       </p>
       <div class="candidate-actions">
@@ -594,6 +620,7 @@
             {otherAssignedCells}
             {candidateCells}
             onCellClick={handleCellClick}
+            onCellRightClick={handleCellRightClick}
           />
         {/if}
       {:else}

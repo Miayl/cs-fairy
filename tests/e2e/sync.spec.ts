@@ -35,6 +35,7 @@ class MockSupabase {
   readonly projects = new Map<string, MockProjectRow>();
   readonly images = new Map<string, MockImageRow>();
   readonly storage = new Map<string, Uint8Array>();
+  projectUpserts = 0;
 
   async handle(route: Route): Promise<void> {
     if (this.offline) {
@@ -64,11 +65,15 @@ class MockSupabase {
           rows = rows.filter((row) => row.project_id === id);
         }
         rows.sort((left, right) => left.project_id.localeCompare(right.project_id));
-        if (select === 'updated_at') {
+        if (select === 'updated_at' || select === 'updated_at,revision') {
           await route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify(rows.map((row) => ({ updated_at: row.updated_at }))),
+            body: JSON.stringify(
+              select === 'updated_at'
+                ? rows.map((row) => ({ updated_at: row.updated_at }))
+                : rows.map((row) => ({ updated_at: row.updated_at, revision: row.revision })),
+            ),
           });
           return;
         }
@@ -92,6 +97,7 @@ class MockSupabase {
           });
           return;
         }
+        this.projectUpserts += 1;
         const projectId = String(row.project_id);
         this.projects.set(projectId, {
           project_id: projectId,
@@ -743,4 +749,44 @@ test('extracts inline image assets into Storage and restores them on another dev
   expect(restored.flossIcon).toBe(icon);
   expect(restored.previewImage).toBe(preview);
   expect(restored.historyPastLength).toBe(0);
+});
+
+test('does not sync when only switching between workflow steps', async ({ page }) => {
+  const backend = new MockSupabase();
+  await prepareSyncStorage(page, 'https://mock-supabase.test');
+  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+
+  await page.goto('/');
+  const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
+  await expect(syncButton).toContainText('Sync: Aktuell');
+  await page.getByLabel('Projektname').fill('E2E-StepNav');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'E2E-StepNav' })).toBeVisible();
+  await expect.poll(() => backend.projects.size).toBe(1);
+  await expect(syncButton).toContainText('Sync: Aktuell');
+
+  const initialRow = [...backend.projects.values()][0];
+  const initialUpserts = backend.projectUpserts;
+  expect(initialRow).toBeDefined();
+
+  for (const step of [
+    'Raster',
+    'Zuordnung',
+    'Markieren',
+    'Bilder',
+    'Zuordnung',
+    'Raster',
+    'Markieren',
+  ]) {
+    await page.getByRole('button', { name: step, exact: true }).click();
+  }
+  await page.waitForTimeout(1300);
+
+  expect(backend.projectUpserts).toBe(initialUpserts);
+  expect(backend.projects.size).toBe(1);
+  expect([...backend.projects.values()][0]).toMatchObject({
+    revision: initialRow?.revision,
+    updated_at: initialRow?.updated_at,
+  });
+  await expect(syncButton).toContainText('Sync: Aktuell');
 });

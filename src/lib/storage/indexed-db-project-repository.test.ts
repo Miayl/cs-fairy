@@ -275,10 +275,40 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded?.grids).toEqual([]);
     expect(loaded?.flosses).toEqual([{ ...legacyFloss, count: 2 }]);
     expect(loaded?.assignments).toEqual([]);
+    expect(loaded?.markings).toEqual([]);
     expect(loaded?.keyFlossCandidates).toEqual([]);
     expect(loaded?.keyFlossDiscards).toEqual([]);
     expect(loaded?.symbolThreshold).toBe(0.8);
     expect(loaded && 'threads' in loaded).toBe(false);
+  });
+
+  it('preserves full-cell markings and normalizes legacy or invalid entries', async () => {
+    const repository = createRepository();
+    const project = createProject('Markings', { id: 'markings-test' });
+    project.markings = [
+      {
+        imageId: 'image-chart',
+        cells: [
+          { row: 1, column: 2 },
+          { row: 1, column: 2, part: 'topRight' },
+          { row: 3, column: 4 },
+        ],
+      },
+      { imageId: 'image-empty', cells: [] },
+      { imageId: 'image-invalid', cells: [{ row: -1, column: 0 }] } as never,
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.markings).toEqual([
+      {
+        imageId: 'image-chart',
+        cells: [
+          { row: 1, column: 2 },
+          { row: 3, column: 4 },
+        ],
+      },
+    ]);
   });
 
   it('preserves floss symbol assignments, icons and recognition threshold', async () => {

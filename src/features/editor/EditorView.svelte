@@ -45,11 +45,40 @@
 
   let { projectId, repository, syncService, onBack }: Props = $props();
 
+  const ACTIVE_STEP_STORAGE_PREFIX = 'cs-fairy.active-step:';
+
+  function readStoredStep(id: string): ProjectStep | null {
+    try {
+      const value = localStorage.getItem(`${ACTIVE_STEP_STORAGE_PREFIX}${id}`);
+      return PROJECT_STEPS.includes(value as ProjectStep) ? (value as ProjectStep) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function storeActiveStep(id: string, step: ProjectStep): void {
+    try {
+      localStorage.setItem(`${ACTIVE_STEP_STORAGE_PREFIX}${id}`, step);
+    } catch {
+      // Local storage may be unavailable; the step is still kept in memory.
+    }
+  }
+
   // The repository dependency is stable for the lifetime of this editor view.
   const editor = new ProjectEditorController(untrack(() => repository));
   const project = $derived(editor.project);
+  let activeStep = $state<ProjectStep>('images');
+  let activeStepProjectId: string | null = null;
+
+  $effect(() => {
+    const current = editor.project;
+    if (!current || activeStepProjectId === current.id) return;
+    activeStepProjectId = current.id;
+    activeStep = readStoredStep(current.id) ?? current.activeStep;
+  });
+
   const showFlossSidebar = $derived(
-    project?.activeStep === 'tracing' || project?.activeStep === 'marking',
+    activeStep === 'tracing' || activeStep === 'marking',
   );
   let activeFlossId = $state<string | null>(null);
   const selectedFlossId = $derived.by(() => {
@@ -57,6 +86,7 @@
     if (activeFlossId && flosses.some((floss) => floss.id === activeFlossId)) {
       return activeFlossId;
     }
+    if (activeStep === 'marking') return null;
     return flosses[0]?.id ?? null;
   });
 
@@ -78,7 +108,7 @@
 
   const keyImages = $derived((project?.images ?? []).filter((image) => image.kind === 'key'));
   const canShowLegendImages = $derived(
-    project?.activeStep === 'tracing' || project?.activeStep === 'marking',
+    activeStep === 'tracing' || activeStep === 'marking',
   );
   const legendImagesOpen = $derived(
     canShowLegendImages && showLegendImages && keyImages.length > 0,
@@ -147,8 +177,9 @@
   }
 
   function selectStep(step: ProjectStep): void {
-    if (editor.project?.activeStep === step) return;
-    editor.dispatch({ type: 'setActiveStep', step }, 'Switch project step');
+    if (activeStep === step) return;
+    activeStep = step;
+    if (editor.project) storeActiveStep(editor.project.id, step);
   }
 
   function addFloss(input: FlossInput): void {
@@ -168,6 +199,10 @@
   }
 
   function selectFloss(flossId: string): void {
+    if (activeStep === 'marking' && activeFlossId === flossId) {
+      activeFlossId = null;
+      return;
+    }
     activeFlossId = flossId;
   }
 
@@ -224,6 +259,18 @@
     editor.dispatch({ type: 'setSymbolThreshold', threshold }, 'Set symbol threshold');
   }
 
+  function toggleMarkedCell(imageId: string, cell: GridCellRef): void {
+    editor.dispatch({ type: 'toggleMarkedCell', imageId, cell }, 'Toggle marked cell');
+  }
+
+  function markGridCells(imageId: string, cells: GridCellRef[]): void {
+    editor.dispatch({ type: 'markGridCells', imageId, cells }, 'Mark grid cells');
+  }
+
+  function unmarkGridCells(imageId: string, cells: GridCellRef[]): void {
+    editor.dispatch({ type: 'unmarkGridCells', imageId, cells }, 'Remove marked cells');
+  }
+
   function setKeyFlossCandidates(
     keyImageId: string,
     candidates: KeyFlossCandidate[],
@@ -260,10 +307,15 @@
   }
 
   function acceptKeyFlossCandidates(candidateIds: string[]): void {
-    editor.dispatch(
+    const existingIds = new Set(editor.project?.flosses.map((floss) => floss.id) ?? []);
+    const changed = editor.dispatch(
       { type: 'acceptKeyFlossCandidates', candidateIds },
       'Accept key legend candidates',
     );
+    if (!changed) return;
+    const added = (editor.project?.flosses ?? []).filter((floss) => !existingIds.has(floss.id));
+    const newest = added.at(-1);
+    if (newest) activeFlossId = newest.id;
   }
 
   function mergeKeyFlossCandidate(
@@ -615,9 +667,9 @@
       <nav class="step-nav" aria-label="Prozessschritte">
         {#each PROJECT_STEPS as step (step)}
           <button
-            class={project.activeStep === step ? 'step-button active' : 'step-button'}
+            class={activeStep === step ? 'step-button active' : 'step-button'}
             type="button"
-            aria-current={project.activeStep === step ? 'step' : undefined}
+            aria-current={activeStep === step ? 'step' : undefined}
             onclick={() => selectStep(step)}
           >
             {PROJECT_STEP_LABELS[step]}
@@ -630,7 +682,7 @@
       <main class="step-content">
         <div class={legendImagesOpen ? 'step-workspace legend-open' : 'step-workspace'}>
           <div class="step-workspace-main">
-            {#if project.activeStep === 'images'}
+            {#if activeStep === 'images'}
           <ImagesStep
             images={project.images}
             {repository}
@@ -639,7 +691,7 @@
             onChangeImageKind={changeImageKind}
             onMoveImage={moveImage}
           />
-        {:else if project.activeStep === 'gridding'}
+        {:else if activeStep === 'gridding'}
           <GriddingStep
             images={project.images}
             grids={project.grids ?? []}
@@ -662,7 +714,7 @@
             onSetGridStraightening={setGridStraightening}
             onOpenImages={() => selectStep('images')}
           />
-        {:else if project.activeStep === 'tracing'}
+        {:else if activeStep === 'tracing'}
           <TracingStep
             images={project.images}
             grids={project.grids ?? []}
@@ -677,7 +729,17 @@
             onSetSymbolThreshold={setSymbolThreshold}
           />
             {:else}
-              <MarkingStep images={project.images} grids={project.grids ?? []} {repository} />
+              <MarkingStep
+                images={project.images}
+                grids={project.grids ?? []}
+                assignments={project.assignments}
+                markings={project.markings ?? []}
+                activeFlossId={selectedFlossId}
+                {repository}
+                onToggleMarkedCell={toggleMarkedCell}
+                onMarkCells={markGridCells}
+                onUnmarkCells={unmarkGridCells}
+              />
             {/if}
           </div>
           {#if legendImagesOpen}
@@ -699,6 +761,7 @@
           onAdd={addFloss}
           onUpdate={updateFloss}
           onRemove={removeFloss}
+          allowDeselect={activeStep === 'marking'}
           keyExtractionCount={pendingKeyFlossCount}
           onOpenKeyExtraction={() => (showKeyExtraction = true)}
         />
