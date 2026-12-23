@@ -247,9 +247,10 @@
   `FlossFormFields.svelte`. Die Kopfzahl zeigt bei aktiven Optionen
   `sichtbar / gesamt`.
   Icon-Bearbeitung (`FlossIconEditorDialog.svelte`): Die mitgelieferte
-  Vektor-Symbolbibliothek `src/lib/symbols/stitch-symbols.ts` enthält 227 nach
+  Vektor-Symbolbibliothek `src/lib/symbols/stitch-symbols.ts` enthält 235 nach
   Kategorien gruppierte Kreuzstich-Symbole – darunter die Ziffern 0–9
   (`Zahlen`), Großbuchstaben A–Z und fette Großbuchstaben A–Z (`Buchstaben`)
+  sowie kurze Pfeile in acht Richtungen (`Pfeile`)
   als Chart-Symbole – mit
   stabilen IDs (`uXXXX`/`ueXXX`),
   Legacy-Zeichen-Mapping, Namen und normalisierten SVG-Pfaden in einer

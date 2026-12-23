@@ -97,6 +97,26 @@ describe('bundled stitch symbol library', () => {
     expect(STITCH_SYMBOLS.some((symbol) => symbol.category.includes('Würfel'))).toBe(false);
   });
 
+  it('offers short arrows in all eight directions', () => {
+    const expected = [
+      ['ue01a', 'Kurzer Pfeil oben'],
+      ['ue01b', 'Kurzer Pfeil unten'],
+      ['ue01c', 'Kurzer Pfeil links'],
+      ['ue01d', 'Kurzer Pfeil rechts'],
+      ['ue01e', 'Kurzer Pfeil oben links'],
+      ['ue01f', 'Kurzer Pfeil oben rechts'],
+      ['ue020', 'Kurzer Pfeil unten rechts'],
+      ['ue021', 'Kurzer Pfeil unten links'],
+    ] as const;
+    for (const [id, name] of expected) {
+      const symbol = getStitchSymbolById(id);
+      expect(symbol).toMatchObject({ name, category: 'Pfeile' });
+      expect(symbol?.path.startsWith('M')).toBe(true);
+      expect(symbol?.path.endsWith('Z')).toBe(true);
+    }
+    expect(getStitchSymbolByCharacter('↑')?.name).toBe('Pfeil oben');
+  });
+
   it('resolves symbols by id and legacy unicode character', () => {
     const star = getStitchSymbolById('u2605');
     expect(star).toMatchObject({ character: '★', name: 'Gefüllter Stern' });
