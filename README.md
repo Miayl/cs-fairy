@@ -8,200 +8,58 @@ cross-stitch charts.
 - Node.js ≥ 22
 - Yarn 1.22 (`yarn --version`)
 
-## Current status
+## Features
 
-- Projects can be created, opened, renamed and deleted.
-  Project names are unique (trimmed, case-insensitive): creating or renaming a
-  project to an existing name is rejected with a message. When an imported
-  project's name already exists, it is automatically adjusted with `(2)`,
-  `(3)`, … depending on the copies already present.
-- Every change is saved locally in IndexedDB and survives a reload.
-- Undo/redo is available as buttons and keyboard shortcuts (`Ctrl/Cmd+Z`,
-  `Ctrl/Cmd+Shift+Z`); the history is persisted locally as well and keeps the
-  latest 30 actions per project.
-- Projects can be exported as a single `.csfairy` file and imported on another
-  device without sync. The archive contains the project state, all original
-  image blobs and the undo/redo history (latest 30 actions) in a versioned ZIP
-  container. If the imported project ID already exists locally, a dialog offers
-  **Als Kopie importieren** (new project and image IDs, history preserved) or
-  **Ersetzen**; replacing requires a second explicit confirmation because it
-  permanently deletes the local project, its images and history. Imported
-  projects with a colliding name are renamed to `Name (2)`, `Name (3)`, ….
-- **Optional Supabase cloud sync:** configure a Supabase project URL and
-  anon/publishable key plus email/password login (registration included). The
-  app stays local-first: every input saves immediately in IndexedDB and an
-  outbox queues snapshot/history/image sync. If Supabase is unreachable or
-  paused, editing continues locally, the status button shows queued changes and
-  retries use backoff; when the backend returns, pending work and remote
-  changes are reconciled automatically (images are content-addressed and
-  downloaded on demand). Local-only mode works without any configuration. The
-  header status button in the project overview and editor opens the sync
-  settings; `.csfairy` remains the independent backup format.
-  In the sync dialog the **Speichermodus** can be switched between **Lokal** and
-  **Supabase** at any time. Switching to local keeps credentials, session and
-  pending outbox entries; local edits continue to queue and are pushed when
-  switching back to Supabase. The choice is persisted locally
-  (`cs-fairy.sync-mode`); with a stored Supabase config the default is
-  Supabase, without config local-only.
-- The process steps in the UI are **Bilder**, **Raster**, **Zuordnung** and
-  **Markieren**; they are freely switchable and repeatable.
-- **Raster** currently supports:
-  - Setting, moving, resetting and magnifying the four grid corners with a
-    toggleable overlay; grid lines, handles and labels are rendered as SVG and
-    interacted with via pointer/keyboard events.
-  - Raster dimensions with **Spalten** before **Zeilen**, each with a dedicated
-    column/row icon and orientation tooltip. Changing the size resets the
-    thick lines to the default 10-step positions.
-  - Automatic initial column/row suggestion from the chart image after the four
-    grid corners are placed: the rectified grid region is analyzed for regular
-    grid lines (robust against symbols inside cells), the suggestion is shown
-    with its column/row counts, applied automatically only to an untouched
-    10×10 grid, and can always be applied manually or adjusted in the fields.
-  - Continuously movable thick 10-step grid lines, including adding and
-    removing vertical/horizontal thick lines (toolbar order: **Horizontal**,
-    **Vertikal**).
-  - Inner thick line labels outside the grid showing whole-number cell
-    counts: above vertical lines, left of horizontal lines. Thin grid lines
-    redistribute proportionally between the outer border and manually moved
-    thick lines; each block's whole-number cell count is derived from the
-    nearest cell boundary of its geometric position, with small systematic
-    drift snapped to the usual 10-cell block steps, so mixed block sizes
-    (for example a 3-row edge block followed by 10-row blocks) keep consistent
-    thin-line counts and labels, and lines are clipped to the deformed outer
-    frame (including boundary offsets and waves).
-  - Two color-coded editing layers with a colorblind-friendly Okabe-Ito
-    palette, one visible at a time (last choice stored locally): blue local
-    wave handles on clicked thick lines or on the outer border blocks
-    (double-click removes one; border waves stay within their 10-step block)
-    and vermillion handles for shared thick-line intersections plus free
-    boundary endpoint nodes. Boundary movement bends connected thick lines and
-    the outer border.
-  - Non-destructive image straightening (**Begradigen**): the chart image is
-    rectified in-browser on a Canvas from the current grid geometry —
-    perspective corners, moved thick lines, local waves, curves, intersection
-    shifts, boundary offsets/waves and the warp mesh — while the original
-    image blob remains untouched. The straightened view uses a uniform grid
-    and is read-only in Raster; later steps also show the straightened chart.
-    A view toggle switches between the editable **Originalansicht** and the
-    cached **Begradigte Ansicht** without recalculating unchanged geometry.
-    The generated rectified PNG is cached persistently in IndexedDB
-    (`rectifiedImages`, keyed by image ID with its grid geometry key) and is
-    reused without recomputation across reloads and in **Raster**,
-    **Zuordnung** and **Markieren**; an in-memory LRU cache keeps view
-    switches instant. Only changed grid geometry or a missing cache triggers a
-    new calculation.
-  - Reset clears waves, curves, intersections, boundary offsets/waves and the
-    legacy 3×3 warp mesh. Older stored mesh/curve data is still loaded,
-    rendered and normalized for compatibility.
-  - Toggleable overlay and magnification loupe while placing corners or
-    aligning lines; thin and thick grid lines get bolder with zoom (up to a
-    capped stroke width) so they stay clearly visible against the enlarged
-    chart. Keyboard and pointer editing remain available on the original view.
-  - **Zuordnung** works on the rectified chart with a uniform cell grid:
-    clicking a cell assigns it to the active floss (selecting/bolding flosses in
-    the sidebar); clicking without an existing floss creates one automatically.
-    The first assigned cell's symbol crop is saved as the floss icon. Every
-    manually clicked cell becomes a recognition reference of its own, so
-    additional manual clicks run recognition for their symbols too and the
-    candidate list is the union of matches across all manual references.
-    Similar cells are found in-browser by normalized cell-patch comparison and
-    shown as dashed candidates; the adjustable similarity threshold (default
-    80 %, saved in the project) controls matching. After clicking a reference
-    cell, the candidate dialog opens automatically whenever candidates are
-    found. If no candidates are found, the dialog stays closed and the main view
-    shows **Keine Kandidaten gefunden.** Candidates are reviewed only
-    in the separate dialog as a grid of symbol tiles: tapping a tile marks it
-    for dismissal, and one general accept button accepts all unmarked
-    candidates while dismissing the marked ones; the main view also offers
-    **Kandidaten ansehen** (to reopen the dialog) and the **Entfernen** mode for
-    assigned cells.
-    Assigned cells of other flosses stay visible while a floss is active, with
-    a color legend in a colorblind-friendly Okabe-Ito-based palette: blue
-    (solid outline) = active floss, reddish purple (solid outline) = other
-    flosses, vermillion (dashed outline) = candidates. Manually adding further
-    cells to the active floss stays possible in the main view.
-    The **Entfernen** mode removes clicked assigned cells from the active
-    floss again (including their recognition reference); removed cells can
-    reappear as candidates for the remaining references.
-- **Garne aus Legendenbild extrahieren (Key legend extraction):** The floss sidebar opens a dialog for extracting
-  flosses from a key image. Drag a rectangle around the legend table, choose
-  one brand per scan, a default stitch type (Cross, editable per candidate
-  before accepting) and whether the symbol column is left or right. The
-  selected photo region is kept at natural resolution (no resampling for
-  typical photos), deskewed when needed and table lines are removed. For
-  boxed symbols the in-browser detector locates the square symbol cells across
-  multiple columns/panels (line-segment rectangle detection), crops each
-  adjacent number cell, cleans noise components and runs two numeric OCR
-  passes (single block + sparse text, digit/plus whitelist) whose readings are
-  reconciled; a per-box single-line pass catches common 6/0 confusions.
-  Box sizes are grouped by total area so text loops do not hide the real
-  symbol boxes, and boxes are ordered row by row from left to right so both
-  columns/right-hand panels are recognized in reading order. Unboxed clean
-  legends use a fallback line parser. OCR runs
-  locally in a Web Worker (Tesseract.js is lazy-loaded; the model is fetched on
-  the first scan). The key preview supports zoom (buttons, wheel,
-  double-click), panning (right-drag/two-finger drag) and rectangular legend
-  region selection. Each row yields a number, an optional second blend number
-  and a cropped
-  symbol icon. Candidates are reviewed in two separate sections: **Neue
-  Garne** can be accepted/dismissed, with numbers, blend number and stitch
-  type editable first; **Bereits vorhanden** matches existing flosses by
-  brand + number set and/or symbol icon similarity; icon features are
-  normalized to the symbol's ink bounding box so the same symbol cropped from
-  a chart cell and from a key legend still matches despite different margins,
-  scale or background. Merging fills missing
-  numbers/brand; adding or replacing a symbol icon requires explicit
-  checkbox confirmation. Detected symbol boxes that the recognition could not
-  assign a number to are not silently lost: they appear under **Automatisch
-  verworfen** as larger row previews (symbol + number field) with the discard
-  reason, while manually dismissed candidates are listed with their preview
-  and metadata. Clicking a preview opens a detail view with a large image and
-  all available data. Dismissed candidates stay suppressed on rescan, but can
-  be removed from the dismissed list (also from the detail view) so the next
-  scan offers them again. Candidates, discards, edits, acceptances, merges and
-  dismissals are undoable and persisted.
-- **Markieren** currently shows the chart with the toggleable grid/straightened
-  overlay; its marking features are still a placeholder.
-- In **Zuordnung** and **Markieren** the header offers **Legendenbilder
-  einblenden/ausblenden**. The key images appear in a sticky side panel next to
-  the working view (selectable if multiple), with zoom controls, mouse-wheel /
-  double-click zoom and right-drag panning so legend entries stay readable
-  while assigning or marking. The visibility preference is stored locally and
-  kept when switching between both steps.
-- Floss entries (**Garne** in the UI) can already be added, edited and removed
-  with a stitch type,
-  a count (positive whole number, default **2**, 0 is rejected), brand, optional
-  numeric number and optional second blend number, shown in the sidebar (summary
-  as e.g. `Cross · 2 Fäden`; the form field stays **Anzahl Fäden**). Once
-  cells are assigned, each floss entry also shows how many cells are assigned
-  to it (hidden while the count is zero). The sidebar sticks inside the viewport
-  and only its floss list scrolls independently when many flosses exist. Above
-  the list, a search field (stitch type, brand, number and blend number),
-  categorical filters for stitch type and strand count, the **Nur ohne
-  Kästchen** checkbox (only flosses with zero assigned cells), and a sort
-  select (default, stitch type, number, or stitch type + number; numbers sort
-  numerically, entries without a number come last) plus **Zurücksetzen** help
-  manage long lists; the header badge then shows `visible / total`. The add
-  form uses a compact two-column grid (blend number and button span the full
-  width) so the list keeps enough height for several entries. Each
-  floss entry has an **Icon bearbeiten** button: the dialog compares the
-  extracted icon with the built-in vector library of 216 curated common
-  cross-stitch symbols — including digits 0–9 and uppercase letters A–Z as
-  chart symbols — (SVG paths generated from Noto fonts under OFL 1.1, so
-  rendering and matching no longer depend on installed system fonts) and shows
-  the 5 most similar suggestions plus a searchable categorized symbol overview.
-  A chosen symbol is stored as `symbolId` while the extracted `symbolIcon` stays
-  untouched and continues to be used for key extraction matching;
-  **Extrahiertes Icon verwenden** restores the original display. Legacy saved
-  `unicodeSymbol` values are migrated to `symbolId` on load.
-- Chart images (**Stickvorlagen**) and key/legend images (**Legendenbilder**) can be imported (file picker or drag & drop), viewed
-  fullscreen with zoom (buttons, mouse wheel or double-click; pan by
-  right-click drag or two-finger drag), switched between chart/key, reordered,
-  and removed. Legend images serve as reference and as legend source for floss
-  extraction. HEIC/HEIF files are converted
-  losslessly to PNG at full resolution on import using a lazy-loaded decoder.
-- Not implemented yet: cropped partial edge cells, stitching/marking/area mode
-  and PWA/offline support.
+- **Projects:** create, open, rename and delete projects; names are unique
+  (trimmed, case-insensitive), and colliding imports become `Name (2)`,
+  `Name (3)`, …
+- **Local-first:** every change is saved immediately to IndexedDB, survives
+  reloads and works without any backend.
+- **Undo/redo:** buttons and `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z`, persisted with
+  the latest 30 actions per project.
+- **Project archives (`.csfairy`):** export/import project state, original
+  images, history and cached rectified images as a versioned ZIP. Import
+  conflicts offer **Als Kopie importieren** (new IDs) or **Ersetzen** (with a
+  second confirmation).
+- **Optional Supabase sync:** email/password auth, local-first outbox with
+  offline fallback and backoff, last-write-wins sync with tombstones, and a
+  persisted switch between **Lokal** and **Supabase** mode; `.csfairy` remains
+  the independent backup.
+- **Workflow:** freely switchable, repeatable **Bilder**, **Raster**,
+  **Zuordnung** and **Markieren** steps.
+- **Images:** import charts and key/legend images via file picker or drag & drop
+  (HEIC/HEIF converts to PNG); fullscreen zoom/pan, type switch, reorder and
+  remove.
+- **Raster:** place, move and reset grid corners with overlay and loupe; edit
+  columns/rows with automatic initial suggestion; move/add thick 10-step lines
+  with derived thin lines and labels; colorblind-friendly wave, intersection
+  and boundary editing; reset and legacy-grid compatibility.
+- **Straightening:** non-destructive in-browser **Begradigen** from the grid
+  geometry (perspective, waves, intersections, boundary offsets, warp mesh);
+  switchable original/straightened views; rectified PNGs are cached in
+  IndexedDB and reused across reloads and in Raster, Zuordnung and Markieren.
+- **Zuordnung:** assign cells to the active floss (auto-creating flosses),
+  reference-based in-browser symbol matching with adjustable threshold,
+  candidate review tiles (accept/dismiss), **Entfernen** mode and a
+  colorblind-friendly cell legend.
+- **Floss list (Garne):** add/edit/remove with stitch type, count, brand,
+  numbers and blend number; search, filters, sorting and reset; icon editor
+  with similarity suggestions, 216 bundled vector symbols and custom symbols.
+- **Key legend extraction:** select the legend region, brand, stitch type and
+  symbol column; in-browser OCR (lazy Tesseract worker) recognizes numbers and
+  symbol crops; review new/existing flosses, merge or dismiss candidates,
+  inspect recoverable discards, and undo/redo everything.
+- **Markieren:** chart view with toggleable grid/straightened overlay (marking
+  tools are still pending).
+- **Legend reference panel:** show/hide key images in Zuordnung and Markieren
+  in a sticky, zoomable and pannable side panel.
+
+## Future features
+
+- **Markieren:** cell marking, highlighting by floss and area mode.
+- **Raster:** handling cropped partial edge cells and partial cells.
+- **PWA/offline app shell:** manifest and service worker.
+- **Sync:** optional conflict copies instead of last-write-wins.
 
 ## Installation
 
