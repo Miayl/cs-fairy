@@ -239,7 +239,13 @@ test('configures Supabase and signs in through the sync settings dialog', async 
 
   await dialog.getByLabel('Supabase-URL').fill('https://mock-supabase.test');
   await dialog.getByLabel('Anon-/Publishable-Key').fill('sb_secret_do_not_use');
-  await dialog.getByRole('button', { name: 'Konfiguration speichern' }).click();
+  const saveConfigButton = dialog.getByRole('button', {
+    name: 'Konfiguration speichern',
+    exact: true,
+  });
+  await expect(saveConfigButton.locator('svg[data-icon="save"]')).toBeVisible();
+  await expect(saveConfigButton).toHaveText('');
+  await saveConfigButton.click();
   await expect(dialog.locator('.sync-message.error')).toContainText(
     'Bitte den Anon-/Publishable-Key verwenden, niemals den Service-Role-/Secret-Key.',
   );

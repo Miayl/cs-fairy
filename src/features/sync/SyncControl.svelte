@@ -307,8 +307,14 @@
           angelegt werden (siehe <code>supabase/schema.sql</code>).
         </p>
         <div class="sync-actions">
-          <button class="button button-primary button-small" type="submit" disabled={busy}>
-            Konfiguration speichern
+          <button
+            class="button button-primary button-small icon-button"
+            type="submit"
+            disabled={busy}
+            aria-label="Konfiguration speichern"
+            title="Konfiguration speichern"
+          >
+            <Icon name="save" />
           </button>
         </div>
       </form>
