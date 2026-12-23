@@ -1,0 +1,868 @@
+<script lang="ts">
+  import {
+    type ImageGrid,
+    createStraightenedGrid,
+    isGridComplete,
+  } from '../../../domain/gridding/model';
+  import {
+    createFloss,
+    type Floss,
+    type FlossAssignment,
+    type GridCellRef,
+    getFlossBrandLabel,
+    getFlossIconText,
+    getStitchTypeLabel,
+    gridCellKey,
+  } from '../../../domain/project/model';
+  import {
+    analyzeRectifiedImage,
+    createCellIconDataUrl,
+    findSymbolCandidatesForReferences,
+    type CellFeatureSet,
+    type SymbolCandidate,
+  } from '../../../lib/image/symbol-recognition';
+  import type { ProjectImage } from '../../../domain/project/model';
+  import type { ProjectRepository } from '../../../lib/storage/project-repository';
+  import StitchSymbolSvg from '../../../ui/StitchSymbolSvg.svelte';
+  import Icon from '../../../ui/Icon.svelte';
+  import { createChartImageView } from '../chart-image-view.svelte.ts';
+  import GriddingCanvas from './GriddingCanvas.svelte';
+
+  interface AssignCellsInput {
+    imageId: string;
+    flossId: string;
+    cells: GridCellRef[];
+    symbolIcon?: string;
+    newFloss?: Floss;
+  }
+
+  interface Props {
+    images: ProjectImage[];
+    grids: ImageGrid[];
+    flosses: Floss[];
+    assignments: FlossAssignment[];
+    activeFlossId: string | null;
+    symbolThreshold: number;
+    repository: ProjectRepository;
+    onAssignCells: (input: AssignCellsInput) => void;
+    onRemoveCells: (
+      imageId: string,
+      flossId: string,
+      cells: GridCellRef[],
+    ) => void;
+    onResolveCandidates: (
+      imageId: string,
+      flossId: string,
+      acceptedCells: GridCellRef[],
+      dismissedCells: GridCellRef[],
+    ) => void;
+    onSetSymbolThreshold: (threshold: number) => void;
+  }
+
+  let {
+    images,
+    grids,
+    flosses,
+    assignments,
+    activeFlossId,
+    symbolThreshold,
+    repository,
+    onAssignCells,
+    onRemoveCells,
+    onResolveCandidates,
+    onSetSymbolThreshold,
+  }: Props = $props();
+
+  let cellFeatures = $state<CellFeatureSet | null>(null);
+  let analysisLoading = $state(false);
+  let analysisError = $state<string | null>(null);
+  let analysisCanvas: HTMLCanvasElement | null = null;
+  let removeMode = $state(false);
+  let thresholdPercent = $state(80);
+  let candidateDialog = $state<HTMLDialogElement>();
+  let markedCandidates = $state<Set<string>>(new Set());
+
+  const chartView = createChartImageView(
+    () => images,
+    () => grids,
+    () => repository,
+    {
+      imageLogLabel: 'tracing image',
+      rectificationLogLabel: 'tracing image',
+      requireStraighteningEnabled: false,
+    },
+  );
+  const chartImages = $derived(chartView.chartImages);
+  const selectedImage = $derived(chartView.selectedImage);
+  const grid = $derived(chartView.grid);
+  const activeFloss = $derived(flosses.find((floss) => floss.id === activeFlossId) ?? null);
+  const imageAssignments = $derived(
+    selectedImage ? assignments.filter((assignment) => assignment.imageId === selectedImage.id) : [],
+  );
+  const activeAssignment = $derived(
+    activeFloss
+      ? imageAssignments.find((assignment) => assignment.flossId === activeFloss.id)
+      : undefined,
+  );
+  const activeCells = $derived(activeAssignment?.cells ?? []);
+  const otherAssignedCells = $derived(
+    imageAssignments
+      .filter((assignment) => assignment.flossId !== activeFloss?.id)
+      .flatMap((assignment) => assignment.cells),
+  );
+  const recognitionReferences = $derived.by<GridCellRef[]>(() => {
+    if (!activeAssignment) return [];
+    if (activeAssignment.referenceCells.length > 0) return activeAssignment.referenceCells;
+    const firstCell = activeAssignment.cells[0];
+    return firstCell ? [{ row: firstCell.row, column: firstCell.column }] : [];
+  });
+  const candidateList = $derived.by<SymbolCandidate[]>(() => {
+    if (!cellFeatures || recognitionReferences.length === 0 || !activeFloss) return [];
+    const excluded = new Set<string>();
+    for (const assignment of imageAssignments) {
+      for (const cell of assignment.cells) excluded.add(gridCellKey(cell));
+      if (assignment.flossId === activeFloss.id) {
+        for (const cell of assignment.dismissedCandidates) excluded.add(gridCellKey(cell));
+      }
+    }
+    return findSymbolCandidatesForReferences(
+      cellFeatures,
+      recognitionReferences,
+      symbolThreshold,
+      excluded,
+    );
+  });
+  const candidateCells = $derived(
+    candidateList.map((candidate) => ({ row: candidate.row, column: candidate.column })),
+  );
+  const candidateItems = $derived(
+    candidateList.map((candidate) => {
+      const cell = { row: candidate.row, column: candidate.column };
+      const key = gridCellKey(cell);
+      return { ...candidate, cell, key, marked: markedCandidates.has(key) };
+    }),
+  );
+  const candidateEvaluationReady = $derived(
+    Boolean(activeFloss) &&
+      recognitionReferences.length > 0 &&
+      cellFeatures !== null &&
+      !analysisLoading &&
+      !analysisError,
+  );
+  let autoOpenCandidates = $state(false);
+
+  $effect(() => {
+    if (!autoOpenCandidates || !candidateEvaluationReady) return;
+    autoOpenCandidates = false;
+    const candidates = candidateList;
+    const dialog = candidateDialog;
+    if (candidates.length === 0 || !dialog || dialog.open) return;
+    markedCandidates = new Set();
+    dialog.showModal();
+  });
+
+  $effect(() => {
+    thresholdPercent = Math.round(symbolThreshold * 100);
+  });
+
+  $effect(() => {
+    if (activeCells.length === 0) removeMode = false;
+  });
+
+  $effect(() => {
+    const url = chartView.displayedRectifiedUrl;
+    const currentGrid = grid;
+    if (!url || !currentGrid) {
+      cellFeatures = null;
+      analysisCanvas = null;
+      analysisError = null;
+      analysisLoading = false;
+      return;
+    }
+
+    let cancelled = false;
+    analysisLoading = true;
+    analysisError = null;
+    analyzeRectifiedImage(url, currentGrid.rows, currentGrid.columns)
+      .then((analysis) => {
+        if (cancelled) return;
+        analysisCanvas = analysis.canvas;
+        cellFeatures = analysis.features;
+        analysisLoading = false;
+      })
+      .catch((error) => {
+        console.error('Failed to analyze symbols', currentGrid.imageId, error);
+        if (!cancelled) {
+          cellFeatures = null;
+          analysisCanvas = null;
+          analysisError = 'Symbole konnten nicht analysiert werden.';
+          analysisLoading = false;
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  function handleImageSelect(event: Event): void {
+    chartView.selectImage(event);
+    removeMode = false;
+  }
+
+  function toggleRemoveMode(): void {
+    removeMode = !removeMode;
+  }
+
+  function handleThresholdInput(event: Event): void {
+    thresholdPercent = Number((event.currentTarget as HTMLInputElement).value);
+  }
+
+  function handleThresholdChange(event: Event): void {
+    const percent = Number((event.currentTarget as HTMLInputElement).value);
+    onSetSymbolThreshold(percent / 100);
+  }
+
+  function createIcon(cell: GridCellRef): string | undefined {
+    if (!analysisCanvas || !grid) return undefined;
+    return createCellIconDataUrl(analysisCanvas, grid.rows, grid.columns, cell);
+  }
+
+  function handleCellClick(cell: GridCellRef): void {
+    if (!selectedImage || !grid) return;
+    const clickedKey = gridCellKey(cell);
+    if (removeMode) {
+      const isActiveCell = activeCells.some(
+        (candidate) => gridCellKey(candidate) === clickedKey,
+      );
+      if (activeFloss && isActiveCell) {
+        onRemoveCells(selectedImage.id, activeFloss.id, [cell]);
+      }
+      return;
+    }
+
+    if (!activeFloss) {
+      const newFloss = createFloss();
+      autoOpenCandidates = true;
+      onAssignCells({
+        imageId: selectedImage.id,
+        flossId: newFloss.id,
+        cells: [cell],
+        symbolIcon: createIcon(cell),
+        newFloss,
+      });
+      return;
+    }
+
+    const symbolIcon = activeFloss.symbolIcon ? undefined : createIcon(cell);
+    autoOpenCandidates = true;
+    onAssignCells({
+      imageId: selectedImage.id,
+      flossId: activeFloss.id,
+      cells: [cell],
+      symbolIcon,
+    });
+  }
+
+  function openCandidateWindow(): void {
+    if (!candidateDialog || candidateDialog.open) return;
+    markedCandidates = new Set();
+    candidateDialog.showModal();
+  }
+
+  function closeCandidateWindow(): void {
+    markedCandidates = new Set();
+    candidateDialog?.close();
+  }
+
+  function toggleCandidateMark(candidate: GridCellRef): void {
+    const next = new Set(markedCandidates);
+    const key = gridCellKey(candidate);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    markedCandidates = next;
+  }
+
+  function handleAcceptReviewedCandidates(): void {
+    if (!selectedImage || !activeFloss || candidateList.length === 0) return;
+    const acceptedCells: GridCellRef[] = [];
+    const dismissedCells: GridCellRef[] = [];
+    for (const candidate of candidateList) {
+      const cell = { row: candidate.row, column: candidate.column };
+      if (markedCandidates.has(gridCellKey(cell))) {
+        dismissedCells.push(cell);
+      } else {
+        acceptedCells.push(cell);
+      }
+    }
+    onResolveCandidates(selectedImage.id, activeFloss.id, acceptedCells, dismissedCells);
+    closeCandidateWindow();
+  }
+
+  function candidateThumbStyle(candidate: GridCellRef): string {
+    if (!grid || !chartView.displayedRectifiedUrl) return '';
+    const positionX =
+      grid.columns > 1 ? (candidate.column / (grid.columns - 1)) * 100 : 0;
+    const positionY = grid.rows > 1 ? (candidate.row / (grid.rows - 1)) * 100 : 0;
+    return `background-image: url("${chartView.displayedRectifiedUrl}"); background-size: ${grid.columns * 100}% ${grid.rows * 100}%; background-position: ${positionX}% ${positionY}%;`;
+  }
+</script>
+
+<div class="chart-overlay-viewer assignment-viewer">
+  {#if chartImages.length === 0}
+    <p class="empty-hint">Für die Zuordnung wird zuerst eine Stickvorlage benötigt.</p>
+  {:else}
+    <div class="assignment-controls">
+      <label class="field-label image-field">
+        Stickvorlage
+        <select class="input" value={selectedImage?.id ?? ''} onchange={handleImageSelect}>
+          {#each chartImages as image (image.id)}
+            <option value={image.id}>{image.fileName}</option>
+          {/each}
+        </select>
+      </label>
+
+      <label class="field-label threshold-field">
+        Erkennungsschwelle
+        <span class="threshold-input">
+          <input
+            class="input"
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value={thresholdPercent}
+            oninput={handleThresholdInput}
+            onchange={handleThresholdChange}
+          />
+          <span class="threshold-value">{thresholdPercent} %</span>
+        </span>
+      </label>
+
+      <div class="assignment-active">
+        {#if activeFloss}
+          <span class="active-floss-icon" aria-hidden="true">
+            {#if activeFloss.symbolId}
+              <StitchSymbolSvg symbolId={activeFloss.symbolId} class="active-floss-vector" />
+            {:else if activeFloss.symbolIcon}
+              <img src={activeFloss.symbolIcon} alt="" />
+            {:else}
+              {getFlossIconText(activeFloss)}
+            {/if}
+          </span>
+          <span class="active-floss-text">
+            <span>Aktives Garn:</span>
+            <strong>
+              {getStitchTypeLabel(activeFloss.stitchType)} · {getFlossBrandLabel(activeFloss.brand)}{activeFloss.number
+                ? ` · ${activeFloss.number}`
+                : ''}
+            </strong>
+          </span>
+        {:else}
+          Noch kein Garn ausgewählt – Klick auf ein Kästchen legt ein neues Garn an.
+        {/if}
+      </div>
+    </div>
+
+    <div class="assignment-hint-row">
+      <p class="assignment-hint">
+        {#if removeMode && activeFloss}
+          Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Garn zu entfernen.
+        {:else}
+          Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Gestrichelte Kandidaten
+          prüfst, übernimmst oder verwirfst du im Kandidatenfenster.
+        {/if}
+      </p>
+      {#if activeFloss && (candidateList.length > 0 || activeCells.length > 0)}
+        <div class="candidate-actions">
+          {#if candidateList.length > 0}
+            <span class="candidate-count">{candidateList.length} Kandidaten</span>
+            <button class="button button-small" type="button" onclick={openCandidateWindow}>
+              <Icon name="eye" />
+              Kandidaten ansehen
+            </button>
+          {:else if candidateEvaluationReady}
+            <span class="candidate-empty-message" role="status">Keine Kandidaten gefunden.</span>
+          {/if}
+          {#if activeCells.length > 0}
+            <button
+              class={removeMode ? 'button button-small active-toggle' : 'button button-small'}
+              type="button"
+              aria-pressed={removeMode}
+              onclick={toggleRemoveMode}
+              title="Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Garn zu entfernen"
+            >
+              <Icon name="minus" />
+              Entfernen
+            </button>
+          {/if}
+        </div>
+      {/if}
+    </div>
+
+    <div class="assignment-legend" aria-label="Farblegende">
+      <span class="legend-item">
+        <span class="legend-swatch legend-active" aria-hidden="true"></span>
+        Aktives Garn
+      </span>
+      <span class="legend-item">
+        <span class="legend-swatch legend-other" aria-hidden="true"></span>
+        Andere Garne
+      </span>
+      <span class="legend-item">
+        <span class="legend-swatch legend-candidate" aria-hidden="true"></span>
+        Kandidaten
+      </span>
+    </div>
+
+    {#if chartView.imageLoading}
+      <p class="status-text">Bild wird geladen …</p>
+    {:else if chartView.imageError}
+      <p class="error" role="alert">{chartView.imageError}</p>
+    {:else if chartView.imageUrl && selectedImage}
+      {#if grid && isGridComplete(grid.corners)}
+        {#if chartView.rectifyError}
+          <p class="error" role="alert">{chartView.rectifyError}</p>
+        {:else if chartView.rectifying || !chartView.displayedRectifiedUrl}
+          <p class="status-text">Bild wird begradigt …</p>
+        {:else if analysisError}
+          <p class="error" role="alert">{analysisError}</p>
+        {:else if analysisLoading}
+          <p class="status-text">Symbole werden analysiert …</p>
+        {:else}
+          <GriddingCanvas
+            src={chartView.displayedRectifiedUrl}
+            fileName={selectedImage.fileName}
+            grid={createStraightenedGrid(grid)}
+            readOnly
+            assignmentRows={grid.rows}
+            assignmentColumns={grid.columns}
+            assignedCells={activeAssignment?.cells ?? []}
+            {otherAssignedCells}
+            {candidateCells}
+            onCellClick={handleCellClick}
+          />
+        {/if}
+      {:else}
+        <p class="status-text">
+          Für die Zuordnung wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.
+        </p>
+        <GriddingCanvas
+          src={chartView.imageUrl}
+          fileName={selectedImage.fileName}
+          {grid}
+          readOnly
+        />
+      {/if}
+    {/if}
+  {/if}
+
+  <dialog
+    bind:this={candidateDialog}
+    class="candidate-dialog"
+    aria-labelledby="candidate-dialog-heading"
+  >
+    <div class="candidate-dialog-header">
+      <div>
+        <h2 id="candidate-dialog-heading">Kandidaten ({candidateList.length})</h2>
+        {#if activeFloss}
+          <p class="candidate-dialog-subtitle">
+            {getStitchTypeLabel(activeFloss.stitchType)} · {getFlossBrandLabel(activeFloss.brand)}{activeFloss.number
+              ? ` · ${activeFloss.number}`
+              : ''}
+          </p>
+        {/if}
+      </div>
+      <button
+        class="button button-ghost icon-button"
+        type="button"
+        onclick={closeCandidateWindow}
+        aria-label="Kandidatenfenster schließen"
+        title="Schließen"
+      >
+        <Icon name="close" />
+      </button>
+    </div>
+
+    <p class="candidate-dialog-hint">
+      Kandidaten antippen, um sie zum Verwerfen zu markieren. <strong>Akzeptieren</strong>
+      übernimmt alle nicht markierten Kandidaten und verwirft die markierten.
+    </p>
+
+    {#if candidateList.length === 0}
+      <p class="candidate-dialog-empty">Keine Kandidaten mehr vorhanden.</p>
+    {:else}
+      <ul class="candidate-grid">
+        {#each candidateItems as candidate (candidate.key)}
+          <li>
+            <button
+              class={candidate.marked ? 'candidate-tile marked' : 'candidate-tile'}
+              type="button"
+              aria-pressed={candidate.marked}
+              aria-label={`Kandidat Zeile ${candidate.row + 1}, Spalte ${candidate.column + 1}${candidate.marked ? ', zum Verwerfen markiert' : ''}`}
+              title={candidate.marked
+                ? 'Zum Verwerfen markiert – erneut anklicken zum Aufheben'
+                : 'Zum Verwerfen markieren'}
+              onclick={() => toggleCandidateMark(candidate.cell)}
+            >
+              <span
+                class="candidate-thumb"
+                style={candidateThumbStyle(candidate)}
+                aria-hidden="true"
+              ></span>
+              <span class="candidate-tile-info">
+                <span>Zeile {candidate.row + 1}</span>
+                <span>Spalte {candidate.column + 1}</span>
+                <span>{Math.round(candidate.similarity * 100)} %</span>
+              </span>
+              {#if candidate.marked}
+                <span class="candidate-tile-badge">Verwerfen</span>
+              {/if}
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    <div class="candidate-dialog-footer">
+      <span class="candidate-selection-info">
+        {#if markedCandidates.size > 0}
+          {markedCandidates.size} zum Verwerfen markiert
+        {:else}
+          Kandidaten zum Verwerfen markieren
+        {/if}
+      </span>
+      <button class="button button-small" type="button" onclick={closeCandidateWindow}>
+        Abbrechen
+      </button>
+      <button
+        class="button button-primary button-small"
+        type="button"
+        onclick={handleAcceptReviewedCandidates}
+        disabled={candidateList.length === 0}
+      >
+        <Icon name="check" />
+        Akzeptieren
+      </button>
+    </div>
+  </dialog>
+</div>
+
+<style>
+  .chart-overlay-viewer {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .assignment-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+    padding: 0.85rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .image-field {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  .threshold-field {
+    flex: 0 1 16rem;
+  }
+
+  .threshold-input {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .threshold-input input[type='range'] {
+    flex: 1;
+    padding: 0;
+  }
+
+  .threshold-value {
+    min-width: 3.1rem;
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .assignment-active {
+    display: flex;
+    flex: 1 1 16rem;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+  }
+
+  .active-floss-icon {
+    display: inline-grid;
+    flex: 0 0 auto;
+    width: 2.15rem;
+    height: 2.15rem;
+    place-content: center;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 0.4rem;
+    background: var(--color-surface);
+    color: var(--color-accent);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .active-floss-icon img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .active-floss-icon :global(.active-floss-vector) {
+    width: 1.7rem;
+    height: 1.7rem;
+    color: var(--color-text);
+  }
+
+  .active-floss-text {
+    display: grid;
+    gap: 0.05rem;
+    min-width: 0;
+  }
+
+  .assignment-active strong {
+    color: var(--color-text);
+  }
+
+  .assignment-hint-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .assignment-hint {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+  }
+
+  .assignment-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.9rem;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .legend-swatch {
+    display: inline-block;
+    width: 0.95rem;
+    height: 0.95rem;
+    border-radius: 0.2rem;
+  }
+
+  /* Matches the Okabe-Ito based overlay colors in GriddingCanvas. */
+  .legend-active {
+    border: 1px solid #0072b2;
+    background: rgb(0 114 178 / 38%);
+  }
+
+  .legend-other {
+    border: 1px solid #9c4f86;
+    background: rgb(204 121 167 / 40%);
+  }
+
+  .legend-candidate {
+    border: 1px dashed #d55e00;
+    background: rgb(213 94 0 / 20%);
+  }
+
+  .candidate-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .candidate-count {
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  .candidate-empty-message {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  .empty-hint,
+  .status-text {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .candidate-dialog {
+    width: min(92vw, 44rem);
+    max-height: min(82vh, 48rem);
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: 0 18px 50px rgb(0 0 0 / 35%);
+    color: var(--color-text);
+  }
+
+  .candidate-dialog[open] {
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+  }
+
+  .candidate-dialog::backdrop {
+    background: rgb(20 20 20 / 48%);
+  }
+
+  .candidate-dialog-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem 0.65rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .candidate-dialog-header h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  .candidate-dialog-subtitle {
+    margin: 0.2rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+  }
+
+  .candidate-dialog-hint {
+    margin: 0;
+    padding: 0.6rem 1rem;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+  }
+
+  .candidate-dialog-empty {
+    margin: 0;
+    padding: 1.5rem 1rem;
+    color: var(--color-text-muted);
+    text-align: center;
+  }
+
+  .candidate-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: 0.55rem;
+    margin: 0;
+    padding: 0.25rem 1rem 0.9rem;
+    overflow: auto;
+    list-style: none;
+  }
+
+  .candidate-grid > li {
+    min-width: 0;
+  }
+
+  .candidate-tile {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.35rem;
+    width: 100%;
+    padding: 0.5rem 0.4rem 0.55rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: center;
+  }
+
+  .candidate-tile:hover {
+    border-color: var(--color-accent);
+  }
+
+  .candidate-tile:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .candidate-tile.marked {
+    border-color: var(--color-danger, #b91c1c);
+    background: rgb(185 28 28 / 10%);
+    box-shadow: inset 0 0 0 1px var(--color-danger, #b91c1c);
+  }
+
+  .candidate-tile.marked .candidate-thumb {
+    opacity: 0.45;
+    filter: grayscale(1);
+  }
+
+  .candidate-thumb {
+    width: 3.25rem;
+    height: 3.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.35rem;
+    background-color: #ffffff;
+    background-repeat: no-repeat;
+  }
+
+  .candidate-tile-info {
+    display: grid;
+    gap: 0.05rem;
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+  }
+
+  .candidate-tile-info span:last-child {
+    color: var(--color-text-muted);
+  }
+
+  .candidate-tile-badge {
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    background: var(--color-danger, #b91c1c);
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .candidate-dialog-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.65rem 1rem 0.85rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .candidate-selection-info {
+    margin-right: auto;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+  }
+</style>

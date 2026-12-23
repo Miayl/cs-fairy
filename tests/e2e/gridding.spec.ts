@@ -1,14 +1,31 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 const chartFixture = fileURLToPath(new URL('./fixtures/chart.svg', import.meta.url));
 const gridChartFixture = fileURLToPath(new URL('./fixtures/chart-grid.svg', import.meta.url));
+const keyLegendFixture = fileURLToPath(new URL('./fixtures/key-legend.svg', import.meta.url));
+const keyLegendDiscardFixture = fileURLToPath(
+  new URL('./fixtures/key-legend-discard.svg', import.meta.url),
+);
+const keyLegendRotatedFixture = fileURLToPath(
+  new URL('./fixtures/key-legend-rotated.svg', import.meta.url),
+);
+const keyLegendPhotoFixture = fileURLToPath(
+  new URL('./fixtures/key-legend-photo.jpg', import.meta.url),
+);
 
-async function createProjectWithImage(page: Page, name: string, fixture: string): Promise<void> {
+async function createProjectWithImage(
+  page: Page,
+  name: string,
+  fixture: string,
+  kind: 'chart' | 'key' = 'chart',
+): Promise<void> {
   await page.goto('/');
   await page.getByLabel('Projektname').fill(name);
   await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
   await page.locator('input[type="file"]').waitFor({ state: 'attached' });
+  if (kind === 'key') await page.getByLabel('Bildtyp').selectOption('key');
   await page.locator('input[type="file"]').setInputFiles(fixture);
   await expect(page.getByText('1 Bild importiert.')).toBeVisible();
 }
@@ -104,6 +121,8 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   await expect(page.locator('.gridding-step .hint')).not.toContainText(
     'Jede Änderung wird sofort gespeichert.',
   );
+  await expect(page.locator('.gridding-step .hint')).toContainText('Raster-Ecken');
+  await expect(page.locator('.gridding-step .hint')).not.toContainText('Grid');
 
   const imageBox = await image.boundingBox();
   expect(imageBox).not.toBeNull();
@@ -205,9 +224,9 @@ test('shows the grid overlay and sidebar in Zuordnung and Markieren', async ({ p
   await expect(page.locator('.chart-overlay-viewer')).toBeVisible();
   await expect(page.locator('.floss-sidebar')).toBeVisible();
   await expect(page.locator('.corner-marker')).toHaveCount(4);
-  await page.getByRole('button', { name: 'Ausblenden' }).click();
+  await page.getByRole('button', { name: 'Ausblenden', exact: true }).click();
   await expect(page.locator('.corner-marker')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Einblenden' }).click();
+  await page.getByRole('button', { name: 'Einblenden', exact: true }).click();
   await expect(page.locator('.corner-marker')).toHaveCount(4);
 
   await page.getByRole('button', { name: 'Markieren', exact: true }).click();
@@ -537,9 +556,11 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
   await expect(page.locator('.intersection-handle')).toHaveCount(0);
   await expect(page.locator('.curve-handle')).toHaveCount(0);
   await expect(page.locator('.corner-marker.interactive')).toHaveCount(0);
+  await expect(page.locator('.layer-warp')).toHaveCSS('background-color', 'rgb(0, 114, 178)');
 
   await clickMajorLine(page, firstLine);
   await expect(page.locator('.wave-handle')).toHaveCount(1);
+  await expect(page.locator('.wave-handle')).toHaveCSS('background-color', 'rgb(0, 114, 178)');
   const waveHandle = page.getByRole('button', {
     name: 'Wellenpunkt vertikal 1 Nr. 1 verschieben',
   });
@@ -850,6 +871,14 @@ test('moves shared thick line intersections and persists them', async ({ page })
   await expect(page.locator('.intersection-handle')).toHaveCount(12);
   await expect(page.locator('.wave-handle')).toHaveCount(0);
   await expect(page.locator('.curve-handle')).toHaveCount(0);
+  await expect(page.locator('.layer-intersection')).toHaveCSS(
+    'background-color',
+    'rgb(213, 94, 0)',
+  );
+  await expect(page.locator('.intersection-handle').first()).toHaveCSS(
+    'background-color',
+    'rgb(213, 94, 0)',
+  );
 
   const intersection = page.getByRole('button', {
     name: 'Kreuzung vertikal 1 horizontal 1 verschieben',
@@ -1191,15 +1220,12 @@ test('straightens chart image non-destructively and keeps it in later steps', as
     .toBe('320x240');
 });
 
-test('suggests grid columns and rows automatically from the chart image', async ({ page }) => {
-  await createProjectWithImage(page, 'E2E-GridDetection', gridChartFixture);
-  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+async function placeGridChartCorners(page: Page): Promise<void> {
   const image = page.locator('.image-stage img');
   await expect(image).toBeVisible();
   const imageBox = await image.boundingBox();
   expect(imageBox).not.toBeNull();
   if (!imageBox) return;
-
   for (const [nx, ny] of [
     [50 / 500, 50 / 400],
     [450 / 500, 50 / 400],
@@ -1209,6 +1235,12 @@ test('suggests grid columns and rows automatically from the chart image', async 
     await page.mouse.click(imageBox.x + imageBox.width * nx, imageBox.y + imageBox.height * ny);
   }
   await expect(page.locator('.corner-marker')).toHaveCount(4);
+}
+
+test('suggests grid columns and rows automatically from the chart image', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-GridDetection', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
 
   const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
   const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
@@ -1230,6 +1262,1295 @@ test('suggests grid columns and rows automatically from the chart image', async 
   await rowsInput.fill('14');
   await rowsInput.press('Tab');
   await expect(rowsInput).toHaveValue('14');
+});
+
+test('assigns symbols to flosses with recognition, candidates and persistence', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-Tracing', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('20');
+  await expect(page.getByRole('spinbutton', { name: 'Zeilen' })).toHaveValue('15');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  await expect(page.locator('.assignment-viewer')).toBeVisible();
+  await expect(page.locator('.floss-item')).toHaveCount(0);
+
+  const clickCell = async (row: number, column: number) => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  await clickCell(0, 0);
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen zugeordnet');
+  await expect(page.locator('.assignment-active')).toContainText('Aktives Garn:');
+  await expect(page.locator('.assignment-active .active-floss-icon img')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-candidate')).toHaveCount(79);
+  await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+  await expect(candidateDialog).toBeVisible();
+  await expect(candidateDialog.locator('.candidate-tile')).toHaveCount(79);
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+
+  await expect(page.getByRole('button', { name: 'Alle übernehmen', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Verwerfen', exact: true })).toHaveCount(0);
+
+  await clickCell(0, 2);
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.cell-candidate')).toHaveCount(78);
+  await expect(candidateDialog).toBeVisible();
+  await expect(candidateDialog.locator('.candidate-tile')).toHaveCount(78);
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+
+  await clickCell(0, 4);
+  await expect(page.locator('.cell-assigned')).toHaveCount(3);
+  await expect(page.locator('.cell-candidate')).toHaveCount(77);
+  await expect(page.locator('.floss-item')).toContainText('3 Kästchen zugeordnet');
+  const dialog = candidateDialog;
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.candidate-tile')).toHaveCount(77);
+  await dialog.locator('.candidate-tile').first().click();
+  await expect(dialog.locator('.candidate-selection-info')).toHaveText('1 zum Verwerfen markiert');
+  await dialog.getByRole('button', { name: 'Akzeptieren', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('.cell-assigned')).toHaveCount(79);
+  await expect(page.locator('.cell-candidate')).toHaveCount(0);
+  await expect(page.locator('.floss-item')).toContainText('79 Kästchen zugeordnet');
+
+  const thresholdSlider = page.locator('.assignment-viewer input[type="range"]');
+  await thresholdSlider.evaluate((element) => {
+    const input = element as HTMLInputElement;
+    input.value = '90';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(page.locator('.threshold-value')).toHaveText('90 %');
+
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.assignment-viewer .image-stage img')).toBeVisible();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('79 Kästchen zugeordnet');
+  await expect(page.locator('.cell-assigned')).toHaveCount(79);
+  await expect(page.locator('.cell-candidate')).toHaveCount(0);
+  await expect(page.locator('.threshold-value')).toHaveText('90 %');
+});
+
+test('runs symbol recognition for every manually clicked reference cell', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-MultiReference', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('20');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const clickCell = async (row: number, column: number) => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  await clickCell(0, 0);
+  await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+
+  // A different symbol cell clicked manually becomes another recognition
+  // reference, so its matching cells are added to the candidate set.
+  await clickCell(0, 1);
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  const multiReferenceCount = Number.parseInt(
+    await page.locator('.candidate-count').innerText(),
+    10,
+  );
+  expect(multiReferenceCount).toBeGreaterThan(79);
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.candidate-count')).toContainText(`${multiReferenceCount} Kandidaten`);
+});
+
+test('removes assigned cells from the active floss in remove mode', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-RemoveCells', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('20');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const clickCell = async (row: number, column: number) => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  await clickCell(0, 0);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen zugeordnet');
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+  await clickCell(0, 2);
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.candidate-count')).toHaveText('78 Kandidaten');
+  await expect(page.locator('.floss-item')).toContainText('2 Kästchen zugeordnet');
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+
+  const removeButton = page.getByRole('button', { name: 'Entfernen', exact: true });
+  await expect(removeButton).toHaveAttribute('aria-pressed', 'false');
+  await removeButton.click();
+  await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.assignment-hint')).toContainText(
+    'Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Garn zu entfernen.',
+  );
+
+  await clickCell(0, 0);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen zugeordnet');
+  await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
+
+  await clickCell(0, 2);
+  await expect(page.locator('.cell-assigned')).toHaveCount(0);
+  await expect(page.locator('.candidate-count')).toHaveCount(0);
+  await expect(page.locator('.floss-item .floss-assigned')).toHaveCount(0);
+  await expect(removeButton).toHaveCount(0);
+  await expect(page.locator('.assignment-hint')).toContainText(
+    'Kästchen anklicken, um es dem aktiven Garn zuzuordnen.',
+  );
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen zugeordnet');
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+});
+
+test('shows symbol candidates in a grid window, marks tiles for dismissal and resolves them together', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-CandidateWindow', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('20');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const box = await assignmentImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.click(box.x + box.width * (0.5 / 20), box.y + box.height * (0.5 / 15));
+  await expect(page.locator('.cell-candidate')).toHaveCount(79);
+
+  const dialog = page.locator('dialog.candidate-dialog');
+  await expect(dialog).toBeVisible();
+  const tiles = dialog.locator('.candidate-tile');
+  await expect(tiles).toHaveCount(79);
+  await expect(dialog.locator('.candidate-thumb').first()).toHaveAttribute(
+    'style',
+    /background-image: url\("blob:/,
+  );
+  await expect(tiles.first().getByRole('button')).toHaveCount(0);
+
+  await tiles.nth(0).click();
+  await expect(tiles.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(tiles.nth(0)).toContainText('Verwerfen');
+  await expect(dialog.locator('.candidate-selection-info')).toHaveText('1 zum Verwerfen markiert');
+
+  await tiles.nth(1).click();
+  await expect(tiles.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.candidate-selection-info')).toHaveText('2 zum Verwerfen markiert');
+
+  await tiles.nth(0).click();
+  await expect(tiles.nth(0)).toHaveAttribute('aria-pressed', 'false');
+  await expect(dialog.locator('.candidate-selection-info')).toHaveText('1 zum Verwerfen markiert');
+
+  await dialog.getByRole('button', { name: 'Akzeptieren', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('.cell-assigned')).toHaveCount(79);
+  await expect(page.locator('.cell-candidate')).toHaveCount(0);
+  await expect(page.locator('.candidate-count')).toHaveCount(0);
+});
+
+test('does not open the candidate window when no candidates are found', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-NoCandidates', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  await columnsInput.fill('1');
+  await columnsInput.press('Tab');
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await rowsInput.fill('1');
+  await rowsInput.press('Tab');
+  await placeGridChartCorners(page);
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const box = await assignmentImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+
+  await expect(page.locator('.candidate-empty-message')).toHaveText('Keine Kandidaten gefunden.');
+  await expect(page.locator('dialog.candidate-dialog')).not.toBeVisible();
+  await expect(page.getByRole('button', { name: 'Kandidaten ansehen', exact: true })).toHaveCount(
+    0,
+  );
+});
+
+test('keeps cells of other flosses visible in another color and shows a color legend', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-OtherFlossColors', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('20');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const clickCell = async (row: number, column: number) => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+
+  const legend = page.locator('.assignment-legend');
+  await expect(legend).toContainText('Aktives Garn');
+  await expect(legend).toContainText('Andere Garne');
+  await expect(legend).toContainText('Kandidaten');
+  await expect(legend.locator('.legend-active')).toHaveCount(1);
+  await expect(legend.locator('.legend-other')).toHaveCount(1);
+  await expect(legend.locator('.legend-candidate')).toHaveCount(1);
+
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  await clickCell(0, 0);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(0);
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  await expect(page.locator('.cell-assigned')).toHaveCount(0);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+
+  await clickCell(0, 2);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+
+  await page.locator('.floss-select').first().click();
+  await expect(page.locator('.cell-assigned')).toHaveAttribute('x', '0');
+  await expect(page.locator('.cell-assigned-other')).toHaveAttribute('x', '2');
+  const activeFill = await page
+    .locator('.cell-assigned')
+    .evaluate((element) => getComputedStyle(element).fill);
+  const otherFill = await page
+    .locator('.cell-assigned-other')
+    .evaluate((element) => getComputedStyle(element).fill);
+  expect(activeFill).not.toBe(otherFill);
+});
+
+test('exports extracted floss icons for the vectorization workflow', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-IconExport', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const box = await assignmentImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.click(box.x + box.width * 0.025, box.y + box.height * 0.034);
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Extrahierte Icons exportieren', exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('cs-fairy-extracted-icons.json');
+  const downloadPath = await download.path();
+  expect(downloadPath).toBeTruthy();
+  if (!downloadPath) return;
+  const payload = JSON.parse(readFileSync(downloadPath, 'utf8'));
+  expect(payload.format).toBe('cs-fairy-extracted-icons');
+  expect(payload.icons).toHaveLength(1);
+  expect(payload.icons[0].flossId).toBeTruthy();
+  expect(payload.icons[0].name).toContain('Cross Anchor');
+  expect(payload.icons[0].dataUrl).toMatch(/^data:image\/png;base64,/);
+});
+
+test('adds and edits floss count with whole positive numbers only', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-FlossCount');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const addCount = page.getByRole('spinbutton', { name: 'Anzahl Fäden', exact: true });
+  await expect(addCount).toHaveValue('2');
+  await addCount.fill('3');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('3 Fäden');
+  await expect(addCount).toHaveValue('2');
+
+  await page
+    .locator('.floss-item')
+    .first()
+    .getByRole('button', { name: 'Garn Cross bearbeiten', exact: true })
+    .click();
+  const editForm = page.locator('.floss-item form');
+  const editCount = editForm.getByRole('spinbutton', { name: 'Anzahl Fäden', exact: true });
+  await expect(editCount).toHaveValue('3');
+  await editCount.fill('0');
+  expect(await editCount.evaluate((input) => (input as HTMLInputElement).checkValidity())).toBe(
+    false,
+  );
+  await editForm.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(editForm).toBeVisible();
+  await editCount.fill('4');
+  await editForm.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.locator('.floss-item')).toContainText('4 Fäden');
+});
+
+test('filters and sorts flosses and searches stitch type, number and blend number', async ({
+  page,
+}) => {
+  await createProjectWithChart(page, 'E2E-FlossListTools');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const addForm = page.locator('.add-form');
+  const addStitch = addForm.getByRole('combobox', { name: 'Stichart', exact: true });
+  const addCount = addForm.getByRole('spinbutton', { name: 'Anzahl Fäden', exact: true });
+  const addNumber = addForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true });
+  const addBlend = addForm.getByRole('textbox', { name: 'Blend-Nummer (optional)', exact: true });
+  const addButton = page.getByRole('button', { name: 'Garn hinzufügen', exact: true });
+
+  const addFloss = async (stitchType: string, count: string, number = '', blend = '') => {
+    await addStitch.selectOption(stitchType);
+    await addCount.fill(count);
+    await addNumber.fill(number);
+    await addBlend.fill(blend);
+    await addButton.click();
+  };
+
+  await addFloss('half', '3', '500');
+  await addFloss('cross', '2', '310', '379');
+  await addFloss('backstitch', '1');
+  await addFloss('cross', '3', '120');
+  await addFloss('cross', '2', '90');
+  await expect(page.locator('.floss-item')).toHaveCount(5);
+
+  const sidebar = page.locator('.floss-sidebar');
+  const search = sidebar.getByRole('searchbox', { name: 'Suche', exact: true });
+  const stitchFilter = sidebar.getByRole('combobox', { name: 'Stichart filtern', exact: true });
+  const countFilter = sidebar.getByRole('combobox', {
+    name: 'Anzahl Fäden filtern',
+    exact: true,
+  });
+  const sortSelect = sidebar.getByRole('combobox', { name: 'Sortierung', exact: true });
+  const resetButton = sidebar.getByRole('button', { name: 'Zurücksetzen', exact: true });
+  const items = page.locator('.floss-item');
+  const numbers = page.locator('.floss-item .floss-number');
+
+  await search.fill('HALF');
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText('Half');
+  await expect(items).toContainText('3 Fäden');
+  await expect(items).toContainText('500');
+
+  await search.fill('379');
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText('310 + 379');
+
+  await search.fill('Cross 120');
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText('Cross');
+  await expect(items).toContainText('120');
+
+  await search.fill('french');
+  await expect(items).toHaveCount(0);
+  await expect(page.locator('.empty-state')).toHaveText('Keine Garne für die aktuellen Filter.');
+  await expect(sidebar.locator('.floss-count')).toHaveText('0 / 5');
+
+  await resetButton.click();
+  await expect(items).toHaveCount(5);
+  await expect(search).toHaveValue('');
+  await expect(sidebar.locator('.floss-count')).toHaveText('5');
+
+  await stitchFilter.selectOption('cross');
+  await expect(items).toHaveCount(3);
+  await countFilter.selectOption({ label: '2 Fäden' });
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText('310 + 379');
+  await expect(items.nth(1)).toContainText('90');
+  await expect(sidebar.locator('.floss-count')).toHaveText('2 / 5');
+
+  await resetButton.click();
+  await expect(items).toHaveCount(5);
+  await expect(stitchFilter).toHaveValue('');
+  await expect(countFilter).toHaveValue('');
+
+  await sortSelect.selectOption('number');
+  await expect(numbers).toHaveText([
+    'Anchor · 90',
+    'Anchor · 120',
+    'Anchor · 310 + 379',
+    'Anchor · 500',
+    'Anchor',
+  ]);
+
+  await sortSelect.selectOption('stitchType');
+  await expect(numbers).toHaveText([
+    'Anchor · 310 + 379',
+    'Anchor · 120',
+    'Anchor · 90',
+    'Anchor · 500',
+    'Anchor',
+  ]);
+
+  await sortSelect.selectOption('stitchTypeNumber');
+  await expect(numbers).toHaveText([
+    'Anchor · 90',
+    'Anchor · 120',
+    'Anchor · 310 + 379',
+    'Anchor · 500',
+    'Anchor',
+  ]);
+});
+
+test('filters flosses without assigned cells', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-FlossUnassigned', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+
+  const addForm = page.locator('.add-form');
+  const addStitch = addForm.getByRole('combobox', { name: 'Stichart', exact: true });
+  const addNumber = addForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true });
+  const addButton = page.getByRole('button', { name: 'Garn hinzufügen', exact: true });
+
+  await addStitch.selectOption('cross');
+  await addNumber.fill('310');
+  await addButton.click();
+  await addStitch.selectOption('half');
+  await addNumber.fill('500');
+  await addButton.click();
+  await addStitch.selectOption('cross');
+  await addNumber.fill('120');
+  await addButton.click();
+  const items = page.locator('.floss-item');
+  await expect(items).toHaveCount(3);
+
+  await items.nth(0).locator('.floss-select').click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  const box = await assignmentImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.click(box.x + box.width * (0.5 / 20), box.y + box.height * (0.5 / 15));
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(items.nth(0)).toContainText('310');
+  await expect(items.nth(0)).toContainText('1 Kästchen zugeordnet');
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+
+  const sidebar = page.locator('.floss-sidebar');
+  const unassignedFilter = sidebar.getByRole('checkbox', {
+    name: 'Nur ohne Kästchen',
+    exact: true,
+  });
+  const stitchFilter = sidebar.getByRole('combobox', { name: 'Stichart filtern', exact: true });
+  const resetButton = sidebar.getByRole('button', { name: 'Zurücksetzen', exact: true });
+
+  await unassignedFilter.check();
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText('Half');
+  await expect(items.nth(0)).toContainText('500');
+  await expect(items.nth(1)).toContainText('120');
+  await expect(sidebar.locator('.floss-count')).toHaveText('2 / 3');
+
+  await stitchFilter.selectOption('cross');
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText('120');
+  await expect(sidebar.locator('.floss-count')).toHaveText('1 / 3');
+
+  await unassignedFilter.uncheck();
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText('310');
+  await expect(items.nth(0)).toContainText('1 Kästchen zugeordnet');
+  await expect(items.nth(1)).toContainText('120');
+  await expect(sidebar.locator('.floss-count')).toHaveText('2 / 3');
+
+  await resetButton.click();
+  await expect(items).toHaveCount(3);
+  await expect(unassignedFilter).not.toBeChecked();
+  await expect(stitchFilter).toHaveValue('');
+  await expect(sidebar.locator('.floss-count')).toHaveText('3');
+});
+
+test('scrolls long floss lists inside the sidebar without scrolling the page', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-FlossScroll');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const addButton = page.getByRole('button', { name: 'Garn hinzufügen', exact: true });
+  for (let index = 0; index < 20; index += 1) {
+    await addButton.click();
+  }
+  await expect(page.locator('.floss-item')).toHaveCount(20);
+
+  const sidebar = page.locator('.floss-sidebar');
+  const list = page.locator('.floss-list');
+  const sidebarBox = await sidebar.boundingBox();
+  expect(sidebarBox).not.toBeNull();
+  if (!sidebarBox) return;
+  const viewportHeight = page.viewportSize()?.height ?? 1000;
+  expect(sidebarBox.height).toBeLessThanOrEqual(viewportHeight - 32 + 1);
+  const layout = await list.evaluate((element) => ({
+    overflowY: getComputedStyle(element).overflowY,
+    scrollHeight: element.scrollHeight,
+    clientHeight: element.clientHeight,
+  }));
+  expect(layout.overflowY).toBe('auto');
+  expect(layout.scrollHeight).toBeGreaterThan(layout.clientHeight);
+
+  await list.hover();
+  const before = await page.evaluate(() => ({
+    pageScroll: window.scrollY,
+    listScroll: document.querySelector<HTMLElement>('.floss-list')?.scrollTop ?? 0,
+  }));
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  const after = await page.evaluate(() => ({
+    pageScroll: window.scrollY,
+    listScroll: document.querySelector<HTMLElement>('.floss-list')?.scrollTop ?? 0,
+  }));
+  expect(after.listScroll).toBeGreaterThan(before.listScroll);
+  expect(after.pageScroll).toBe(before.pageScroll);
+});
+
+test('extracts flosses from a key legend, matches existing flosses and persists candidates', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeyExtraction', keyLegendFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.floss-sidebar')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('379');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-symbol-icon')).toHaveCount(0);
+
+  const extractButton = page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ });
+  await extractButton.click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Marke')).toHaveValue('anchor');
+  await expect(dialog.getByLabel('Stichart (Standard)')).toHaveValue('cross');
+  await expect(dialog.locator('.key-image-viewport .image-stage img')).toBeVisible();
+  await expect(dialog.locator('.zoom-value')).toHaveText('100 %');
+  await dialog.getByRole('button', { name: 'Vergrößern' }).click();
+  await expect(dialog.locator('.zoom-value')).toHaveText('150 %');
+  await dialog.getByRole('button', { name: 'Ansicht', exact: true }).click();
+  await expect(dialog.locator('.zoom-value')).toHaveText('100 %');
+
+  const stageBox = await dialog.locator('.key-image-viewport .image-stage').boundingBox();
+  expect(stageBox).not.toBeNull();
+  if (!stageBox) return;
+  await page.mouse.move(stageBox.x + stageBox.width * 0.03, stageBox.y + stageBox.height * 0.03);
+  await page.mouse.down();
+  await page.mouse.move(stageBox.x + stageBox.width * 0.97, stageBox.y + stageBox.height * 0.97, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await expect(dialog.locator('.region-readout')).toContainText('94 %');
+
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(dialog.locator('.key-candidate-card')).toHaveCount(4, { timeout: 90_000 });
+  await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(3);
+  await expect(dialog.locator('.key-candidate-card.existing')).toHaveCount(1);
+
+  const existingCard = dialog.locator('.key-candidate-card.existing');
+  await expect(existingCard).toContainText('Nummer stimmt überein');
+  await expect(existingCard.locator('.icon-confirm')).toContainText(
+    'Fehlendes Symbol-Icon aus dem Legendenbild ergänzen',
+  );
+  const mergeButton = existingCard.getByRole('button', { name: 'Zusammenführen', exact: true });
+  await expect(mergeButton).toBeDisabled();
+  const iconCheckbox = existingCard.locator('.icon-confirm input[type="checkbox"]');
+  await expect(iconCheckbox).not.toBeChecked();
+  await iconCheckbox.check();
+  await expect(mergeButton).toBeEnabled();
+  await mergeButton.click();
+  await expect(dialog.locator('.key-candidate-card.existing')).toHaveCount(0);
+  await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
+
+  const newCards = dialog.locator('.key-candidate-card.new');
+  await expect(newCards).toHaveCount(3);
+  const firstNew = newCards.nth(0);
+  await expect(firstNew.locator('input').nth(0)).toHaveValue('310');
+  await firstNew.locator('input').nth(0).fill('311');
+  await firstNew.locator('input').nth(0).blur();
+  await firstNew.locator('select').selectOption('half');
+  await firstNew.locator('input').nth(2).fill('3');
+  await firstNew.locator('input').nth(2).blur();
+  await firstNew.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await expect(newCards).toHaveCount(2);
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  await expect(page.locator('.floss-item').nth(1)).toContainText('Half');
+  await expect(page.locator('.floss-item').nth(1)).toContainText('3 Fäden');
+  await expect(page.locator('.floss-item').nth(1)).toContainText('311');
+  await expect(page.locator('.floss-item').nth(1).locator('.floss-symbol-icon')).toHaveCount(1);
+
+  const blendCard = newCards.nth(1);
+  await expect(blendCard.locator('input').nth(0)).toHaveValue('310');
+  await expect(blendCard.locator('input').nth(1)).toHaveValue('379');
+  const card5200 = newCards.nth(0);
+  await expect(card5200.locator('input').nth(0)).toHaveValue('5200');
+  await card5200.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  await expect(newCards).toHaveCount(1);
+  await expect(dialog.locator('.review-summary')).toContainText('1 offen');
+  await expect(dialog.locator('.review-summary')).toContainText('1 verworfen');
+
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+  await expect(dialog).not.toBeVisible();
+  await expect(extractButton).toContainText('1');
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  await expect(page.locator('.floss-item').nth(0).locator('.floss-symbol-icon')).toHaveCount(1);
+  await expect(page.locator('.floss-item').nth(1)).toContainText('Half');
+  await expect(page.locator('.floss-item').nth(1)).toContainText('311');
+
+  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  const reloadedDialog = page.locator('dialog.key-extraction-dialog');
+  await expect(reloadedDialog).toBeVisible();
+  await expect(reloadedDialog.locator('.key-candidate-card.new')).toHaveCount(1);
+  await expect(reloadedDialog.locator('.key-candidate-card.new input').nth(0)).toHaveValue('310');
+  await expect(reloadedDialog.locator('.key-candidate-card.new input').nth(1)).toHaveValue('379');
+  await expect(reloadedDialog.locator('.review-summary')).toContainText('1 verworfen');
+  const dismissedSection = reloadedDialog.locator('.dismissed-section');
+  await expect(dismissedSection).toBeVisible();
+  await expect(dismissedSection).toContainText('5200');
+  await dismissedSection.locator('.discarded-preview-button').click();
+  const dismissedViewer = reloadedDialog.locator('.discard-viewer');
+  await expect(dismissedViewer).toBeVisible();
+  await expect(dismissedViewer).toContainText('Verworfener Kandidat');
+  await expect(dismissedViewer.locator('.discard-viewer-details')).toContainText('5200');
+  await dismissedViewer.locator('.discard-viewer-header button').click();
+  await expect(dismissedViewer).toHaveCount(0);
+  await reloadedDialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+
+  await page.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('310');
+  await page.getByRole('textbox', { name: 'Blend-Nummer (optional)', exact: true }).fill('379');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(3);
+  await expect(page.locator('.floss-item').nth(2)).toContainText('310 + 379');
+});
+
+test('removes dismissed key legend candidates so they get another chance on rescan', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeyDiscardAgain', keyLegendFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  const newCards = dialog.locator('.key-candidate-card.new');
+  await expect(newCards).toHaveCount(4, { timeout: 90_000 });
+
+  const card5200 = newCards.nth(2);
+  await expect(card5200.locator('input').nth(0)).toHaveValue('5200');
+  await card5200.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  const dismissedSection = dialog.locator('.dismissed-section');
+  await expect(dismissedSection.locator('.discarded-card')).toHaveCount(1);
+  await expect(dismissedSection).toContainText('5200');
+  await expect(dismissedSection.locator('.dismissed-remove-button')).toBeVisible();
+
+  await dismissedSection.locator('.discarded-preview-button').click();
+  const viewer = dialog.locator('.discard-viewer');
+  await expect(viewer).toBeVisible();
+  await viewer.getByRole('button', { name: 'Aus Verworfenen entfernen', exact: true }).click();
+  await expect(viewer).toHaveCount(0);
+  await expect(dismissedSection).toHaveCount(0);
+  await expect(dialog.locator('.review-summary')).not.toContainText('verworfen');
+
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(newCards).toHaveCount(4, { timeout: 90_000 });
+  const values = await newCards.evaluateAll((cards) =>
+    cards.map((card) => card.querySelector('input')?.value ?? ''),
+  );
+  expect(values).toContain('5200');
+
+  const rescannedCard5200 = newCards.nth(2);
+  await expect(rescannedCard5200.locator('input').nth(0)).toHaveValue('5200');
+  await rescannedCard5200.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  const secondDismissed = dialog.locator('.dismissed-section');
+  await expect(secondDismissed.locator('.discarded-card')).toHaveCount(1);
+  await secondDismissed.locator('.dismissed-remove-button').click();
+  await expect(secondDismissed).toHaveCount(0);
+});
+
+test('extracts key legend rows from a slightly tilted photographed legend', async ({ page }) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeySkew', keyLegendRotatedFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.key-image-viewport .image-stage img')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(4, { timeout: 90_000 });
+  const cards = dialog.locator('.key-candidate-card.new');
+  await expect(cards.nth(0).locator('input').nth(0)).toHaveValue('310');
+  await expect(cards.nth(1).locator('input').nth(0)).toHaveValue('379');
+  await expect(cards.nth(2).locator('input').nth(0)).toHaveValue('5200');
+  await expect(cards.nth(3).locator('input').nth(0)).toHaveValue('310');
+  await expect(cards.nth(3).locator('input').nth(1)).toHaveValue('379');
+  await expect(cards.nth(3).locator('.key-symbol-icon')).toHaveCount(1);
+});
+
+test('matches key candidates by symbol icon when an existing floss has no number yet', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeyIconMatch', keyLegendFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(4, { timeout: 90_000 });
+  await dialog
+    .locator('.key-candidate-card.new')
+    .first()
+    .getByRole('button', { name: 'Übernehmen', exact: true })
+    .click();
+  await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(3);
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+
+  const firstFloss = page.locator('.floss-item').first();
+  await firstFloss.getByRole('button', { name: 'Garn Cross bearbeiten', exact: true }).click();
+  await firstFloss.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('');
+  await firstFloss.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(firstFloss).not.toContainText('310');
+
+  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  const rescanDialog = page.locator('dialog.key-extraction-dialog');
+  await rescanDialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(rescanDialog.locator('.key-candidate-card')).toHaveCount(4, { timeout: 90_000 });
+  const existingCard = rescanDialog.locator('.key-candidate-card.existing');
+  await expect(existingCard).toHaveCount(1);
+  await expect(existingCard).toContainText('Symbol ähnlich 100 %');
+  await expect(existingCard).toContainText('Nummer: 310');
+  await expect(
+    existingCard.getByRole('button', { name: 'Zusammenführen', exact: true }),
+  ).toBeEnabled();
+  await existingCard.getByRole('button', { name: 'Zusammenführen', exact: true }).click();
+  await expect(rescanDialog.locator('.key-candidate-card.existing')).toHaveCount(0);
+  await expect(page.locator('.floss-item').first()).toContainText('Anchor · 310');
+});
+
+test('matches key candidates by normalized symbol icon across different crops', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeyIconNormalized', keyLegendFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(4, { timeout: 90_000 });
+  const iconSrc = await dialog
+    .locator('.key-candidate-card.new .key-symbol-icon')
+    .first()
+    .getAttribute('src');
+  expect(iconSrc).toBeTruthy();
+
+  const shiftedIcon = await page.evaluate(async (source) => {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error('icon load failed'));
+      element.src = source;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const context = canvas.getContext('2d');
+    if (!context) return '';
+    context.fillStyle = '#e8e5d8';
+    context.fillRect(0, 0, 64, 64);
+    context.imageSmoothingEnabled = true;
+    context.drawImage(image, 5, 4, 54, 54);
+    return canvas.toDataURL('image/png');
+  }, iconSrc ?? '');
+  expect(shiftedIcon).toMatch(/^data:image\/png;base64,/);
+
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+  await page.evaluate(async (icon) => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('cs-fairy');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction('projects', 'readwrite');
+      const store = transaction.objectStore('projects');
+      const request = store.getAll();
+      request.onsuccess = () => {
+        const project = request.result[0];
+        project.flosses = [
+          {
+            id: 'manual-floss',
+            stitchType: 'half',
+            count: 2,
+            brand: 'anchor',
+            symbolIcon: icon,
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ];
+        project.keyFlossCandidates = [];
+        project.keyFlossDiscards = [];
+        store.put(project);
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+    });
+    database.close();
+  }, shiftedIcon);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
+  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  const reopenedDialog = page.locator('dialog.key-extraction-dialog');
+  await reopenedDialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(reopenedDialog.locator('.key-candidate-card.new')).toHaveCount(3, {
+    timeout: 90_000,
+  });
+  const existingCard = reopenedDialog.locator('.key-candidate-card.existing');
+  await expect(existingCard).toHaveCount(1);
+  await expect(existingCard).toContainText('Symbol ähnlich');
+  await expect(existingCard).toContainText('Nummer: 310');
+  const mergeButton = existingCard.getByRole('button', { name: 'Zusammenführen', exact: true });
+  await expect(mergeButton).toBeEnabled();
+  await mergeButton.click();
+  await expect(reopenedDialog.locator('.key-candidate-card.existing')).toHaveCount(0);
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('310');
+  await expect(page.locator('.floss-item')).toContainText('Half');
+  await expect(page.locator('.floss-item')).toContainText('2 Fäden');
+});
+
+test('edits floss display icon to a bundled vector symbol while keeping the extracted icon for matching', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-IconEditor', keyLegendFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  const extractionDialog = page.locator('dialog.key-extraction-dialog');
+  await extractionDialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(extractionDialog.locator('.key-candidate-card.new')).toHaveCount(4, {
+    timeout: 90_000,
+  });
+  await extractionDialog
+    .locator('.key-candidate-card.new')
+    .first()
+    .getByRole('button', { name: 'Übernehmen', exact: true })
+    .click();
+  await expect(extractionDialog.locator('.key-candidate-card.new')).toHaveCount(3);
+  await extractionDialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-item .floss-symbol-icon')).toHaveCount(1);
+
+  await page
+    .locator('.floss-item')
+    .getByRole('button', { name: 'Garn Cross bearbeiten', exact: true })
+    .click();
+  const editForm = page.locator('.floss-item form');
+  await editForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('');
+  await editForm.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.locator('.floss-item')).not.toContainText('Anchor · 310');
+
+  await page
+    .locator('.floss-item')
+    .getByRole('button', { name: 'Icon von Cross bearbeiten', exact: true })
+    .click();
+  const iconDialog = page.locator('dialog.icon-editor-dialog');
+  await expect(iconDialog).toBeVisible();
+  await expect(iconDialog.locator('.extracted-reference img')).toHaveCount(1);
+  await expect(iconDialog.locator('.suggestion-card')).toHaveCount(5, { timeout: 15_000 });
+  await iconDialog.locator('.suggestion-card').first().click();
+  await expect(iconDialog.locator('.suggestion-card.selected')).toHaveCount(1);
+  await expect(iconDialog.locator('.icon-preview-vector')).toBeVisible();
+  await expect(iconDialog.locator('.overview-panel')).toContainText('Zahlen');
+  await expect(iconDialog.locator('.overview-panel')).toContainText('Buchstaben');
+
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Ziffer 4');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'u0034');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('★');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await iconDialog.locator('.symbol-tile').click();
+  await expect(iconDialog.locator('.icon-preview-vector')).toHaveAttribute(
+    'data-symbol-id',
+    'u2605',
+  );
+  await iconDialog.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await expect(iconDialog).toHaveCount(0);
+  await expect(page.locator('.floss-item .floss-vector-icon')).toHaveAttribute(
+    'data-symbol-id',
+    'u2605',
+  );
+  await expect(page.locator('.floss-item .floss-symbol-icon')).toHaveCount(0);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.floss-item .floss-vector-icon')).toHaveAttribute(
+    'data-symbol-id',
+    'u2605',
+  );
+  await expect(page.locator('.floss-item .floss-symbol-icon')).toHaveCount(0);
+
+  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  const rescanDialog = page.locator('dialog.key-extraction-dialog');
+  await rescanDialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(rescanDialog.locator('.key-candidate-card.new')).toHaveCount(3, {
+    timeout: 90_000,
+  });
+  const existingCard = rescanDialog.locator('.key-candidate-card.existing');
+  await expect(existingCard).toHaveCount(1);
+  await expect(existingCard).toContainText('Symbol ähnlich 100 %');
+  await expect(existingCard).toContainText('Nummer: 310');
+  await rescanDialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+
+  await page
+    .locator('.floss-item')
+    .getByRole('button', { name: 'Icon von Cross bearbeiten', exact: true })
+    .click();
+  const secondIconDialog = page.locator('dialog.icon-editor-dialog');
+  await expect(secondIconDialog).toBeVisible();
+  await secondIconDialog
+    .getByRole('button', { name: 'Extrahiertes Icon verwenden', exact: true })
+    .click();
+  await expect(secondIconDialog).toHaveCount(0);
+  await expect(page.locator('.floss-item .floss-symbol-icon')).toHaveCount(1);
+  await expect(page.locator('.floss-item .floss-vector-icon')).toHaveCount(0);
+});
+
+test('suggests the matching letter N for an extracted N icon', async ({ page }) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-IconSuggestionN', keyLegendPhotoFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  const stageBox = await dialog.locator('.key-image-viewport .image-stage').boundingBox();
+  expect(stageBox).not.toBeNull();
+  if (!stageBox) return;
+  await page.mouse.move(stageBox.x + stageBox.width * 0.16, stageBox.y + stageBox.height * 0.0067);
+  await page.mouse.down();
+  await page.mouse.move(stageBox.x + stageBox.width * 0.89, stageBox.y + stageBox.height * 0.8667, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  const cards = dialog.locator('.key-candidate-card.new');
+  await expect(cards).toHaveCount(42, { timeout: 90_000 });
+  const cardIndex = await cards.evaluateAll((entries) =>
+    entries.findIndex(
+      (card) => (card.querySelector('input') as HTMLInputElement | null)?.value === '110',
+    ),
+  );
+  expect(cardIndex).toBeGreaterThanOrEqual(0);
+  await cards.nth(cardIndex).getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+
+  await page
+    .locator('.floss-item')
+    .getByRole('button', { name: 'Icon von Cross 110 bearbeiten', exact: true })
+    .click();
+  const iconDialog = page.locator('dialog.icon-editor-dialog');
+  await expect(iconDialog).toBeVisible();
+  const suggestions = iconDialog.locator('.suggestion-card');
+  await expect(suggestions).toHaveCount(5, { timeout: 15_000 });
+  await expect(suggestions.first()).toContainText('Buchstabe N');
+  await expect(suggestions.first().locator('svg')).toHaveAttribute('data-symbol-id', 'u004e');
+});
+
+test('extracts all numbered entries from a photographed multi-column key legend', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeyPhoto', keyLegendPhotoFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  const stage = dialog.locator('.key-image-viewport .image-stage');
+  await expect(stage.locator('img')).toBeVisible();
+  const stageBox = await stage.boundingBox();
+  expect(stageBox).not.toBeNull();
+  if (!stageBox) return;
+  await page.mouse.move(stageBox.x + stageBox.width * 0.16, stageBox.y + stageBox.height * 0.0067);
+  await page.mouse.down();
+  await page.mouse.move(stageBox.x + stageBox.width * 0.89, stageBox.y + stageBox.height * 0.8667, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await expect(dialog.locator('.region-readout')).toContainText('73 % × 86 %');
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(42, { timeout: 90_000 });
+  await expect(dialog.locator('.key-candidate-card.new .key-symbol-icon')).toHaveCount(42);
+  const values = await dialog.locator('.key-candidate-card.new').evaluateAll((cards) =>
+    cards.map((card) => {
+      const inputs = card.querySelectorAll('input');
+      const number = inputs[0]?.value ?? '';
+      const number2 = inputs[1]?.value ?? '';
+      return number2 ? `${number}+${number2}` : number;
+    }),
+  );
+  const expected = [
+    '1',
+    '73',
+    '75',
+    '95',
+    '100',
+    '101',
+    '109',
+    '403+683',
+    '110',
+    '111',
+    '117',
+    '118',
+    '127',
+    '177',
+    '253',
+    '265',
+    '267',
+    '268',
+    '300',
+    '338',
+    '339',
+    '352',
+    '403+862',
+    '355',
+    '380',
+    '403',
+    '861',
+    '862',
+    '942',
+    '1045',
+    '120',
+    '109',
+    '128',
+    '129',
+    '145',
+    '262',
+    '265',
+    '267',
+    '862',
+    '869',
+    '870',
+    '871',
+  ];
+  expect(expected).toHaveLength(42);
+  expect([...values].sort()).toEqual([...expected].sort());
+});
+
+test('shows automatically discarded key legend entries with reason and preview', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeyDiscard', keyLegendDiscardFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const extractButton = page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ });
+  await extractButton.click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(5, { timeout: 90_000 });
+
+  const discardedSection = dialog.locator('.discarded-section');
+  await expect(discardedSection).toBeVisible();
+  await expect(discardedSection.locator('h4')).toContainText('Automatisch verworfen');
+  await expect(discardedSection.locator('.section-count')).toHaveText('1');
+  await expect(discardedSection.locator('.discarded-card')).toHaveCount(1);
+  await expect(discardedSection.locator('.discarded-preview-image')).toHaveCount(1);
+  await expect(discardedSection.locator('.discarded-preview-image')).toHaveAttribute(
+    'src',
+    /^data:image\/png;base64,/,
+  );
+  await expect(discardedSection.locator('.discarded-reason')).toContainText('keine Ziffern');
+  await expect(dialog.locator('.review-summary')).toContainText('1 automatisch verworfen');
+
+  await discardedSection.locator('.discarded-preview-button').click();
+  const viewer = dialog.locator('.discard-viewer');
+  await expect(viewer).toBeVisible();
+  await expect(viewer.getByRole('heading')).toHaveText(
+    'Erkannter Symbolkasten ohne lesbare Nummer',
+  );
+  await expect(viewer.locator('.discard-viewer-image img')).toBeVisible();
+  await expect(viewer.locator('.discard-viewer-details')).toContainText('keine Ziffern');
+  await expect(viewer.locator('.discard-viewer-details')).toContainText('Symbol und Nummernfeld');
+  await page.keyboard.press('Escape');
+  await expect(viewer).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await extractButton.click();
+  const reopenedDialog = page.locator('dialog.key-extraction-dialog');
+  await expect(reopenedDialog.locator('.key-candidate-card.new')).toHaveCount(5);
+  await expect(reopenedDialog.locator('.discarded-section .discarded-card')).toHaveCount(1);
+  await expect(reopenedDialog.locator('.discarded-section .discarded-preview-image')).toHaveCount(
+    1,
+  );
+  await expect(reopenedDialog.locator('.discarded-section .discarded-reason')).toContainText(
+    'keine Ziffern',
+  );
+});
+
+test('extracts both columns of the right legend panel in reading order', async ({ page }) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeyRightPanel', keyLegendPhotoFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  const stage = dialog.locator('.key-image-viewport .image-stage');
+  await expect(stage.locator('img')).toBeVisible();
+  const stageBox = await stage.boundingBox();
+  expect(stageBox).not.toBeNull();
+  if (!stageBox) return;
+  await page.mouse.move(stageBox.x + stageBox.width * 0.66, stageBox.y + stageBox.height * 0.48);
+  await page.mouse.down();
+  await page.mouse.move(stageBox.x + stageBox.width * 0.875, stageBox.y + stageBox.height * 0.84, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await expect(dialog.locator('.region-readout')).toContainText('21 % × 36 %');
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  const cards = dialog.locator('.key-candidate-card.new');
+  await expect(cards).toHaveCount(11, { timeout: 90_000 });
+  const values = await cards.evaluateAll((entries) =>
+    entries.map((card) => card.querySelector('input')?.value ?? ''),
+  );
+  expect(values).toEqual([
+    '109',
+    '267',
+    '128',
+    '862',
+    '129',
+    '869',
+    '145',
+    '870',
+    '262',
+    '871',
+    '265',
+  ]);
+  await expect(dialog.locator('.discarded-section')).toHaveCount(0);
+});
+
+test('shows key legend images as a zoomable side panel in Zuordnung and Markieren', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-LegendPanel', gridChartFixture);
+  await expect(page.locator('.image-card')).toHaveCount(1);
+  await page.locator('.import-panel').getByLabel('Bildtyp').selectOption('key');
+  await page.locator('input[type="file"]').setInputFiles(keyLegendFixture);
+  await expect(page.locator('.image-card')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const toggle = page.locator('.legend-toggle');
+  await expect(toggle).toContainText('Legendenbilder einblenden');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.legend-images-panel')).toHaveCount(0);
+
+  await toggle.click();
+  await expect(toggle).toContainText('Legendenbilder ausblenden');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const panel = page.locator('.legend-images-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Legendenbilder' })).toBeVisible();
+  await expect(panel.locator('.image-stage img')).toBeVisible();
+  await expect(panel.locator('.legend-file-name')).toHaveText('key-legend.svg');
+  await expect(panel.locator('.zoom-value')).toHaveText('100 %');
+  await panel.getByRole('button', { name: 'Vergrößern' }).click();
+  await expect(panel.locator('.zoom-value')).toHaveText('150 %');
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expect(page.locator('.step-button.active')).toHaveText('Markieren');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('.image-stage img')).toBeVisible();
+
+  await panel.getByRole('button', { name: 'Legendenbilder schließen', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(toggle).toContainText('Legendenbilder einblenden');
+
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await expect(page.locator('.legend-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.legend-images-panel')).toBeVisible();
+  await expect(page.locator('.legend-images-panel .image-stage img')).toBeVisible();
 });
 
 test('supports right-drag panning only while the right button is held', async ({ page }) => {

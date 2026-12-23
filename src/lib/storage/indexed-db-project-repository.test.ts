@@ -126,8 +126,217 @@ describe('IndexedDbProjectRepository', () => {
 
     const loaded = await repository.getProject(legacy.id);
     expect(loaded?.grids).toEqual([]);
-    expect(loaded?.flosses).toEqual([legacyFloss]);
+    expect(loaded?.flosses).toEqual([{ ...legacyFloss, count: 2 }]);
+    expect(loaded?.assignments).toEqual([]);
+    expect(loaded?.keyFlossCandidates).toEqual([]);
+    expect(loaded?.keyFlossDiscards).toEqual([]);
+    expect(loaded?.symbolThreshold).toBe(0.8);
     expect(loaded && 'threads' in loaded).toBe(false);
+  });
+
+  it('preserves floss symbol assignments, icons and recognition threshold', async () => {
+    const repository = createRepository();
+    const project = createProject('Assignments', { id: 'assignments' });
+    project.flosses = [
+      {
+        id: 'floss-1',
+        stitchType: 'cross',
+        brand: 'anchor',
+        number: '310',
+        symbolIcon: 'data:image/png;base64,AAA',
+        symbolId: 'u2605',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    project.assignments = [
+      {
+        imageId: 'image-1',
+        flossId: 'floss-1',
+        cells: [
+          { row: 2, column: 3 },
+          { row: 5, column: 6 },
+        ],
+        referenceCells: [
+          { row: 2, column: 3 },
+          { row: 5, column: 6 },
+        ],
+        dismissedCandidates: [{ row: 4, column: 5 }],
+      },
+    ];
+    project.symbolThreshold = 0.72;
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.flosses[0]?.symbolIcon).toBe('data:image/png;base64,AAA');
+    expect(loaded?.flosses[0]?.symbolId).toBe('u2605');
+    expect(loaded?.assignments).toEqual(project.assignments);
+    expect(loaded?.keyFlossCandidates).toEqual([]);
+    expect(loaded?.symbolThreshold).toBe(0.72);
+  });
+
+  it('migrates legacy unicodeSymbol values to bundled vector symbol ids', async () => {
+    const repository = createRepository();
+    const project = createProject('Legacy symbol', { id: 'legacy-symbol' });
+    project.flosses = [
+      {
+        id: 'floss-1',
+        stitchType: 'cross',
+        count: 2,
+        brand: 'anchor',
+        symbolIcon: 'data:image/png;base64,EXTRACTED',
+        unicodeSymbol: '★\uFE0E',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      } as (typeof project.flosses)[number],
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.flosses[0]).toMatchObject({
+      symbolIcon: 'data:image/png;base64,EXTRACTED',
+      symbolId: 'u2605',
+    });
+    expect(loaded?.flosses[0] && 'unicodeSymbol' in loaded.flosses[0]).toBe(false);
+  });
+
+  it('normalizes and preserves key legend candidates and blend numbers', async () => {
+    const repository = createRepository();
+    const project = createProject('Key legend candidates', { id: 'key-candidates' });
+    project.flosses = [
+      {
+        id: 'floss-blend',
+        stitchType: 'cross',
+        count: 4,
+        brand: 'dmc',
+        number: '310',
+        number2: '379',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    project.keyFlossCandidates = [
+      {
+        id: 'candidate-1',
+        keyImageId: 'key-image-1',
+        brand: 'dmc',
+        stitchType: 'half',
+        count: 3,
+        number: '0310',
+        number2: '379',
+        symbolIcon: 'data:image/png;base64,KEY',
+        ocrConfidence: 0.92,
+        dismissed: true,
+      },
+      {
+        id: 'candidate-2',
+        keyImageId: 'key-image-1',
+        brand: 'unknown-brand' as 'dmc',
+        stitchType: 'invalid' as 'cross',
+        number: 'DMC 5200',
+        ocrConfidence: 3,
+      },
+    ];
+    project.keyFlossDiscards = [
+      {
+        id: 'discard-1',
+        keyImageId: 'key-image-1',
+        reason: 'number-unreadable',
+        symbolIcon: 'data:image/png;base64,DISCARD',
+        previewImage: 'data:image/png;base64,PREVIEW',
+      },
+      {
+        id: 'discard-1',
+        keyImageId: 'key-image-1',
+        reason: 'no-number-recognized',
+      },
+      {
+        id: 'discard-2',
+        keyImageId: 'key-image-1',
+        reason: 'invalid' as 'number-unreadable',
+      },
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.flosses[0]).toMatchObject({ count: 4, number: '310', number2: '379' });
+    expect(loaded?.keyFlossCandidates).toEqual([
+      {
+        id: 'candidate-1',
+        keyImageId: 'key-image-1',
+        brand: 'dmc',
+        stitchType: 'half',
+        count: 3,
+        number: '0310',
+        number2: '379',
+        symbolIcon: 'data:image/png;base64,KEY',
+        ocrConfidence: 0.92,
+        dismissed: true,
+      },
+      {
+        id: 'candidate-2',
+        keyImageId: 'key-image-1',
+        brand: 'other',
+        stitchType: 'cross',
+        count: 2,
+        number: '5200',
+        ocrConfidence: 1,
+      },
+    ]);
+    expect(loaded?.keyFlossDiscards).toEqual([
+      {
+        id: 'discard-1',
+        keyImageId: 'key-image-1',
+        reason: 'number-unreadable',
+        symbolIcon: 'data:image/png;base64,DISCARD',
+        previewImage: 'data:image/png;base64,PREVIEW',
+      },
+      {
+        id: 'discard-2',
+        keyImageId: 'key-image-1',
+        reason: 'no-number-recognized',
+      },
+    ]);
+  });
+
+  it('migrates assignments without reference cells using the first assigned cell', async () => {
+    const repository = createRepository();
+    const project = createProject('Legacy assignments', { id: 'legacy-assignments' });
+    project.flosses = [
+      {
+        id: 'floss-1',
+        stitchType: 'cross',
+        brand: 'anchor',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    project.assignments = [
+      {
+        imageId: 'image-1',
+        flossId: 'floss-1',
+        cells: [
+          { row: 2, column: 3 },
+          { row: 5, column: 6 },
+        ],
+        dismissedCandidates: [{ row: 4, column: 5 }],
+      } as unknown as (typeof project.assignments)[number],
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.assignments).toEqual([
+      {
+        imageId: 'image-1',
+        flossId: 'floss-1',
+        cells: [
+          { row: 2, column: 3 },
+          { row: 5, column: 6 },
+        ],
+        referenceCells: [{ row: 2, column: 3 }],
+        dismissedCandidates: [{ row: 4, column: 5 }],
+      },
+    ]);
   });
 
   it('normalizes legacy grids with integer major line indices', async () => {

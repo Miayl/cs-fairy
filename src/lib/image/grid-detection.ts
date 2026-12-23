@@ -8,6 +8,7 @@ import {
   mapGridPoint,
   type NormalizedPoint,
 } from '../../domain/gridding/model';
+import { loadImageFromBlob } from './image-loading';
 
 export interface GridSizeSuggestion {
   columns: number;
@@ -20,19 +21,7 @@ const MIN_CELL_PIXELS = 3;
 const MIN_SPECTRUM_PROMINENCE = 10;
 
 function loadImage(blob: Blob): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(blob);
-    const image = new Image();
-    image.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(image);
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('Chart image could not be loaded for grid detection.'));
-    };
-    image.src = url;
-  });
+  return loadImageFromBlob(blob, 'Chart image could not be loaded for grid detection.');
 }
 
 function solve3x3(matrix: number[][], vector: number[]): [number, number, number] | null {

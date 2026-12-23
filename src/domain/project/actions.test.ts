@@ -91,10 +91,94 @@ describe('transitionProject', () => {
     const updated = transitionProject(withFloss, {
       type: 'updateFloss',
       flossId: 'floss-1',
-      changes: { number: '' },
+      changes: { number: '', number2: '' },
     });
 
     expect(updated.project.flosses[0].number).toBeUndefined();
+    expect(updated.project.flosses[0].number2).toBeUndefined();
+  });
+
+  it('updates a second blend number on a floss', () => {
+    const withFloss = transitionProject(baseProject, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'cross',
+        count: 2,
+        brand: 'dmc',
+        number: '310',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+
+    const updated = transitionProject(withFloss, {
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { number2: ' 379 ' },
+    });
+    expect(updated.project.flosses[0]).toMatchObject({ number: '310', number2: '379' });
+  });
+
+  it('updates or clears a bundled display symbol while keeping the extracted icon', () => {
+    const withFloss = transitionProject(baseProject, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'half',
+        count: 2,
+        brand: 'anchor',
+        symbolIcon: 'data:image/png;base64,EXTRACTED',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+
+    const updated = transitionProject(withFloss, {
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { symbolId: ' u2605 ' },
+    });
+    expect(updated.project.flosses[0]).toMatchObject({
+      symbolIcon: 'data:image/png;base64,EXTRACTED',
+      symbolId: 'u2605',
+    });
+
+    const cleared = transitionProject(updated.project, {
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { symbolId: null },
+    });
+    expect(cleared.project.flosses[0]?.symbolId).toBeUndefined();
+    expect(cleared.project.flosses[0]?.symbolIcon).toBe('data:image/png;base64,EXTRACTED');
+  });
+
+  it('updates floss count only with positive whole numbers', () => {
+    const withFloss = transitionProject(baseProject, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'cross',
+        count: 2,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+
+    const updated = transitionProject(withFloss, {
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { count: 5 },
+    });
+    expect(updated.project.flosses[0]?.count).toBe(5);
+
+    for (const invalid of [0, -1, 2.5, Number.NaN]) {
+      expect(
+        transitionProject(updated.project, {
+          type: 'updateFloss',
+          flossId: 'floss-1',
+          changes: { count: invalid },
+        }).patches,
+      ).toHaveLength(0);
+      expect(updated.project.flosses[0]?.count).toBe(5);
+    }
   });
 
   it('ignores duplicate floss and unknown floss IDs', () => {
@@ -1097,6 +1181,334 @@ describe('transitionProject', () => {
     expect(resetCorners.project.grids[0].straighteningEnabled).toBe(false);
   });
 
+  it('assigns cells to flosses, keeps icons, candidates and threshold, and cleans up', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const resized = transitionProject(withImage, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 10,
+      columns: 12,
+    }).project;
+    const withFloss = transitionProject(resized, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'cross',
+        brand: 'anchor',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+
+    const assigned = transitionProject(withFloss, {
+      type: 'assignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [
+        { row: 0, column: 0 },
+        { row: 1, column: 1 },
+        { row: 20, column: 0 },
+      ],
+      symbolIcon: 'data:image/png;base64,AAA',
+    });
+    expect(assigned.project.flosses[0].symbolIcon).toBe('data:image/png;base64,AAA');
+    expect(assigned.project.assignments).toEqual([
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-1',
+        cells: [
+          { row: 0, column: 0 },
+          { row: 1, column: 1 },
+        ],
+        referenceCells: [
+          { row: 0, column: 0 },
+          { row: 1, column: 1 },
+        ],
+        dismissedCandidates: [],
+      },
+    ]);
+
+    const dismissed = transitionProject(assigned.project, {
+      type: 'dismissSymbolCandidates',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [
+        { row: 2, column: 2 },
+        { row: 2, column: 2 },
+        { row: 0, column: 0 },
+      ],
+    });
+    expect(dismissed.project.assignments[0]?.dismissedCandidates).toEqual([{ row: 2, column: 2 }]);
+
+    const newFloss = {
+      id: 'floss-2',
+      stitchType: 'half' as const,
+      brand: 'dmc' as const,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const reassigned = transitionProject(dismissed.project, {
+      type: 'assignGridCells',
+      imageId: chartImage.id,
+      flossId: newFloss.id,
+      cells: [{ row: 0, column: 0 }],
+      newFloss,
+    });
+    expect(reassigned.project.flosses.map((floss) => floss.id)).toEqual(['floss-1', 'floss-2']);
+    expect(reassigned.project.assignments).toEqual([
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-1',
+        cells: [{ row: 1, column: 1 }],
+        referenceCells: [{ row: 1, column: 1 }],
+        dismissedCandidates: [{ row: 2, column: 2 }],
+      },
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-2',
+        cells: [{ row: 0, column: 0 }],
+        referenceCells: [{ row: 0, column: 0 }],
+        dismissedCandidates: [],
+      },
+    ]);
+
+    const threshold = transitionProject(reassigned.project, {
+      type: 'setSymbolThreshold',
+      threshold: 0.65,
+    });
+    expect(threshold.project.symbolThreshold).toBe(0.65);
+    expect(
+      transitionProject(threshold.project, {
+        type: 'setSymbolThreshold',
+        threshold: 0.65,
+      }).patches,
+    ).toHaveLength(0);
+    expect(
+      transitionProject(threshold.project, {
+        type: 'setSymbolThreshold',
+        threshold: 2,
+      }).project.symbolThreshold,
+    ).toBe(1);
+
+    const removedFloss = transitionProject(threshold.project, {
+      type: 'removeFloss',
+      flossId: 'floss-1',
+    });
+    expect(removedFloss.project.assignments).toHaveLength(1);
+    expect(removedFloss.project.assignments[0]?.flossId).toBe('floss-2');
+
+    const removedImage = transitionProject(removedFloss.project, {
+      type: 'removeImage',
+      imageId: chartImage.id,
+    });
+    expect(removedImage.project.assignments).toEqual([]);
+  });
+
+  it('resolves accepted and dismissed candidates in one action', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const resized = transitionProject(withImage, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 10,
+      columns: 12,
+    }).project;
+    const withFlosses = transitionProject(
+      transitionProject(resized, {
+        type: 'addFloss',
+        floss: {
+          id: 'floss-1',
+          stitchType: 'cross',
+          brand: 'anchor',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      }).project,
+      {
+        type: 'addFloss',
+        floss: {
+          id: 'floss-2',
+          stitchType: 'half',
+          brand: 'dmc',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      },
+    ).project;
+    const assigned = transitionProject(
+      transitionProject(withFlosses, {
+        type: 'assignGridCells',
+        imageId: chartImage.id,
+        flossId: 'floss-1',
+        cells: [{ row: 0, column: 0 }],
+      }).project,
+      {
+        type: 'assignGridCells',
+        imageId: chartImage.id,
+        flossId: 'floss-2',
+        cells: [{ row: 3, column: 4 }],
+      },
+    ).project;
+
+    const resolved = transitionProject(assigned, {
+      type: 'resolveSymbolCandidates',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      acceptedCells: [
+        { row: 1, column: 1 },
+        { row: 3, column: 4 },
+        { row: 20, column: 0 },
+      ],
+      dismissedCells: [
+        { row: 2, column: 2 },
+        { row: 2, column: 2 },
+        { row: 1, column: 1 },
+      ],
+    });
+    expect(resolved.project.assignments).toEqual([
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-1',
+        cells: [
+          { row: 0, column: 0 },
+          { row: 1, column: 1 },
+          { row: 3, column: 4 },
+        ],
+        referenceCells: [{ row: 0, column: 0 }],
+        dismissedCandidates: [{ row: 2, column: 2 }],
+      },
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-2',
+        cells: [],
+        referenceCells: [],
+        dismissedCandidates: [],
+      },
+    ]);
+
+    const empty = transitionProject(resolved.project, {
+      type: 'resolveSymbolCandidates',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      acceptedCells: [{ row: 20, column: 0 }],
+      dismissedCells: [],
+    });
+    expect(empty.patches).toHaveLength(0);
+  });
+
+  it('removes assigned cells from a floss and keeps remaining references and dismissals', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const resized = transitionProject(withImage, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 10,
+      columns: 12,
+    }).project;
+    const withFloss = transitionProject(resized, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'cross',
+        brand: 'anchor',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+    const assigned = transitionProject(withFloss, {
+      type: 'assignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [
+        { row: 0, column: 0 },
+        { row: 1, column: 1 },
+        { row: 3, column: 3 },
+      ],
+    }).project;
+    const dismissed = transitionProject(assigned, {
+      type: 'dismissSymbolCandidates',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [{ row: 2, column: 2 }],
+    }).project;
+    const accepted = transitionProject(dismissed, {
+      type: 'resolveSymbolCandidates',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      acceptedCells: [{ row: 4, column: 4 }],
+      dismissedCells: [],
+    }).project;
+
+    const removed = transitionProject(accepted, {
+      type: 'unassignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [
+        { row: 0, column: 0 },
+        { row: 4, column: 4 },
+        { row: 20, column: 0 },
+      ],
+    });
+    expect(removed.project.assignments).toEqual([
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-1',
+        cells: [
+          { row: 1, column: 1 },
+          { row: 3, column: 3 },
+        ],
+        referenceCells: [
+          { row: 1, column: 1 },
+          { row: 3, column: 3 },
+        ],
+        dismissedCandidates: [{ row: 2, column: 2 }],
+      },
+    ]);
+
+    const dismissedCell = transitionProject(removed.project, {
+      type: 'unassignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [{ row: 2, column: 2 }],
+    });
+    expect(dismissedCell.patches).toHaveLength(0);
+
+    const emptied = transitionProject(removed.project, {
+      type: 'unassignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [
+        { row: 1, column: 1 },
+        { row: 3, column: 3 },
+      ],
+    });
+    expect(emptied.project.assignments).toEqual([
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-1',
+        cells: [],
+        referenceCells: [],
+        dismissedCandidates: [{ row: 2, column: 2 }],
+      },
+    ]);
+
+    const single = transitionProject(withFloss, {
+      type: 'assignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [{ row: 0, column: 0 }],
+    }).project;
+    const deleted = transitionProject(single, {
+      type: 'unassignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [{ row: 0, column: 0 }],
+    });
+    expect(deleted.project.assignments).toEqual([]);
+  });
+
   it('removes the grid together with its image', () => {
     const withCorner = transitionProject(
       transitionProject(baseProject, { type: 'addImage', image: chartImage }).project,
@@ -1114,5 +1526,383 @@ describe('transitionProject', () => {
     });
 
     expect(removed.project.grids).toEqual([]);
+  });
+
+  it('stores, edits, dismisses and accepts key legend floss candidates', () => {
+    const keyImage: ProjectImage = {
+      ...chartImage,
+      id: 'key-image-1',
+      kind: 'key',
+      fileName: 'key.png',
+    };
+    const withKeyImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: keyImage,
+    }).project;
+
+    const stored = transitionProject(withKeyImage, {
+      type: 'setKeyFlossCandidates',
+      keyImageId: keyImage.id,
+      candidates: [
+        {
+          id: 'candidate-1',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '310',
+          symbolIcon: 'data:image/png;base64,ONE',
+          ocrConfidence: 0.93,
+        },
+        {
+          id: 'candidate-2',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '379',
+          number2: '5200',
+          symbolIcon: 'data:image/png;base64,TWO',
+        },
+        {
+          id: 'candidate-3',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'half',
+          number: ' 999 ',
+          number2: '',
+          ocrConfidence: 2,
+        },
+      ],
+      discards: [
+        {
+          id: 'discard-1',
+          keyImageId: keyImage.id,
+          reason: 'no-number-recognized',
+          symbolIcon: 'data:image/png;base64,DISCARD',
+          previewImage: 'data:image/png;base64,PREVIEW',
+        },
+        {
+          id: 'discard-1',
+          keyImageId: keyImage.id,
+          reason: 'number-unreadable',
+        },
+        {
+          id: 'discard-2',
+          keyImageId: keyImage.id,
+          reason: 'unknown' as 'number-unreadable',
+        },
+        {
+          id: 'discard-other-image',
+          keyImageId: 'other-key-image',
+          reason: 'number-area-too-small',
+        },
+      ],
+    });
+    expect(stored.project.keyFlossDiscards).toEqual([
+      {
+        id: 'discard-1',
+        keyImageId: keyImage.id,
+        reason: 'no-number-recognized',
+        symbolIcon: 'data:image/png;base64,DISCARD',
+        previewImage: 'data:image/png;base64,PREVIEW',
+      },
+      {
+        id: 'discard-2',
+        keyImageId: keyImage.id,
+        reason: 'no-number-recognized',
+      },
+    ]);
+    expect(stored.project.keyFlossCandidates).toHaveLength(3);
+    expect(stored.project.keyFlossCandidates[0]).toMatchObject({
+      id: 'candidate-1',
+      count: 2,
+      number: '310',
+      ocrConfidence: 0.93,
+      dismissed: false,
+    });
+    expect(stored.project.keyFlossCandidates[1]).toMatchObject({
+      count: 2,
+      number: '379',
+      number2: '5200',
+    });
+    expect(stored.project.keyFlossCandidates[2]).toMatchObject({
+      count: 2,
+      number: '999',
+      ocrConfidence: 1,
+    });
+    expect(stored.project.keyFlossCandidates[2]?.number2).toBeUndefined();
+
+    const dismissed = transitionProject(stored.project, {
+      type: 'dismissKeyFlossCandidates',
+      candidateIds: ['candidate-1'],
+    });
+    expect(dismissed.project.keyFlossCandidates[0]?.dismissed).toBe(true);
+
+    const rescanned = transitionProject(dismissed.project, {
+      type: 'setKeyFlossCandidates',
+      keyImageId: keyImage.id,
+      candidates: [
+        {
+          id: 'candidate-1',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '310',
+        },
+        {
+          id: 'candidate-4',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          count: 4,
+          number: '310',
+          number2: '379',
+          symbolIcon: 'data:image/png;base64,FOUR',
+        },
+      ],
+    });
+    expect(rescanned.project.keyFlossCandidates.map((candidate) => candidate.id)).toEqual([
+      'candidate-1',
+      'candidate-4',
+    ]);
+    expect(rescanned.project.keyFlossCandidates[0]?.dismissed).toBe(true);
+    expect(rescanned.project.keyFlossCandidates[1]?.number2).toBe('379');
+    expect(rescanned.project.keyFlossCandidates[1]?.count).toBe(4);
+
+    const edited = transitionProject(rescanned.project, {
+      type: 'updateKeyFlossCandidate',
+      candidateId: 'candidate-4',
+      changes: {
+        brand: 'anchor',
+        stitchType: 'backstitch',
+        count: 3,
+        number: ' 111 ',
+        number2: '',
+      },
+    });
+    expect(edited.project.keyFlossCandidates[1]).toMatchObject({
+      brand: 'anchor',
+      stitchType: 'backstitch',
+      count: 3,
+      number: '111',
+    });
+    expect(edited.project.keyFlossCandidates[1]?.number2).toBeUndefined();
+
+    const invalidCount = transitionProject(edited.project, {
+      type: 'updateKeyFlossCandidate',
+      candidateId: 'candidate-4',
+      changes: { count: 0 },
+    });
+    expect(invalidCount.project.keyFlossCandidates[1]?.count).toBe(3);
+
+    const accepted = transitionProject(edited.project, {
+      type: 'acceptKeyFlossCandidates',
+      candidateIds: ['candidate-4'],
+    });
+    expect(accepted.project.keyFlossCandidates.map((candidate) => candidate.id)).toEqual([
+      'candidate-1',
+    ]);
+    expect(accepted.project.flosses[0]).toMatchObject({
+      brand: 'anchor',
+      stitchType: 'backstitch',
+      count: 3,
+      number: '111',
+      symbolIcon: 'data:image/png;base64,FOUR',
+    });
+
+    const withMergeFloss = transitionProject(accepted.project, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-merge',
+        stitchType: 'cross',
+        count: 2,
+        brand: 'dmc',
+        number: '310',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+    const withMergeCandidate = transitionProject(withMergeFloss, {
+      type: 'setKeyFlossCandidates',
+      keyImageId: keyImage.id,
+      candidates: [
+        {
+          id: 'candidate-5',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '310',
+          number2: '379',
+          symbolIcon: 'data:image/png;base64,FIVE',
+        },
+      ],
+    }).project;
+
+    const mergedFields = transitionProject(withMergeCandidate, {
+      type: 'mergeKeyFlossCandidate',
+      candidateId: 'candidate-5',
+      flossId: 'floss-merge',
+      includeSymbolIcon: false,
+    });
+    expect(mergedFields.project.flosses.find((floss) => floss.id === 'floss-1')).toBeUndefined();
+    expect(mergedFields.project.flosses.find((floss) => floss.id === 'floss-merge')).toMatchObject({
+      number: '310',
+      number2: '379',
+    });
+    expect(
+      mergedFields.project.flosses.find((floss) => floss.id === 'floss-merge')?.symbolIcon,
+    ).toBeUndefined();
+    expect(mergedFields.project.keyFlossCandidates.some((c) => c.id === 'candidate-5')).toBe(false);
+
+    const withIconCandidate = transitionProject(mergedFields.project, {
+      type: 'setKeyFlossCandidates',
+      keyImageId: keyImage.id,
+      candidates: [
+        {
+          id: 'candidate-6',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '310',
+          number2: '379',
+          symbolIcon: 'data:image/png;base64,SIX',
+        },
+      ],
+    }).project;
+    const noUnconfirmedIcon = transitionProject(withIconCandidate, {
+      type: 'mergeKeyFlossCandidate',
+      candidateId: 'candidate-6',
+      flossId: 'floss-merge',
+      includeSymbolIcon: false,
+    });
+    expect(noUnconfirmedIcon.patches).toHaveLength(0);
+    expect(noUnconfirmedIcon.project.keyFlossCandidates.some((c) => c.id === 'candidate-6')).toBe(
+      true,
+    );
+
+    const mergedIcon = transitionProject(withIconCandidate, {
+      type: 'mergeKeyFlossCandidate',
+      candidateId: 'candidate-6',
+      flossId: 'floss-merge',
+      includeSymbolIcon: true,
+    });
+    expect(mergedIcon.project.flosses.find((floss) => floss.id === 'floss-merge')?.symbolIcon).toBe(
+      'data:image/png;base64,SIX',
+    );
+    expect(mergedIcon.project.keyFlossCandidates.some((c) => c.id === 'candidate-6')).toBe(false);
+  });
+
+  it('removes dismissed key candidates so a rescan can offer them again', () => {
+    const keyImage: ProjectImage = {
+      ...chartImage,
+      id: 'key-remove-dismissed',
+      kind: 'key',
+    };
+    const withKeyImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: keyImage,
+    }).project;
+    const stored = transitionProject(withKeyImage, {
+      type: 'setKeyFlossCandidates',
+      keyImageId: keyImage.id,
+      candidates: [
+        {
+          id: 'candidate-1',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '5200',
+        },
+        {
+          id: 'candidate-2',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '310',
+        },
+      ],
+    }).project;
+    const dismissed = transitionProject(stored, {
+      type: 'dismissKeyFlossCandidates',
+      candidateIds: ['candidate-1'],
+    }).project;
+    expect(dismissed.keyFlossCandidates[0]?.dismissed).toBe(true);
+
+    const removed = transitionProject(dismissed, {
+      type: 'removeDismissedKeyFlossCandidates',
+      candidateIds: ['candidate-1', 'candidate-2'],
+    });
+    expect(removed.project.keyFlossCandidates.map((candidate) => candidate.id)).toEqual([
+      'candidate-2',
+    ]);
+    expect(removed.project.keyFlossCandidates[0]?.dismissed).toBe(false);
+
+    const rescanned = transitionProject(removed.project, {
+      type: 'setKeyFlossCandidates',
+      keyImageId: keyImage.id,
+      candidates: [
+        {
+          id: 'candidate-1',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '5200',
+        },
+        {
+          id: 'candidate-2',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '310',
+        },
+      ],
+    });
+    expect(
+      rescanned.project.keyFlossCandidates.find((candidate) => candidate.id === 'candidate-1'),
+    ).toMatchObject({ number: '5200', dismissed: false });
+  });
+
+  it('cleans key candidates when the key image is removed or changed to a chart', () => {
+    const keyImage: ProjectImage = {
+      ...chartImage,
+      id: 'key-cleanup',
+      kind: 'key',
+    };
+    const withKeyCandidates = transitionProject(
+      transitionProject(baseProject, { type: 'addImage', image: keyImage }).project,
+      {
+        type: 'setKeyFlossCandidates',
+        keyImageId: keyImage.id,
+        candidates: [
+          {
+            id: 'cleanup-candidate',
+            keyImageId: keyImage.id,
+            brand: 'anchor',
+            stitchType: 'cross',
+            number: '18',
+          },
+        ],
+        discards: [
+          {
+            id: 'cleanup-discard',
+            keyImageId: keyImage.id,
+            reason: 'number-unreadable',
+          },
+        ],
+      },
+    ).project;
+
+    const changedKind = transitionProject(withKeyCandidates, {
+      type: 'setImageKind',
+      imageId: keyImage.id,
+      kind: 'chart',
+    });
+    expect(changedKind.project.keyFlossCandidates).toEqual([]);
+    expect(changedKind.project.keyFlossDiscards).toEqual([]);
+
+    const removed = transitionProject(withKeyCandidates, {
+      type: 'removeImage',
+      imageId: keyImage.id,
+    });
+    expect(removed.project.keyFlossCandidates).toEqual([]);
+    expect(removed.project.keyFlossDiscards).toEqual([]);
   });
 });

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="360" viewBox="0 0 520 360">
+  <title>Key legend OCR fixture</title>
+  <rect width="520" height="360" fill="#f7f1e3" /><g transform="rotate(2.2 260 180)">
+  <g fill="none" stroke="#222222" stroke-width="2">
+    <rect x="40" y="30" width="440" height="300" />
+    <path d="M40 90h440M40 150h440M40 210h440M40 270h440" />
+    <path d="M170 30v300" />
+  </g>
+  <g fill="none" stroke="#222222" stroke-width="4" stroke-linecap="round">
+    <path d="M84 46l32 28M116 46l-32 28" />
+    <circle cx="100" cy="120" r="16" />
+    <path d="M100 104v32M84 120h32" />
+    <path d="M100 164l18 30H82Z" />
+    <rect x="84" y="226" width="32" height="32" />
+    <circle cx="100" cy="242" r="6" fill="#222222" />
+  </g>
+  <g fill="#111111" font-family="DejaVu Sans, Arial, sans-serif" font-size="34" font-weight="700">
+    <text x="290" y="72">310</text>
+    <text x="290" y="132">379</text>
+    <text x="260" y="192">5200</text>
+    <text x="244" y="252" font-size="30">310 379</text>
+  </g>
+</g></svg>

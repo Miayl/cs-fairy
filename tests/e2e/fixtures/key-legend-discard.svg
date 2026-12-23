@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="900" viewBox="0 0 800 900">
+  <title>Key legend OCR fixture with boxed entries and one missing number</title>
+  <rect width="800" height="900" fill="#f7f1e3" />
+  <g fill="none" stroke="#222222" stroke-width="3">
+    <rect x="70" y="40" width="64" height="64" />
+    <rect x="70" y="160" width="64" height="64" />
+    <rect x="70" y="280" width="64" height="64" />
+    <rect x="70" y="400" width="64" height="64" />
+    <rect x="70" y="520" width="64" height="64" />
+    <rect x="70" y="640" width="64" height="64" />
+  </g>
+  <g fill="none" stroke="#222222" stroke-width="4" stroke-linecap="round">
+    <path d="M94 64l16 16M110 64l-16 16" />
+    <circle cx="102" cy="192" r="17" />
+    <path d="M102 176v32M86 192h32" />
+    <path d="M102 296l17 26H85Z" />
+    <path d="M102 534l18 18-18 18-18-18Z" />
+    <path d="M92 660l20 24M112 660l-20 24" />
+  </g>
+  <g fill="#111111" font-family="DejaVu Sans, Arial, sans-serif" font-size="26" font-weight="700">
+    <text x="184" y="84">310</text>
+    <text x="184" y="204">379</text>
+    <text x="184" y="324">18</text>
+    <text x="184" y="564">42</text>
+    <text x="184" y="684">5200</text>
+  </g>
+</svg>

@@ -10,6 +10,7 @@ import {
   mapGridPoint,
   type NormalizedPoint,
 } from '../../domain/gridding/model';
+import { loadImageFromBlob } from './image-loading';
 
 const MAX_RECTIFIED_DIMENSION = 1600;
 const MAX_RECTIFIED_PIXELS = 2_000_000;
@@ -248,19 +249,7 @@ export function getRectifiedSizeForGrid(
 }
 
 function loadImage(blob: Blob): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(blob);
-    const image = new Image();
-    image.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(image);
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('Chart image could not be loaded for straightening.'));
-    };
-    image.src = url;
-  });
+  return loadImageFromBlob(blob, 'Chart image could not be loaded for straightening.');
 }
 
 interface RectifiedCacheEntry {
