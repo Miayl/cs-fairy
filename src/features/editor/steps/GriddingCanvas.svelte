@@ -2334,6 +2334,29 @@
   {/if}
 {/snippet}
 
+{#snippet cellOverlay(cells: GridCellRef[], className: string, fill?: string)}
+  {#each cells as cell (gridCellKey(cell))}
+    {#if cell.part}
+      <polygon
+        class={className}
+        fill={fill}
+        points={cellPartPolygonPoints(cell)}
+        vector-effect="non-scaling-stroke"
+      />
+    {:else}
+      <rect
+        class={className}
+        fill={fill}
+        x={cell.column}
+        y={cell.row}
+        width="1"
+        height="1"
+        vector-effect="non-scaling-stroke"
+      />
+    {/if}
+  {/each}
+{/snippet}
+
 {#snippet overlay()}
   {#if showOverlay}
     <div bind:this={overlayElement} class="grid-overlay" aria-hidden="true">
@@ -2357,98 +2380,15 @@
             <path d="M0 0.5 L0.5 0" stroke="#005a8f" stroke-width="0.08" fill="none" />
           </pattern>
         </defs>
-        {#each markedCells as cell (gridCellKey(cell))}
-          {#if cell.part}
-            <polygon
-              class="cell-marked"
-              fill={`url(#${markedCellPatternId})`}
-              points={cellPartPolygonPoints(cell)}
-              vector-effect="non-scaling-stroke"
-            />
-          {:else}
-            <rect
-              class="cell-marked"
-              fill={`url(#${markedCellPatternId})`}
-              x={cell.column}
-              y={cell.row}
-              width="1"
-              height="1"
-              vector-effect="non-scaling-stroke"
-            />
-          {/if}
-        {/each}
-        {#each otherAssignedCells as cell (gridCellKey(cell))}
-          {#if cell.part}
-            <polygon
-              class="cell-assigned-other"
-              points={cellPartPolygonPoints(cell)}
-              vector-effect="non-scaling-stroke"
-            />
-          {:else}
-            <rect
-              class="cell-assigned-other"
-              x={cell.column}
-              y={cell.row}
-              width="1"
-              height="1"
-              vector-effect="non-scaling-stroke"
-            />
-          {/if}
-        {/each}
-        {#each assignedCells as cell (gridCellKey(cell))}
-          {#if cell.part}
-            <polygon
-              class="cell-assigned"
-              points={cellPartPolygonPoints(cell)}
-              vector-effect="non-scaling-stroke"
-            />
-          {:else}
-            <rect
-              class="cell-assigned"
-              x={cell.column}
-              y={cell.row}
-              width="1"
-              height="1"
-              vector-effect="non-scaling-stroke"
-            />
-          {/if}
-        {/each}
-        {#each candidateCells as cell (gridCellKey(cell))}
-          {#if cell.part}
-            <polygon
-              class="cell-candidate"
-              points={cellPartPolygonPoints(cell)}
-              vector-effect="non-scaling-stroke"
-            />
-          {:else}
-            <rect
-              class="cell-candidate"
-              x={cell.column}
-              y={cell.row}
-              width="1"
-              height="1"
-              vector-effect="non-scaling-stroke"
-            />
-          {/if}
-        {/each}
-        {#each highlightedCells as cell (gridCellKey(cell))}
-          {#if cell.part}
-            <polygon
-              class="cell-marking-highlight"
-              points={cellPartPolygonPoints(cell)}
-              vector-effect="non-scaling-stroke"
-            />
-          {:else}
-            <rect
-              class="cell-marking-highlight"
-              x={cell.column}
-              y={cell.row}
-              width="1"
-              height="1"
-              vector-effect="non-scaling-stroke"
-            />
-          {/if}
-        {/each}
+        {@render cellOverlay(
+          markedCells,
+          'cell-marked',
+          `url(#${markedCellPatternId})`,
+        )}
+        {@render cellOverlay(otherAssignedCells, 'cell-assigned-other')}
+        {@render cellOverlay(assignedCells, 'cell-assigned')}
+        {@render cellOverlay(candidateCells, 'cell-candidate')}
+        {@render cellOverlay(highlightedCells, 'cell-marking-highlight')}
       </svg>
     {/if}
     {#if cornerBrackets.length > 0}

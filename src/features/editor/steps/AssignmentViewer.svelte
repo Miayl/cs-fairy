@@ -99,6 +99,25 @@
       : { row: cell.row, column: cell.column };
   }
 
+  function findCellTarget(
+    cells: readonly GridCellRef[],
+    row: number,
+    column: number,
+    localPoint: { x: number; y: number },
+  ): GridCellRef | undefined {
+    const inCell = cells.filter(
+      (candidate) => candidate.row === row && candidate.column === column,
+    );
+    return (
+      inCell.find((candidate) => !candidate.part) ??
+      inCell.find(
+        (candidate) =>
+          candidate.part !== undefined &&
+          isPointInCellPart(candidate.part, localPoint.x, localPoint.y),
+      )
+    );
+  }
+
   function addAllCellKeys(excluded: Set<string>, cell: GridCellRef): void {
     const base = { row: cell.row, column: cell.column };
     excluded.add(gridCellKey(base));
@@ -290,16 +309,7 @@
     if (!selectedImage || !grid) return;
     if (removeMode) {
       if (!activeFloss) return;
-      const activeInCell = activeCells.filter(
-        (candidate) => candidate.row === cell.row && candidate.column === cell.column,
-      );
-      const target =
-        activeInCell.find((candidate) => !candidate.part) ??
-        activeInCell.find(
-          (candidate) =>
-            candidate.part !== undefined &&
-            isPointInCellPart(candidate.part, localPoint.x, localPoint.y),
-        );
+      const target = findCellTarget(activeCells, cell.row, cell.column, localPoint);
       if (target) {
         onRemoveCells(selectedImage.id, activeFloss.id, [copyCellRef(target)]);
       }
@@ -343,22 +353,12 @@
     localPoint: { x: number; y: number } = { x: 0.5, y: 0.5 },
   ): void {
     if (!selectedImage || !grid) return;
-    const candidates = imageAssignments.flatMap((assignment) =>
-      assignment.cells
-        .filter(
-          (candidate) => candidate.row === cell.row && candidate.column === cell.column,
-        )
-        .map((target) => ({ assignment, target })),
-    );
-    const fullCell = candidates.find((candidate) => !candidate.target.part);
-    const partCell = candidates.find(
-      (candidate) =>
-        candidate.target.part !== undefined &&
-        isPointInCellPart(candidate.target.part, localPoint.x, localPoint.y),
-    );
-    const hit = fullCell ?? partCell;
-    if (!hit) return;
-    onRemoveCells(selectedImage.id, hit.assignment.flossId, [copyCellRef(hit.target)]);
+    for (const assignment of imageAssignments) {
+      const target = findCellTarget(assignment.cells, cell.row, cell.column, localPoint);
+      if (!target) continue;
+      onRemoveCells(selectedImage.id, assignment.flossId, [copyCellRef(target)]);
+      return;
+    }
   }
 
   function showCandidateDialog(): void {
