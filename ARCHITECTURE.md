@@ -133,7 +133,8 @@
   „Jetzt synchronisieren“ und „Konfiguration entfernen“. URL und
   Anon-/Publishable-Key sind standardmäßig maskiert und werden nur über ein
   gemeinsames Augensymbol im Klartext angezeigt (auch die URL in der
-  Statuszeile). Fehlermeldungen und Erfolgsstatus werden direkt im Dialog
+  Statuszeile); browser-eigene Augensymbole in Passwortfeldern sind per CSS
+  ausgeblendet. Fehlermeldungen und Erfolgsstatus werden direkt im Dialog
   angezeigt; bei lokalem Modus erklärt ein Hinweis, dass ausstehende
   Änderungen beim Wechsel zu Supabase übertragen werden.
 - **Tests:** Unit-Tests für Outbox, Konfigurationsprüfung und Repository-
