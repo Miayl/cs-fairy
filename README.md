@@ -21,10 +21,11 @@ cross-stitch charts.
   images, history and cached rectified images as a versioned ZIP. Import
   conflicts offer **Als Kopie importieren** (new IDs) or **Ersetzen** (with a
   second confirmation).
-- **Optional Supabase sync:** email/password auth, local-first outbox with
-  offline fallback and backoff, last-write-wins sync with tombstones, and a
-  persisted switch between **Lokal** and **Supabase** mode; `.csfairy` remains
-  the independent backup.
+- **Optional Supabase sync:** email/password auth, masked URL and anon key
+  inputs with one eye toggle, local-first outbox with offline fallback and
+  backoff, last-write-wins sync with tombstones, and a persisted switch
+  between **Lokal** and **Supabase** mode; `.csfairy` remains the independent
+  backup.
 - **Workflow:** freely switchable, repeatable **Bilder**, **Raster**,
   **Zuordnung** and **Markieren** steps.
 - **Images:** import charts and legends via file picker or drag & drop

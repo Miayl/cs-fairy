@@ -52,7 +52,8 @@ zunächst auf Firefox.
   (Free-Tier) zwischen Geräten synchronisiert werden. Dazu werden im
   Sync-Dialog Supabase-URL und Anon-/Publishable-Key hinterlegt und die
   Anmeldung per E-Mail/Passwort (inkl. Registrierung) genutzt; der
-  Service-Role-/Secret-Key ist nicht zulässig.
+  Service-Role-/Secret-Key ist nicht zulässig. URL und Key sind maskiert und
+  werden nur nach Klick auf das Augensymbol gemeinsam im Klartext angezeigt.
   - **Local-first & Warteschlange:** IndexedDB bleibt die lokale Quelle; jede
     Eingabe wird sofort lokal gespeichert und zusätzlich in einer persistenten
     Outbox (`syncOutbox`) vorgemerkt. Wiederholte Speicherungen desselben
@@ -260,8 +261,9 @@ Schritt 2).
   vergebenen IDs oder **Ersetzen** mit zweiter Sicherheitsabfrage); Kopien
   übernehmen den Verlauf mit umgeschriebenen IDs. Kollidierende Importnamen
   erhalten automatisch `(2)`, `(3)` usw.
-  - **Supabase-Cloud-Sync (optional):** Einstellungen/Dialog mit URL,
-    Anon-/Publishable-Key (Secret-/Service-Role-Keys werden abgelehnt),
+  - **Supabase-Cloud-Sync (optional):** Einstellungen/Dialog mit maskierter
+    URL und maskiertem Anon-/Publishable-Key (Secret-/Service-Role-Keys werden
+    abgelehnt; ein Augensymbol zeigt beides gemeinsam im Klartext),
     E-Mail/Passwort-Anmeldung und Registrierung; Statusanzeige in
     Projektübersicht und Editor; lokale IndexedDB + persistente Outbox mit
     Zusammenfassung und Backoff; Push/Pull von Projektzustand, Verlauf (max.

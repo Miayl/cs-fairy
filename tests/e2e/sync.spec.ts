@@ -287,8 +287,23 @@ test('configures Supabase and signs in through the sync settings dialog', async 
   const dialog = page.locator('dialog.sync-dialog');
   await expect(dialog).toBeVisible();
 
-  await dialog.getByLabel('Supabase-URL').fill('https://mock-supabase.test');
-  await dialog.getByLabel('Anon-/Publishable-Key').fill('sb_secret_do_not_use');
+  const urlInput = dialog.getByLabel('Supabase-URL');
+  const keyInput = dialog.getByLabel('Anon-/Publishable-Key');
+  await expect(urlInput).toHaveAttribute('type', 'password');
+  await expect(keyInput).toHaveAttribute('type', 'password');
+  const toggleSecrets = dialog.getByRole('button', { name: 'URL und Key anzeigen', exact: true });
+  await expect(toggleSecrets.locator('svg[data-icon="eye"]')).toBeVisible();
+  await toggleSecrets.click();
+  await expect(urlInput).toHaveAttribute('type', 'url');
+  await expect(keyInput).toHaveAttribute('type', 'text');
+  const hideSecrets = dialog.getByRole('button', { name: 'URL und Key verbergen', exact: true });
+  await expect(hideSecrets.locator('svg[data-icon="eye-off"]')).toBeVisible();
+  await hideSecrets.click();
+  await expect(urlInput).toHaveAttribute('type', 'password');
+  await expect(keyInput).toHaveAttribute('type', 'password');
+
+  await urlInput.fill('https://mock-supabase.test');
+  await keyInput.fill('sb_secret_do_not_use');
   const saveConfigButton = dialog.getByRole('button', {
     name: 'Konfiguration speichern',
     exact: true,
@@ -301,12 +316,20 @@ test('configures Supabase and signs in through the sync settings dialog', async 
   );
   await expect(syncButton).toContainText('Sync: Nur lokal');
 
-  await dialog.getByLabel('Anon-/Publishable-Key').fill('test-anon-key');
+  await keyInput.fill('test-anon-key');
   await dialog.getByRole('button', { name: 'Konfiguration speichern' }).click();
   await expect(dialog.locator('.sync-message')).toContainText(
     'Supabase-Konfiguration gespeichert.',
   );
   await expect(dialog.locator('.sync-status-line')).toContainText('Supabase: abgemeldet');
+  await expect(dialog.locator('.sync-url')).toHaveText('••••••••••••');
+  await expect(dialog.getByText('Nur der öffentliche Anon-/Publishable-Key')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'URL und Key anzeigen', exact: true }).click();
+  await expect(dialog.locator('.sync-url')).toHaveText('https://mock-supabase.test');
+  await expect(urlInput).toHaveValue('https://mock-supabase.test');
+  await expect(keyInput).toHaveValue('test-anon-key');
+  await dialog.getByRole('button', { name: 'URL und Key verbergen', exact: true }).click();
+  await expect(dialog.locator('.sync-url')).toHaveText('••••••••••••');
 
   await dialog.getByLabel('E-Mail').fill('sync-test@example.com');
   await dialog.getByLabel('Passwort').fill('secret123');
@@ -342,7 +365,7 @@ test('falls back to local storage and queues changes while Supabase is unreachab
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('Ausstehende Änderungen: 1');
   await expect(dialog).toContainText(
-    'Nicht übertragene Änderungen bleiben in der lokalen Warteschlange',
+    'Ausstehende Änderungen werden automatisch nachgeholt, sobald Supabase erreichbar ist.',
   );
 
   backend.offline = false;
