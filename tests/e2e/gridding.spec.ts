@@ -92,8 +92,9 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   const image = page.locator('.image-stage img');
   await expect(image).toBeVisible();
-  await expect(page.locator('.size-field svg[data-icon="rows"]')).toBeVisible();
   await expect(page.locator('.size-field svg[data-icon="columns"]')).toBeVisible();
+  await expect(page.locator('.size-field svg[data-icon="rows"]')).toBeVisible();
+  await expect(page.locator('.size-field .size-label')).toHaveText(['Spalten', 'Zeilen']);
   await expect(page.locator('.floss-sidebar')).toHaveCount(0);
   await expect(page.locator('.gridding-step .hint')).not.toContainText(
     'Jede Änderung wird sofort gespeichert.',
