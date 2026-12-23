@@ -200,7 +200,8 @@ Schritt 2).
   Garns ist das zuerst angeklickte Kästchen. Stichart, Fädenanzahl in Kurzform
   (z. B. „Cross · 2 Fäden“) und optionale Nummer sind dort auf einen Blick
   sichtbar; die Formularfelder heißen weiterhin „Anzahl Fäden“. Oberhalb der
-  Liste stehen eine Suche über Stichart, Marke, Nummer und Blend-Nummer,
+  Liste stehen eine Suche über Stichart, Marke, Nummer, Blend-Nummer und
+  Icon-Name,
   kategorische Filter nach Stichart und Anzahl Fäden, die Option
   „Nur ohne Kästchen“ für Garne ohne zugeordnete Kästchen sowie eine
   Sortierung (Standard, Stichart, Nummer, Stichart & Nummer; Nummern
@@ -343,7 +344,7 @@ Schritt 2).
     Stichart, Fädenanzahl in Kurzform (z. B. „Cross · 2 Fäden“), Marke/Nummern
     und – sofern zugeordnet – die Anzahl zugeordneter Kästchen („N Kästchen
     zugeordnet“). Oberhalb der Liste stehen eine Suche über Stichart, Marke,
-    Nummer und Blend-Nummer, Filter nach Stichart und Anzahl Fäden, die Option
+    Nummer, Blend-Nummer und Icon-Name, Filter nach Stichart und Anzahl Fäden, die Option
     „Nur ohne Kästchen“ sowie eine Sortierung (Standard, Stichart, Nummer,
     Stichart & Nummer; Nummern numerisch, Einträge ohne Nummer zuletzt) mit
     Zurücksetzen; die Kopfzahl zeigt bei aktiven Optionen `sichtbar / gesamt`.

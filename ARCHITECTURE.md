@@ -242,7 +242,8 @@
   `filterAndSortFlosses` filtert nach Stichart und Anzahl Fäden, bei
   `unassignedOnly` zusätzlich auf Garne ohne zugeordnete Kästchen (anhand der
   von `EditorView` durchgereichten `assignedCellCounts`), durchsucht Stichart,
-  Marke, Nummer und Blend-Nummer (groß-/kleinschreibungsunabhängig, alle
+  Marke, Nummer, Blend-Nummer und den Namen des gewählten Bibliotheks-Icons
+  (groß-/kleinschreibungsunabhängig, alle
   Suchbegriffe müssen passen) und sortiert stabil nach Stichart
   (Reihenfolge aus `STITCH_TYPES`), Nummer (numerisch, Blend-Nummer als
   Tie-Breaker, Einträge ohne Nummer zuletzt) oder beidem. Die Seitenleiste hält

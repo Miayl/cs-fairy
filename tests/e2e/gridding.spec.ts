@@ -2871,6 +2871,16 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   );
   await expect(page.locator('.floss-item .floss-symbol-icon')).toHaveCount(0);
 
+  const sidebarSearch = page
+    .locator('.floss-sidebar')
+    .getByRole('searchbox', { name: 'Suche', exact: true });
+  await sidebarSearch.fill('Gefüllter Stern');
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await sidebarSearch.fill('Nicht vorhanden');
+  await expect(page.locator('.floss-item')).toHaveCount(0);
+  await sidebarSearch.fill('');
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+
   await page.reload();
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();

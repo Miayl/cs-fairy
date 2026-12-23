@@ -253,7 +253,7 @@
         <input
           class="input"
           type="search"
-          placeholder="Stichart, Nummer, Blend-Nr."
+          placeholder="Stichart, Nummer, Blend-Nr., Icon-Name"
           autocomplete="off"
           bind:value={searchQuery}
         />
