@@ -211,6 +211,33 @@ describe('bundled stitch symbol library', () => {
     });
   });
 
+  it('offers the double arrow and filled-triangle arrows in eight directions', () => {
+    const doubleArrow = getStitchSymbolById('ue036');
+    expect(doubleArrow).toMatchObject({
+      name: 'Doppelpfeil mit gefüllten Dreiecken',
+      category: 'Pfeile',
+    });
+    const directions = [
+      ['ue038', 'unten links'],
+      ['ue039', 'links'],
+      ['ue040', 'oben links'],
+      ['ue041', 'oben'],
+      ['ue042', 'oben rechts'],
+      ['ue043', 'rechts'],
+      ['ue044', 'unten rechts'],
+      ['ue045', 'unten'],
+    ] as const;
+    for (const [id, direction] of directions) {
+      const symbol = getStitchSymbolById(id);
+      expect(symbol).toMatchObject({
+        name: `Pfeil mit gefülltem Dreieck ${direction}`,
+        category: 'Pfeile',
+      });
+      expect(symbol?.path.startsWith('M')).toBe(true);
+      expect(symbol?.path.endsWith('Z')).toBe(true);
+    }
+  });
+
   it('resolves symbols by id and legacy unicode character', () => {
     const star = getStitchSymbolById('u2605');
     expect(star).toMatchObject({ character: '★', name: 'Gefüllter Stern' });
