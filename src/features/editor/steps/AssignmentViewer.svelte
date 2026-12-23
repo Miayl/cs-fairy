@@ -398,11 +398,11 @@
 
 <div class="chart-overlay-viewer assignment-viewer">
   {#if chartImages.length === 0}
-    <p class="empty-hint">Für die Zuordnung wird zuerst ein Chart-Bild benötigt.</p>
+    <p class="empty-hint">Für die Zuordnung wird zuerst eine Stickvorlage benötigt.</p>
   {:else}
     <div class="assignment-controls">
       <label class="field-label image-field">
-        Chart-Bild
+        Stickvorlage
         <select class="input" value={selectedImage?.id ?? ''} onchange={handleImageSelect}>
           {#each chartImages as image (image.id)}
             <option value={image.id}>{image.fileName}</option>

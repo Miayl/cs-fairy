@@ -17,7 +17,7 @@
 | Canvas/Interaktion | SVG/DOM für Raster, Overlay und Pointer Events; Canvas 2D für nicht-destruktive Bildbegradigung |
 | Schwere Berechnung | Aktuell Canvas-2D-Pixelabbildung im Browser; Web Worker / OffscreenCanvas als Optimierung vorgesehen |
 | Bilderkennung | Komplett im Browser, hinter einer austauschbaren Schnittstelle |
-| OCR Key-Legende | Tesseract.js lazy im Web Worker, Vorverarbeitung per Canvas 2D |
+| OCR Legendenbild | Tesseract.js lazy im Web Worker, Vorverarbeitung per Canvas 2D |
 | Zustand & Undo/Redo | Eigene Domänenmodule + Command-/History-Pattern |
 | Lokale Persistenz | IndexedDB (Bilder als Blobs) |
 | Cloud-Sync | Supabase Free (Auth, Postgres, Storage) |
@@ -68,8 +68,8 @@
   Farblegende im Zuordnungsschritt erklärt sie. Kandidaten sind zusätzlich
   über den gestrichelten Rand von den durchgezogen umrandeten Zuordnungen
   unterscheidbar.
-- Key-Legenden-Extraktion (`src/lib/image/key-legend-recognition.ts`):
-  Der vom Nutzer markierte Key-Bildausschnitt wird skaliert, per Otsu-Schwelle
+- Legendenbild-Extraktion (`src/lib/image/key-legend-recognition.ts`):
+  Der vom Nutzer markierte Legendenbild-Ausschnitt wird skaliert, per Otsu-Schwelle
   binarisiert, über eine Projektionsvarianz leicht entzerrt (ca. ±8°),
   Tabellenlinien werden über lange dunkle Zeilen-/Spaltenläufe entfernt und
   die OCR läuft über dynamisch geladenes Tesseract.js im Web Worker. Die

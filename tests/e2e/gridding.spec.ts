@@ -1542,7 +1542,7 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-symbol-icon')).toHaveCount(0);
 
-  const extractButton = page.getByRole('button', { name: /Fäden aus Key-Bild/ });
+  const extractButton = page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ });
   await extractButton.click();
   const dialog = page.locator('dialog.key-extraction-dialog');
   await expect(dialog).toBeVisible();
@@ -1574,7 +1574,7 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   const existingCard = dialog.locator('.key-candidate-card.existing');
   await expect(existingCard).toContainText('Nummer stimmt überein');
   await expect(existingCard.locator('.icon-confirm')).toContainText(
-    'Fehlendes Symbol-Icon aus Key-Bild ergänzen',
+    'Fehlendes Symbol-Icon aus dem Legendenbild ergänzen',
   );
   const mergeButton = existingCard.getByRole('button', { name: 'Zusammenführen', exact: true });
   await expect(mergeButton).toBeDisabled();
@@ -1623,7 +1623,7 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await expect(page.locator('.floss-item').nth(1)).toContainText('Half');
   await expect(page.locator('.floss-item').nth(1)).toContainText('311');
 
-  await page.getByRole('button', { name: /Fäden aus Key-Bild/ }).click();
+  await page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ }).click();
   const reloadedDialog = page.locator('dialog.key-extraction-dialog');
   await expect(reloadedDialog).toBeVisible();
   await expect(reloadedDialog.locator('.key-candidate-card.new')).toHaveCount(1);
@@ -1643,7 +1643,7 @@ test('extracts key legend rows from a slightly tilted photographed legend', asyn
   test.setTimeout(120_000);
   await createProjectWithImage(page, 'E2E-KeySkew', keyLegendRotatedFixture, 'key');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
-  await page.getByRole('button', { name: /Fäden aus Key-Bild/ }).click();
+  await page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ }).click();
   const dialog = page.locator('dialog.key-extraction-dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.key-image-viewport .image-stage img')).toBeVisible();
@@ -1664,7 +1664,7 @@ test('matches key candidates by symbol icon when an existing floss has no number
   test.setTimeout(120_000);
   await createProjectWithImage(page, 'E2E-KeyIconMatch', keyLegendFixture, 'key');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
-  await page.getByRole('button', { name: /Fäden aus Key-Bild/ }).click();
+  await page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ }).click();
   const dialog = page.locator('dialog.key-extraction-dialog');
   await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
   await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(4, { timeout: 90_000 });
@@ -1682,7 +1682,7 @@ test('matches key candidates by symbol icon when an existing floss has no number
   await firstFloss.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(firstFloss).not.toContainText('310');
 
-  await page.getByRole('button', { name: /Fäden aus Key-Bild/ }).click();
+  await page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ }).click();
   const rescanDialog = page.locator('dialog.key-extraction-dialog');
   await rescanDialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
   await expect(rescanDialog.locator('.key-candidate-card')).toHaveCount(4, { timeout: 90_000 });

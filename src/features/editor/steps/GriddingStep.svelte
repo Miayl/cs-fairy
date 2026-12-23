@@ -520,7 +520,7 @@
 
   {#if chartImages.length === 0}
     <div class="empty-state">
-      <p>Für das Raster wird zuerst ein Chart-Bild benötigt.</p>
+      <p>Für das Raster wird zuerst eine Stickvorlage benötigt.</p>
       <button class="button button-primary" type="button" onclick={onOpenImages}>
         Zu den Bildern
       </button>
@@ -528,7 +528,7 @@
   {:else}
     <div class="controls-panel">
       <label class="field-label image-field">
-        Chart-Bild
+        Stickvorlage
         <select class="input" value={selectedImage?.id ?? ''} onchange={handleImageSelect}>
           {#each chartImages as image (image.id)}
             <option value={image.id}>{image.fileName}</option>

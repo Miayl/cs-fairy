@@ -102,8 +102,8 @@
     <label class="field-label compact-field">
       Bildtyp
       <select class="input compact-input" bind:value={selectedKind} onchange={handleKindChange}>
-        <option value="chart">Chart</option>
-        <option value="key">Key</option>
+        <option value="chart">Stickvorlage</option>
+        <option value="key">Legendenbild</option>
       </select>
     </label>
 

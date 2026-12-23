@@ -119,10 +119,10 @@
       class="button button-small key-extract-button"
       type="button"
       onclick={onOpenKeyExtraction}
-      title="Fäden aus einem Key-Bild extrahieren"
+      title="Fäden aus einem Legendenbild extrahieren"
     >
       <Icon name="scan" />
-      Fäden aus Key-Bild
+      Fäden aus Legendenbild extrahieren
       {#if keyExtractionCount > 0}
         <span class="key-candidate-badge">{keyExtractionCount}</span>
       {/if}

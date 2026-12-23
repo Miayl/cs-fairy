@@ -3,7 +3,7 @@
 ## Ziel
 
 Browserbasierte Anwendung zur Digitalisierung von Papier-Stickmustern
-(Cross-Stitch-Charts). Nutzung am PC und am Tablet; primärer Fokus liegt
+(Kreuzstichvorlagen bzw. Stickvorlagen). Nutzung am PC und am Tablet; primärer Fokus liegt
 zunächst auf Firefox.
 
 ## Grundmodell
@@ -25,8 +25,8 @@ zunächst auf Firefox.
 
 - Lokale Bilddateien auswählen und dem Projekt hinzufügen.
 - Bilder werden in zwei Typen unterschieden:
-  - **Chart-Bilder:** Dienen als Grundlage für Raster, Zuordnung und Markieren.
-  - **Key-Bilder:** Dienen als Referenz (z. B. die Originallegende) und zur
+  - **Stickvorlagen:** Dienen als Grundlage für Raster, Zuordnung und Markieren.
+  - **Legendenbilder:** Dienen als Referenz (z. B. die Originallegende) und zur
     Extraktion von Fäden aus der Legende. Sie werden weder markiert noch
     bearbeitet.
 
@@ -37,7 +37,7 @@ Das Raster besteht aus mehreren Teilschritten:
 1. **Grid-Ecken wählen:** Die Ecken des Grids auf einem Bild auswählen.
 2. **Grid anlegen:** Zeilen- und Spaltenanzahl angeben. Die Bilderkennung
    liefert einen Initialvorschlag, der angepasst werden kann.
-3. **Dicke Linien verschieben:** Charts bestehen aus 10×10-Blöcken, die durch
+3. **Dicke Linien verschieben:** Stickvorlagen bestehen aus 10×10-Blöcken, die durch
    dicke Linien getrennt sind. Die dicken Linien des Vorschlags können
    verschoben werden.
 4. **Linien wellen:** Da Bilder gewellt sein können, können die Linien
@@ -64,11 +64,11 @@ Schritt 2).
 - **Manuelle Zuordnung:** Kästchen können auch manuell hinzugefügt werden.
 - **Entfernen-Modus:** Es gibt einen Modus, um zugeordnete Kästchen per Klick
   wieder vom aktiven Faden zu entfernen.
-- **Fäden aus Key-Bild extrahieren:** In der Faden-Seitenleiste öffnet ein
-  Button ein Dialogfenster für Key-Bilder.
-  - Legendenbereich im Key-Bild als Rechteck aufziehen (auch für abfotografierte,
+- **Fäden aus Legendenbild extrahieren:** In der Faden-Seitenleiste öffnet ein
+  Button ein Dialogfenster für Legendenbilder.
+  - Legendenbereich im Legendenbild als Rechteck aufziehen (auch für abfotografierte,
     leicht schräge Legenden; automatische Schräglagenkorrektur und
-    Tabellenlinien-Entfernung vor der Erkennung). Key-Bild-Vorschau mit Zoom
+    Tabellenlinien-Entfernung vor der Erkennung). Legendenbild-Vorschau mit Zoom
     (Buttons, Mausrad, Doppelklick) und Verschieben (Rechtsklick-Ziehen bzw.
     zwei Finger).
   - Pro Scan eine Marke; Stichart standardmäßig Cross und vor der Übernahme
@@ -113,16 +113,16 @@ Schritt 2).
 - **Projekte & Speicherung:** Anlegen, Öffnen, Umbenennen, Löschen; lokale
   Speicherung in IndexedDB inklusive Historie; Undo/Redo per Button und
   Tastatur (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`).
-- **Bilder:** Import per Dateiauswahl oder Drag & Drop, Chart-/Key-Typ,
+- **Bilder:** Import per Dateiauswahl oder Drag & Drop, Stickvorlagen-/Legendenbild-Typ,
   Sortieren, Entfernen, Vollbildansicht mit Zoom und Pan, Overlay,
-  HEIC/HEIF-Konvertierung zu PNG, Key-Bilder nur als Referenz.
+  HEIC/HEIF-Konvertierung zu PNG, Legendenbilder als Referenz und Legendenquelle.
 - **Raster:**
   - Grid-Ecken setzen/verschieben/zurücksetzen, Lupe und ein-/ausblendbares
     Overlay.
   - Spalten-/Zeilenanzahl (Spalten zuerst) mit Spalten-/Zeilen-Icons und
     Tooltips; Standardwerte und 10er-Rasterlinien.
   - Automatischer Initialvorschlag für Spalten/Zeilen aus dem anhand der
-    Grid-Ecken entzerrten Chart-Ausschnitt (Linienanalyse trotz Symbolen);
+    Grid-Ecken entzerrten Stickvorlagen-Ausschnitt (Linienanalyse trotz Symbolen);
     Anzeige mit Übernehmen-Button, automatische Übernahme nur bei unberührtem
     10×10-Standardraster, manuelle Anpassung jederzeit möglich.
   - Dicke 10er-Linien verschieben, hinzufügen, löschen; ganze
@@ -143,7 +143,7 @@ Schritt 2).
     verwendet.
   - Kompatibilität mit älteren gespeicherten 3×3-Mesh-/Kurvendaten
     (Normalisierung beim Laden, gemeinsames Zurücksetzen).
-- **Zuordnung:** Chart-Ansicht mit begradigtem, einheitlichem Kästchenraster;
+- **Zuordnung:** Ansicht der Stickvorlage mit begradigtem, einheitlichem Kästchenraster;
   Klick auf ein Kästchen ordnet es dem aktiven Faden zu (ohne Faden wird
   automatisch ein neuer Faden angelegt); Symbol-Ausschnitt des ersten
   Kästchens wird als Floss-Icon gespeichert. Jedes manuell angeklickte
@@ -166,7 +166,7 @@ Schritt 2).
   Symbol-Icon in der Seitenleiste; Einträge
   anlegen, bearbeiten, löschen mit Stichart, Marke sowie optionaler Nummer und
   optionaler Blend-Nummer.
-  **Key-Legenden-Extraktion:** Dialog aus der Seitenleiste mit Key-Bild-Auswahl,
+  **Legenden-Extraktion:** Dialog aus der Seitenleiste mit Legendenbild-Auswahl,
   Rechteck-Auswahl der Legende, einer Marke pro Scan, Standard-Stichart
   (editierbar pro Kandidat) und Symbolspalten-Option; Vorverarbeitung mit
   Schräglagenkorrektur und Tabellenlinien-Entfernung, lazy geladene

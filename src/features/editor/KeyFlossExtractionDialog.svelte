@@ -171,7 +171,7 @@
       .then((blob) => {
         if (cancelled) return;
         if (!blob) {
-          keyImageError = 'Key-Bilddatei wurde nicht gefunden.';
+          keyImageError = 'Legendenbilddatei wurde nicht gefunden.';
           keyImageLoading = false;
           return;
         }
@@ -182,7 +182,7 @@
       .catch((error) => {
         console.error('Failed to load key image', image.id, error);
         if (!cancelled) {
-          keyImageError = 'Key-Bild konnte nicht geladen werden.';
+          keyImageError = 'Legendenbild konnte nicht geladen werden.';
           keyImageLoading = false;
         }
       });
@@ -394,7 +394,7 @@
   async function handleScan(): Promise<void> {
     if (!selectedKeyImageId || !keyImageUrl || scanning) return;
     if (region.width < 0.03 || region.height < 0.03) {
-      scanError = 'Bitte zuerst den Legendenbereich im Key-Bild aufziehen.';
+      scanError = 'Bitte zuerst den Legendenbereich im Legendenbild aufziehen.';
       return;
     }
     scanning = true;
@@ -519,7 +519,7 @@
 >
   <div class="dialog-header">
     <div>
-      <h2 id="key-extraction-heading">Fäden aus Key-Bild extrahieren</h2>
+      <h2 id="key-extraction-heading">Fäden aus Legendenbild extrahieren</h2>
       <p class="dialog-subtitle">
         Legendenbereich markieren, Nummern und Symbole im Browser erkennen und mit bestehenden
         Fäden abgleichen.
@@ -529,7 +529,7 @@
       class="button button-ghost icon-button"
       type="button"
       onclick={closeDialog}
-      aria-label="Key-Bild-Extraktion schließen"
+      aria-label="Legendenbild-Extraktion schließen"
       title="Schließen"
     >
       <Icon name="close" />
@@ -539,14 +539,14 @@
   <div class="dialog-body">
     {#if keyImages.length === 0}
       <p class="empty-state">
-        Noch kein Key-Bild vorhanden. Importiere zuerst ein Key-Bild im Schritt „Bilder“.
+        Noch kein Legendenbild vorhanden. Importiere zuerst ein Legendenbild im Schritt „Bilder“.
       </p>
     {:else}
       <section class="scan-panel" aria-labelledby="key-scan-heading">
         <h3 id="key-scan-heading">Legende scannen</h3>
         <div class="scan-controls">
           <label class="field-label">
-            Key-Bild
+            Legendenbild
             <select
               class="input"
               value={selectedKeyImage?.id ?? ''}
@@ -595,7 +595,7 @@
         <div class="scan-layout">
           <div class="key-image-panel">
             <div class="key-image-toolbar">
-              <span class="key-image-label">Key-Bild-Vorschau</span>
+              <span class="key-image-label">Legendenbild-Vorschau</span>
               <ZoomControls
                 zoom={keyPreviewZoom}
                 onZoomIn={zoomInKeyPreview}
@@ -605,14 +605,14 @@
             </div>
             <div class="key-image-viewport">
               {#if keyImageLoading}
-                <p class="status-text">Key-Bild wird geladen …</p>
+                <p class="status-text">Legendenbild wird geladen …</p>
               {:else if keyImageError}
                 <p class="error" role="alert">{keyImageError}</p>
               {:else if keyImageUrl && selectedKeyImage}
                 <ImageViewport
                   src={keyImageUrl}
                   alt={selectedKeyImage.fileName}
-                  title="Legendenbereich im Key-Bild markieren"
+                  title="Legendenbereich im Legendenbild markieren"
                   bind:zoom={keyPreviewZoom}
                   overlay={regionOverlay}
                 />
@@ -663,7 +663,7 @@
 
         {#if pendingCandidates.length === 0}
           <p class="empty-state">
-            Noch keine Kandidaten für dieses Key-Bild. Markiere den Legendenbereich und starte
+            Noch keine Kandidaten für dieses Legendenbild. Markiere den Legendenbereich und starte
             „Legende scannen“.
           </p>
         {:else}
@@ -741,7 +741,7 @@
     bind:this={stageElement}
     class={draggingRegion ? 'key-region-layer dragging' : 'key-region-layer'}
     role="group"
-    aria-label="Legendenbereich im Key-Bild markieren"
+    aria-label="Legendenbereich im Legendenbild markieren"
     onpointerdown={handleRegionPointerDown}
     onpointermove={handleRegionPointerMove}
     onpointerup={finishRegionDrag}
@@ -835,8 +835,8 @@
       <div class="existing-match">
         <div class="symbol-pair">
           <div class="symbol-pair-item">
-            <span class="pair-label">Key-Bild</span>
-            {@render candidateSymbol(candidate, 'Key-Symbol')}
+            <span class="pair-label">Legendenbild</span>
+            {@render candidateSymbol(candidate, 'Legenden-Symbol')}
           </div>
           <div class="symbol-pair-item">
             <span class="pair-label">Bestehender Faden</span>
@@ -911,9 +911,9 @@
               />
               <span>
                 {#if review.iconAction === 'add'}
-                  Fehlendes Symbol-Icon aus Key-Bild ergänzen
+                  Fehlendes Symbol-Icon aus dem Legendenbild ergänzen
                 {:else}
-                  Vorhandenes Symbol-Icon durch das Key-Bild-Icon ersetzen
+                  Vorhandenes Symbol-Icon durch das Legendenbild-Icon ersetzen
                 {/if}
               </span>
             </label>

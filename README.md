@@ -86,7 +86,7 @@ cross-stitch charts.
     The **Entfernen** mode removes clicked assigned cells from the active
     floss again (including their recognition reference); removed cells can
     reappear as candidates for the remaining references.
-- **Key legend extraction:** The floss sidebar opens a dialog for extracting
+- **Fäden aus Legendenbild extrahieren (Key legend extraction):** The floss sidebar opens a dialog for extracting
   flosses from a key image. Drag a rectangle around the legend table, choose
   one brand per scan, a default stitch type (Cross, editable per candidate
   before accepting) and whether the symbol column is left or right. The
@@ -109,10 +109,10 @@ cross-stitch charts.
 - Floss entries can already be added, edited and removed with a stitch type,
   brand, optional numeric number and optional second blend number, shown in
   the sidebar.
-- Chart and key images can be imported (file picker or drag & drop), viewed
+- Chart images (**Stickvorlagen**) and key/legend images (**Legendenbilder**) can be imported (file picker or drag & drop), viewed
   fullscreen with zoom (buttons, mouse wheel or double-click; pan by
   right-click drag or two-finger drag), switched between chart/key, reordered,
-  and removed. Key images serve as reference and as legend source for floss
+  and removed. Legend images serve as reference and as legend source for floss
   extraction. HEIC/HEIF files are converted
   losslessly to PNG at full resolution on import using a lazy-loaded decoder.
 - Not implemented yet: cropped partial edge cells, stitching/marking/area mode,

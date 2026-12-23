@@ -191,7 +191,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('Key-Bild konnte nicht geladen werden.'));
+    image.onerror = () => reject(new Error('Legendenbild konnte nicht geladen werden.'));
     image.src = url;
   });
 }
@@ -607,7 +607,7 @@ export async function scanKeyLegend(
   const naturalWidth = image.naturalWidth || image.width;
   const naturalHeight = image.naturalHeight || image.height;
   if (naturalWidth <= 0 || naturalHeight <= 0) {
-    throw new Error('Key-Bild hat keine gültige Größe.');
+    throw new Error('Legendenbild hat keine gültige Größe.');
   }
   const sourceX = Math.max(0, Math.min(naturalWidth, region.x * naturalWidth));
   const sourceY = Math.max(0, Math.min(naturalHeight, region.y * naturalHeight));

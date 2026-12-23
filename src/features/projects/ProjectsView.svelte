@@ -85,7 +85,7 @@
   <header class="page-header">
     <div>
       <h1>Cross Stitch Fairy</h1>
-      <p class="subtitle">Cross-Stitch-Charts digitalisieren</p>
+      <p class="subtitle">Kreuzstichvorlagen digitalisieren</p>
     </div>
   </header>
 

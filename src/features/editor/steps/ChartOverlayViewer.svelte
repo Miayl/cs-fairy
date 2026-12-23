@@ -151,10 +151,10 @@
 
 <div class="chart-overlay-viewer">
   {#if chartImages.length === 0}
-    <p class="empty-hint">Für die Overlay-Ansicht wird zuerst ein Chart-Bild benötigt.</p>
+    <p class="empty-hint">Für die Overlay-Ansicht wird zuerst eine Stickvorlage benötigt.</p>
   {:else}
     <label class="field-label image-field">
-      Chart-Bild
+      Stickvorlage
       <select class="input" value={selectedImage?.id ?? ''} onchange={handleImageSelect}>
         {#each chartImages as image (image.id)}
           <option value={image.id}>{image.fileName}</option>
