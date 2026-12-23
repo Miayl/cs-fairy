@@ -263,6 +263,60 @@ function loadImage(blob: Blob): Promise<HTMLImageElement> {
   });
 }
 
+interface RectifiedCacheEntry {
+  blob: Blob | null;
+  url: string | null;
+  promise: Promise<string>;
+}
+
+const RECTIFIED_CACHE_LIMIT = 12;
+const rectifiedCache = new Map<string, RectifiedCacheEntry>();
+
+function touchRectifiedCache(key: string, entry: RectifiedCacheEntry): void {
+  rectifiedCache.delete(key);
+  rectifiedCache.set(key, entry);
+}
+
+export function getCachedRectifiedImageUrl(grid: ImageGrid): string | null {
+  if (!isGridComplete(grid.corners)) return null;
+  const key = getRectificationKey(grid);
+  const entry = rectifiedCache.get(key);
+  if (!entry) return null;
+  touchRectifiedCache(key, entry);
+  return entry.url;
+}
+
+export function renderRectifiedImageCached(source: Blob, grid: ImageGrid): Promise<string> {
+  const key = getRectificationKey(grid);
+  const existing = rectifiedCache.get(key);
+  if (existing) {
+    touchRectifiedCache(key, existing);
+    return existing.promise;
+  }
+
+  const entry = { blob: null, url: null } as unknown as RectifiedCacheEntry;
+  entry.promise = renderRectifiedImage(source, grid)
+    .then((blob) => {
+      const url = URL.createObjectURL(blob);
+      entry.blob = blob;
+      entry.url = url;
+      return url;
+    })
+    .catch((error) => {
+      if (rectifiedCache.get(key) === entry) rectifiedCache.delete(key);
+      throw error;
+    });
+  rectifiedCache.set(key, entry);
+  while (rectifiedCache.size > RECTIFIED_CACHE_LIMIT) {
+    const oldestKey = rectifiedCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldest = rectifiedCache.get(oldestKey);
+    if (oldest?.url) URL.revokeObjectURL(oldest.url);
+    rectifiedCache.delete(oldestKey);
+  }
+  return entry.promise;
+}
+
 export async function renderRectifiedImage(source: Blob, grid: ImageGrid): Promise<Blob> {
   const image = await loadImage(source);
   const sourceWidth = image.naturalWidth || image.width;
