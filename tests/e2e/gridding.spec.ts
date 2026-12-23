@@ -127,6 +127,8 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   await expect(page.locator('.corner-bracket')).toHaveCount(4);
   await expect(page.locator('.canvas-hint')).toContainText('Alle 4 Ecken gesetzt');
   await expect(page.locator('.grid-line')).toHaveCount(22);
+  await expect(page.locator('.canvas-actions-primary > button').nth(0)).toContainText('Horizontal');
+  await expect(page.locator('.canvas-actions-primary > button').nth(1)).toContainText('Vertikal');
 
   const firstMarker = page.locator('.corner-marker.interactive').first();
   const markerStyleBefore = await firstMarker.getAttribute('style');

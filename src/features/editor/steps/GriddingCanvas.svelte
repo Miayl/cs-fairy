@@ -2397,19 +2397,6 @@
       <div class="canvas-actions-primary">
         {#if !readOnly}
           <button
-            class={addLineMode === 'vertical'
-              ? 'button button-small active-toggle'
-              : 'button button-small'}
-            type="button"
-            onclick={() => toggleAddLineMode('vertical')}
-            disabled={!canAddLine}
-            aria-pressed={addLineMode === 'vertical'}
-            title="Vertikale dicke Linie hinzufügen"
-          >
-            <Icon name="plus" />
-            Vertikal
-          </button>
-          <button
             class={addLineMode === 'horizontal'
               ? 'button button-small active-toggle'
               : 'button button-small'}
@@ -2421,6 +2408,19 @@
           >
             <Icon name="plus" />
             Horizontal
+          </button>
+          <button
+            class={addLineMode === 'vertical'
+              ? 'button button-small active-toggle'
+              : 'button button-small'}
+            type="button"
+            onclick={() => toggleAddLineMode('vertical')}
+            disabled={!canAddLine}
+            aria-pressed={addLineMode === 'vertical'}
+            title="Vertikale dicke Linie hinzufügen"
+          >
+            <Icon name="plus" />
+            Vertikal
           </button>
           <button
             class={deleteLineMode
