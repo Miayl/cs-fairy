@@ -8,6 +8,7 @@ import {
   MAX_HISTORY_ENTRIES,
   type ProjectHistory,
 } from '../history/project-history';
+import { getRectificationKey } from '../image/rectify';
 import {
   buildProjectArchive,
   buildProjectArchiveFileName,
@@ -166,6 +167,55 @@ describe('project archive', () => {
     expect(decoded.images[1]?.blob.type).toBe('image/jpeg');
     expect(await decoded.images[1]?.blob.text()).toBe('wxyz');
     expect(decoded.manifest.entries.images[0]?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(decoded.rectifiedImages).toEqual([]);
+  });
+
+  it('round-trips cached rectified images in the archive', async () => {
+    const { project, history, images } = createFixture();
+    const grid = project.grids[0];
+    if (!grid) throw new Error('Expected grid in fixture');
+    const gridKey = getRectificationKey(grid);
+    const bytes = await buildProjectArchive({
+      project,
+      history,
+      images,
+      rectifiedImages: [
+        {
+          imageId: 'image-chart',
+          gridKey,
+          blob: new Blob(['fake-png'], { type: 'image/png' }),
+        },
+      ],
+    });
+    const entries = unzipSync(bytes);
+    expect(Object.keys(entries)).toContain('rectified/001-image-chart.png');
+    const decoded = await decodeProjectArchive(bytes);
+    expect(decoded.manifest.entries.rectifiedImages).toHaveLength(1);
+    expect(decoded.rectifiedImages).toHaveLength(1);
+    expect(decoded.rectifiedImages[0]).toMatchObject({
+      imageId: 'image-chart',
+      gridKey,
+    });
+    expect(decoded.rectifiedImages[0]?.blob.type).toBe('image/png');
+    expect(await decoded.rectifiedImages[0]?.blob.text()).toBe('fake-png');
+  });
+
+  it('rejects rectified images that do not belong to a project image', async () => {
+    const { project, history, images } = createFixture();
+    await expect(
+      buildProjectArchive({
+        project,
+        history,
+        images,
+        rectifiedImages: [
+          {
+            imageId: 'missing-image',
+            gridKey: 'grid-key',
+            blob: new Blob(['fake-png'], { type: 'image/png' }),
+          },
+        ],
+      }),
+    ).rejects.toThrow('Ein begradigtes Bild gehört zu keinem Bild des Projekts.');
   });
 
   it('builds a safe download filename', () => {
@@ -253,6 +303,19 @@ describe('project archive', () => {
     await expect(decodeProjectArchive(badHistory)).rejects.toThrow(
       'Der Undo-/Redo-Verlauf im Projektarchiv ist ungültig.',
     );
+  });
+
+  it('decodes older archives without the optional rectified images field', async () => {
+    const { project, images } = createFixture();
+    const valid = await buildProjectArchive({ project, images });
+    const legacy = await rewriteArchive(valid, (entries) => {
+      const manifest = JSON.parse(strFromU8(entries['manifest.json'] ?? new Uint8Array()));
+      delete manifest.entries.rectifiedImages;
+      entries['manifest.json'] = strToU8(JSON.stringify(manifest));
+    });
+    const decoded = await decodeProjectArchive(legacy);
+    expect(decoded.manifest.entries.rectifiedImages).toEqual([]);
+    expect(decoded.rectifiedImages).toEqual([]);
   });
 
   it('tolerates a missing optional history entry', async () => {

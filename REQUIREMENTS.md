@@ -48,8 +48,48 @@ zunächst auf Firefox.
     Referenzen und Verlauf; Verlauf bleibt erhalten) und **Ersetzen**.
     **Ersetzen** erfordert eine zweite ausdrückliche Bestätigung mit Hinweis,
     dass das lokale Projekt samt Bildern und Verlauf dauerhaft gelöscht wird.
-- **Synchronisation:** Projekte sollen über mehrere Geräte synchronisiert
-  werden können (später; Einzeldatei-Transfer siehe Projekt-Export/Import).
+- **Synchronisation (optional):** Projekte können über **Supabase Cloud**
+  (Free-Tier) zwischen Geräten synchronisiert werden. Dazu werden im
+  Sync-Dialog Supabase-URL und Anon-/Publishable-Key hinterlegt und die
+  Anmeldung per E-Mail/Passwort (inkl. Registrierung) genutzt; der
+  Service-Role-/Secret-Key ist nicht zulässig.
+  - **Local-first & Warteschlange:** IndexedDB bleibt die lokale Quelle; jede
+    Eingabe wird sofort lokal gespeichert und zusätzlich in einer persistenten
+    Outbox (`syncOutbox`) vorgemerkt. Wiederholte Speicherungen desselben
+    Projekts werden zusammengefasst, Bilder einmalig vorgemerkt. Ist Supabase
+    nicht erreichbar oder pausiert, arbeitet die App lokal weiter; der
+    Sync-Status zeigt die ausstehenden Änderungen, Wiederholversuche laufen mit
+    Backoff (zusätzlich bei Online-/Sichtbarkeitswechsel, 30-s-Poll und
+    „Jetzt synchronisieren“).
+  - **Übertragung:** Projektzustand und Verlauf (max. 30 Aktionen) werden in
+    `public.projects` gespiegelt (vor dem Upsert gzip-komprimiert/Base64 als
+    JSONB-Wrapper, unkomprimierte Altzeilen bleiben lesbar), Originalbilder im
+    privaten Storage-Bucket `project-images` unter `<userId>/<imageId>.<ext>`
+    mit Metadaten in `public.project_images`. Beim
+    Anmelden/Start/Aktualisieren werden Remote-Änderungen geladen, fehlende
+    Bilder heruntergeladen und lokal fehlende oder neuere Projekte
+    hochgeladen.
+  - **Konflikte/Löschungen:** Last-Write-Wins anhand `updatedAt`; Tombstones
+    (`deleted_at`) verbreiten Löschungen. Kollidierende Remote-Namen werden mit
+    `(2)`, `(3)` usw. lokal eindeutig gemacht. Gelöschte lokale Projekte werden
+    remote als Tombstone markiert.
+  - **Free-Tier-Hinweis:** Supabase pausiert Free-Projekte nach ca. 7 Tagen
+    geringer Aktivität (Warnmails; Daten bleiben erhalten und können im
+    Dashboard innerhalb des Wiederherstellungsfensters – derzeit 1 Jahr –
+    fortgesetzt werden). `.csfairy`-Exporte bleiben unabhängige Backups.
+  - **Konfiguration/Geheimnisse:** URL und Anon-Key werden lokal gespeichert
+    (`localStorage`) bzw. optional per `VITE_SUPABASE_URL` /
+    `VITE_SUPABASE_ANON_KEY` vorbelegt; der Client wird nur bei vorhandener
+    Konfiguration dynamisch nachgeladen.
+  - **Speichermodus umschaltbar:** Im Sync-Dialog kann zwischen **Lokal** und
+    **Supabase** gewechselt werden. Der Modus wird lokal persistiert
+    (`cs-fairy.sync-mode`); bei vorhandener Konfiguration ist Supabase
+    Standard, ohne Konfiguration lokal. Im lokalen Modus bleiben Zugangsdaten,
+    Anmeldung und ausstehende Outbox-Einträge erhalten, es wird aber nicht
+    synchronisiert; lokale Änderungen werden weiter vorgemerkt und beim
+    Zurückwechseln zu Supabase automatisch übertragen. „Konfiguration
+    speichern“ aktiviert den Supabase-Modus, „Konfiguration entfernen“ schaltet
+    auf lokal.
 
 ## 1. Bilder
 
@@ -187,11 +227,11 @@ Schritt 2).
 
 ## Offene Punkte
 
-- **Raster:** Behandlung abgeschnittener Randkästchen/Teilzellen und ein
-  persistenter Begradigungs-Cache über vollständige Seiten-Reloads hinweg.
+- **Raster:** Behandlung abgeschnittener Randkästchen/Teilzellen.
 - **Markieren:** Kästchen-Markierung, Hervorhebung per Garn und Flächenmodus.
-- **Speicherung & Sync:** Technische Umsetzung der geräteübergreifenden
-  Synchronisation und des Speicherorts; PWA/Offline-Unterstützung.
+- **Speicherung & Sync:** PWA/Offline-Unterstützung; der optionale
+  geräteübergreifende Sync über Supabase Cloud ist umgesetzt, Konfliktkopien
+  statt Last-Write-Wins bleiben eine mögliche spätere Verbesserung.
 
 ## Aktueller Umsetzungsstand
 
@@ -208,6 +248,15 @@ Schritt 2).
   vergebenen IDs oder **Ersetzen** mit zweiter Sicherheitsabfrage); Kopien
   übernehmen den Verlauf mit umgeschriebenen IDs. Kollidierende Importnamen
   erhalten automatisch `(2)`, `(3)` usw.
+  - **Supabase-Cloud-Sync (optional):** Einstellungen/Dialog mit URL,
+    Anon-/Publishable-Key (Secret-/Service-Role-Keys werden abgelehnt),
+    E-Mail/Passwort-Anmeldung und Registrierung; Statusanzeige in
+    Projektübersicht und Editor; lokale IndexedDB + persistente Outbox mit
+    Zusammenfassung und Backoff; Push/Pull von Projektzustand, Verlauf (max.
+    30) und Bildern über `public.projects`, `public.project_images` und den
+    privaten Bucket `project-images`; RLS-Policies und Schema in
+    `supabase/schema.sql`; Last-Write-Wins, Tombstones, eindeutige Namen;
+    `.csfairy` bleibt unabhängiges Backup.
 - **Bilder:** Import per Dateiauswahl oder Drag & Drop, Stickvorlagen-/Legendenbild-Typ,
   Sortieren, Entfernen, Vollbildansicht mit Zoom und Pan, Overlay,
   HEIC/HEIF-Konvertierung zu PNG, Legendenbilder als Referenz und Legendenquelle.
@@ -233,9 +282,12 @@ Schritt 2).
   - Nicht-destruktive Bildbegradigung per Canvas aus Ecken/Perspektive,
     verschobenen dicken Linien, lokalen Wellen/Kurven, Kreuzungen,
     Randverschiebungen/-wellen und Warp-Mesh. Umschaltbare bearbeitbare
-    Originalansicht und schreibgeschützte begradigte Ansicht mit
-    In-Memory-Cache; begradigte Ansicht wird auch in Zuordnung/Markieren
-    verwendet.
+    Originalansicht und schreibgeschützte begradigte Ansicht; das begradigte
+    PNG wird in IndexedDB (`rectifiedImages`) passend zur Rastergeometrie
+    gespeichert, im Arbeitsspeicher (LRU) vorgehalten und in Raster,
+    Zuordnung und Markieren ohne Neuberechnung wiederverwendet. Optional wird
+    es im `.csfairy`-Archiv mit exportiert/importiert; nur geänderte
+    Geometrie oder fehlender Cache löst eine neue Berechnung aus.
   - Kompatibilität mit älteren gespeicherten 3×3-Mesh-/Kurvendaten
     (Normalisierung beim Laden, gemeinsames Zurücksetzen).
 - **Zuordnung:**
@@ -288,6 +340,11 @@ Schritt 2).
     Icon verwenden“ stellt die ursprüngliche Anzeige wieder her. „Extrahierte
     Icons exportieren“ lädt alle extrahierten Icons als JSON für den
     Entwicklungs-Workflow herunter.
+  - **Begradigte Bilder:** Persistenter Cache in IndexedDB
+    (`rectifiedImages`: Bild-ID, Raster-Schlüssel, PNG-Blob), Wiederverwendung
+    in Raster/Zuordnung/Markieren, optionaler Export/Import als
+    `rectified/…`-Einträge inkl. `entries.rectifiedImages` im `.csfairy`-Archiv
+    (alte Archive bleiben lesbar, alte Reader ignorieren die Zusatzdateien).
   - **Legenden-Extraktion:** Dialog aus der Seitenleiste mit
     Legendenbild-Auswahl, Rechteck-Auswahl der Legende, einer Marke pro Scan,
     Standard-Stichart (editierbar pro Kandidat) und Symbolspalten-Option;
@@ -310,5 +367,6 @@ Schritt 2).
 ### Noch offen
 
 - Ausschnitt aus der Anforderungsliste „Offene Punkte“ oben sowie die noch
-  nicht implementierten Schritte Markieren, PWA/Offline und Synchronisation.
-  Der Offline-Transfer per `.csfairy`-Datei ist umgesetzt.
+  nicht implementierten Schritte Markieren, PWA/Offline und Konfliktkopien beim
+  Sync. Der Offline-Transfer per `.csfairy`-Datei und der optionale
+  Supabase-Cloud-Sync sind umgesetzt.

@@ -45,6 +45,8 @@ import {
   type ImportProjectPayload,
   ProjectAlreadyExistsError,
   type ProjectRepository,
+  type RectifiedImageBlobInput,
+  type RectifiedImageRecord,
 } from './project-repository';
 
 type StoredProject = Project & {
@@ -526,23 +528,30 @@ export class IndexedDbProjectRepository implements ProjectRepository {
     options: ImportProjectOptions = {},
   ): Promise<void> {
     const database = await this.getDatabase();
-    const { project, history, images } = payload;
+    const { project, history, images, rectifiedImages = [] } = payload;
     const transaction = database.transaction(
-      ['projects', 'projectHistory', 'imageBlobs'],
+      ['projects', 'projectHistory', 'imageBlobs', 'rectifiedImages'],
       'readwrite',
     );
     const projects = transaction.objectStore('projects');
     const histories = transaction.objectStore('projectHistory');
     const blobs = transaction.objectStore('imageBlobs');
+    const rectified = transaction.objectStore('rectifiedImages');
 
     const existingProject = await projects.get(project.id);
     if (existingProject && !options.replaceExisting) {
       throw new ProjectAlreadyExistsError(project.id);
     }
+    const projectImageIds = new Set(project.images.map((image) => image.id));
     for (const image of images) {
       const existingBlob = await blobs.get(image.imageId);
       if (existingBlob && existingBlob.projectId !== project.id) {
         throw new Error(`Image id ${image.imageId} already belongs to another project.`);
+      }
+    }
+    for (const rectifiedImage of rectifiedImages) {
+      if (!projectImageIds.has(rectifiedImage.imageId)) {
+        throw new Error(`Rectified image id ${rectifiedImage.imageId} is not part of the project.`);
       }
     }
 
@@ -550,6 +559,7 @@ export class IndexedDbProjectRepository implements ProjectRepository {
       const oldImageIds = (await blobs.index('by-projectId').getAllKeys(project.id)) as string[];
       for (const imageId of oldImageIds) {
         await blobs.delete(imageId);
+        await rectified.delete(imageId);
       }
       await histories.delete(project.id);
       await projects.delete(project.id);
@@ -566,6 +576,14 @@ export class IndexedDbProjectRepository implements ProjectRepository {
         createdAt,
       });
     }
+    for (const rectifiedImage of rectifiedImages) {
+      await rectified.put({
+        imageId: rectifiedImage.imageId,
+        gridKey: rectifiedImage.gridKey,
+        blob: rectifiedImage.blob,
+        createdAt,
+      });
+    }
     await transaction.done;
   }
 
@@ -573,7 +591,7 @@ export class IndexedDbProjectRepository implements ProjectRepository {
     const database = await this.getDatabase();
     const imageIds = await database.getAllKeysFromIndex('imageBlobs', 'by-projectId', projectId);
     const transaction = database.transaction(
-      ['projects', 'projectHistory', 'imageBlobs'],
+      ['projects', 'projectHistory', 'imageBlobs', 'rectifiedImages'],
       'readwrite',
     );
 
@@ -582,6 +600,7 @@ export class IndexedDbProjectRepository implements ProjectRepository {
 
     for (const imageId of imageIds) {
       transaction.objectStore('imageBlobs').delete(imageId);
+      transaction.objectStore('rectifiedImages').delete(imageId);
     }
 
     await transaction.done;
@@ -605,7 +624,25 @@ export class IndexedDbProjectRepository implements ProjectRepository {
 
   async deleteImageBlob(imageId: string): Promise<void> {
     const database = await this.getDatabase();
-    await database.delete('imageBlobs', imageId);
+    const transaction = database.transaction(['imageBlobs', 'rectifiedImages'], 'readwrite');
+    transaction.objectStore('imageBlobs').delete(imageId);
+    transaction.objectStore('rectifiedImages').delete(imageId);
+    await transaction.done;
+  }
+
+  async putRectifiedImage(input: RectifiedImageBlobInput): Promise<void> {
+    const database = await this.getDatabase();
+    await database.put('rectifiedImages', {
+      imageId: input.imageId,
+      gridKey: input.gridKey,
+      blob: input.blob,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  async getRectifiedImage(imageId: string): Promise<RectifiedImageRecord | undefined> {
+    const database = await this.getDatabase();
+    return database.get('rectifiedImages', imageId);
   }
 
   async close(): Promise<void> {
