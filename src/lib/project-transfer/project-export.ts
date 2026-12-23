@@ -1,6 +1,5 @@
 import { isGridComplete } from '../../domain/gridding/model';
 import type { Project } from '../../domain/project/model';
-import { createEmptyHistory, limitHistory } from '../history/project-history';
 import { getRectificationKey } from '../image/rectify';
 import type { ProjectRepository } from '../storage/project-repository';
 import {
@@ -19,9 +18,6 @@ export async function exportProjectToArchive(
   project: Project,
   now: Date = new Date(),
 ): Promise<ExportedProjectArchive> {
-  const history = limitHistory(
-    (await repository.getHistory(project.id)) ?? createEmptyHistory(project.id),
-  );
   const images: BuildProjectArchiveInput['images'] = [];
   const rectifiedImages: NonNullable<BuildProjectArchiveInput['rectifiedImages']> = [];
   const gridsByImage = new Map(project.grids.map((grid) => [grid.imageId, grid]));
@@ -45,7 +41,6 @@ export async function exportProjectToArchive(
   }
   const bytes = await buildProjectArchive({
     project,
-    history,
     images,
     rectifiedImages,
     now,

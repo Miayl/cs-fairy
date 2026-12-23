@@ -10,7 +10,7 @@ import {
   MAX_GRID_SIZE,
 } from '../gridding/model';
 import { transitionProject } from './actions';
-import { createProject, type ProjectImage } from './model';
+import { createProject, type GridCellRef, type Project, type ProjectImage } from './model';
 
 const baseProject = createProject('Chart', {
   id: 'project-1',
@@ -197,6 +197,108 @@ describe('transitionProject', () => {
         changes: { number: '1' },
       }).patches,
     ).toHaveLength(0);
+  });
+
+  it('rejects duplicate floss identities and reuses the existing floss when assigning cells', () => {
+    const withFloss = transitionProject(baseProject, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'cross',
+        count: 2,
+        brand: 'anchor',
+        number: '310',
+        number2: '379',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+    const duplicate = {
+      id: 'floss-2',
+      stitchType: 'cross' as const,
+      count: 2,
+      brand: 'anchor' as const,
+      number: ' DMC 310 ',
+      number2: '379',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    expect(
+      transitionProject(withFloss, { type: 'addFloss', floss: duplicate }).patches,
+    ).toHaveLength(0);
+    const distinct = transitionProject(withFloss, {
+      type: 'addFloss',
+      floss: { ...duplicate, id: 'floss-3', number2: '380' },
+    });
+    expect(distinct.project.flosses).toHaveLength(2);
+
+    const withImage = transitionProject(withFloss, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const assigned = transitionProject(withImage, {
+      type: 'assignGridCells',
+      imageId: chartImage.id,
+      flossId: duplicate.id,
+      cells: [{ row: 0, column: 0 }],
+      newFloss: duplicate,
+    });
+    expect(assigned.project.flosses.map((floss) => floss.id)).toEqual(['floss-1']);
+    expect(assigned.project.assignments[0]).toMatchObject({
+      flossId: 'floss-1',
+      cells: [{ row: 0, column: 0 }],
+    });
+  });
+
+  it('does not create duplicate flosses when accepting key legend candidates', () => {
+    const keyImage: ProjectImage = { ...chartImage, id: 'key-duplicate', kind: 'key' };
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: keyImage,
+    }).project;
+    const withFloss = transitionProject(withImage, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'cross',
+        count: 2,
+        brand: 'anchor',
+        number: '310',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+    const withCandidates = transitionProject(withFloss, {
+      type: 'setKeyFlossCandidates',
+      keyImageId: keyImage.id,
+      candidates: [
+        {
+          id: 'candidate-dup',
+          keyImageId: keyImage.id,
+          brand: 'anchor',
+          stitchType: 'cross',
+          count: 2,
+          number: '310',
+        },
+        {
+          id: 'candidate-new',
+          keyImageId: keyImage.id,
+          brand: 'anchor',
+          stitchType: 'cross',
+          count: 2,
+          number: '500',
+        },
+      ],
+    }).project;
+    const accepted = transitionProject(withCandidates, {
+      type: 'acceptKeyFlossCandidates',
+      candidateIds: ['candidate-dup', 'candidate-new'],
+    }).project;
+    expect(accepted.flosses).toHaveLength(2);
+    expect(accepted.flosses[0]?.id).toBe('floss-1');
+    expect(accepted.flosses[1]).toMatchObject({
+      brand: 'anchor',
+      stitchType: 'cross',
+      number: '500',
+    });
+    expect(accepted.keyFlossCandidates).toEqual([]);
   });
 
   it('removes a floss', () => {
@@ -1303,6 +1405,126 @@ describe('transitionProject', () => {
       imageId: chartImage.id,
     });
     expect(removedImage.project.assignments).toEqual([]);
+  });
+
+  it('supports diagonal partial cell assignments and resolves conflicts per cell', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const resized = transitionProject(withImage, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 10,
+      columns: 12,
+    }).project;
+    const withFlosses = transitionProject(
+      transitionProject(resized, {
+        type: 'addFloss',
+        floss: {
+          id: 'floss-1',
+          stitchType: 'cross',
+          brand: 'anchor',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      }).project,
+      {
+        type: 'addFloss',
+        floss: {
+          id: 'floss-2',
+          stitchType: 'cross',
+          brand: 'dmc',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      },
+    ).project;
+    const assign = (project: Project, flossId: string, cells: GridCellRef[]): Project =>
+      transitionProject(project, {
+        type: 'assignGridCells',
+        imageId: chartImage.id,
+        flossId,
+        cells,
+      }).project;
+    const assignmentOf = (project: Project, flossId: string) =>
+      project.assignments.find((assignment) => assignment.flossId === flossId);
+
+    let project = assign(withFlosses, 'floss-1', [{ row: 0, column: 0, part: 'topRight' }]);
+    project = assign(project, 'floss-2', [{ row: 0, column: 0, part: 'bottomLeft' }]);
+    expect(assignmentOf(project, 'floss-1')).toMatchObject({
+      cells: [{ row: 0, column: 0, part: 'topRight' }],
+      referenceCells: [{ row: 0, column: 0, part: 'topRight' }],
+    });
+    expect(assignmentOf(project, 'floss-2')).toMatchObject({
+      cells: [{ row: 0, column: 0, part: 'bottomLeft' }],
+      referenceCells: [{ row: 0, column: 0, part: 'bottomLeft' }],
+    });
+
+    const removedHalf = transitionProject(project, {
+      type: 'unassignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [{ row: 0, column: 0, part: 'topRight' }],
+    }).project;
+    expect(assignmentOf(removedHalf, 'floss-1')).toBeUndefined();
+    expect(assignmentOf(removedHalf, 'floss-2')?.cells).toEqual([
+      { row: 0, column: 0, part: 'bottomLeft' },
+    ]);
+
+    project = assign(removedHalf, 'floss-1', [{ row: 0, column: 0, part: 'topRight' }]);
+    project = assign(project, 'floss-2', [{ row: 0, column: 0, part: 'topLeft' }]);
+    expect(assignmentOf(project, 'floss-1')?.cells).toEqual([]);
+    expect(assignmentOf(project, 'floss-1')?.referenceCells).toEqual([]);
+    expect(assignmentOf(project, 'floss-2')?.cells).toEqual([
+      { row: 0, column: 0, part: 'topLeft' },
+    ]);
+
+    const fullAssignment = assign(project, 'floss-1', [{ row: 0, column: 0 }]);
+    expect(assignmentOf(fullAssignment, 'floss-1')).toMatchObject({
+      cells: [{ row: 0, column: 0 }],
+      referenceCells: [{ row: 0, column: 0 }],
+    });
+    expect(assignmentOf(fullAssignment, 'floss-2')?.cells).toEqual([]);
+
+    const dismissedPart = transitionProject(fullAssignment, {
+      type: 'dismissSymbolCandidates',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [
+        { row: 0, column: 2, part: 'topRight' },
+        { row: 0, column: 2, part: 'topRight' },
+        { row: 0, column: 0, part: 'topLeft' },
+      ],
+    }).project;
+    expect(assignmentOf(dismissedPart, 'floss-1')?.dismissedCandidates).toEqual([
+      { row: 0, column: 2, part: 'topRight' },
+    ]);
+
+    const resolved = transitionProject(dismissedPart, {
+      type: 'resolveSymbolCandidates',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      acceptedCells: [{ row: 1, column: 1, part: 'topRight' }],
+      dismissedCells: [
+        { row: 1, column: 2, part: 'bottomLeft' },
+        { row: 1, column: 1, part: 'topRight' },
+      ],
+    }).project;
+    expect(assignmentOf(resolved, 'floss-1')?.cells).toEqual([
+      { row: 0, column: 0 },
+      { row: 1, column: 1, part: 'topRight' },
+    ]);
+    expect(assignmentOf(resolved, 'floss-1')?.dismissedCandidates).toEqual([
+      { row: 0, column: 2, part: 'topRight' },
+      { row: 1, column: 2, part: 'bottomLeft' },
+    ]);
+
+    const invalid = transitionProject(fullAssignment, {
+      type: 'assignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [{ row: 2, column: 2, part: 'sideways' as never }],
+    });
+    expect(invalid.patches).toHaveLength(0);
   });
 
   it('resolves accepted and dismissed candidates in one action', () => {

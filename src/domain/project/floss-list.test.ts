@@ -5,7 +5,14 @@ import { createFloss } from './model';
 const flosses = [
   createFloss({ stitchType: 'half', count: 3, brand: 'dmc', number: '500' }, { id: 'half-500' }),
   createFloss(
-    { stitchType: 'cross', count: 2, brand: 'anchor', number: '310', number2: '379' },
+    {
+      stitchType: 'cross',
+      count: 2,
+      brand: 'anchor',
+      number: '310',
+      number2: '379',
+      symbolId: 'u2605',
+    },
     { id: 'cross-310' },
   ),
   createFloss({ stitchType: 'backstitch', count: 1, brand: 'anchor' }, { id: 'back-no-number' }),
@@ -56,6 +63,12 @@ describe('filterAndSortFlosses', () => {
     expect(ids(filterAndSortFlosses(flosses, { search: '379' }))).toEqual(['cross-310']);
     expect(ids(filterAndSortFlosses(flosses, { search: 'dmc 500' }))).toEqual(['half-500']);
     expect(ids(filterAndSortFlosses(flosses, { search: 'cross 120' }))).toEqual(['cross-120']);
+    expect(ids(filterAndSortFlosses(flosses, { search: 'Gefüllter Stern' }))).toEqual([
+      'cross-310',
+    ]);
+    expect(ids(filterAndSortFlosses(flosses, { search: 'gefüllter stern 310' }))).toEqual([
+      'cross-310',
+    ]);
     expect(ids(filterAndSortFlosses(flosses, { search: '  ' }))).toEqual(ids(flosses));
     expect(filterAndSortFlosses(flosses, { search: 'french' })).toEqual([]);
   });

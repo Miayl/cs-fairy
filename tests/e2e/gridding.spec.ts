@@ -223,6 +223,9 @@ test('exports a project as .csfairy and imports it back', async ({ page }) => {
   const downloadPath = await download.path();
   expect(downloadPath).toBeTruthy();
   if (!downloadPath) return;
+  const archiveEntries = Object.keys(unzipSync(new Uint8Array(readFileSync(downloadPath))));
+  expect(archiveEntries).toContain('project.json');
+  expect(archiveEntries).not.toContain('history.json');
   await expect(page.locator('.status-message')).toContainText('wurde exportiert');
 
   page.once('dialog', (dialog) => dialog.accept());
@@ -238,6 +241,7 @@ test('exports a project as .csfairy and imports it back', async ({ page }) => {
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-item')).toContainText('Cross · 2 Fäden');
+  await expect(page.getByRole('button', { name: 'Rückgängig', exact: true })).toBeDisabled();
 });
 
 test('handles project import conflicts with copy and confirmed replace', async ({ page }) => {
@@ -1636,6 +1640,9 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   const assignmentImage = page.locator('.assignment-viewer .image-stage img');
   await expect(assignmentImage).toBeVisible();
   await expect(page.locator('.assignment-viewer')).toBeVisible();
+  await expect(page.locator('.assignment-hint')).toHaveText(
+    'Kästchen anklicken, um es dem aktiven Garn zuzuordnen.',
+  );
   await expect(page.locator('.floss-item')).toHaveCount(0);
 
   const clickCell = async (row: number, column: number) => {
@@ -1652,7 +1659,7 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await clickCell(0, 0);
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
-  await expect(page.locator('.floss-item')).toContainText('1 Kästchen zugeordnet');
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen');
   await expect(page.locator('.assignment-active')).toContainText('Aktives Garn:');
   await expect(page.locator('.assignment-active .active-floss-icon img')).toHaveCount(1);
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
@@ -1677,17 +1684,17 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await clickCell(0, 4);
   await expect(page.locator('.cell-assigned')).toHaveCount(3);
   await expect(page.locator('.cell-candidate')).toHaveCount(77);
-  await expect(page.locator('.floss-item')).toContainText('3 Kästchen zugeordnet');
+  await expect(page.locator('.floss-item')).toContainText('3 Kästchen');
   const dialog = candidateDialog;
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.candidate-tile')).toHaveCount(77);
   await dialog.locator('.candidate-tile').first().click();
   await expect(dialog.locator('.candidate-selection-info')).toHaveText('1 zum Verwerfen markiert');
-  await dialog.getByRole('button', { name: 'Akzeptieren', exact: true }).click();
+  await page.keyboard.press('Enter');
   await expect(dialog).not.toBeVisible();
   await expect(page.locator('.cell-assigned')).toHaveCount(79);
   await expect(page.locator('.cell-candidate')).toHaveCount(0);
-  await expect(page.locator('.floss-item')).toContainText('79 Kästchen zugeordnet');
+  await expect(page.locator('.floss-item')).toContainText('79 Kästchen');
 
   const thresholdSlider = page.locator('.assignment-viewer input[type="range"]');
   await thresholdSlider.evaluate((element) => {
@@ -1705,7 +1712,7 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await expect(page.locator('.assignment-viewer .image-stage img')).toBeVisible();
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
-  await expect(page.locator('.floss-item')).toContainText('79 Kästchen zugeordnet');
+  await expect(page.locator('.floss-item')).toContainText('79 Kästchen');
   await expect(page.locator('.cell-assigned')).toHaveCount(79);
   await expect(page.locator('.cell-candidate')).toHaveCount(0);
   await expect(page.locator('.threshold-value')).toHaveText('90 %');
@@ -1782,14 +1789,14 @@ test('removes assigned cells from the active floss in remove mode', async ({ pag
   await clickCell(0, 0);
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
   await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
-  await expect(page.locator('.floss-item')).toContainText('1 Kästchen zugeordnet');
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen');
   await expect(candidateDialog).toBeVisible();
   await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(candidateDialog).not.toBeVisible();
   await clickCell(0, 2);
   await expect(page.locator('.cell-assigned')).toHaveCount(2);
   await expect(page.locator('.candidate-count')).toHaveText('78 Kandidaten');
-  await expect(page.locator('.floss-item')).toContainText('2 Kästchen zugeordnet');
+  await expect(page.locator('.floss-item')).toContainText('2 Kästchen');
   await expect(candidateDialog).toBeVisible();
   await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(candidateDialog).not.toBeVisible();
@@ -1799,13 +1806,13 @@ test('removes assigned cells from the active floss in remove mode', async ({ pag
   await removeButton.click();
   await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.assignment-hint')).toContainText(
-    'Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Garn zu entfernen.',
+    'Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen.',
   );
 
   await clickCell(0, 0);
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
   await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
-  await expect(page.locator('.floss-item')).toContainText('1 Kästchen zugeordnet');
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen');
   await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
 
   await clickCell(0, 2);
@@ -1819,7 +1826,7 @@ test('removes assigned cells from the active floss in remove mode', async ({ pag
 
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
-  await expect(page.locator('.floss-item')).toContainText('1 Kästchen zugeordnet');
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen');
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(page.locator('.cell-assigned')).toHaveCount(2);
   await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
@@ -1845,6 +1852,11 @@ test('shows symbol candidates in a grid window, marks tiles for dismissal and re
 
   const dialog = page.locator('dialog.candidate-dialog');
   await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.candidate-dialog-hint')).toHaveText(
+    'Kandidaten antippen, um sie zum Verwerfen zu markieren. Eingabetaste akzeptiert die Auswahl.',
+  );
+  await expect(dialog.getByRole('button', { name: 'Akzeptieren', exact: true })).toBeFocused();
+  await expect(dialog.locator('.candidate-selection-info')).toHaveCount(0);
   const tiles = dialog.locator('.candidate-tile');
   await expect(tiles).toHaveCount(79);
   await expect(dialog.locator('.candidate-thumb').first()).toHaveAttribute(
@@ -1871,6 +1883,33 @@ test('shows symbol candidates in a grid window, marks tiles for dismissal and re
   await expect(page.locator('.cell-assigned')).toHaveCount(79);
   await expect(page.locator('.cell-candidate')).toHaveCount(0);
   await expect(page.locator('.candidate-count')).toHaveCount(0);
+});
+
+test('dismisses all symbol candidates at once', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-DismissAllCandidates', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const box = await assignmentImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.click(box.x + box.width * (0.5 / 20), box.y + box.height * (0.5 / 15));
+  await expect(page.locator('.cell-candidate')).toHaveCount(79);
+
+  const dialog = page.locator('dialog.candidate-dialog');
+  await expect(dialog).toBeVisible();
+  const dismissAll = dialog.getByRole('button', { name: 'Alle verwerfen', exact: true });
+  await expect(dismissAll.locator('svg[data-icon="trash"]')).toBeVisible();
+  await dismissAll.click();
+
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-candidate')).toHaveCount(0);
+  await expect(page.locator('.candidate-count')).toHaveCount(0);
+  await expect(page.locator('.candidate-empty-message')).toHaveText('Keine Kandidaten gefunden.');
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen');
 });
 
 test('does not open the candidate window when no candidates are found', async ({ page }) => {
@@ -1936,6 +1975,10 @@ test('keeps cells of other flosses visible in another color and shows a color le
   await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(candidateDialog).not.toBeVisible();
 
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('999');
   await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(2);
   await expect(page.locator('.cell-assigned')).toHaveCount(0);
@@ -1960,6 +2003,134 @@ test('keeps cells of other flosses visible in another color and shows a color le
   expect(activeFill).not.toBe(otherFill);
 });
 
+test('assigns diagonal 3/4 stitch halves in split mode and removes them per triangle', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-QuarterStitches', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+
+  const clickInCell = async (
+    row: number,
+    column: number,
+    localX: number,
+    localY: number,
+  ): Promise<void> => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + localX) / 20),
+      box.y + box.height * ((row + localY) / 15),
+    );
+  };
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  const splitButton = page.getByRole('button', { name: '3/4-Stich', exact: true });
+  const backslashButton = page.getByRole('button', {
+    name: 'Diagonale von oben links nach unten rechts',
+    exact: true,
+  });
+  const slashButton = page.getByRole('button', {
+    name: 'Diagonale von oben rechts nach unten links',
+    exact: true,
+  });
+
+  await expect(splitButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(backslashButton).toHaveCount(0);
+  await splitButton.click();
+  await expect(splitButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(backslashButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(slashButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.assignment-hint')).toHaveText(
+    'Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen.',
+  );
+
+  await clickInCell(0, 0, 0.75, 0.25);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned')).toHaveAttribute('points', '0,0 1,0 1,1');
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen');
+  await expect(candidateDialog).toBeVisible();
+  await expect(candidateDialog.locator('.candidate-tile-info').first()).toContainText(
+    'Dreieck oben rechts',
+  );
+  await expect(candidateDialog.locator('.candidate-thumb').first()).toHaveAttribute(
+    'style',
+    /clip-path: polygon/,
+  );
+  const firstCandidate = candidateDialog.locator('.candidate-tile').first();
+  await firstCandidate.click();
+  await expect(candidateDialog.locator('.candidate-selection-info')).toHaveText(
+    '1 zum Verwerfen markiert',
+  );
+  await firstCandidate.click();
+  await expect(candidateDialog.locator('.candidate-selection-info')).toHaveCount(0);
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('999');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  await expect(page.locator('.cell-assigned')).toHaveCount(0);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned-other')).toHaveAttribute('points', '0,0 1,0 1,1');
+
+  await clickInCell(0, 0, 0.25, 0.75);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned')).toHaveAttribute('points', '0,0 0,1 1,1');
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+
+  await slashButton.click();
+  await expect(slashButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(backslashButton).toHaveAttribute('aria-pressed', 'false');
+  await clickInCell(0, 1, 0.25, 0.25);
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+  await expect
+    .poll(async () =>
+      page
+        .locator('.cell-assigned')
+        .evaluateAll((elements) =>
+          elements.map((element) => element.getAttribute('points')).sort(),
+        ),
+    )
+    .toEqual(['0,0 0,1 1,1', '1,0 2,0 1,1']);
+
+  const removeButton = page.getByRole('button', { name: 'Entfernen', exact: true });
+  await removeButton.click();
+  await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(splitButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(backslashButton).toHaveCount(0);
+  await expect(page.locator('.assignment-hint')).toContainText(
+    'Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen.',
+  );
+
+  await clickInCell(0, 0, 0.75, 0.25);
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+  await clickInCell(0, 0, 0.25, 0.75);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+  await clickInCell(0, 1, 0.25, 0.25);
+  await expect(page.locator('.cell-assigned')).toHaveCount(0);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+  await expect(removeButton).toHaveCount(0);
+  await expect(page.locator('.assignment-hint')).toHaveText(
+    'Kästchen anklicken, um es dem aktiven Garn zuzuordnen.',
+  );
+});
+
 test('exports extracted floss icons for the vectorization workflow', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-IconExport', gridChartFixture);
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
@@ -1974,6 +2145,10 @@ test('exports extracted floss icons for the vectorization workflow', async ({ pa
   const candidateDialog = page.locator('dialog.candidate-dialog');
   await expect(candidateDialog).toBeVisible();
   await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('999');
   await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(2);
 
@@ -2020,6 +2195,39 @@ test('adds and edits floss count with whole positive numbers only', async ({ pag
   await editCount.fill('4');
   await editForm.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.locator('.floss-item')).toContainText('4 Fäden');
+});
+
+test('prevents duplicate flosses with identical attributes', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-FlossDuplicate');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const addForm = page.locator('.add-form');
+  const addStitch = addForm.getByRole('combobox', { name: 'Stichart', exact: true });
+  const addCount = addForm.getByRole('spinbutton', { name: 'Anzahl Fäden', exact: true });
+  const addBrand = addForm.getByRole('combobox', { name: 'Marke', exact: true });
+  const addNumber = addForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true });
+  const addBlend = addForm.getByRole('textbox', { name: 'Blend-Nummer (optional)', exact: true });
+  const addButton = page.getByRole('button', { name: 'Garn hinzufügen', exact: true });
+
+  await addStitch.selectOption('half');
+  await addCount.fill('3');
+  await addBrand.selectOption('dmc');
+  await addNumber.fill('310');
+  await addBlend.fill('379');
+  await addButton.click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+
+  await addCount.fill('3');
+  await addNumber.fill('DMC 310');
+  await addBlend.fill('379');
+  await addButton.click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(addForm.getByRole('alert')).toContainText(
+    'Ein Garn mit diesen Angaben existiert bereits.',
+  );
+
+  await addCount.fill('4');
+  await addButton.click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
 });
 
 test('filters and sorts flosses and searches stitch type, number and blend number', async ({
@@ -2158,7 +2366,7 @@ test('filters flosses without assigned cells', async ({ page }) => {
   await page.mouse.click(box.x + box.width * (0.5 / 20), box.y + box.height * (0.5 / 15));
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
   await expect(items.nth(0)).toContainText('310');
-  await expect(items.nth(0)).toContainText('1 Kästchen zugeordnet');
+  await expect(items.nth(0)).toContainText('1 Kästchen');
   const candidateDialog = page.locator('dialog.candidate-dialog');
   await expect(candidateDialog).toBeVisible();
   await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
@@ -2187,7 +2395,7 @@ test('filters flosses without assigned cells', async ({ page }) => {
   await unassignedFilter.uncheck();
   await expect(items).toHaveCount(2);
   await expect(items.nth(0)).toContainText('310');
-  await expect(items.nth(0)).toContainText('1 Kästchen zugeordnet');
+  await expect(items.nth(0)).toContainText('1 Kästchen');
   await expect(items.nth(1)).toContainText('120');
   await expect(sidebar.locator('.floss-count')).toHaveText('2 / 3');
 
@@ -2202,7 +2410,11 @@ test('scrolls long floss lists inside the sidebar without scrolling the page', a
   await createProjectWithChart(page, 'E2E-FlossScroll');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   const addButton = page.getByRole('button', { name: 'Garn hinzufügen', exact: true });
+  const addNumber = page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true });
   for (let index = 0; index < 20; index += 1) {
+    await addNumber.fill(String(index + 1));
     await addButton.click();
   }
   await expect(page.locator('.floss-item')).toHaveCount(20);
@@ -2249,7 +2461,7 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-symbol-icon')).toHaveCount(0);
 
-  const extractButton = page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ });
+  const extractButton = page.getByRole('button', { name: /Garne aus Legende extrahieren/ });
   await extractButton.click();
   const dialog = page.locator('dialog.key-extraction-dialog');
   await expect(dialog).toBeVisible();
@@ -2281,7 +2493,7 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   const existingCard = dialog.locator('.key-candidate-card.existing');
   await expect(existingCard).toContainText('Nummer stimmt überein');
   await expect(existingCard.locator('.icon-confirm')).toContainText(
-    'Fehlendes Symbol-Icon aus dem Legendenbild ergänzen',
+    'Fehlendes Symbol-Icon aus der Legende ergänzen',
   );
   const mergeButton = existingCard.getByRole('button', { name: 'Zusammenführen', exact: true });
   await expect(mergeButton).toBeDisabled();
@@ -2333,7 +2545,7 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await expect(page.locator('.floss-item').nth(1)).toContainText('Half');
   await expect(page.locator('.floss-item').nth(1)).toContainText('311');
 
-  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
   const reloadedDialog = page.locator('dialog.key-extraction-dialog');
   await expect(reloadedDialog).toBeVisible();
   await expect(reloadedDialog.locator('.key-candidate-card.new')).toHaveCount(1);
@@ -2365,7 +2577,7 @@ test('removes dismissed key legend candidates so they get another chance on resc
   test.setTimeout(120_000);
   await createProjectWithImage(page, 'E2E-KeyDiscardAgain', keyLegendFixture, 'key');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
-  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
   const dialog = page.locator('dialog.key-extraction-dialog');
   await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
   const newCards = dialog.locator('.key-candidate-card.new');
@@ -2407,7 +2619,7 @@ test('extracts key legend rows from a slightly tilted photographed legend', asyn
   test.setTimeout(120_000);
   await createProjectWithImage(page, 'E2E-KeySkew', keyLegendRotatedFixture, 'key');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
-  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
   const dialog = page.locator('dialog.key-extraction-dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.key-image-viewport .image-stage img')).toBeVisible();
@@ -2428,7 +2640,7 @@ test('matches key candidates by symbol icon when an existing floss has no number
   test.setTimeout(120_000);
   await createProjectWithImage(page, 'E2E-KeyIconMatch', keyLegendFixture, 'key');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
-  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
   const dialog = page.locator('dialog.key-extraction-dialog');
   await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
   await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(4, { timeout: 90_000 });
@@ -2446,7 +2658,7 @@ test('matches key candidates by symbol icon when an existing floss has no number
   await firstFloss.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(firstFloss).not.toContainText('310');
 
-  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
   const rescanDialog = page.locator('dialog.key-extraction-dialog');
   await rescanDialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
   await expect(rescanDialog.locator('.key-candidate-card')).toHaveCount(4, { timeout: 90_000 });
@@ -2468,7 +2680,7 @@ test('matches key candidates by normalized symbol icon across different crops', 
   test.setTimeout(120_000);
   await createProjectWithImage(page, 'E2E-KeyIconNormalized', keyLegendFixture, 'key');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
-  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
   const dialog = page.locator('dialog.key-extraction-dialog');
   await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
   await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(4, { timeout: 90_000 });
@@ -2536,7 +2748,7 @@ test('matches key candidates by normalized symbol icon across different crops', 
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
-  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
   const reopenedDialog = page.locator('dialog.key-extraction-dialog');
   await reopenedDialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
   await expect(reopenedDialog.locator('.key-candidate-card.new')).toHaveCount(3, {
@@ -2562,7 +2774,7 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   test.setTimeout(120_000);
   await createProjectWithImage(page, 'E2E-IconEditor', keyLegendFixture, 'key');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
-  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
   const extractionDialog = page.locator('dialog.key-extraction-dialog');
   await extractionDialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
   await expect(extractionDialog.locator('.key-candidate-card.new')).toHaveCount(4, {
@@ -2604,6 +2816,78 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   await iconDialog.getByLabel('Suche', { exact: true }).fill('Ziffer 4');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
   await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'u0034');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Kleiner gefüllter Punkt');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'u2022');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Kurzer Pfeil oben');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(3);
+  await expect(
+    iconDialog.getByRole('button', { name: 'Kurzer Pfeil oben', exact: true }).locator('svg'),
+  ).toHaveAttribute('data-symbol-id', 'ue01a');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Schräge Kapsel');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(2);
+  await expect(
+    iconDialog.getByRole('button', { name: 'Schräge Kapsel gefüllt', exact: true }).locator('svg'),
+  ).toHaveAttribute('data-symbol-id', 'ue022');
+  await expect(
+    iconDialog.getByRole('button', { name: 'Schräge Kapsel leer', exact: true }).locator('svg'),
+  ).toHaveAttribute('data-symbol-id', 'ue023');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Ring mit schrägem Stiel');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(2);
+  await expect(
+    iconDialog
+      .getByRole('button', { name: 'Ring mit schrägem Stiel gefüllt', exact: true })
+      .locator('svg'),
+  ).toHaveAttribute('data-symbol-id', 'ue024');
+  await expect(
+    iconDialog
+      .getByRole('button', { name: 'Ring mit schrägem Stiel leer', exact: true })
+      .locator('svg'),
+  ).toHaveAttribute('data-symbol-id', 'ue025');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Schräger Abzweig');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(2);
+  await expect(
+    iconDialog.getByRole('button', { name: 'Schräger Abzweig', exact: true }).locator('svg'),
+  ).toHaveAttribute('data-symbol-id', 'ue027');
+  await expect(
+    iconDialog
+      .getByRole('button', { name: 'Schräger Abzweig gespiegelt', exact: true })
+      .locator('svg'),
+  ).toHaveAttribute('data-symbol-id', 'ue028');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Gefüllter Kreis mit Schräglinie');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue029');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Ring mit schrägem Balken');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue030');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Dreistrahl auf Balken');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue031');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Gefülltes Doppeldreieck');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue033');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Sanduhr');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(0);
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Doppel-W');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue035');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Doppelpfeil mit gefüllten Dreiecken');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue036');
+  await iconDialog
+    .getByLabel('Suche', { exact: true })
+    .fill('Pfeil mit gefülltem Dreieck unten links');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue038');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Hexenhut');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue037');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Schräges H');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue026');
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('fett');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(27);
+  await expect(iconDialog.locator('.symbol-tile').first()).toContainText('Buchstabe A (fett)');
   await iconDialog.getByLabel('Suche', { exact: true }).fill('★');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
   await iconDialog.locator('.symbol-tile').click();
@@ -2619,6 +2903,16 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   );
   await expect(page.locator('.floss-item .floss-symbol-icon')).toHaveCount(0);
 
+  const sidebarSearch = page
+    .locator('.floss-sidebar')
+    .getByRole('searchbox', { name: 'Suche', exact: true });
+  await sidebarSearch.fill('Gefüllter Stern');
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await sidebarSearch.fill('Nicht vorhanden');
+  await expect(page.locator('.floss-item')).toHaveCount(0);
+  await sidebarSearch.fill('');
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+
   await page.reload();
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
@@ -2628,7 +2922,7 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   );
   await expect(page.locator('.floss-item .floss-symbol-icon')).toHaveCount(0);
 
-  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
   const rescanDialog = page.locator('dialog.key-extraction-dialog');
   await rescanDialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
   await expect(rescanDialog.locator('.key-candidate-card.new')).toHaveCount(3, {
@@ -2658,7 +2952,7 @@ test('suggests the matching letter N for an extracted N icon', async ({ page }) 
   test.setTimeout(120_000);
   await createProjectWithImage(page, 'E2E-IconSuggestionN', keyLegendPhotoFixture, 'key');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
-  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
   const dialog = page.locator('dialog.key-extraction-dialog');
   const stageBox = await dialog.locator('.key-image-viewport .image-stage').boundingBox();
   expect(stageBox).not.toBeNull();
@@ -2699,7 +2993,7 @@ test('extracts all numbered entries from a photographed multi-column key legend'
   test.setTimeout(120_000);
   await createProjectWithImage(page, 'E2E-KeyPhoto', keyLegendPhotoFixture, 'key');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
-  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
   const dialog = page.locator('dialog.key-extraction-dialog');
   const stage = dialog.locator('.key-image-viewport .image-stage');
   await expect(stage.locator('img')).toBeVisible();
@@ -2778,7 +3072,7 @@ test('shows automatically discarded key legend entries with reason and preview',
   test.setTimeout(120_000);
   await createProjectWithImage(page, 'E2E-KeyDiscard', keyLegendDiscardFixture, 'key');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
-  const extractButton = page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ });
+  const extractButton = page.getByRole('button', { name: /Garne aus Legende extrahieren/ });
   await extractButton.click();
   const dialog = page.locator('dialog.key-extraction-dialog');
   await expect(dialog).toBeVisible();
@@ -2831,7 +3125,7 @@ test('extracts both columns of the right legend panel in reading order', async (
   test.setTimeout(120_000);
   await createProjectWithImage(page, 'E2E-KeyRightPanel', keyLegendPhotoFixture, 'key');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
-  await page.getByRole('button', { name: /Garne aus Legendenbild extrahieren/ }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
   const dialog = page.locator('dialog.key-extraction-dialog');
   const stage = dialog.locator('.key-image-viewport .image-stage');
   await expect(stage.locator('img')).toBeVisible();
@@ -2878,16 +3172,16 @@ test('shows key legend images as a zoomable side panel in Zuordnung and Markiere
 
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   const toggle = page.locator('.legend-toggle');
-  await expect(toggle).toContainText('Legendenbilder einblenden');
+  await expect(toggle).toContainText('Legenden einblenden');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.legend-images-panel')).toHaveCount(0);
 
   await toggle.click();
-  await expect(toggle).toContainText('Legendenbilder ausblenden');
+  await expect(toggle).toContainText('Legenden ausblenden');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   const panel = page.locator('.legend-images-panel');
   await expect(panel).toBeVisible();
-  await expect(panel.getByRole('heading', { name: 'Legendenbilder' })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Legenden' })).toBeVisible();
   await expect(panel.locator('.image-stage img')).toBeVisible();
   await expect(panel.locator('.legend-file-name')).toHaveText('key-legend.svg');
   await expect(panel.locator('.zoom-value')).toHaveText('100 %');
@@ -2899,9 +3193,9 @@ test('shows key legend images as a zoomable side panel in Zuordnung and Markiere
   await expect(panel).toBeVisible();
   await expect(panel.locator('.image-stage img')).toBeVisible();
 
-  await panel.getByRole('button', { name: 'Legendenbilder schließen', exact: true }).click();
+  await panel.getByRole('button', { name: 'Legenden schließen', exact: true }).click();
   await expect(panel).toHaveCount(0);
-  await expect(toggle).toContainText('Legendenbilder einblenden');
+  await expect(toggle).toContainText('Legenden einblenden');
 
   await toggle.click();
   await expect(panel).toBeVisible();

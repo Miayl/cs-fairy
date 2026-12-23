@@ -20,6 +20,7 @@
     type KeyFlossDiscard,
     type ProjectStep,
     createFloss,
+    flossIdentityKey,
   } from '../../domain/project/model';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
   import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
@@ -177,9 +178,22 @@
     symbolIcon?: string;
     newFloss?: Floss;
   }): void {
+    let payload = input;
+    if (input.newFloss) {
+      const key = flossIdentityKey(input.newFloss);
+      const existing = project?.flosses.find((floss) => flossIdentityKey(floss) === key);
+      if (existing) {
+        payload = {
+          imageId: input.imageId,
+          flossId: existing.id,
+          cells: input.cells,
+          symbolIcon: input.symbolIcon,
+        };
+      }
+    }
     const label = input.newFloss ? 'Create floss from cell' : 'Assign cells to floss';
-    if (editor.dispatch({ type: 'assignGridCells', ...input }, label) && input.newFloss) {
-      activeFlossId = input.newFloss.id;
+    if (editor.dispatch({ type: 'assignGridCells', ...payload }, label) && input.newFloss) {
+      activeFlossId = payload.flossId;
     }
   }
 
@@ -563,13 +577,13 @@
             disabled={keyImages.length === 0}
             onclick={toggleLegendImages}
             title={keyImages.length === 0
-              ? 'Keine Legendenbilder vorhanden'
+              ? 'Keine Legenden vorhanden'
               : legendImagesOpen
-                ? 'Legendenbilder ausblenden'
-                : 'Legendenbilder einblenden'}
+                ? 'Legenden ausblenden'
+                : 'Legenden einblenden'}
           >
             <Icon name={legendImagesOpen ? 'eye-off' : 'eye'} />
-            {legendImagesOpen ? 'Legendenbilder ausblenden' : 'Legendenbilder einblenden'}
+            {legendImagesOpen ? 'Legenden ausblenden' : 'Legenden einblenden'}
           </button>
         {/if}
 

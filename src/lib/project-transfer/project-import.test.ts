@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createImageGrid } from '../../domain/gridding/model';
 import { createProject, type Project } from '../../domain/project/model';
-import { createEmptyHistory, createHistoryEntry } from '../history/project-history';
 import { getRectificationKey } from '../image/rectify';
 import type {
   ImportProjectOptions,
@@ -50,7 +49,7 @@ function createFixture(): Project {
     {
       imageId: 'image-chart',
       flossId: 'floss-1',
-      cells: [{ row: 0, column: 0 }],
+      cells: [{ row: 0, column: 0, part: 'topRight' }],
       referenceCells: [],
       dismissedCandidates: [],
     },
@@ -76,33 +75,11 @@ function createFixture(): Project {
 }
 
 describe('project copy', () => {
-  it('remaps project, image, reference and history ids', async () => {
+  it('remaps project, image and reference ids and starts with empty history', async () => {
     const project = createFixture();
-    const history = createEmptyHistory(project.id);
-    history.past.push(
-      createHistoryEntry(
-        'Replace key candidate',
-        [
-          {
-            op: 'replace',
-            path: ['keyFlossCandidates', 0, 'id'],
-            value: 'image-key:legend-row:0',
-          },
-        ],
-        [{ op: 'replace', path: ['keyFlossCandidates', 0, 'id'], value: 'image-key:legend-row:0' }],
-      ),
-    );
-    history.future.push(
-      createHistoryEntry(
-        'Add assignment',
-        [{ op: 'add', path: ['assignments', 0, 'imageId'], value: 'image-chart' }],
-        [{ op: 'remove', path: ['assignments', 0] }],
-      ),
-    );
     const ids = ['project-copy', 'image-chart-copy', 'image-key-copy'];
     const copied = createProjectCopy(
       project,
-      history,
       [
         { imageId: 'image-chart', blob: new Blob(['abc'], { type: 'image/png' }) },
         { imageId: 'image-key', blob: new Blob(['wxyz'], { type: 'image/jpeg' }) },
@@ -134,6 +111,7 @@ describe('project copy', () => {
     ]);
     expect(copied.project.grids[0]?.imageId).toBe('image-chart-copy');
     expect(copied.project.assignments[0]?.imageId).toBe('image-chart-copy');
+    expect(copied.project.assignments[0]?.cells).toEqual([{ row: 0, column: 0, part: 'topRight' }]);
     expect(copied.project.keyFlossCandidates[0]).toMatchObject({
       id: 'image-key-copy:legend-row:0',
       keyImageId: 'image-key-copy',
@@ -147,9 +125,8 @@ describe('project copy', () => {
       'image-key-copy',
     ]);
     expect(copied.history.projectId).toBe('project-copy');
-    expect(copied.history.past[0]?.patches[0]?.value).toBe('image-key-copy:legend-row:0');
-    expect(copied.history.past[0]?.inversePatches[0]?.value).toBe('image-key-copy:legend-row:0');
-    expect(copied.history.future[0]?.patches[0]?.value).toBe('image-chart-copy');
+    expect(copied.history.past).toHaveLength(0);
+    expect(copied.history.future).toHaveLength(0);
     expect(copied.rectifiedImages).toHaveLength(1);
     expect(copied.rectifiedImages?.[0]?.imageId).toBe('image-chart-copy');
     const copiedGrid = copied.project.grids[0];
@@ -163,18 +140,6 @@ describe('project copy', () => {
     expect(project.id).toBe('project-original');
     expect(project.images.map((image) => image.id)).toEqual(['image-chart', 'image-key']);
     expect(project.keyFlossCandidates[0]?.id).toBe('image-key:legend-row:0');
-    expect(history.projectId).toBe('project-original');
-  });
-
-  it('creates an empty history when the source history is missing', () => {
-    const project = createFixture();
-    const copied = createProjectCopy(project, null, [
-      { imageId: 'image-chart', blob: new Blob(['abc'], { type: 'image/png' }) },
-      { imageId: 'image-key', blob: new Blob(['wxyz'], { type: 'image/jpeg' }) },
-    ]);
-    expect(copied.history.projectId).toBe(copied.project.id);
-    expect(copied.history.past).toHaveLength(0);
-    expect(copied.history.future).toHaveLength(0);
   });
 });
 
@@ -195,13 +160,11 @@ describe('importProjectArchive', () => {
         },
         entries: {
           project: 'project.json',
-          history: 'history.json',
           images: [],
           rectifiedImages: [],
         },
       },
       project,
-      history: createEmptyHistory(project.id),
       images: [],
       rectifiedImages: [],
     };
@@ -222,6 +185,7 @@ describe('importProjectArchive', () => {
     expect(imported.name).toBe('Kopie-Test');
     expect(calls[0]?.options).toEqual({ replaceExisting: true });
     expect(calls[0]?.payload.project.id).toBe('project-original');
+    expect(calls[0]?.payload.history.past).toHaveLength(0);
   });
 
   it('imports as a remapped copy with copy mode', async () => {
@@ -240,6 +204,7 @@ describe('importProjectArchive', () => {
     expect(calls[0]?.options).toEqual({ replaceExisting: false });
     expect(calls[0]?.payload.project.name).toBe('Kopie-Test (2)');
     expect(calls[0]?.payload.history.projectId).toBe(imported.id);
+    expect(calls[0]?.payload.history.past).toHaveLength(0);
   });
 
   it('adjusts a colliding name for new and replace imports', async () => {

@@ -59,6 +59,8 @@
   Text als Tooltip und für Screenreader erhalten bleibt.
 - Farben müssen farbenblindfreundlich gewählt werden (z. B. Okabe-Ito-Palette)
   und ausreichend Kontrast zum Hintergrund bieten.
+- Neue Symbolformen für die Vektor-Symbolbibliothek: zuerst eine Vorschau
+  zeigen und erst nach ausdrücklicher Bestätigung anlegen.
 - Zustände und Markierungen nicht nur über Farbe unterscheiden, sondern
   zusätzlich über Form, Randstil (durchgezogen/gestrichelt), Muster oder
   Beschriftung.

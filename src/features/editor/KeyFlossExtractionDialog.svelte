@@ -153,8 +153,8 @@
     keyImages.find((image) => image.id === selectedKeyImageId) ?? keyImages[0] ?? null,
   );
   const keyImage = createImageBlobResource(() => repository, () => selectedKeyImage?.id, {
-    notFoundError: 'Legendenbilddatei wurde nicht gefunden.',
-    loadError: 'Legendenbild konnte nicht geladen werden.',
+    notFoundError: 'Legendendatei wurde nicht gefunden.',
+    loadError: 'Legende konnte nicht geladen werden.',
     logLabel: 'key image',
   });
   const pendingCandidates = $derived(
@@ -440,7 +440,7 @@
   async function handleScan(): Promise<void> {
     if (!selectedKeyImageId || !keyImage.url || scanning) return;
     if (region.width < 0.03 || region.height < 0.03) {
-      scanError = 'Bitte zuerst den Legendenbereich im Legendenbild aufziehen.';
+      scanError = 'Bitte zuerst den Legendenbereich in der Legende aufziehen.';
       return;
     }
     scanning = true;
@@ -632,7 +632,7 @@
 >
   <div class="dialog-header">
     <div>
-      <h2 id="key-extraction-heading">Garne aus Legendenbild extrahieren</h2>
+      <h2 id="key-extraction-heading">Garne aus Legende extrahieren</h2>
       <p class="dialog-subtitle">
         Legendenbereich markieren, Nummern und Symbole im Browser erkennen und mit bestehenden
         Garnen abgleichen.
@@ -642,7 +642,7 @@
       class="button button-ghost icon-button"
       type="button"
       onclick={closeDialog}
-      aria-label="Legendenbild-Extraktion schließen"
+      aria-label="Legendenextraktion schließen"
       title="Schließen"
     >
       <Icon name="close" />
@@ -652,14 +652,14 @@
   <div class="dialog-body">
     {#if keyImages.length === 0}
       <p class="empty-state">
-        Noch kein Legendenbild vorhanden. Importiere zuerst ein Legendenbild im Schritt „Bilder“.
+        Noch keine Legende vorhanden. Importiere zuerst eine Legende im Schritt „Bilder“.
       </p>
     {:else}
       <section class="scan-panel" aria-labelledby="key-scan-heading">
         <h3 id="key-scan-heading">Legende scannen</h3>
         <div class="scan-controls">
           <label class="field-label">
-            Legendenbild
+            Legende
             <select
               class="input"
               value={selectedKeyImage?.id ?? ''}
@@ -708,7 +708,7 @@
         <div class="scan-layout">
           <div class="key-image-panel">
             <div class="key-image-toolbar">
-              <span class="key-image-label">Legendenbild-Vorschau</span>
+              <span class="key-image-label">Legenden-Vorschau</span>
               <ZoomControls
                 zoom={keyPreviewZoom}
                 onZoomIn={zoomInKeyPreview}
@@ -718,14 +718,14 @@
             </div>
             <div class="key-image-viewport">
               {#if keyImage.loading}
-                <p class="status-text">Legendenbild wird geladen …</p>
+                <p class="status-text">Legende wird geladen …</p>
               {:else if keyImage.error}
                 <p class="error" role="alert">{keyImage.error}</p>
               {:else if keyImage.url && selectedKeyImage}
                 <ImageViewport
                   src={keyImage.url}
                   alt={selectedKeyImage.fileName}
-                  title="Legendenbereich im Legendenbild markieren"
+                  title="Legendenbereich in der Legende markieren"
                   bind:zoom={keyPreviewZoom}
                   overlay={regionOverlay}
                 />
@@ -777,12 +777,12 @@
 
         {#if pendingCandidates.length === 0 && currentDiscards.length === 0 && dismissedCandidates.length === 0}
           <p class="empty-state">
-            Noch keine Kandidaten für dieses Legendenbild. Markiere den Legendenbereich und starte
+            Noch keine Kandidaten für diese Legende. Markiere den Legendenbereich und starte
             „Legende scannen“.
           </p>
         {:else}
           {#if pendingCandidates.length === 0}
-            <p class="empty-state">Keine offenen Kandidaten für dieses Legendenbild.</p>
+            <p class="empty-state">Keine offenen Kandidaten für diese Legende.</p>
           {:else}
             {#if newReviews.length > 0}
               <section class="review-section" aria-labelledby="new-key-floss-heading">
@@ -1051,7 +1051,7 @@
     bind:this={stageElement}
     class={draggingRegion ? 'key-region-layer dragging' : 'key-region-layer'}
     role="group"
-    aria-label="Legendenbereich im Legendenbild markieren"
+    aria-label="Legendenbereich in der Legende markieren"
     onpointerdown={handleRegionPointerDown}
     onpointermove={handleRegionPointerMove}
     onpointerup={finishRegionDrag}
@@ -1158,7 +1158,7 @@
       <div class="existing-match">
         <div class="symbol-pair">
           <div class="symbol-pair-item">
-            <span class="pair-label">Legendenbild</span>
+            <span class="pair-label">Legende</span>
             {@render candidateSymbol(candidate, 'Legenden-Symbol')}
           </div>
           <div class="symbol-pair-item">
@@ -1235,9 +1235,9 @@
               />
               <span>
                 {#if review.iconAction === 'add'}
-                  Fehlendes Symbol-Icon aus dem Legendenbild ergänzen
+                  Fehlendes Symbol-Icon aus der Legende ergänzen
                 {:else}
-                  Vorhandenes Symbol-Icon durch das Legendenbild-Icon ersetzen
+                  Vorhandenes Symbol-Icon durch das Legenden-Icon ersetzen
                 {/if}
               </span>
             </label>

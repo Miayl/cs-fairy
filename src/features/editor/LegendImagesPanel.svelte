@@ -33,8 +33,8 @@
   });
 
   const legendImage = createImageBlobResource(() => repository, () => selectedImage?.id, {
-    notFoundError: 'Legendenbilddatei wurde nicht gefunden.',
-    loadError: 'Legendenbild konnte nicht geladen werden.',
+    notFoundError: 'Legendendatei wurde nicht gefunden.',
+    loadError: 'Legende konnte nicht geladen werden.',
     logLabel: 'legend image',
   });
 
@@ -59,15 +59,15 @@
 <aside class="legend-images-panel" aria-labelledby="legend-images-heading">
   <div class="panel-header">
     <div>
-      <h2 id="legend-images-heading">Legendenbilder</h2>
+      <h2 id="legend-images-heading">Legenden</h2>
       <p class="panel-subtitle">{images.length} {images.length === 1 ? 'Bild' : 'Bilder'}</p>
     </div>
     <button
       class="button button-ghost icon-button"
       type="button"
       onclick={onClose}
-      aria-label="Legendenbilder schließen"
-      title="Legendenbilder schließen"
+      aria-label="Legenden schließen"
+      title="Legenden schließen"
     >
       <Icon name="close" />
     </button>
@@ -75,7 +75,7 @@
 
   {#if images.length > 1}
     <label class="field-label panel-select">
-      Legendenbild
+      Legende
       <select class="input" value={selectedImage?.id ?? ''} onchange={handleSelect}>
         {#each images as image (image.id)}
           <option value={image.id}>{image.fileName}</option>
@@ -91,14 +91,14 @@
 
   <div class="legend-viewport">
     {#if legendImage.loading}
-      <p class="status-text">Legendenbild wird geladen …</p>
+      <p class="status-text">Legende wird geladen …</p>
     {:else if legendImage.error}
       <p class="error" role="alert">{legendImage.error}</p>
     {:else if legendImage.url && selectedImage}
       <ImageViewport
         src={legendImage.url}
         alt={selectedImage.fileName}
-        title="Legendenbild als Referenz"
+        title="Legende als Referenz"
         bind:zoom
       />
     {/if}

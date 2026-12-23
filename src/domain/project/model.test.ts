@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CELL_PARTS,
+  cellPartFromPoint,
   createFloss,
   createProject,
   FLOSS_BRANDS,
+  flossIdentityKey,
   formatFlossStrandCount,
   getFlossBrandLabel,
   getFlossNumberLabel,
+  gridCellKey,
+  gridCellRefsConflict,
+  isPointInCellPart,
   normalizeFlossCount,
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
@@ -14,6 +20,38 @@ import {
 } from './model';
 
 const fixedDate = new Date('2026-01-02T03:04:05.000Z');
+
+describe('cell parts', () => {
+  it('maps points to the selected diagonal and tests triangle containment', () => {
+    expect(cellPartFromPoint('backslash', 0.75, 0.25)).toBe('topRight');
+    expect(cellPartFromPoint('backslash', 0.25, 0.75)).toBe('bottomLeft');
+    expect(cellPartFromPoint('slash', 0.25, 0.25)).toBe('topLeft');
+    expect(cellPartFromPoint('slash', 0.75, 0.75)).toBe('bottomRight');
+
+    expect(isPointInCellPart('topRight', 0.75, 0.25)).toBe(true);
+    expect(isPointInCellPart('topRight', 0.25, 0.75)).toBe(false);
+    expect(isPointInCellPart('bottomLeft', 0.25, 0.75)).toBe(true);
+    expect(isPointInCellPart('topLeft', 0.25, 0.25)).toBe(true);
+    expect(isPointInCellPart('bottomRight', 0.75, 0.75)).toBe(true);
+    expect(isPointInCellPart('bottomRight', 0.25, 0.25)).toBe(false);
+  });
+
+  it('uses distinct keys for full cells and parts and detects conflicts', () => {
+    const full = { row: 1, column: 2 };
+    const topRight = { ...full, part: 'topRight' as const };
+    const bottomLeft = { ...full, part: 'bottomLeft' as const };
+    const topLeft = { ...full, part: 'topLeft' as const };
+    expect(
+      new Set([gridCellKey(full), ...CELL_PARTS.map((part) => gridCellKey({ ...full, part }))]),
+    ).toHaveProperty('size', 5);
+
+    expect(gridCellRefsConflict(full, topRight)).toBe(true);
+    expect(gridCellRefsConflict(topRight, bottomLeft)).toBe(false);
+    expect(gridCellRefsConflict(topRight, topLeft)).toBe(true);
+    expect(gridCellRefsConflict(topRight, { ...full, part: 'topRight' })).toBe(true);
+    expect(gridCellRefsConflict(topRight, { row: 2, column: 2, part: 'topRight' })).toBe(false);
+  });
+});
 
 describe('createProject', () => {
   it('creates a project with defaults and normalized name', () => {
@@ -124,6 +162,40 @@ describe('createFloss', () => {
     expect(getFlossNumberLabel({ number: '310' })).toBe('310');
     expect(getFlossNumberLabel({ number2: '379' })).toBe('379');
     expect(getFlossNumberLabel({})).toBe('');
+  });
+});
+
+describe('flossIdentityKey', () => {
+  it('normalizes stitch type, count, brand and both numbers', () => {
+    expect(
+      flossIdentityKey({
+        stitchType: 'cross',
+        count: 2,
+        brand: 'anchor',
+        number: ' 310 ',
+        number2: '379',
+      }),
+    ).toBe(
+      flossIdentityKey({
+        stitchType: 'cross',
+        count: 2,
+        brand: 'anchor',
+        number: '310',
+        number2: 'DMC 379',
+      }),
+    );
+    expect(flossIdentityKey({ stitchType: 'cross', count: 2 })).toBe(
+      flossIdentityKey({ stitchType: 'cross', count: 2, brand: 'anchor' }),
+    );
+    expect(
+      flossIdentityKey({ stitchType: 'cross', count: 2, brand: 'anchor', number: '310' }),
+    ).not.toBe(flossIdentityKey({ stitchType: 'cross', count: 2, brand: 'dmc', number: '310' }));
+    expect(flossIdentityKey({ stitchType: 'cross', count: 2 })).not.toBe(
+      flossIdentityKey({ stitchType: 'half', count: 2 }),
+    );
+    expect(flossIdentityKey({ stitchType: 'cross', count: 2 })).not.toBe(
+      flossIdentityKey({ stitchType: 'cross', count: 3 }),
+    );
   });
 });
 
