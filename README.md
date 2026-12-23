@@ -30,6 +30,8 @@ cross-stitch charts.
 - **Workflow:** freely switchable, repeatable **Bilder**, **Raster**,
   **Zuordnung** and **Markieren** steps; switching steps is local UI-only
   navigation (no undo entry, project update or sync triggered).
+- **Languages:** English (default) and German UI with a language selector in
+  the header; the choice is stored locally (`cs-fairy.language`).
 - **Images:** import charts and legends via file picker or drag & drop
   (HEIC/HEIF converts to PNG); fullscreen zoom/pan, type switch, reorder and
   remove.
@@ -189,51 +191,6 @@ my-project.csfairy
   **Ersetzen**, and replacing asks for a second confirmation.
 - Undo/redo history is bounded to the latest 30 actions and stored locally
   only; it is not included in `.csfairy` archives or Supabase sync.
-
-## Troubleshooting Supabase sync
-
-- **Table/bucket errors:** rerun [`supabase/schema.sql`](./supabase/schema.sql) in
-  the SQL editor; it is idempotent and also grants explicit table permissions.
-  If Supabase reports a missing table in the schema cache, reload the API
-  schema cache in the dashboard or wait briefly.
-- **`new row violates row-level security policy` / `permission denied`:** make
-  sure the SQL script ran completely and that Email auth is enabled; signed-in
-  users only access rows/files under their own `user_id`/folder.
-- **`Bucket not found` / storage 403:** the private bucket `project-images`
-  and its storage policies from the SQL script must exist. Do not make the
-  bucket public.
-- **`Invalid API key` / login errors:** use the Project URL (no `/rest/v1`
-  suffix) and the anon/publishable key, never the service-role/secret key.
-  For confirmed-email projects either confirm the user, disable confirmation,
-  or let the admin auto-confirm the user.
-- **`canceling statement due to statement timeout` (Postgres `57014`) on the
-  project upsert:** the app extracts inline image data URLs into a separate
-  compressed Storage blob and compresses `project_json` before pushing. Rerun
-  [`supabase/schema.sql`](./supabase/schema.sql) to drop the legacy
-  `history_json` column and raise the `authenticated` role's
-  `statement_timeout` from Supabase's 8 s default to 60 s (and reload the
-  PostgREST config). If the error persists, check the project's `.csfairy`/JSON
-  size; a minimal test project helps isolate a pure network/configuration issue
-  from a payload-size issue.
-- **Disk IO budget warning / large `pg_stat_statements` totals:** the counters
-  are cumulative since the last stats reset and can still show old calls with
-  `history_json` or inline data URLs. After rerunning the schema and updating
-  the app, reset or filter the stats to a recent interval before judging usage.
-  The app keeps history local, moves inline assets to Storage, debounces rapid
-  edits (1 s), skips no-op project upserts and polls only every 60 s while the
-  tab is visible. The temp-writing function-catalog query comes from the
-  Supabase dashboard/AI tooling, not from the app.
-- **`Zeitüberschreitung` / „konnte nicht zu Supabase übertragen werden“:** the
-  request took longer than the configured timeout (60 s for project/image
-  transfers). Check the browser Network tab, whether the Supabase project is
-  paused, and how large the project is (many legend preview data URLs can
-  make the JSON payload large). A minimal project can help distinguish a
-  network/configuration problem from a payload size problem. Project listing
-  only requests lightweight metadata and loads `project_json` per project on
-  demand, so large project bodies do not weigh down every sync.
-- The Sync dialog shows the last Supabase error message (including details and
-  hints); browser devtools → Network and Supabase → Logs show the failing
-  request.
 
 ## Vector symbol curation (development)
 

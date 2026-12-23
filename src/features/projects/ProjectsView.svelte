@@ -15,7 +15,9 @@
   } from '../../lib/project-transfer/project-import';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
   import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
+  import { getLocale, t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
+  import LanguageControl from '../LanguageControl.svelte';
   import SyncControl from '../sync/SyncControl.svelte';
 
   interface Props {
@@ -39,10 +41,12 @@
   let pendingImport = $state.raw<ProjectArchiveData | null>(null);
   let conflictStep = $state<'conflict' | 'confirm-replace'>('conflict');
 
-  const dateFormatter = new Intl.DateTimeFormat('de-DE', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+  const dateFormatter = $derived(
+    new Intl.DateTimeFormat(getLocale() === 'de' ? 'de-DE' : 'en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }),
+  );
 
   onMount(() => {
     void loadProjects();
@@ -56,7 +60,7 @@
       projects = await repository.listProjects();
     } catch (error) {
       console.error('Failed to load projects', error);
-      errorMessage = 'Projekte konnten nicht geladen werden.';
+      errorMessage = t('Projekte konnten nicht geladen werden.');
     } finally {
       loading = false;
     }
@@ -74,7 +78,7 @@
     try {
       const existing = await repository.listProjects();
       if (isProjectNameTaken(existing, name)) {
-        errorMessage = `Ein Projekt mit dem Namen „${name}“ existiert bereits.`;
+        errorMessage = t('Ein Projekt mit dem Namen „{name}“ existiert bereits.', { name });
         return;
       }
       const project = createProject(name);
@@ -83,14 +87,14 @@
       onOpen(project.id);
     } catch (error) {
       console.error('Failed to create project', error);
-      errorMessage = 'Projekt konnte nicht angelegt werden.';
+      errorMessage = t('Projekt konnte nicht angelegt werden.');
     } finally {
       creating = false;
     }
   }
 
   async function deleteProject(project: Project): Promise<void> {
-    const confirmed = window.confirm(`Projekt „${project.name}“ wirklich löschen?`);
+    const confirmed = window.confirm(t('Projekt „{name}“ wirklich löschen?', { name: project.name }));
     if (!confirmed) return;
 
     errorMessage = null;
@@ -99,7 +103,7 @@
       projects = projects.filter((candidate) => candidate.id !== project.id);
     } catch (error) {
       console.error('Failed to delete project', error);
-      errorMessage = 'Projekt konnte nicht gelöscht werden.';
+      errorMessage = t('Projekt konnte nicht gelöscht werden.');
     }
   }
 
@@ -123,10 +127,10 @@
     try {
       const archive = await exportProjectToArchive(repository, project);
       downloadProjectArchive(archive.bytes, archive.fileName);
-      statusMessage = `Projekt „${project.name}“ wurde exportiert.`;
+      statusMessage = t('Projekt „{name}“ wurde exportiert.', { name: project.name });
     } catch (error) {
       console.error('Failed to export project', error);
-      errorMessage = errorText(error, 'Projekt konnte nicht exportiert werden.');
+      errorMessage = errorText(error, t('Projekt konnte nicht exportiert werden.'));
     } finally {
       exportingProjectId = null;
     }
@@ -158,11 +162,11 @@
       } else {
         const imported = await importProjectArchive(repository, archive, 'new');
         await refreshProjects();
-        statusMessage = `Projekt „${imported.name}“ wurde importiert.`;
+        statusMessage = t('Projekt „{name}“ wurde importiert.', { name: imported.name });
       }
     } catch (error) {
       console.error('Failed to import project', error);
-      errorMessage = errorText(error, 'Projekt konnte nicht importiert werden.');
+      errorMessage = errorText(error, t('Projekt konnte nicht importiert werden.'));
     } finally {
       importing = false;
     }
@@ -180,12 +184,12 @@
       await refreshProjects();
       statusMessage =
         mode === 'copy'
-          ? `Projekt „${imported.name}“ wurde als Kopie importiert.`
-          : `Projekt „${imported.name}“ wurde importiert.`;
+          ? t('Projekt „{name}“ wurde als Kopie importiert.', { name: imported.name })
+          : t('Projekt „{name}“ wurde importiert.', { name: imported.name });
     } catch (error) {
       console.error('Failed to import project', error);
       closeConflictDialog();
-      errorMessage = errorText(error, 'Projekt konnte nicht importiert werden.');
+      errorMessage = errorText(error, t('Projekt konnte nicht importiert werden.'));
     } finally {
       importing = false;
     }
@@ -215,19 +219,20 @@
   <header class="page-header">
     <div>
       <h1>Cross Stitch Fairy</h1>
-      <p class="subtitle">Kreuzstichvorlagen digitalisieren</p>
+      <p class="subtitle">{t('Kreuzstichvorlagen digitalisieren')}</p>
     </div>
     <div class="header-actions">
+      <LanguageControl />
       <SyncControl {syncService} />
       <button class="button" type="button" onclick={openImportPicker} disabled={importing}>
         <Icon name="upload" />
-        {importing ? 'Wird importiert …' : 'Projekt importieren'}
+        {importing ? t('Wird importiert …') : t('Projekt importieren')}
       </button>
       <input
         class="sr-only"
         type="file"
         accept=".csfairy,application/zip"
-        aria-label="Projektdatei auswählen"
+        aria-label={t('Projektdatei auswählen')}
         bind:this={importInput}
         onchange={handleImportInput}
       />
@@ -242,14 +247,14 @@
   {/if}
 
   <section class="create-panel" aria-labelledby="create-heading">
-    <h2 id="create-heading">Neues Projekt</h2>
+    <h2 id="create-heading">{t('Neues Projekt')}</h2>
     <form class="create-form" onsubmit={handleCreate}>
-      <label class="sr-only" for="project-name">Projektname</label>
+      <label class="sr-only" for="project-name">{t('Projektname')}</label>
       <input
         id="project-name"
         class="input"
         type="text"
-        placeholder="Projektname"
+        placeholder={t('Projektname')}
         maxlength="120"
         autocomplete="off"
         bind:value={newProjectName}
@@ -258,8 +263,8 @@
         class="button button-primary icon-button"
         type="submit"
         disabled={creating || newProjectName.trim().length === 0}
-        aria-label={creating ? 'Projekt wird angelegt' : 'Projekt anlegen'}
-        title="Projekt anlegen"
+        aria-label={creating ? t('Projekt wird angelegt') : t('Projekt anlegen')}
+        title={t('Projekt anlegen')}
       >
         <Icon name="plus" />
       </button>
@@ -267,19 +272,19 @@
   </section>
 
   <section class="project-list" aria-labelledby="projects-heading">
-    <h2 id="projects-heading">Projekte</h2>
+    <h2 id="projects-heading">{t('Projekte')}</h2>
 
     {#if loading}
-      <p class="status-text">Projekte werden geladen …</p>
+      <p class="status-text">{t('Projekte werden geladen …')}</p>
     {:else if projects.length === 0}
-      <div class="empty-state">Noch keine Projekte. Lege oben dein erstes Projekt an.</div>
+      <div class="empty-state">{t('Noch keine Projekte. Lege oben dein erstes Projekt an.')}</div>
     {:else}
       <ul class="project-grid">
         {#each projects as project (project.id)}
           <li class="project-card">
             <div class="project-card-body">
               <h3>{project.name}</h3>
-              <p class="project-meta">Zuletzt bearbeitet: {formatDate(project.updatedAt)}</p>
+              <p class="project-meta">{t('Zuletzt bearbeitet')}: {formatDate(project.updatedAt)}</p>
             </div>
             <div class="project-actions">
               <button
@@ -287,24 +292,24 @@
                 type="button"
                 onclick={() => onOpen(project.id)}
               >
-                Öffnen
+                {t('Öffnen')}
               </button>
               <button
                 class="button"
                 type="button"
                 onclick={() => handleExport(project)}
                 disabled={exportingProjectId !== null}
-                title="Projekt als .csfairy-Datei exportieren"
+                title={t('Projekt als .csfairy-Datei exportieren')}
               >
                 <Icon name="download" />
-                {exportingProjectId === project.id ? 'Exportiert …' : 'Exportieren'}
+                {exportingProjectId === project.id ? t('Exportiert …') : t('Exportieren')}
               </button>
               <button
                 class="button button-danger icon-button"
                 type="button"
                 onclick={() => deleteProject(project)}
-                aria-label={`Projekt ${project.name} löschen`}
-                title="Löschen"
+                aria-label={t('Projekt {name} löschen', { name: project.name })}
+                title={t('Löschen')}
               >
                 <Icon name="trash" />
               </button>
@@ -324,13 +329,12 @@
     {#if pendingImport}
       <div class="import-dialog-body">
         {#if conflictStep === 'confirm-replace'}
-          <h2 id="import-dialog-heading">Projekt wirklich ersetzen?</h2>
+          <h2 id="import-dialog-heading">{t('Projekt wirklich ersetzen?')}</h2>
           <p>
-            Das vorhandene Projekt „{pendingImport.project.name}“ wird dauerhaft mit allen Bildern und
-            dem Undo-/Redo-Verlauf gelöscht und durch die importierte Datei ersetzt.
+            {t('Das vorhandene Projekt „{name}“ wird dauerhaft mit allen Bildern und dem Undo-/Redo-Verlauf gelöscht und durch die importierte Datei ersetzt.', { name: pendingImport.project.name })}
           </p>
           <p class="replace-warning">
-            Bist du dir wirklich sicher? Dies kann nicht rückgängig gemacht werden.
+            {t('Bist du dir wirklich sicher? Dies kann nicht rückgängig gemacht werden.')}
           </p>
           <div class="import-dialog-actions">
             <button
@@ -339,7 +343,7 @@
               onclick={() => (conflictStep = 'conflict')}
               disabled={importing}
             >
-              Zurück
+              {t('Zurück')}
             </button>
             <button
               class="button button-danger"
@@ -347,14 +351,13 @@
               onclick={() => commitImport('replace')}
               disabled={importing}
             >
-              {importing ? 'Wird ersetzt …' : 'Ja, endgültig ersetzen'}
+              {importing ? t('Wird ersetzt …') : t('Ja, endgültig ersetzen')}
             </button>
           </div>
         {:else}
-          <h2 id="import-dialog-heading">Projekt bereits vorhanden</h2>
+          <h2 id="import-dialog-heading">{t('Projekt bereits vorhanden')}</h2>
           <p>
-            Das Projekt „{pendingImport.project.name}“ ist bereits auf diesem Gerät vorhanden. Du
-            kannst es ersetzen oder als Kopie importieren.
+            {t('Das Projekt „{name}“ ist bereits auf diesem Gerät vorhanden. Du kannst es ersetzen oder als Kopie importieren.', { name: pendingImport.project.name })}
           </p>
           <div class="import-dialog-actions">
             <button
@@ -363,7 +366,7 @@
               onclick={closeConflictDialog}
               disabled={importing}
             >
-              Abbrechen
+              {t('Abbrechen')}
             </button>
             <button
               class="button button-danger"
@@ -371,7 +374,7 @@
               onclick={() => (conflictStep = 'confirm-replace')}
               disabled={importing}
             >
-              Ersetzen
+              {t('Ersetzen')}
             </button>
             <button
               class="button button-primary"
@@ -379,7 +382,7 @@
               onclick={() => commitImport('copy')}
               disabled={importing}
             >
-              {importing ? 'Wird importiert …' : 'Als Kopie importieren'}
+              {importing ? t('Wird importiert …') : t('Als Kopie importieren')}
             </button>
           </div>
         {/if}

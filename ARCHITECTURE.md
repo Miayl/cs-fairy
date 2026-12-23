@@ -28,6 +28,15 @@
 
 ## Sync & Speicherung
 
+- **Lokalisierung:** `src/lib/i18n.svelte.ts` hält die aktive Sprache als
+  Svelte-Rune (`en` als Standard, `de` optional, persistiert in
+  `localStorage` unter `cs-fairy.language`). `t('deutscher Schlüssel')` liest
+  die aktive Sprache reaktiv und liefert die englische Übersetzung aus der
+  zentralen Tabelle bzw. den deutschen Quelltext; Domänen-Labels
+  (`getProjectStepLabel`, `getFlossBrandLabel`,
+  `formatFlossStrandCount`) nutzen denselben Mechanismus.
+  `LanguageControl.svelte` steht in den Headern von Projektübersicht und
+  Editor.
 - **Local-first:** IndexedDB ist die lokale Quelle. Jede Eingabe wird sofort
   lokal gespeichert. Reines Wechseln der Prozessschritte ist davon ausgenommen:
   `EditorView` hält den aktiven Schritt als lokalen UI-Zustand

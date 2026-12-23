@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../../../lib/i18n.svelte';
   import Icon from '../../../ui/Icon.svelte';
   import ImageViewport from '../../../ui/ImageViewport.svelte';
   import ZoomControls from '../../../ui/ZoomControls.svelte';
@@ -53,7 +54,7 @@
   class="lightbox"
   oncancel={handleCancel}
   onclick={handleBackdropClick}
-  aria-label={`Vollbildansicht: ${title}`}
+  aria-label={t('Vollbildansicht: {title}', { title })}
 >
   <div class="lightbox-content">
     <header class="lightbox-header">
@@ -69,8 +70,8 @@
           class="button button-small icon-button"
           type="button"
           onclick={onClose}
-          aria-label="Schließen"
-          title="Schließen"
+          aria-label={t('Schließen')}
+          title={t('Schließen')}
         >
           <Icon name="close" />
         </button>
@@ -81,7 +82,7 @@
       bind:zoom
       {src}
       alt={title}
-      title="Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben"
+      title={t('Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben')}
     />
   </div>
 </dialog>

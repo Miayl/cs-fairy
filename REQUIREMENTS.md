@@ -20,6 +20,10 @@ zunächst auf Firefox.
 
 ## Speicherung & Bearbeitung
 
+- **Sprache:** Die Oberfläche unterstützt **Englisch** (Standard) und
+  **Deutsch**. Im Header der Projektübersicht und des Editors kann jederzeit
+  umgeschaltet werden; die Auswahl wird lokal unter `cs-fairy.language`
+  gespeichert und beim nächsten Start wiederhergestellt.
 - **Jede Eingabe wird gespeichert.**
 - **Eindeutige Projektnamen:** Projektnamen werden getrimmt und
   groß-/kleinschreibungsunabhängig verglichen. Anlegen oder Umbenennen auf

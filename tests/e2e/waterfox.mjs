@@ -184,6 +184,8 @@ async function main() {
       y: 0,
     });
     await webdriver('POST', `/session/${sessionId}/url`, { url: baseUrl });
+    await execute("localStorage.setItem('cs-fairy.language', 'de'); return true;");
+    await webdriver('POST', `/session/${sessionId}/refresh`, {});
 
     await waitFor(async () => (await bodyText()).includes('Projekte'), { label: 'project list' });
     await sendKeys(await find('css selector', '#project-name'), projectName);
