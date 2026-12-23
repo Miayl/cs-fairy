@@ -106,7 +106,9 @@ Schritt 2).
   - Dicke 10er-Linien verschieben, hinzufügen, löschen; ganze
     Kästchen-Beschriftungen außerhalb des Rasters (über vertikalen, links von
     horizontalen Linien); dünne Linien proportional zwischen Rahmen und
-    verschobenen dicken Linien verteilt und am verformten Rahmen geclippt.
+    verschobenen dicken Linien verteilt, mit aus der Position abgeleiteten
+    ganzzahligen Zellgrenzen pro Block (auch für gemischte Blockgrößen wie
+    3 Zeilen gefolgt von 10 Zeilen) und am verformten Rahmen geclippt.
   - Zwei Ebenen: blaue lokale Wellenpunkte auf dicken Linien und
     Rahmenblöcken (Doppelklick löscht) sowie grüne Kreuzungen und freie
     Randknoten; lokaler Reset.

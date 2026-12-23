@@ -18,7 +18,6 @@ import {
   getDefaultMajorPositions,
   getGridBoundaryGridPoint,
   getGridLines,
-  getInsertableMajorLineIndex,
   getInsertableMajorLinePosition,
   getMajorLineGridPoint,
   getMajorLineSegments,
@@ -435,12 +434,6 @@ describe('major grid lines', () => {
     expect(mapGridCellBoundaryToPosition(25, 25, positions, indexes)).toBeCloseTo(1);
     expect(mapGridCellBoundaryToPosition(12, 25)).toBeCloseTo(12 / 25);
 
-    expect(getInsertableMajorLineIndex(0.4, 25, positions, indexes)).toBe(12);
-    expect(getInsertableMajorLineIndex(0.05, 25, positions, indexes)).toBe(2);
-    expect(getInsertableMajorLineIndex(0.95, 25, positions, indexes)).toBe(24);
-    expect(getInsertableMajorLineIndex(0.55, 25, [0.5, 0.6], [10, 11])).toBeNull();
-    expect(getInsertableMajorLineIndex(0.5, 25, [0.5, 0.6], [10, 11])).toBeNull();
-
     const lines = getGridLines(unitCorners, 25, 25, undefined, positions, [0.6], indexes, [15]);
     const verticalLines = lines.slice(0, 26);
     const horizontalLines = lines.slice(26);
@@ -450,9 +443,18 @@ describe('major grid lines', () => {
     expect(horizontalLines[20]?.points[0]?.y).toBeCloseTo(0.8);
 
     const stored = [8, 17];
-    expect(normalizeMajorLineIndexes(stored, [0.31, 0.84], 25)).toBe(stored);
-    expect(normalizeMajorLineIndexes(undefined, [0.31, 0.84], 25)).toEqual([10, 20]);
+    expect(normalizeMajorLineIndexes(stored, [0.31, 0.84], 25)).toEqual([8, 21]);
+    expect(normalizeMajorLineIndexes(undefined, [0.31, 0.84], 25)).toEqual([8, 21]);
     expect(normalizeMajorLineIndexes([8, 8], [0.2, 0.6], 40)).toEqual([8, 24]);
+
+    const mixedBlockIndexes = normalizeMajorLineIndexes(undefined, [3 / 25, 13 / 25], 25);
+    expect(mixedBlockIndexes).toEqual([3, 13]);
+    expect(mapGridCellBoundaryToPosition(1, 25, [3 / 25, 13 / 25], mixedBlockIndexes)).toBeCloseTo(
+      0.04,
+    );
+    expect(mapGridCellBoundaryToPosition(4, 25, [3 / 25, 13 / 25], mixedBlockIndexes)).toBeCloseTo(
+      0.16,
+    );
   });
 
   it('builds a straightened display grid from nominal cell indexes', () => {

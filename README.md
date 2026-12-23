@@ -34,9 +34,11 @@ cross-stitch charts.
   - Inner thick line labels outside the grid showing whole-number cell
     counts: above vertical lines, left of horizontal lines. Thin grid lines
     redistribute proportionally between the outer border and manually moved
-    thick lines, keep their nominal 10-step blocks (used for the labels) and
-    are clipped to the deformed outer frame (including boundary offsets and
-    waves).
+    thick lines; each block's whole-number cell count is derived from the
+    nearest cell boundary of its geometric position, so mixed block sizes
+    (for example a 3-row edge block followed by 10-row blocks) keep consistent
+    thin-line counts and labels, and lines are clipped to the deformed outer
+    frame (including boundary offsets and waves).
   - Two color-coded editing layers, one visible at a time (last choice stored
     locally): blue local wave handles on clicked thick lines or on the outer
     border blocks (double-click removes one; border waves stay within their

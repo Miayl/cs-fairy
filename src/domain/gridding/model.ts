@@ -817,19 +817,13 @@ export function normalizeMajorLineIndexes(
   positions: readonly number[],
   total: number,
 ): number[] {
+  void indexes;
   const cellTotal = Math.max(1, Math.floor(total));
   const count = positions.length;
-  if (Array.isArray(indexes) && indexes.length === count) {
-    let previous = 0;
-    const valid = indexes.every((index) => {
-      if (!Number.isInteger(index) || index <= previous || index >= cellTotal) return false;
-      previous = index;
-      return true;
-    });
-    if (valid) return indexes as number[];
-  }
-  const defaults = getDefaultMajorLineIndexes(cellTotal);
-  if (count === defaults.length) return defaults;
+  if (count === 0) return [];
+  // Thick lines are aligned manually to the chart; their nominal whole-cell
+  // boundaries follow the geometric position so blocks with different cell
+  // counts (e.g. a 10x3 edge block before 10x10 blocks) stay consistent.
   const result: number[] = [];
   let previous = 0;
   positions.forEach((position, index) => {
@@ -895,56 +889,6 @@ export function mapGridCellBoundaryToPosition(
     return start.position + (end.position - start.position) * ratio;
   }
   return clampedIndex / cellTotal;
-}
-
-export function getInsertableMajorLineIndex(
-  position: number,
-  total: number,
-  majorPositions: readonly number[],
-  majorIndexes: readonly number[],
-): number | null {
-  const cellTotal = Math.max(1, Math.floor(total));
-  if (!Number.isFinite(position) || position <= 0 || position >= 1 || cellTotal <= 1) return null;
-  if (majorPositions.some((existing) => Math.abs(existing - position) < 1e-9)) return null;
-  const anchors: Array<{ index: number; position: number }> = [{ index: 0, position: 0 }];
-  let lastIndex = 0;
-  let lastPosition = 0;
-  const count = Math.min(majorPositions.length, majorIndexes.length);
-  for (let lineIndex = 0; lineIndex < count; lineIndex += 1) {
-    const linePosition = majorPositions[lineIndex];
-    const lineIndexValue = majorIndexes[lineIndex];
-    if (
-      linePosition === undefined ||
-      lineIndexValue === undefined ||
-      !Number.isFinite(linePosition) ||
-      linePosition <= lastPosition ||
-      linePosition >= 1 ||
-      !Number.isInteger(lineIndexValue) ||
-      lineIndexValue <= lastIndex ||
-      lineIndexValue >= cellTotal
-    ) {
-      continue;
-    }
-    anchors.push({ index: lineIndexValue, position: linePosition });
-    lastIndex = lineIndexValue;
-    lastPosition = linePosition;
-  }
-  anchors.push({ index: cellTotal, position: 1 });
-
-  for (let anchorIndex = 1; anchorIndex < anchors.length; anchorIndex += 1) {
-    const end = anchors[anchorIndex];
-    const start = anchors[anchorIndex - 1];
-    if (!start || !end) continue;
-    if (position >= end.position) continue;
-    if (end.index - start.index <= 1) return null;
-    const positionSpan = end.position - start.position;
-    if (positionSpan <= 1e-12) continue;
-    const rawIndex =
-      start.index + ((position - start.position) / positionSpan) * (end.index - start.index);
-    const index = Math.min(end.index - 1, Math.max(start.index + 1, Math.round(rawIndex)));
-    return index;
-  }
-  return null;
 }
 
 export function createImageGrid(imageId: string): ImageGrid {

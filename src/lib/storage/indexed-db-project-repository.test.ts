@@ -264,8 +264,8 @@ describe('IndexedDbProjectRepository', () => {
       left: [{ segmentIndex: 0, position: 0.4, offset: -0.02 }],
       right: [],
     });
-    expect(loaded?.grids[0].verticalMajorIndexes).toEqual([12]);
-    expect(loaded?.grids[0].horizontalMajorIndexes).toEqual([15]);
+    expect(loaded?.grids[0].verticalMajorIndexes).toEqual([10]);
+    expect(loaded?.grids[0].horizontalMajorIndexes).toEqual([13]);
     expect(loaded?.grids[0].straighteningEnabled).toBe(true);
   });
 
@@ -294,8 +294,8 @@ describe('IndexedDbProjectRepository', () => {
 
     const loaded = await repository.getProject(project.id);
     expect(loaded?.grids[0].verticalMajorPositions).toEqual([0.31, 0.84]);
-    expect(loaded?.grids[0].verticalMajorIndexes).toEqual([10, 20]);
-    expect(loaded?.grids[0].horizontalMajorIndexes).toEqual([10, 20]);
+    expect(loaded?.grids[0].verticalMajorIndexes).toEqual([8, 21]);
+    expect(loaded?.grids[0].horizontalMajorIndexes).toEqual([8, 20]);
   });
 
   it('normalizes grids without major line positions', async () => {

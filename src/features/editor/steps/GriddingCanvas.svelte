@@ -32,6 +32,7 @@
     isGridComplete,
     MIN_MAJOR_LINE_GAP,
     mapGridPoint,
+    normalizeMajorLineIndexes,
     sampleGridLine,
     unmapGridPoint,
   } from '../../../domain/gridding/model';
@@ -263,8 +264,6 @@
   const placedCount = $derived(getPlacedCornerCount(corners));
   const verticalMajorPositions = $derived(grid?.verticalMajorPositions ?? []);
   const horizontalMajorPositions = $derived(grid?.horizontalMajorPositions ?? []);
-  const verticalMajorIndexes = $derived(grid?.verticalMajorIndexes ?? []);
-  const horizontalMajorIndexes = $derived(grid?.horizontalMajorIndexes ?? []);
   const warpPoints = $derived(grid?.warpPoints ?? DEFAULT_GRID_WARP_POINTS);
   const displayedWarpPoints = $derived(warpPoints);
   const verticalMajorCurves = $derived(grid?.verticalMajorCurves ?? []);
@@ -372,6 +371,20 @@
         : position,
     ),
   );
+  const displayedVerticalMajorIndexes = $derived(
+    normalizeMajorLineIndexes(
+      grid?.verticalMajorIndexes,
+      displayedVerticalMajorLines,
+      grid?.columns ?? 1,
+    ),
+  );
+  const displayedHorizontalMajorIndexes = $derived(
+    normalizeMajorLineIndexes(
+      grid?.horizontalMajorIndexes,
+      displayedHorizontalMajorLines,
+      grid?.rows ?? 1,
+    ),
+  );
   const placedPoints = $derived(
     GRID_CORNERS.flatMap((cornerId) => {
       const point = corners[cornerId];
@@ -451,7 +464,7 @@
       );
       if (!base) return;
       const point = mapGridPoint(grid.corners, base.u, base.v, displayedWarpPoints);
-      const majorIndex = verticalMajorIndexes[lineIndex];
+      const majorIndex = displayedVerticalMajorIndexes[lineIndex];
       const text = formatGridCellCount(
         majorIndex === undefined ? position : majorIndex / grid.columns,
         grid.columns,
@@ -479,7 +492,7 @@
       );
       if (!base) return;
       const point = mapGridPoint(grid.corners, base.u, base.v, displayedWarpPoints);
-      const majorIndex = horizontalMajorIndexes[lineIndex];
+      const majorIndex = displayedHorizontalMajorIndexes[lineIndex];
       const text = formatGridCellCount(
         majorIndex === undefined ? position : majorIndex / grid.rows,
         grid.rows,
@@ -510,22 +523,12 @@
       displayedWarpPoints,
       displayedVerticalMajorLines,
       displayedHorizontalMajorLines,
-      verticalMajorIndexes,
-      horizontalMajorIndexes,
+      displayedVerticalMajorIndexes,
+      displayedHorizontalMajorIndexes,
     );
     const verticalCount = grid.columns + 1;
-    const verticalMajorIndexSet = new Set(verticalMajorIndexes);
-    displayedVerticalMajorLines.forEach((position, lineIndex) => {
-      if (verticalMajorIndexes[lineIndex] === undefined) {
-        verticalMajorIndexSet.add(Math.round(position * grid.columns));
-      }
-    });
-    const horizontalMajorIndexSet = new Set(horizontalMajorIndexes);
-    displayedHorizontalMajorLines.forEach((position, lineIndex) => {
-      if (horizontalMajorIndexes[lineIndex] === undefined) {
-        horizontalMajorIndexSet.add(Math.round(position * grid.rows));
-      }
-    });
+    const verticalMajorIndexSet = new Set(displayedVerticalMajorIndexes);
+    const horizontalMajorIndexSet = new Set(displayedHorizontalMajorIndexes);
     const buildBoundaryPoints = (edge: GridBoundaryEdge): NormalizedPoint[] => {
       const sampleCount = getBoundarySampleCount(edge, displayedBoundaryWaves);
       return Array.from({ length: sampleCount + 1 }, (_unused, step) => {

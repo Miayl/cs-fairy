@@ -356,6 +356,7 @@ describe('transitionProject', () => {
     });
     expect(moved.project.grids[0].verticalMajorPositions[0]).toBe(0.437);
     expect(moved.project.grids[0].verticalMajorPositions[1]).toBe(0.8);
+    expect(moved.project.grids[0].verticalMajorIndexes).toEqual([11, 20]);
 
     const clamped = transitionProject(moved.project, {
       type: 'moveGridMajorLine',
@@ -375,6 +376,7 @@ describe('transitionProject', () => {
     });
     expect(horizontal.project.grids[0].horizontalMajorPositions[0]).toBe(0.4);
     expect(horizontal.project.grids[0].horizontalMajorPositions[1]).toBe(0.873);
+    expect(horizontal.project.grids[0].horizontalMajorIndexes).toEqual([10, 22]);
 
     expect(
       transitionProject(horizontal.project, {
@@ -407,7 +409,7 @@ describe('transitionProject', () => {
     ]);
     expect(resizedAgain.project.grids[0].verticalMajorIndexes).toEqual([10, 20, 30]);
     expect(resizedAgain.project.grids[0].horizontalMajorPositions).toEqual([0.4, 0.873]);
-    expect(resizedAgain.project.grids[0].horizontalMajorIndexes).toEqual([10, 20]);
+    expect(resizedAgain.project.grids[0].horizontalMajorIndexes).toEqual([10, 22]);
   });
 
   it('adds vertical and horizontal major lines in sorted order', () => {

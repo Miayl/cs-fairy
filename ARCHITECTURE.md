@@ -56,9 +56,11 @@
 ## Rastergeometrie & Bildbegradigung
 
 - Die Rasterdomäne (`src/domain/gridding`) modelliert Ecken, Spalten/Zeilen,
-  dicke 10er-Linien mit nominalen Zellindizes, proportionale dünne Linien,
-  lokale Wellen/Kurven, Kreuzungsverschiebungen, Randknoten/-wellen und das
-  ältere 3×3-Warp-Mesh.
+  dicke 10er-Linien mit aus der Position abgeleiteten nominalen Zellgrenzen
+  (ganzzahlig gerundet, damit auch gemischte Blockgrößen wie 3 Zeilen gefolgt
+  von 10 Zeilen konsistente dünne Linien und Beschriftungen erhalten),
+  proportionale dünne Linien, lokale Wellen/Kurven, Kreuzungsverschiebungen,
+  Randknoten/-wellen und das ältere 3×3-Warp-Mesh.
 - Die Begradigung (`src/lib/image/rectify.ts`) ist nicht-destruktiv: Das
   Original-Bildblob bleibt unverändert. Für jeden Ausgabepixel wird über die
   aktuelle Rastergeometrie (inklusive Wellen/Kurven/Kreuzungen/Rand und Mesh)

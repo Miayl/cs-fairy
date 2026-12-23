@@ -750,7 +750,7 @@ test('shows cell counts above vertical and left of horizontal thick lines', asyn
   await page.keyboard.press('Shift+ArrowRight');
   await page.keyboard.press('Shift+ArrowRight');
   await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '0.48');
-  await expect(page.locator('.major-line-count.vertical')).toHaveText(['10', '20']);
+  await expect(page.locator('.major-line-count.vertical')).toHaveText(['12', '20']);
   const linePositions = await page.evaluate(() => {
     const parseFirstX = (element: Element | null) => {
       const point = (element?.getAttribute('points') ?? '').trim().split(/\s+/)[0] ?? '';
@@ -766,7 +766,7 @@ test('shows cell counts above vertical and left of horizontal thick lines', asyn
     const right = topPoints.at(-1)?.[0] ?? 0;
     return {
       actual: parseFirstX(document.querySelectorAll('.grid-line')[4] ?? null),
-      expected: left + 0.24 * (right - left),
+      expected: left + 0.48 * (5 / 12) * (right - left),
     };
   });
   expect(linePositions.actual).toBeCloseTo(linePositions.expected, 4);
