@@ -325,8 +325,11 @@
         </select>
       </label>
 
-      <label class="field-label size-field">
-        Zeilen
+      <label
+        class="field-label size-field"
+        title="Zeilen: Anzahl der waagerechten Reihen"
+      >
+        <span class="size-label"><Icon name="rows" /> Zeilen</span>
         <input
           class="input"
           type="number"
@@ -338,8 +341,11 @@
         />
       </label>
 
-      <label class="field-label size-field">
-        Spalten
+      <label
+        class="field-label size-field"
+        title="Spalten: Anzahl der senkrechten Reihen"
+      >
+        <span class="size-label"><Icon name="columns" /> Spalten</span>
         <input
           class="input"
           type="number"
@@ -427,6 +433,12 @@
 
   .size-field {
     flex: 0 1 7rem;
+  }
+
+  .size-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
   }
 
   .reset-field {

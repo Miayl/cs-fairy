@@ -14,6 +14,8 @@
       | 'redo'
       | 'reset-waves'
       | 'rotate-ccw'
+      | 'rows'
+      | 'columns'
       | 'trash'
       | 'trash-line'
       | 'undo'
@@ -34,6 +36,7 @@
   stroke-linecap="round"
   stroke-linejoin="round"
   aria-hidden="true"
+  data-icon={name}
 >
   {#if name === 'pencil'}
     <path d="M12 20h9" />
@@ -100,5 +103,13 @@
     <path d="m2 2 20 20" />
   {:else if name === 'waves'}
     <path d="M2 12c1.5-4 3.5-4 5 0s3.5 4 5 0 3.5-4 5 0 3.5 4 5 0" />
+  {:else if name === 'rows'}
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3 9.7h18" />
+    <path d="M3 14.3h18" />
+  {:else if name === 'columns'}
+    <rect x="5" y="3" width="14" height="18" rx="2" />
+    <path d="M9.7 3v18" />
+    <path d="M14.3 3v18" />
   {/if}
 </svg>

@@ -17,7 +17,8 @@ cross-stitch charts.
 - The process steps in the UI are **Bilder**, **Raster**, **Zuordnung** and
   **Markieren**; they are freely switchable and repeatable. The Bilder step is
   implemented. Raster currently supports setting and moving the four grid
-  corners, rows/columns and continuously movable thick 10-step grid lines per
+  corners, rows/columns (marked with row and column icons and orientation
+  tooltips) and continuously movable thick 10-step grid lines per
   chart image (including adding and removing vertical or horizontal thick lines
   as needed) in two color-coded layers: placing local blue wave handles on a
   clicked thick line or on the outer grid border (multiple per line or edge are
