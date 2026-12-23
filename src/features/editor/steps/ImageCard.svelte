@@ -2,6 +2,7 @@
   import type { ImageKind, ProjectImage } from '../../../domain/project/model';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
+  import { createImageBlobResource } from '../image-blob-resource.svelte.ts';
 
   interface Props {
     image: ProjectImage;
@@ -25,42 +26,15 @@
     onRemove,
   }: Props = $props();
 
-  let previewUrl = $state<string | null>(null);
-  let previewFailed = $state(false);
   let selectedKind = $state<ImageKind>('chart');
-
-  $effect(() => {
-    selectedKind = image.kind;
+  const preview = createImageBlobResource(() => repository, () => image.id, {
+    notFoundError: 'Vorschau nicht verfügbar',
+    loadError: 'Vorschau nicht verfügbar',
+    logLabel: 'image preview',
   });
 
   $effect(() => {
-    let cancelled = false;
-    let objectUrl: string | null = null;
-    const imageId = image.id;
-
-    previewUrl = null;
-    previewFailed = false;
-
-    repository
-      .getImageBlob(imageId)
-      .then((blob) => {
-        if (cancelled) return;
-        if (!blob) {
-          previewFailed = true;
-          return;
-        }
-        objectUrl = URL.createObjectURL(blob);
-        previewUrl = objectUrl;
-      })
-      .catch((error) => {
-        console.error('Failed to load image preview', imageId, error);
-        if (!cancelled) previewFailed = true;
-      });
-
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
+    selectedKind = image.kind;
   });
 
   function handleKindChange(): void {
@@ -68,7 +42,7 @@
   }
 
   function handleOpen(): void {
-    if (previewUrl) onOpen(image, previewUrl);
+    if (preview.url) onOpen(image, preview.url);
   }
 
   function formatFileSize(bytes: number): string {
@@ -83,12 +57,12 @@
     class="preview-button"
     type="button"
     onclick={handleOpen}
-    disabled={!previewUrl}
+    disabled={!preview.url}
     aria-label={`${image.fileName} im Vollbild ansehen`}
   >
-    {#if previewUrl}
-      <img src={previewUrl} alt="" />
-    {:else if previewFailed}
+    {#if preview.url}
+      <img src={preview.url} alt="" />
+    {:else if preview.error !== null}
       <span class="preview-state">Vorschau nicht verfügbar</span>
     {:else}
       <span class="preview-state">Vorschau lädt …</span>
@@ -112,7 +86,7 @@
         class="button button-small icon-button"
         type="button"
         onclick={handleOpen}
-        disabled={!previewUrl}
+        disabled={!preview.url}
         aria-label={`${image.fileName} im Vollbild ansehen`}
         title="Vollbild"
       >

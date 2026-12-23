@@ -1,4 +1,5 @@
 import { type GridCellRef, gridCellKey } from '../../domain/project/model';
+import { loadImageFromUrl } from './image-loading';
 
 export const SYMBOL_FEATURE_SIZE = 12;
 const CELL_INNER_MARGIN = 0.14;
@@ -155,12 +156,7 @@ export function findSymbolCandidatesForReferences(
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('Image could not be loaded for symbol recognition.'));
-    image.src = url;
-  });
+  return loadImageFromUrl(url, 'Image could not be loaded for symbol recognition.');
 }
 
 export interface RectifiedCellAnalysis {

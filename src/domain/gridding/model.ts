@@ -406,10 +406,6 @@ export function normalizeMajorLineBoundaryWaves(
   return { top, bottom, left, right };
 }
 
-export function getMajorLineStations(perpendicularPositions: readonly number[]): number[] {
-  return [0, ...perpendicularPositions, 1];
-}
-
 export function getBoundaryWaveStations(
   edge: GridBoundaryEdge,
   verticalMajorPositions: readonly number[],

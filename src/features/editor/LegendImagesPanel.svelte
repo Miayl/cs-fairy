@@ -5,6 +5,7 @@
   import ImageViewport from '../../ui/ImageViewport.svelte';
   import ZoomControls from '../../ui/ZoomControls.svelte';
   import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from '../../ui/zoom';
+  import { createImageBlobResource } from './image-blob-resource.svelte.ts';
 
   interface Props {
     images: ProjectImage[];
@@ -15,9 +16,6 @@
   let { images, repository, onClose }: Props = $props();
 
   let selectedImageId = $state('');
-  let imageUrl = $state<string | null>(null);
-  let imageLoading = $state(false);
-  let imageError = $state<string | null>(null);
   let zoom = $state(MIN_ZOOM);
 
   const selectedImage = $derived(
@@ -34,45 +32,10 @@
     }
   });
 
-  $effect(() => {
-    const image = selectedImage;
-    if (!image) {
-      imageUrl = null;
-      imageLoading = false;
-      imageError = null;
-      return;
-    }
-    let cancelled = false;
-    let objectUrl: string | null = null;
-    imageUrl = null;
-    imageLoading = true;
-    imageError = null;
-
-    repository
-      .getImageBlob(image.id)
-      .then((blob) => {
-        if (cancelled) return;
-        if (!blob) {
-          imageError = 'Legendenbilddatei wurde nicht gefunden.';
-          imageLoading = false;
-          return;
-        }
-        objectUrl = URL.createObjectURL(blob);
-        imageUrl = objectUrl;
-        imageLoading = false;
-      })
-      .catch((error) => {
-        console.error('Failed to load legend image', image.id, error);
-        if (!cancelled) {
-          imageError = 'Legendenbild konnte nicht geladen werden.';
-          imageLoading = false;
-        }
-      });
-
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
+  const legendImage = createImageBlobResource(() => repository, () => selectedImage?.id, {
+    notFoundError: 'Legendenbilddatei wurde nicht gefunden.',
+    loadError: 'Legendenbild konnte nicht geladen werden.',
+    logLabel: 'legend image',
   });
 
   function handleSelect(event: Event): void {
@@ -127,13 +90,13 @@
   </div>
 
   <div class="legend-viewport">
-    {#if imageLoading}
+    {#if legendImage.loading}
       <p class="status-text">Legendenbild wird geladen …</p>
-    {:else if imageError}
-      <p class="error" role="alert">{imageError}</p>
-    {:else if imageUrl && selectedImage}
+    {:else if legendImage.error}
+      <p class="error" role="alert">{legendImage.error}</p>
+    {:else if legendImage.url && selectedImage}
       <ImageViewport
-        src={imageUrl}
+        src={legendImage.url}
         alt={selectedImage.fileName}
         title="Legendenbild als Referenz"
         bind:zoom

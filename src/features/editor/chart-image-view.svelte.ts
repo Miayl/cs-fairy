@@ -1,0 +1,157 @@
+import { type ImageGrid, isGridComplete } from '../../domain/gridding/model';
+import type { ProjectImage } from '../../domain/project/model';
+import {
+  getCachedRectifiedImageUrl,
+  getRectificationKey,
+  renderRectifiedImageCached,
+} from '../../lib/image/rectify';
+import type { ProjectRepository } from '../../lib/storage/project-repository';
+import { createImageBlobResource } from './image-blob-resource.svelte.ts';
+
+interface ChartImageViewOptions {
+  imageLogLabel: string;
+  rectificationLogLabel: string;
+  requireStraighteningEnabled?: boolean;
+  rectifyWhen?: () => boolean;
+}
+
+export function createChartImageView(
+  getImages: () => ProjectImage[],
+  getGrids: () => ImageGrid[],
+  getRepository: () => ProjectRepository,
+  options: ChartImageViewOptions,
+) {
+  let selectedImageId = $state<string | null>(null);
+  let rectifiedUrl = $state<string | null>(null);
+  let rectifiedKey = $state<string | null>(null);
+  let rectifying = $state(false);
+  let rectifyError = $state<string | null>(null);
+
+  const chartImages = $derived(getImages().filter((image) => image.kind === 'chart'));
+  const selectedImage = $derived(
+    chartImages.find((image) => image.id === selectedImageId) ?? chartImages[0] ?? null,
+  );
+  const grid = $derived(
+    selectedImage
+      ? getGrids().find((candidate) => candidate.imageId === selectedImage.id)
+      : undefined,
+  );
+  const image = createImageBlobResource(getRepository, () => selectedImage?.id, {
+    notFoundError: 'Bilddatei wurde nicht gefunden.',
+    loadError: 'Bild konnte nicht geladen werden.',
+    logLabel: options.imageLogLabel,
+  });
+  const rectificationAllowed = $derived.by(() => {
+    if (!grid || !isGridComplete(grid.corners)) return false;
+    return options.requireStraighteningEnabled === false || grid.straighteningEnabled;
+  });
+  const currentRectifyKey = $derived.by(() => {
+    if (!grid || !rectificationAllowed) return null;
+    return getRectificationKey(grid);
+  });
+  const cachedRectifiedUrl = $derived.by(() => {
+    if (!grid || !rectificationAllowed) return null;
+    return getCachedRectifiedImageUrl(grid);
+  });
+  const displayedRectifiedUrl = $derived(
+    rectifiedKey === currentRectifyKey && rectifiedUrl ? rectifiedUrl : cachedRectifiedUrl,
+  );
+
+  $effect(() => {
+    const sourceBlob = image.blob;
+    const currentGrid = grid;
+    const key = currentRectifyKey;
+    if (!sourceBlob || !currentGrid || !key) {
+      rectifiedUrl = null;
+      rectifiedKey = null;
+      rectifying = false;
+      rectifyError = null;
+      return;
+    }
+    if (options.rectifyWhen && !options.rectifyWhen()) {
+      rectifying = false;
+      return;
+    }
+    const cachedUrl = getCachedRectifiedImageUrl(currentGrid);
+    if (cachedUrl) {
+      rectifiedUrl = cachedUrl;
+      rectifiedKey = key;
+      rectifying = false;
+      rectifyError = null;
+      return;
+    }
+    if (rectifiedKey === key && rectifiedUrl) {
+      rectifying = false;
+      rectifyError = null;
+      return;
+    }
+
+    let cancelled = false;
+    rectifying = true;
+    rectifyError = null;
+
+    renderRectifiedImageCached(sourceBlob, currentGrid)
+      .then((url) => {
+        if (cancelled) return;
+        rectifiedUrl = url;
+        rectifiedKey = key;
+        rectifying = false;
+      })
+      .catch((error) => {
+        console.error(
+          `Failed to straighten ${options.rectificationLogLabel}`,
+          currentGrid.imageId,
+          error,
+        );
+        if (!cancelled) {
+          rectifyError = 'Bild konnte nicht begradigt werden.';
+          rectifying = false;
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  function selectImage(event: Event): void {
+    selectedImageId = (event.currentTarget as HTMLSelectElement).value;
+  }
+
+  return {
+    get chartImages() {
+      return chartImages;
+    },
+    get selectedImage() {
+      return selectedImage;
+    },
+    get grid() {
+      return grid;
+    },
+    get imageUrl() {
+      return image.url;
+    },
+    get sourceBlob() {
+      return image.blob;
+    },
+    get imageLoading() {
+      return image.loading;
+    },
+    get imageError() {
+      return image.error;
+    },
+    get currentRectifyKey() {
+      return currentRectifyKey;
+    },
+    get displayedRectifiedUrl() {
+      return displayedRectifiedUrl;
+    },
+    get rectifying() {
+      return rectifying;
+    },
+    get rectifyError() {
+      return rectifyError;
+    },
+    selectImage,
+  };
+}

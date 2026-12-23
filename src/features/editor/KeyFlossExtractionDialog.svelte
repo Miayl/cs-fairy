@@ -41,6 +41,7 @@
   import ImageViewport from '../../ui/ImageViewport.svelte';
   import ZoomControls from '../../ui/ZoomControls.svelte';
   import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from '../../ui/zoom';
+  import { createImageBlobResource } from './image-blob-resource.svelte.ts';
 
   interface Props {
     keyImages: ProjectImage[];
@@ -124,9 +125,6 @@
   let dragOrigin: NormalizedRegion | null = null;
   let stageElement: HTMLDivElement | undefined = $state();
 
-  let keyImageUrl = $state<string | null>(null);
-  let keyImageLoading = $state(false);
-  let keyImageError = $state<string | null>(null);
   let scanning = $state(false);
   let scanProgress = $state<number | null>(null);
   let scanStatus = $state('');
@@ -154,6 +152,11 @@
   const selectedKeyImage = $derived(
     keyImages.find((image) => image.id === selectedKeyImageId) ?? keyImages[0] ?? null,
   );
+  const keyImage = createImageBlobResource(() => repository, () => selectedKeyImage?.id, {
+    notFoundError: 'Legendenbilddatei wurde nicht gefunden.',
+    loadError: 'Legendenbild konnte nicht geladen werden.',
+    logLabel: 'key image',
+  });
   const pendingCandidates = $derived(
     candidates.filter(
       (candidate) => candidate.keyImageId === selectedKeyImageId && !candidate.dismissed,
@@ -233,47 +236,6 @@
       region = { x: 0, y: 0, width: 1, height: 1 };
       scanError = null;
     }
-  });
-
-  $effect(() => {
-    const image = selectedKeyImage;
-    if (!image) {
-      keyImageUrl = null;
-      keyImageLoading = false;
-      keyImageError = null;
-      return;
-    }
-    let cancelled = false;
-    let objectUrl: string | null = null;
-    keyImageUrl = null;
-    keyImageLoading = true;
-    keyImageError = null;
-
-    repository
-      .getImageBlob(image.id)
-      .then((blob) => {
-        if (cancelled) return;
-        if (!blob) {
-          keyImageError = 'Legendenbilddatei wurde nicht gefunden.';
-          keyImageLoading = false;
-          return;
-        }
-        objectUrl = URL.createObjectURL(blob);
-        keyImageUrl = objectUrl;
-        keyImageLoading = false;
-      })
-      .catch((error) => {
-        console.error('Failed to load key image', image.id, error);
-        if (!cancelled) {
-          keyImageError = 'Legendenbild konnte nicht geladen werden.';
-          keyImageLoading = false;
-        }
-      });
-
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
   });
 
   function similarityKey(candidateId: string, flossId: string): string {
@@ -476,7 +438,7 @@
   }
 
   async function handleScan(): Promise<void> {
-    if (!selectedKeyImageId || !keyImageUrl || scanning) return;
+    if (!selectedKeyImageId || !keyImage.url || scanning) return;
     if (region.width < 0.03 || region.height < 0.03) {
       scanError = 'Bitte zuerst den Legendenbereich im Legendenbild aufziehen.';
       return;
@@ -487,7 +449,7 @@
     scanStatus = 'OCR wird vorbereitet';
 
     try {
-      const result = await scanKeyLegendDetailed(keyImageUrl, region, {
+      const result = await scanKeyLegendDetailed(keyImage.url, region, {
         symbolSide,
         onProgress: handleScanProgress,
       });
@@ -755,13 +717,13 @@
               />
             </div>
             <div class="key-image-viewport">
-              {#if keyImageLoading}
+              {#if keyImage.loading}
                 <p class="status-text">Legendenbild wird geladen …</p>
-              {:else if keyImageError}
-                <p class="error" role="alert">{keyImageError}</p>
-              {:else if keyImageUrl && selectedKeyImage}
+              {:else if keyImage.error}
+                <p class="error" role="alert">{keyImage.error}</p>
+              {:else if keyImage.url && selectedKeyImage}
                 <ImageViewport
-                  src={keyImageUrl}
+                  src={keyImage.url}
                   alt={selectedKeyImage.fileName}
                   title="Legendenbereich im Legendenbild markieren"
                   bind:zoom={keyPreviewZoom}
@@ -780,7 +742,7 @@
               class="button button-primary"
               type="button"
               onclick={handleScan}
-              disabled={scanning || !keyImageUrl}
+              disabled={scanning || !keyImage.url}
             >
               <Icon name="scan" />
               {scanning ? 'Legende wird gescannt …' : 'Legende scannen'}

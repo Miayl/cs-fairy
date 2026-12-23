@@ -72,7 +72,8 @@
   Suche, Filter und Sortierung als lokalen Zustand; „Zurücksetzen“ stellt den
   Standard wieder her; das Anlegeformular ist zweispaltig (`Blend-Nummer` und
   Button über die volle Breite), damit die Liste trotz Filterwerkzeugen
-  ausreichend Höhe behält. Die Kopfzahl zeigt bei aktiven Optionen
+  ausreichend Höhe behält; Anlegen und Bearbeiten teilen sich die Feldgruppe
+  `FlossFormFields.svelte`. Die Kopfzahl zeigt bei aktiven Optionen
   `sichtbar / gesamt`.
   Icon-Bearbeitung (`FlossIconEditorDialog.svelte`): Die mitgelieferte
   Vektor-Symbolbibliothek `src/lib/symbols/stitch-symbols.ts` enthält 216 nach
@@ -98,8 +99,9 @@
   „Extrahierte Icons exportieren“ (`src/lib/images/extracted-icons-export.ts`)
   und lädt alle Flosses mit `symbolIcon` als JSON (`cs-fairy-extracted-icons.json`,
   inkl. `flossId`, Name, Stichart, Marke, Nummern und Data-URL; auch wenn die
-  Anzeige bereits `symbolId` nutzt). `scripts/vectorize-symbol-icons.py` nimmt
-  dieses JSON oder Bildordner, schätzt den Papierhintergrund aus den
+  Anzeige bereits `symbolId` nutzt). Potrace-Aufruf, SVG-Pfad-/Transform-Extraktion
+  und ViewBox-Transformation bündelt `scripts/symbol_trace_common.py`.
+  `scripts/vectorize-symbol-icons.py` nimmt dieses JSON oder Bildordner, schätzt den Papierhintergrund aus den
   Nicht-Tinten-Pixeln, glättet per Gauß-Blur (1.6 px), filtert kleine
   Störkomponenten relativ zur größten Symbolkomponente (Papierflecken
   verschwinden, gewollte Punkte bleiben), glättet die Binärmaske zusätzlich mit
@@ -243,7 +245,12 @@
 - Die Begradigung (`src/lib/image/rectify.ts`) ist nicht-destruktiv: Das
   Original-Bildblob bleibt unverändert. Für jeden Ausgabepixel wird über die
   aktuelle Rastergeometrie (inklusive Wellen/Kurven/Kreuzungen/Rand und Mesh)
-  auf das Quellbild abgebildet und bilinear gesampelt.
+  auf das Quellbild abgebildet und bilinear gesampelt. Bildblobs werden in den
+  Ansichten über die gemeinsame Ressource `image-blob-resource.svelte.ts`
+  geladen (Object-URL, Lade-/Fehlerzustand, Cleanup); Raster-, Overlay- und
+  Zuordnungsansicht nutzen den gemeinsamen Controller
+  `chart-image-view.svelte.ts` für Auswahl, Laden und Begradigungs-Cache.
+  `src/lib/image/image-loading.ts` bündelt das Laden von Bild-URLs und -Blobs.
 - Die begradigte Ansicht wird mit einem einheitlichen Raster dargestellt und
   in Zuordnung/Markieren weiterverwendet. Ergebnisse werden in einem
   speicherinternen LRU-Cache nach Bild-ID + kompletter Rastergeometrie

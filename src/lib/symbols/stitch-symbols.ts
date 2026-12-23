@@ -1550,10 +1550,6 @@ export function getStitchSymbolByCharacter(
   return character ? symbolsByCharacter.get(character) : undefined;
 }
 
-export function isStitchSymbolId(value: string): boolean {
-  return symbolsById.has(value);
-}
-
 export function normalizeStitchSymbolId(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();

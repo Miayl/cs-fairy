@@ -1,15 +1,12 @@
+import { loadImageFromUrl } from './image-loading';
+
 export const ICON_FEATURE_SIZE = 16;
 const ICON_WORK_SIZE = 64;
 
 const featureCache = new Map<string, Promise<Float32Array | null>>();
 
 function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('Icon image could not be loaded.'));
-    image.src = url;
-  });
+  return loadImageFromUrl(url, 'Icon image could not be loaded.');
 }
 
 function sampleDarkness(

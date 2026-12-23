@@ -24,14 +24,10 @@
     detectGridSizeFromBlob,
     type GridSizeSuggestion,
   } from '../../../lib/image/grid-detection';
-  import {
-    getCachedRectifiedImageUrl,
-    getRectificationKey,
-    renderRectifiedImageCached,
-  } from '../../../lib/image/rectify';
   import type { ProjectImage } from '../../../domain/project/model';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
+  import { createChartImageView } from '../chart-image-view.svelte.ts';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
   interface Props {
@@ -148,41 +144,27 @@
     }
   }
 
-  let selectedImageId = $state<string | null>(null);
-  let imageUrl = $state<string | null>(null);
-  let sourceBlob = $state<Blob | null>(null);
-  let imageLoading = $state(false);
-  let imageError = $state<string | null>(null);
   let rasterView = $state<RasterView>(loadRasterView());
-  let rectifiedUrl = $state<string | null>(null);
-  let rectifiedKey = $state<string | null>(null);
-  let rectifying = $state(false);
-  let rectifyError = $state<string | null>(null);
   let gridSuggestion = $state<GridSizeSuggestion | null>(null);
   let suggestionLoading = $state(false);
   let autoSuggestedKey: string | null = null;
 
-  const chartImages = $derived(images.filter((image) => image.kind === 'chart'));
-  const selectedImage = $derived(
-    chartImages.find((image) => image.id === selectedImageId) ?? chartImages[0] ?? null,
+  const chartView = createChartImageView(
+    () => images,
+    () => grids,
+    () => repository,
+    {
+      imageLogLabel: 'grid image',
+      rectificationLogLabel: 'grid image',
+      rectifyWhen: () => rasterView === 'straightened',
+    },
   );
-  const grid = $derived(
-    selectedImage ? grids.find((candidate) => candidate.imageId === selectedImage.id) : undefined,
-  );
+  const chartImages = $derived(chartView.chartImages);
+  const selectedImage = $derived(chartView.selectedImage);
+  const grid = $derived(chartView.grid);
   const placedCorners = $derived(grid ? getPlacedCornerCount(grid.corners) : 0);
-  const currentRectifyKey = $derived.by(() => {
-    if (!grid || !grid.straighteningEnabled || !isGridComplete(grid.corners)) return null;
-    return getRectificationKey(grid);
-  });
   const isStraightenedView = $derived(
-    currentRectifyKey !== null && rasterView === 'straightened',
-  );
-  const cachedRectifiedUrl = $derived.by(() => {
-    if (!grid || !grid.straighteningEnabled || !isGridComplete(grid.corners)) return null;
-    return getCachedRectifiedImageUrl(grid);
-  });
-  const displayedRectifiedUrl = $derived(
-    rectifiedKey === currentRectifyKey && rectifiedUrl ? rectifiedUrl : cachedRectifiedUrl,
+    chartView.currentRectifyKey !== null && rasterView === 'straightened',
   );
   const cornerSignature = $derived.by(() => {
     const corners = grid?.corners;
@@ -190,51 +172,6 @@
     return [corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft]
       .map((point) => `${point?.x.toFixed(6)},${point?.y.toFixed(6)}`)
       .join(';');
-  });
-
-  $effect(() => {
-    const image = selectedImage;
-    if (!image) {
-      imageUrl = null;
-      sourceBlob = null;
-      imageLoading = false;
-      imageError = null;
-      return;
-    }
-
-    let cancelled = false;
-    let objectUrl: string | null = null;
-    imageUrl = null;
-    sourceBlob = null;
-    imageLoading = true;
-    imageError = null;
-
-    repository
-      .getImageBlob(image.id)
-      .then((blob) => {
-        if (cancelled) return;
-        if (!blob) {
-          imageError = 'Bilddatei wurde nicht gefunden.';
-          imageLoading = false;
-          return;
-        }
-        objectUrl = URL.createObjectURL(blob);
-        sourceBlob = blob;
-        imageUrl = objectUrl;
-        imageLoading = false;
-      })
-      .catch((error) => {
-        console.error('Failed to load grid image', image.id, error);
-        if (!cancelled) {
-          imageError = 'Bild konnte nicht geladen werden.';
-          imageLoading = false;
-        }
-      });
-
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
   });
 
   function isPristineDefaultGrid(candidate: ImageGrid): boolean {
@@ -257,7 +194,7 @@
 
   $effect(() => {
     const image = selectedImage;
-    const blob = sourceBlob;
+    const blob = chartView.sourceBlob;
     const signature = cornerSignature;
     if (!image || !blob || !signature) {
       gridSuggestion = null;
@@ -297,63 +234,6 @@
       cancelled = true;
     };
   });
-
-  $effect(() => {
-    const blob = sourceBlob;
-    const currentGrid = grid;
-    const key = currentRectifyKey;
-    if (!blob || !currentGrid || !key) {
-      rectifiedUrl = null;
-      rectifiedKey = null;
-      rectifying = false;
-      rectifyError = null;
-      return;
-    }
-    if (rasterView !== 'straightened') {
-      rectifying = false;
-      return;
-    }
-    const cachedUrl = getCachedRectifiedImageUrl(currentGrid);
-    if (cachedUrl) {
-      rectifiedUrl = cachedUrl;
-      rectifiedKey = key;
-      rectifying = false;
-      rectifyError = null;
-      return;
-    }
-    if (rectifiedKey === key && rectifiedUrl) {
-      rectifying = false;
-      rectifyError = null;
-      return;
-    }
-
-    let cancelled = false;
-    rectifying = true;
-    rectifyError = null;
-
-    renderRectifiedImageCached(blob, currentGrid)
-      .then((url) => {
-        if (cancelled) return;
-        rectifiedUrl = url;
-        rectifiedKey = key;
-        rectifying = false;
-      })
-      .catch((error) => {
-        console.error('Failed to straighten grid image', currentGrid.imageId, error);
-        if (!cancelled) {
-          rectifyError = 'Bild konnte nicht begradigt werden.';
-          rectifying = false;
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  });
-
-  function handleImageSelect(event: Event): void {
-    selectedImageId = (event.currentTarget as HTMLSelectElement).value;
-  }
 
   function updateGridSize(field: 'rows' | 'columns', event: Event): void {
     if (!selectedImage) return;
@@ -529,7 +409,7 @@
     <div class="controls-panel">
       <label class="field-label image-field">
         Stickvorlage
-        <select class="input" value={selectedImage?.id ?? ''} onchange={handleImageSelect}>
+        <select class="input" value={selectedImage?.id ?? ''} onchange={chartView.selectImage}>
           {#each chartImages as image (image.id)}
             <option value={image.id}>{image.fileName}</option>
           {/each}
@@ -631,19 +511,19 @@
       </div>
     {/if}
 
-    {#if imageLoading}
+    {#if chartView.imageLoading}
       <p class="status-text">Bild wird geladen …</p>
-    {:else if imageError}
-      <p class="error" role="alert">{imageError}</p>
-    {:else if imageUrl && selectedImage}
+    {:else if chartView.imageError}
+      <p class="error" role="alert">{chartView.imageError}</p>
+    {:else if chartView.imageUrl && selectedImage}
       {#if isStraightenedView}
-        {#if rectifyError}
-          <p class="error" role="alert">{rectifyError}</p>
-        {:else if rectifying || !displayedRectifiedUrl}
+        {#if chartView.rectifyError}
+          <p class="error" role="alert">{chartView.rectifyError}</p>
+        {:else if chartView.rectifying || !chartView.displayedRectifiedUrl}
           <p class="status-text">Bild wird begradigt …</p>
         {:else}
           <GriddingCanvas
-            src={displayedRectifiedUrl}
+            src={chartView.displayedRectifiedUrl}
             fileName={selectedImage.fileName}
             grid={createStraightenedGrid(grid)}
             readOnly
@@ -651,7 +531,7 @@
         {/if}
       {:else}
         <GriddingCanvas
-          src={imageUrl}
+          src={chartView.imageUrl}
           fileName={selectedImage.fileName}
           {grid}
           onSetCorner={handleSetCorner}

@@ -15,11 +15,6 @@
     gridCellKey,
   } from '../../../domain/project/model';
   import {
-    getCachedRectifiedImageUrl,
-    getRectificationKey,
-    renderRectifiedImageCached,
-  } from '../../../lib/image/rectify';
-  import {
     analyzeRectifiedImage,
     createCellIconDataUrl,
     findSymbolCandidatesForReferences,
@@ -30,6 +25,7 @@
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import StitchSymbolSvg from '../../../ui/StitchSymbolSvg.svelte';
   import Icon from '../../../ui/Icon.svelte';
+  import { createChartImageView } from '../chart-image-view.svelte.ts';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
   interface AssignCellsInput {
@@ -77,15 +73,6 @@
     onSetSymbolThreshold,
   }: Props = $props();
 
-  let selectedImageId = $state<string | null>(null);
-  let imageUrl = $state<string | null>(null);
-  let sourceBlob = $state<Blob | null>(null);
-  let imageLoading = $state(false);
-  let imageError = $state<string | null>(null);
-  let rectifiedUrl = $state<string | null>(null);
-  let rectifiedKey = $state<string | null>(null);
-  let rectifying = $state(false);
-  let rectifyError = $state<string | null>(null);
   let cellFeatures = $state<CellFeatureSet | null>(null);
   let analysisLoading = $state(false);
   let analysisError = $state<string | null>(null);
@@ -95,24 +82,19 @@
   let candidateDialog = $state<HTMLDialogElement>();
   let markedCandidates = $state<Set<string>>(new Set());
 
-  const chartImages = $derived(images.filter((image) => image.kind === 'chart'));
-  const selectedImage = $derived(
-    chartImages.find((image) => image.id === selectedImageId) ?? chartImages[0] ?? null,
+  const chartView = createChartImageView(
+    () => images,
+    () => grids,
+    () => repository,
+    {
+      imageLogLabel: 'tracing image',
+      rectificationLogLabel: 'tracing image',
+      requireStraighteningEnabled: false,
+    },
   );
-  const grid = $derived(
-    selectedImage ? grids.find((candidate) => candidate.imageId === selectedImage.id) : undefined,
-  );
-  const currentRectifyKey = $derived.by(() => {
-    if (!grid || !isGridComplete(grid.corners)) return null;
-    return getRectificationKey(grid);
-  });
-  const cachedRectifiedUrl = $derived.by(() => {
-    if (!grid || !isGridComplete(grid.corners)) return null;
-    return getCachedRectifiedImageUrl(grid);
-  });
-  const displayedRectifiedUrl = $derived(
-    rectifiedKey === currentRectifyKey && rectifiedUrl ? rectifiedUrl : cachedRectifiedUrl,
-  );
+  const chartImages = $derived(chartView.chartImages);
+  const selectedImage = $derived(chartView.selectedImage);
+  const grid = $derived(chartView.grid);
   const activeFloss = $derived(flosses.find((floss) => floss.id === activeFlossId) ?? null);
   const imageAssignments = $derived(
     selectedImage ? assignments.filter((assignment) => assignment.imageId === selectedImage.id) : [],
@@ -188,99 +170,7 @@
   });
 
   $effect(() => {
-    const image = selectedImage;
-    if (!image) {
-      imageUrl = null;
-      sourceBlob = null;
-      imageLoading = false;
-      imageError = null;
-      return;
-    }
-
-    let cancelled = false;
-    let objectUrl: string | null = null;
-    imageUrl = null;
-    sourceBlob = null;
-    imageLoading = true;
-    imageError = null;
-
-    repository
-      .getImageBlob(image.id)
-      .then((blob) => {
-        if (cancelled) return;
-        if (!blob) {
-          imageError = 'Bilddatei wurde nicht gefunden.';
-          imageLoading = false;
-          return;
-        }
-        objectUrl = URL.createObjectURL(blob);
-        sourceBlob = blob;
-        imageUrl = objectUrl;
-        imageLoading = false;
-      })
-      .catch((error) => {
-        console.error('Failed to load tracing image', image.id, error);
-        if (!cancelled) {
-          imageError = 'Bild konnte nicht geladen werden.';
-          imageLoading = false;
-        }
-      });
-
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  });
-
-  $effect(() => {
-    const blob = sourceBlob;
-    const currentGrid = grid;
-    const key = currentRectifyKey;
-    if (!blob || !currentGrid || !key) {
-      rectifiedUrl = null;
-      rectifiedKey = null;
-      rectifying = false;
-      rectifyError = null;
-      return;
-    }
-    const cachedUrl = getCachedRectifiedImageUrl(currentGrid);
-    if (cachedUrl) {
-      rectifiedUrl = cachedUrl;
-      rectifiedKey = key;
-      rectifying = false;
-      rectifyError = null;
-      return;
-    }
-    if (rectifiedKey === key && rectifiedUrl) {
-      rectifying = false;
-      rectifyError = null;
-      return;
-    }
-
-    let cancelled = false;
-    rectifying = true;
-    rectifyError = null;
-    renderRectifiedImageCached(blob, currentGrid)
-      .then((url) => {
-        if (cancelled) return;
-        rectifiedUrl = url;
-        rectifiedKey = key;
-        rectifying = false;
-      })
-      .catch((error) => {
-        console.error('Failed to straighten tracing image', currentGrid.imageId, error);
-        if (!cancelled) {
-          rectifyError = 'Bild konnte nicht begradigt werden.';
-          rectifying = false;
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  });
-
-  $effect(() => {
-    const url = displayedRectifiedUrl;
+    const url = chartView.displayedRectifiedUrl;
     const currentGrid = grid;
     if (!url || !currentGrid) {
       cellFeatures = null;
@@ -315,7 +205,7 @@
   });
 
   function handleImageSelect(event: Event): void {
-    selectedImageId = (event.currentTarget as HTMLSelectElement).value;
+    chartView.selectImage(event);
     removeMode = false;
   }
 
@@ -409,11 +299,11 @@
   }
 
   function candidateThumbStyle(candidate: GridCellRef): string {
-    if (!grid || !displayedRectifiedUrl) return '';
+    if (!grid || !chartView.displayedRectifiedUrl) return '';
     const positionX =
       grid.columns > 1 ? (candidate.column / (grid.columns - 1)) * 100 : 0;
     const positionY = grid.rows > 1 ? (candidate.row / (grid.rows - 1)) * 100 : 0;
-    return `background-image: url("${displayedRectifiedUrl}"); background-size: ${grid.columns * 100}% ${grid.rows * 100}%; background-position: ${positionX}% ${positionY}%;`;
+    return `background-image: url("${chartView.displayedRectifiedUrl}"); background-size: ${grid.columns * 100}% ${grid.rows * 100}%; background-position: ${positionX}% ${positionY}%;`;
   }
 </script>
 
@@ -524,15 +414,15 @@
       </span>
     </div>
 
-    {#if imageLoading}
+    {#if chartView.imageLoading}
       <p class="status-text">Bild wird geladen …</p>
-    {:else if imageError}
-      <p class="error" role="alert">{imageError}</p>
-    {:else if imageUrl && selectedImage}
+    {:else if chartView.imageError}
+      <p class="error" role="alert">{chartView.imageError}</p>
+    {:else if chartView.imageUrl && selectedImage}
       {#if grid && isGridComplete(grid.corners)}
-        {#if rectifyError}
-          <p class="error" role="alert">{rectifyError}</p>
-        {:else if rectifying || !displayedRectifiedUrl}
+        {#if chartView.rectifyError}
+          <p class="error" role="alert">{chartView.rectifyError}</p>
+        {:else if chartView.rectifying || !chartView.displayedRectifiedUrl}
           <p class="status-text">Bild wird begradigt …</p>
         {:else if analysisError}
           <p class="error" role="alert">{analysisError}</p>
@@ -540,7 +430,7 @@
           <p class="status-text">Symbole werden analysiert …</p>
         {:else}
           <GriddingCanvas
-            src={displayedRectifiedUrl}
+            src={chartView.displayedRectifiedUrl}
             fileName={selectedImage.fileName}
             grid={createStraightenedGrid(grid)}
             readOnly
@@ -557,7 +447,7 @@
           Für die Zuordnung wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.
         </p>
         <GriddingCanvas
-          src={imageUrl}
+          src={chartView.imageUrl}
           fileName={selectedImage.fileName}
           {grid}
           readOnly

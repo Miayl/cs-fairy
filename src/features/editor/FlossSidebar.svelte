@@ -10,7 +10,6 @@
     DEFAULT_FLOSS_BRAND,
     DEFAULT_FLOSS_COUNT,
     DEFAULT_STITCH_TYPE,
-    FLOSS_BRANDS,
     STITCH_TYPES,
     formatFlossStrandCount,
     getFlossBrandLabel,
@@ -26,6 +25,7 @@
   import { downloadExtractedIconsExport } from '../../lib/images/extracted-icons-export';
   import Icon from '../../ui/Icon.svelte';
   import StitchSymbolSvg from '../../ui/StitchSymbolSvg.svelte';
+  import FlossFormFields from './FlossFormFields.svelte';
   import FlossIconEditorDialog from './FlossIconEditorDialog.svelte';
 
   interface Props {
@@ -173,37 +173,6 @@
   function exportExtractedIcons(): void {
     downloadExtractedIconsExport(flosses);
   }
-
-  function readNumberInput(event: Event): string {
-    const input = event.currentTarget as HTMLInputElement;
-    const digits = input.value.replace(/\D/g, '');
-    if (input.value !== digits) input.value = digits;
-    return digits;
-  }
-
-  function handleNewNumberInput(event: Event): void {
-    newNumber = readNumberInput(event);
-  }
-
-  function handleNewCountInput(event: Event): void {
-    newCount = (event.currentTarget as HTMLInputElement).value;
-  }
-
-  function handleEditCountInput(event: Event): void {
-    editCount = (event.currentTarget as HTMLInputElement).value;
-  }
-
-  function handleNewNumber2Input(event: Event): void {
-    newNumber2 = readNumberInput(event);
-  }
-
-  function handleEditNumberInput(event: Event): void {
-    editNumber = readNumberInput(event);
-  }
-
-  function handleEditNumber2Input(event: Event): void {
-    editNumber2 = readNumberInput(event);
-  }
 </script>
 
 <aside class="floss-sidebar" aria-labelledby="floss-heading">
@@ -251,69 +220,15 @@
   {/if}
 
   <form class="add-form" onsubmit={handleAdd}>
-    <label class="field-label">
-      Stichart
-      <select class="input" bind:value={newStitchType}>
-        {#each STITCH_TYPES as stitchType (stitchType.id)}
-          <option value={stitchType.id}>{stitchType.label}</option>
-        {/each}
-      </select>
-    </label>
-
-    <label class="field-label">
-      Anzahl Fäden
-      <input
-        class="input"
-        type="number"
-        min="1"
-        step="1"
-        inputmode="numeric"
-        required
-        value={newCount}
-        oninput={handleNewCountInput}
-      />
-    </label>
-
-    <label class="field-label">
-      Marke
-      <select class="input" bind:value={newBrand}>
-        {#each FLOSS_BRANDS as brand (brand.id)}
-          <option value={brand.id}>{brand.label}</option>
-        {/each}
-      </select>
-    </label>
-
-    <label class="field-label">
-      Nummer (optional)
-      <input
-        class="input"
-        type="text"
-        inputmode="numeric"
-        pattern="[0-9]*"
-        placeholder="z. B. 310"
-        maxlength="10"
-        autocomplete="off"
-        value={newNumber}
-        oninput={handleNewNumberInput}
-      />
-    </label>
-
-    <label class="field-label field-wide">
-      Blend-Nummer (optional)
-      <input
-        class="input"
-        type="text"
-        inputmode="numeric"
-        pattern="[0-9]*"
-        placeholder="z. B. 379"
-        maxlength="10"
-        autocomplete="off"
-        value={newNumber2}
-        oninput={handleNewNumber2Input}
-      />
-    </label>
-
-    <button class="button button-primary add-submit" type="submit">
+    <FlossFormFields
+      bind:stitchType={newStitchType}
+      bind:count={newCount}
+      bind:brand={newBrand}
+      bind:number={newNumber}
+      bind:number2={newNumber2}
+      showNumberPlaceholders
+    />
+    <button class="button button-primary" type="submit">
       <Icon name="plus" />
       Garn hinzufügen
     </button>
@@ -386,66 +301,14 @@
         <li class={activeFlossId === floss.id ? 'floss-item active' : 'floss-item'}>
           {#if editingId === floss.id}
             <form class="edit-form" onsubmit={(event) => handleSave(event, floss.id)}>
-              <label class="field-label">
-                Stichart
-                <select class="input" bind:value={editStitchType}>
-                  {#each STITCH_TYPES as stitchType (stitchType.id)}
-                    <option value={stitchType.id}>{stitchType.label}</option>
-                  {/each}
-                </select>
-              </label>
-
-              <label class="field-label">
-                Anzahl Fäden
-                <input
-                  class="input"
-                  type="number"
-                  min="1"
-                  step="1"
-                  inputmode="numeric"
-                  required
-                  value={editCount}
-                  oninput={handleEditCountInput}
-                />
-              </label>
-
-              <label class="field-label">
-                Marke
-                <select class="input" bind:value={editBrand}>
-                  {#each FLOSS_BRANDS as brand (brand.id)}
-                    <option value={brand.id}>{brand.label}</option>
-                  {/each}
-                </select>
-              </label>
-
-              <label class="field-label">
-                Nummer (optional)
-                <input
-                  class="input"
-                  type="text"
-                  inputmode="numeric"
-                  pattern="[0-9]*"
-                  maxlength="10"
-                  autocomplete="off"
-                  value={editNumber}
-                  oninput={handleEditNumberInput}
-                />
-              </label>
-
-              <label class="field-label">
-                Blend-Nummer (optional)
-                <input
-                  class="input"
-                  type="text"
-                  inputmode="numeric"
-                  pattern="[0-9]*"
-                  maxlength="10"
-                  autocomplete="off"
-                  value={editNumber2}
-                  oninput={handleEditNumber2Input}
-                />
-              </label>
-
+              <FlossFormFields
+                layout="single-column"
+                bind:stitchType={editStitchType}
+                bind:count={editCount}
+                bind:brand={editBrand}
+                bind:number={editNumber}
+                bind:number2={editNumber2}
+              />
               <div class="edit-actions">
                 <button class="button button-primary button-small" type="submit">Speichern</button>
                 <button class="button button-small" type="button" onclick={cancelEdit}>
@@ -609,17 +472,6 @@
   .edit-form {
     display: grid;
     gap: 0.65rem;
-  }
-
-  .add-form {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.55rem 0.6rem;
-    align-items: end;
-  }
-
-  .add-form .field-wide,
-  .add-form .add-submit {
-    grid-column: 1 / -1;
   }
 
   .list-tools {

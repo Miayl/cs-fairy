@@ -21,25 +21,14 @@ import io
 import json
 import re
 import shutil
-import subprocess
-import tempfile
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageFilter
-from fontTools.pens.svgPathPen import SVGPathPen
-from fontTools.pens.transformPen import TransformPen
-from fontTools.svgLib.path import parse_path
+
+from symbol_trace_common import VIEW_SIZE, trace_mask_with_potrace, transform_path_to_view
 
 IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.bmp', '.webp'}
-VIEW_SIZE = 64.0
-
-
-def fmt(value: float) -> str:
-    rounded = round(value, 2)
-    if abs(rounded) < 0.005:
-        return '0'
-    return f'{rounded:.2f}'.rstrip('0').rstrip('.')
 
 
 def load_grayscale(source: Path | bytes) -> Image.Image:
@@ -144,42 +133,12 @@ def trace_icon(source_data: bytes, max_extent: float) -> tuple[str, str]:
     min_x, max_x = int(xs.min()), int(xs.max())
     min_y, max_y = int(ys.min()), int(ys.max())
 
-    bitmap = np.where(mask, 0, 255).astype(np.uint8)
-    with tempfile.TemporaryDirectory() as temp_dir:
-        temp_path = Path(temp_dir)
-        bitmap_path = temp_path / 'icon.bmp'
-        svg_path = temp_path / 'icon.svg'
-        Image.fromarray(bitmap, mode='L').convert('1').save(bitmap_path)
-        subprocess.run(
-            [
-                'potrace',
-                str(bitmap_path),
-                '-s',
-                '--flat',
-                '-o',
-                str(svg_path),
-                '-t',
-                '24',
-                '-a',
-                '1.34',
-                '-O',
-                '1.5',
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        svg = svg_path.read_text()
-
-    path_match = re.search(r'<path[^>]*\sd="([^"]+)"', svg, re.S)
-    transform_match = re.search(
-        r'transform="translate\(([-0-9.]+),([-0-9.]+)\)\s*scale\(([-0-9.]+),([-0-9.]+)\)"',
-        svg,
+    svg, raw_path, (translate_x, translate_y, scale_x, scale_y) = trace_mask_with_potrace(
+        mask,
+        turdsize=24,
+        alphamax=1.34,
+        opttolerance=1.5,
     )
-    if not path_match or not transform_match:
-        raise ValueError('potrace-Ausgabe konnte nicht gelesen werden.')
-    raw_path = path_match.group(1)
-    translate_x, translate_y, scale_x, scale_y = (float(value) for value in transform_match.groups())
 
     glyph_width = max_x - min_x + 1
     glyph_height = max_y - min_y + 1
@@ -192,9 +151,10 @@ def trace_icon(source_data: bytes, max_extent: float) -> tuple[str, str]:
     final_y = scale_y * target_scale
     offset_x = VIEW_SIZE / 2.0 + (translate_x - center_x) * target_scale
     offset_y = VIEW_SIZE / 2.0 + (translate_y - center_y) * target_scale
-    pen = SVGPathPen(None, ntos=fmt, precision=2)
-    parse_path(raw_path, TransformPen(pen, (final_x, 0, 0, final_y, offset_x, offset_y)))
-    normalized_path = pen.getCommands()
+    normalized_path = transform_path_to_view(
+        raw_path,
+        (final_x, 0, 0, final_y, offset_x, offset_y),
+    )
     if not normalized_path:
         raise ValueError('Leerer Vektorpfad.')
     return normalized_path, svg

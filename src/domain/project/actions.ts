@@ -159,22 +159,8 @@ function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | 
   if (!Array.isArray(grid.horizontalMajorPositions)) {
     grid.horizontalMajorPositions = getDefaultMajorPositions(grid.rows);
   }
-  const verticalMajorIndexes = normalizeMajorLineIndexes(
-    grid.verticalMajorIndexes,
-    grid.verticalMajorPositions,
-    grid.columns,
-  );
-  if (!sameNumberArray(grid.verticalMajorIndexes, verticalMajorIndexes)) {
-    grid.verticalMajorIndexes = verticalMajorIndexes;
-  }
-  const horizontalMajorIndexes = normalizeMajorLineIndexes(
-    grid.horizontalMajorIndexes,
-    grid.horizontalMajorPositions,
-    grid.rows,
-  );
-  if (!sameNumberArray(grid.horizontalMajorIndexes, horizontalMajorIndexes)) {
-    grid.horizontalMajorIndexes = horizontalMajorIndexes;
-  }
+  syncMajorLineIndexes(grid, 'vertical');
+  syncMajorLineIndexes(grid, 'horizontal');
   if (!Array.isArray(grid.warpPoints) || grid.warpPoints.length !== GRID_WARP_POINT_COUNT) {
     grid.warpPoints = createDefaultWarpPoints();
   }

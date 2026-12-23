@@ -1,4 +1,5 @@
 import { normalizeFlossNumber } from '../../domain/project/model';
+import { loadImageFromUrl } from './image-loading';
 
 export interface NormalizedRegion {
   x: number;
@@ -202,12 +203,7 @@ export function parseKeyLegendRows(
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('Legendenbild konnte nicht geladen werden.'));
-    image.src = url;
-  });
+  return loadImageFromUrl(url, 'Legendenbild konnte nicht geladen werden.');
 }
 
 interface TesseractWordLike {
@@ -1466,15 +1462,6 @@ async function scanBoxedSymbols(
     });
   }
   return { entries, discarded };
-}
-
-export async function scanKeyLegend(
-  imageUrl: string,
-  region: NormalizedRegion,
-  options: ScanKeyLegendOptions,
-): Promise<ScannedKeyLegendEntry[]> {
-  const result = await scanKeyLegendDetailed(imageUrl, region, options);
-  return result.entries;
 }
 
 export async function scanKeyLegendDetailed(
