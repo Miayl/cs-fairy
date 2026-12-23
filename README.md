@@ -32,6 +32,12 @@ cross-stitch charts.
   navigation (no undo entry, project update or sync triggered).
 - **Languages:** English (default) and German UI with flag buttons in the
   header; the choice is stored locally (`cs-fairy.language`).
+- **Touch & iPad:** all controls work with touch taps; image views support
+  one-finger pan and two-finger pinch zoom; grid corners/lines, symbol
+  assignment and marking (including touch drag in **Area mode** / **Remove**)
+  are touch-operable; coarse pointers get larger touch targets, inputs use a
+  16 px font to avoid iOS zoom, and the responsive layout fits iPad portrait
+  and landscape without horizontal overflow.
 - **Images:** import charts and legends via file picker or drag & drop
   (HEIC/HEIF converts to PNG); fullscreen zoom/pan, type switch, reorder and
   remove.

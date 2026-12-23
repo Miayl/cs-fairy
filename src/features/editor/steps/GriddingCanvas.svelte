@@ -1160,6 +1160,16 @@
     onSetCorner(nextCorner, toNormalizedPoint(event.clientX, event.clientY, rect));
   }
 
+  function handleStageTouchCellPointerDown(event: PointerEvent, rect: DOMRect): void {
+    if (!onCellSweepStart || !assignmentRows || !assignmentColumns) return;
+    if (event.pointerType !== 'touch') return;
+    const hit = cellFromImagePoint(toNormalizedPoint(event.clientX, event.clientY, rect));
+    if (!hit) return;
+    event.preventDefault();
+    sweepPointerId = event.pointerId;
+    onCellSweepStart(hit.cell);
+  }
+
   function handleStageRightClick(event: MouseEvent | PointerEvent, rect: DOMRect): void {
     if (!onCellRightClick || !assignmentRows || !assignmentColumns) return;
     const hit = cellFromImagePoint(toNormalizedPoint(event.clientX, event.clientY, rect));
@@ -1224,6 +1234,7 @@
     const point = toNormalizedPoint(event.clientX, event.clientY, rect);
     const pointX = point.x * rect.width;
     const pointY = point.y * rect.height;
+    const hitTolerance = event.pointerType === 'touch' ? 22 : 12;
     const segments = getMajorLineSegments(
       grid.corners,
       verticalMajorPositions,
@@ -1247,7 +1258,7 @@
         bestSegment = segment;
       }
     }
-    if (!bestSegment || bestDistance > 12) return null;
+    if (!bestSegment || bestDistance > hitTolerance) return null;
 
     const lines =
       bestSegment.axis === 'vertical' ? verticalMajorPositions : horizontalMajorPositions;
@@ -2720,6 +2731,8 @@
       {overlay}
       onstageclick={handleStageClick}
       onstagerightclick={handleStageRightClick}
+      onstagepointerdown={handleStageTouchCellPointerDown}
+      disableTouchPan={Boolean(onCellSweepStart)}
       onstagepointermove={handleStagePointerMove}
       onstagepointerleave={handleStagePointerLeave}
     />
@@ -3164,5 +3177,22 @@
     width: 100%;
     height: 1px;
     transform: translateY(-0.5px);
+  }
+  @media (pointer: coarse) {
+    .corner-marker {
+      width: 2.5rem;
+      height: 2.5rem;
+      font-size: 0.9rem;
+    }
+
+    .wave-handle,
+    .intersection-handle {
+      width: 2.1rem;
+      height: 2.1rem;
+    }
+
+    .layer-button {
+      min-height: 2.5rem;
+    }
   }
 </style>

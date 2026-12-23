@@ -557,6 +557,11 @@ const EN: Record<string, string> = {
   'Diese Kandidaten bleiben bei erneutem Scan ausgeblendet. Vorschau anklicken, um Symbol und Angaben vergrößert anzusehen. Mit „Entfernen“ verschwinden sie aus dieser Liste und bekommen beim nächsten Scan wieder eine Chance.':
     'These candidates stay hidden on the next scan. Click the preview to enlarge the symbol and details. Use “Remove” to remove them from this list so they get another chance on the next scan.',
   'Anmerkung: Zeilenweise Erkennung mit Marke': 'Note: row-wise detection with brand',
+  'Bildansicht mit Zoom und Verschieben': 'Image view with zoom and pan',
+  'oben links': 'top left',
+  'oben rechts': 'top right',
+  'unten links': 'bottom left',
+  'unten rechts': 'bottom right',
   Sprache: 'Language',
 };
 

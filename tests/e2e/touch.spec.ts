@@ -1,0 +1,167 @@
+import { fileURLToPath } from 'node:url';
+import { expect, type Page, test } from '@playwright/test';
+
+const gridChartFixture = fileURLToPath(new URL('./fixtures/chart-grid.svg', import.meta.url));
+
+test.use({ hasTouch: true, viewport: { width: 820, height: 1180 } });
+
+async function touchTap(page: Page, x: number, y: number): Promise<void> {
+  await page.touchscreen.tap(x, y);
+}
+
+async function touchTapLocator(page: Page, locator: ReturnType<Page['locator']>): Promise<void> {
+  await locator.scrollIntoViewIfNeeded();
+  const box = await locator.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await touchTap(page, box.x + box.width / 2, box.y + box.height / 2);
+}
+
+test('supports touch taps for workflow controls, grid corners, assignment and markings', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
+
+  const coarse = await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches);
+  if (coarse) {
+    const buttonBox = await page.getByRole('button', { name: 'Create project' }).boundingBox();
+    expect(buttonBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  }
+
+  await page.getByLabel('Project name', { exact: true }).fill('E2E-Touch');
+  await touchTapLocator(page, page.getByRole('button', { name: 'Create project', exact: true }));
+  await expect(page.getByRole('heading', { name: 'E2E-Touch' })).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles(gridChartFixture);
+  await expect(page.getByText('1 image imported.')).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
+
+  await touchTapLocator(page, page.getByRole('button', { name: 'Grid', exact: true }));
+  const gridImage = page.locator('.image-stage img');
+  await expect(gridImage).toBeVisible();
+  await gridImage.scrollIntoViewIfNeeded();
+  const gridBox = await gridImage.boundingBox();
+  expect(gridBox).not.toBeNull();
+  if (!gridBox) return;
+  for (const [nx, ny] of [
+    [0.1, 0.125],
+    [0.9, 0.125],
+    [0.9, 0.875],
+    [0.1, 0.875],
+  ]) {
+    await touchTap(page, gridBox.x + gridBox.width * nx, gridBox.y + gridBox.height * ny);
+  }
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+
+  const zoomValue = page.locator('.zoom-value');
+  await expect(zoomValue).toHaveText('100 %');
+  await page.evaluate(() => {
+    const viewport = document.querySelector('.image-viewport');
+    if (!viewport) throw new Error('Image viewport missing');
+    const box = viewport.getBoundingClientRect();
+    const centerX = box.left + box.width / 2;
+    const centerY = box.top + box.height / 2;
+    const event = (type: string, pointerId: number, x: number, y: number) =>
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        pointerId,
+        pointerType: 'touch',
+        isPrimary: pointerId === 11,
+        button: 0,
+        buttons: type === 'pointerup' ? 0 : 1,
+        clientX: x,
+        clientY: y,
+      });
+    viewport.dispatchEvent(event('pointerdown', 11, centerX - 40, centerY));
+    viewport.dispatchEvent(event('pointerdown', 12, centerX + 40, centerY));
+    window.dispatchEvent(event('pointermove', 11, centerX - 80, centerY));
+    window.dispatchEvent(event('pointermove', 12, centerX + 80, centerY));
+    window.dispatchEvent(event('pointerup', 11, centerX - 80, centerY));
+    window.dispatchEvent(event('pointerup', 12, centerX + 80, centerY));
+  });
+  await expect(zoomValue).toHaveText('200 %');
+  await touchTapLocator(page, page.getByRole('button', { name: 'Fit', exact: true }));
+  await expect(zoomValue).toHaveText('100 %');
+
+  await touchTapLocator(page, page.getByRole('button', { name: 'Assignment', exact: true }));
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  await assignmentImage.scrollIntoViewIfNeeded();
+  const assignmentBox = await assignmentImage.boundingBox();
+  expect(assignmentBox).not.toBeNull();
+  if (!assignmentBox) return;
+  await touchTap(
+    page,
+    assignmentBox.x + assignmentBox.width * (0.5 / 20),
+    assignmentBox.y + assignmentBox.height * (0.5 / 15),
+  );
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  if (await candidateDialog.isVisible()) {
+    await touchTapLocator(
+      page,
+      candidateDialog.getByRole('button', { name: 'Cancel', exact: true }),
+    );
+  }
+
+  await touchTapLocator(page, page.getByRole('button', { name: 'Marking', exact: true }));
+  const markingImage = page.locator('.chart-overlay-viewer .image-stage img');
+  await expect(markingImage).toBeVisible();
+  await markingImage.scrollIntoViewIfNeeded();
+  const markingBox = await markingImage.boundingBox();
+  expect(markingBox).not.toBeNull();
+  if (!markingBox) return;
+  const cellPoint = (row: number, column: number) => ({
+    x: markingBox.x + markingBox.width * ((column + 0.5) / 20),
+    y: markingBox.y + markingBox.height * ((row + 0.5) / 15),
+  });
+  const firstCell = cellPoint(2, 2);
+  await touchTap(page, firstCell.x, firstCell.y);
+  await expect(page.locator('.cell-marked')).toHaveCount(1);
+  await touchTap(page, firstCell.x, firstCell.y);
+  await expect(page.locator('.cell-marked')).toHaveCount(0);
+
+  await touchTapLocator(page, page.getByRole('button', { name: 'Area mode', exact: true }));
+  const start = cellPoint(6, 0);
+  const end = cellPoint(6, 4);
+  await page.evaluate(
+    ({ startPoint, endPoint }) => {
+      const target = document.querySelector('.chart-overlay-viewer .image-viewport');
+      if (!target) throw new Error('Image viewport missing');
+      const event = (type: string, x: number, y: number) =>
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          pointerId: 42,
+          pointerType: 'touch',
+          isPrimary: true,
+          button: 0,
+          buttons: type === 'pointerup' ? 0 : 1,
+          clientX: x,
+          clientY: y,
+        });
+      target.dispatchEvent(event('pointerdown', startPoint.x, startPoint.y));
+      for (let step = 1; step <= 8; step += 1) {
+        window.dispatchEvent(
+          event(
+            'pointermove',
+            startPoint.x + ((endPoint.x - startPoint.x) * step) / 8,
+            startPoint.y + ((endPoint.y - startPoint.y) * step) / 8,
+          ),
+        );
+      }
+      window.dispatchEvent(event('pointerup', endPoint.x, endPoint.y));
+    },
+    { startPoint: start, endPoint: end },
+  );
+  await expect(page.locator('.cell-marked')).toHaveCount(5);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
+});

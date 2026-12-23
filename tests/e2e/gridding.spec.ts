@@ -137,7 +137,9 @@ async function readStageImageInfo(page: Page) {
 }
 
 async function placeFourCorners(page: Page): Promise<void> {
-  const imageBox = await page.locator('.image-stage img').boundingBox();
+  const image = page.locator('.image-stage img');
+  await image.scrollIntoViewIfNeeded();
+  const imageBox = await image.boundingBox();
   expect(imageBox).not.toBeNull();
   if (!imageBox) return;
 
@@ -1658,6 +1660,7 @@ test('exports and imports cached rectified images in .csfairy archives', async (
 async function placeGridChartCorners(page: Page): Promise<void> {
   const image = page.locator('.image-stage img');
   await expect(image).toBeVisible();
+  await image.scrollIntoViewIfNeeded();
   const imageBox = await image.boundingBox();
   expect(imageBox).not.toBeNull();
   if (!imageBox) return;

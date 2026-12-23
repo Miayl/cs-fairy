@@ -24,6 +24,14 @@ initially on Firefox.
   header of the project overview and the editor; the selection is stored locally under
   `cs-fairy.language` and restored on the next launch. Imported/legacy project content
   and symbol names may remain German.
+- **Touch & iPad:** All controls are operable by touch. Tapping works for
+  workflow steps, dialog buttons, grid corners, assignment cells and marking
+  cells; image views support one-finger pan and two-finger pinch zoom. Grid
+  handles/corners use finger-friendly hit areas, and **Area mode** / **Remove**
+  in Marking can be painted by touch drag. Coarse-pointer devices receive
+  larger touch targets (44 px controls), form inputs use 16 px text to prevent
+  iOS/iPadOS focus zoom, and layouts adapt to iPad portrait/landscape without
+  horizontal overflow.
 - **Every input is saved.**
 - **Unique project names:** Project names are trimmed and compared
   case-insensitively. Creating or renaming to an already used name is rejected with an

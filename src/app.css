@@ -42,6 +42,10 @@
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   min-width: 320px;
@@ -57,6 +61,7 @@ select {
 
 button {
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 button:disabled {
@@ -145,6 +150,8 @@ button:disabled {
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
+  /* 16px prevents automatic page zoom when focusing inputs on iOS/iPadOS. */
+  font-size: 1rem;
 }
 
 /* Hide browser-native password reveal icons; the sync dialog uses one shared toggle. */
@@ -169,4 +176,54 @@ input[type="password"]::-webkit-toggle-password {
 .error {
   margin: 0.75rem 0 0;
   color: var(--color-danger);
+}
+
+.add-form .input,
+.edit-form .input {
+  font-size: 1rem;
+}
+
+@media (pointer: coarse) {
+  .button,
+  .button-small,
+  .icon-button,
+  .button-small.icon-button {
+    min-height: 2.75rem;
+  }
+
+  .button-small {
+    padding: 0.4rem 0.7rem;
+  }
+
+  .icon-button,
+  .button-small.icon-button {
+    width: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  .input,
+  .list-tools .input,
+  .add-form .input,
+  .edit-form .input {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .language-button {
+    width: 2.3rem;
+    height: 2rem;
+  }
+
+  .list-toggle {
+    min-height: 2.5rem;
+  }
+
+  .list-toggle input {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .floss-select {
+    min-height: 2.75rem;
+  }
 }

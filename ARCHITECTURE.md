@@ -561,3 +561,29 @@
 - `src/features` – feature modules (Images, Grid, Assignment, Marking)
 - `src/lib` – infrastructure (persistence, project transfer, sync, image recognition, geometry/image)
 - `src/ui` – reusable UI components
+
+## Touch & iPad support
+
+- `ImageViewport` handles touch pointer events with `touch-action: none`:
+  single-finger touch pans the zoomed image, a tap activates the stage, and
+  two touch pointers pinch-zoom around the current centroid (distance ratio
+  relative to pinch start). Right-click/drag-pan behavior for mouse remains
+  separate.
+- `GriddingCanvas` supports touch taps/drags for corner markers, major lines,
+  wave/intersection handles (via pointer events and window-level drag
+  tracking) with a larger 22 px line hit tolerance for touch pointers. When
+  `onCellSweepStart` is active (Marking **Area mode**/**Remove**),
+  `ImageViewport` disables touch panning and forwards touch pointerdown to
+  the grid cell sweep callbacks, so touch drags paint cells instead of moving
+  the image; normal mode keeps touch panning and taps toggle cells.
+- Coarse-pointer media queries enlarge `.button`, icon buttons, inputs,
+  checkboxes, language flags, floss rows and grid handles to usable touch
+  targets. Inputs use `font-size: 1rem` (16 px) to avoid automatic zoom on
+  iPadOS/iOS. The viewport meta tag includes `viewport-fit=cover` and
+  `-webkit-text-size-adjust: 100%` avoids orientation text inflation.
+  Responsive breakpoints switch the editor/sidebar and dialogs to single-column
+  layouts on portrait widths.
+- E2E touch coverage (`tests/e2e/touch.spec.ts`) runs with `hasTouch` at an
+  iPad-sized viewport and checks touch taps for project creation, grid corners,
+  assignment, marking toggles, pinch zoom and touch-drag area marking, plus no
+  horizontal overflow.
