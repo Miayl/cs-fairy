@@ -1,6 +1,14 @@
 import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
 import { afterEach, describe, expect, it } from 'vitest';
+import {
+  createDefaultMajorCurves,
+  createDefaultMajorLineBoundaryOffsets,
+  createDefaultMajorLineBoundaryWaves,
+  createDefaultMajorLineIntersections,
+  createDefaultMajorWaves,
+  createDefaultWarpPoints,
+} from '../../domain/gridding/model';
 import { createProject, type Project, type ProjectImage } from '../../domain/project/model';
 import { createEmptyHistory, createHistoryEntry } from '../history/project-history';
 import { IndexedDbProjectRepository } from './indexed-db-project-repository';
@@ -120,6 +128,196 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded?.grids).toEqual([]);
     expect(loaded?.flosses).toEqual([legacyFloss]);
     expect(loaded && 'threads' in loaded).toBe(false);
+  });
+
+  it('normalizes legacy grids with integer major line indices', async () => {
+    const repository = createRepository();
+    const project = createProject('Legacy grid', { id: 'legacy-grid' });
+    project.grids = [
+      {
+        imageId: 'image-1',
+        corners: {},
+        rows: 25,
+        columns: 12,
+        verticalMajorLines: [5, 10],
+        horizontalMajorLines: [10, 20],
+      } as unknown as (typeof project.grids)[number],
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.grids[0]).toEqual({
+      imageId: 'image-1',
+      corners: {},
+      rows: 25,
+      columns: 12,
+      verticalMajorPositions: [5 / 12, 10 / 12],
+      horizontalMajorPositions: [10 / 25, 20 / 25],
+      verticalMajorIndexes: [5, 10],
+      horizontalMajorIndexes: [10, 20],
+      verticalMajorCurves: createDefaultMajorCurves(2, 3),
+      horizontalMajorCurves: createDefaultMajorCurves(2, 3),
+      verticalMajorWaves: createDefaultMajorWaves(2),
+      horizontalMajorWaves: createDefaultMajorWaves(2),
+      majorLineIntersectionOffsets: createDefaultMajorLineIntersections(2, 2),
+      majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(2, 2),
+      majorLineBoundaryWaves: createDefaultMajorLineBoundaryWaves(),
+      warpPoints: createDefaultWarpPoints(),
+    });
+  });
+
+  it('expands legacy single-handle line curves to two handles per thick side', async () => {
+    const repository = createRepository();
+    const project = createProject('Legacy curves', { id: 'legacy-curves' });
+    project.grids = [
+      {
+        imageId: 'image-1',
+        corners: {},
+        rows: 25,
+        columns: 25,
+        verticalMajorPositions: [0.4, 0.8],
+        horizontalMajorPositions: [0.4, 0.8],
+        verticalMajorCurves: [
+          [0.1, -0.2, 0],
+          [0, 0, 0],
+        ],
+        horizontalMajorCurves: [
+          [0, 0, 0],
+          [0, 0, 0],
+        ],
+        warpPoints: createDefaultWarpPoints(),
+      } as unknown as (typeof project.grids)[number],
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.grids[0].verticalMajorCurves).toEqual([
+      [0.1, 0.1, -0.2, -0.2, 0, 0],
+      [0, 0, 0, 0, 0, 0],
+    ]);
+    expect(loaded?.grids[0].horizontalMajorCurves).toEqual(createDefaultMajorCurves(2, 3));
+    expect(loaded?.grids[0].verticalMajorWaves).toEqual(createDefaultMajorWaves(2));
+    expect(loaded?.grids[0].horizontalMajorWaves).toEqual(createDefaultMajorWaves(2));
+    expect(loaded?.grids[0].majorLineIntersectionOffsets).toEqual(
+      createDefaultMajorLineIntersections(2, 2),
+    );
+    expect(loaded?.grids[0].majorLineBoundaryOffsets).toEqual(
+      createDefaultMajorLineBoundaryOffsets(2, 2),
+    );
+    expect(loaded?.grids[0].majorLineBoundaryWaves).toEqual(createDefaultMajorLineBoundaryWaves());
+  });
+
+  it('preserves stored major line intersection offsets', async () => {
+    const repository = createRepository();
+    const project = createProject('Moved intersections', { id: 'moved-intersections' });
+    project.grids = [
+      {
+        imageId: 'image-1',
+        corners: {},
+        rows: 25,
+        columns: 25,
+        verticalMajorPositions: [0.4],
+        horizontalMajorPositions: [0.5],
+        verticalMajorIndexes: [12],
+        horizontalMajorIndexes: [15],
+        verticalMajorCurves: createDefaultMajorCurves(1, 2),
+        horizontalMajorCurves: createDefaultMajorCurves(1, 2),
+        verticalMajorWaves: [[{ segmentIndex: 0, position: 0.5, offset: 0.03 }]],
+        horizontalMajorWaves: createDefaultMajorWaves(1),
+        majorLineIntersectionOffsets: [[{ u: 0.1, v: -0.05 }]],
+        majorLineBoundaryOffsets: {
+          verticalTop: [{ u: 0.02, v: -0.01 }],
+          verticalBottom: [{ u: 0, v: 0 }],
+          horizontalLeft: [{ u: 0, v: 0 }],
+          horizontalRight: [{ u: 0.01, v: -0.03 }],
+        },
+        majorLineBoundaryWaves: {
+          top: [{ segmentIndex: 0, position: 0.5, offset: 0.04 }],
+          bottom: [],
+          left: [{ segmentIndex: 0, position: 0.4, offset: -0.02 }],
+          right: [],
+        },
+        warpPoints: createDefaultWarpPoints(),
+      },
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.grids[0].majorLineIntersectionOffsets).toEqual([[{ u: 0.1, v: -0.05 }]]);
+    expect(loaded?.grids[0].majorLineBoundaryOffsets).toEqual({
+      verticalTop: [{ u: 0.02, v: -0.01 }],
+      verticalBottom: [{ u: 0, v: 0 }],
+      horizontalLeft: [{ u: 0, v: 0 }],
+      horizontalRight: [{ u: 0.01, v: -0.03 }],
+    });
+    expect(loaded?.grids[0].verticalMajorWaves).toEqual([
+      [{ segmentIndex: 0, position: 0.5, offset: 0.03 }],
+    ]);
+    expect(loaded?.grids[0].majorLineBoundaryWaves).toEqual({
+      top: [{ segmentIndex: 0, position: 0.5, offset: 0.04 }],
+      bottom: [],
+      left: [{ segmentIndex: 0, position: 0.4, offset: -0.02 }],
+      right: [],
+    });
+    expect(loaded?.grids[0].verticalMajorIndexes).toEqual([12]);
+    expect(loaded?.grids[0].horizontalMajorIndexes).toEqual([15]);
+  });
+
+  it('derives 10-step cell indexes for legacy moved thick lines', async () => {
+    const repository = createRepository();
+    const project = createProject('Moved legacy lines', { id: 'moved-legacy-lines' });
+    project.grids = [
+      {
+        imageId: 'image-1',
+        corners: {},
+        rows: 25,
+        columns: 25,
+        verticalMajorPositions: [0.31, 0.84],
+        horizontalMajorPositions: [0.33, 0.78],
+        verticalMajorCurves: createDefaultMajorCurves(2, 3),
+        horizontalMajorCurves: createDefaultMajorCurves(2, 3),
+        verticalMajorWaves: createDefaultMajorWaves(2),
+        horizontalMajorWaves: createDefaultMajorWaves(2),
+        majorLineIntersectionOffsets: createDefaultMajorLineIntersections(2, 2),
+        majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(2, 2),
+        warpPoints: createDefaultWarpPoints(),
+      } as unknown as (typeof project.grids)[number],
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.grids[0].verticalMajorPositions).toEqual([0.31, 0.84]);
+    expect(loaded?.grids[0].verticalMajorIndexes).toEqual([10, 20]);
+    expect(loaded?.grids[0].horizontalMajorIndexes).toEqual([10, 20]);
+  });
+
+  it('normalizes grids without major line positions', async () => {
+    const repository = createRepository();
+    const project = createProject('Legacy grid defaults', { id: 'legacy-grid-defaults' });
+    project.grids = [
+      {
+        imageId: 'image-1',
+        corners: {},
+        rows: 25,
+        columns: 12,
+      } as unknown as (typeof project.grids)[number],
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.grids[0]).toMatchObject({
+      rows: 25,
+      columns: 12,
+      verticalMajorPositions: [10 / 12],
+      horizontalMajorPositions: [10 / 25, 20 / 25],
+      majorLineBoundaryWaves: createDefaultMajorLineBoundaryWaves(),
+      warpPoints: createDefaultWarpPoints(),
+    });
   });
 
   it('migrates a version 1 database without losing projects', async () => {

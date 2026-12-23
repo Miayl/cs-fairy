@@ -4,6 +4,9 @@
     DEFAULT_GRID_ROWS,
     MAX_GRID_SIZE,
     MIN_GRID_SIZE,
+    type GridAxis,
+    type GridBoundaryEdge,
+    type GridCoordinate,
     type GridCornerId,
     type ImageGrid,
     type NormalizedPoint,
@@ -22,6 +25,63 @@
     onSetGridCorner: (imageId: string, corner: GridCornerId, point: NormalizedPoint) => void;
     onResetGridCorners: (imageId: string) => void;
     onSetGridSize: (imageId: string, size: { rows?: number; columns?: number }) => void;
+    onMoveGridMajorLine: (
+      imageId: string,
+      axis: GridAxis,
+      lineIndex: number,
+      position: number,
+    ) => void;
+    onAddGridMajorLine: (imageId: string, axis: GridAxis, position: number) => void;
+    onRemoveGridMajorLine: (imageId: string, axis: GridAxis, lineIndex: number) => void;
+    onSetGridMajorLineIntersection: (
+      imageId: string,
+      verticalLineIndex: number,
+      horizontalLineIndex: number,
+      offset: GridCoordinate,
+    ) => void;
+    onSetGridMajorLineBoundaryPoint: (
+      imageId: string,
+      edge: GridBoundaryEdge,
+      lineIndex: number,
+      offset: GridCoordinate,
+    ) => void;
+    onAddGridBoundaryWavePoint: (
+      imageId: string,
+      edge: GridBoundaryEdge,
+      position: number,
+    ) => void;
+    onSetGridBoundaryWavePoint: (
+      imageId: string,
+      edge: GridBoundaryEdge,
+      waveIndex: number,
+      offset: number,
+    ) => void;
+    onRemoveGridBoundaryWavePoint: (
+      imageId: string,
+      edge: GridBoundaryEdge,
+      waveIndex: number,
+    ) => void;
+    onAddGridMajorLineWavePoint: (
+      imageId: string,
+      axis: GridAxis,
+      lineIndex: number,
+      segmentIndex: number,
+      position: number,
+    ) => void;
+    onSetGridMajorLineWavePoint: (
+      imageId: string,
+      axis: GridAxis,
+      lineIndex: number,
+      waveIndex: number,
+      offset: number,
+    ) => void;
+    onRemoveGridMajorLineWavePoint: (
+      imageId: string,
+      axis: GridAxis,
+      lineIndex: number,
+      waveIndex: number,
+    ) => void;
+    onResetGridWarp: (imageId: string) => void;
     onOpenImages: () => void;
   }
 
@@ -32,6 +92,18 @@
     onSetGridCorner,
     onResetGridCorners,
     onSetGridSize,
+    onMoveGridMajorLine,
+    onAddGridMajorLine,
+    onRemoveGridMajorLine,
+    onSetGridMajorLineIntersection,
+    onSetGridMajorLineBoundaryPoint,
+    onAddGridBoundaryWavePoint,
+    onSetGridBoundaryWavePoint,
+    onRemoveGridBoundaryWavePoint,
+    onAddGridMajorLineWavePoint,
+    onSetGridMajorLineWavePoint,
+    onRemoveGridMajorLineWavePoint,
+    onResetGridWarp,
     onOpenImages,
   }: Props = $props();
 
@@ -123,6 +195,107 @@
   function handleResetCorners(): void {
     if (selectedImage) onResetGridCorners(selectedImage.id);
   }
+
+  function handleMoveMajorLine(axis: GridAxis, lineIndex: number, position: number): void {
+    if (selectedImage) onMoveGridMajorLine(selectedImage.id, axis, lineIndex, position);
+  }
+
+  function handleAddMajorLine(axis: GridAxis, position: number): void {
+    if (selectedImage) onAddGridMajorLine(selectedImage.id, axis, position);
+  }
+
+  function handleRemoveMajorLine(axis: GridAxis, lineIndex: number): void {
+    if (selectedImage) onRemoveGridMajorLine(selectedImage.id, axis, lineIndex);
+  }
+
+  function handleSetMajorLineIntersection(
+    verticalLineIndex: number,
+    horizontalLineIndex: number,
+    offset: GridCoordinate,
+  ): void {
+    if (selectedImage) {
+      onSetGridMajorLineIntersection(
+        selectedImage.id,
+        verticalLineIndex,
+        horizontalLineIndex,
+        offset,
+      );
+    }
+  }
+
+  function handleSetMajorLineBoundaryPoint(
+    edge: GridBoundaryEdge,
+    lineIndex: number,
+    offset: GridCoordinate,
+  ): void {
+    if (selectedImage) {
+      onSetGridMajorLineBoundaryPoint(selectedImage.id, edge, lineIndex, offset);
+    }
+  }
+
+  function handleAddBoundaryWavePoint(edge: GridBoundaryEdge, position: number): void {
+    if (selectedImage) {
+      onAddGridBoundaryWavePoint(selectedImage.id, edge, position);
+    }
+  }
+
+  function handleSetBoundaryWavePoint(
+    edge: GridBoundaryEdge,
+    waveIndex: number,
+    offset: number,
+  ): void {
+    if (selectedImage) {
+      onSetGridBoundaryWavePoint(selectedImage.id, edge, waveIndex, offset);
+    }
+  }
+
+  function handleRemoveBoundaryWavePoint(edge: GridBoundaryEdge, waveIndex: number): void {
+    if (selectedImage) {
+      onRemoveGridBoundaryWavePoint(selectedImage.id, edge, waveIndex);
+    }
+  }
+
+  function handleAddMajorLineWavePoint(
+    axis: GridAxis,
+    lineIndex: number,
+    segmentIndex: number,
+    position: number,
+  ): void {
+    if (selectedImage) {
+      onAddGridMajorLineWavePoint(
+        selectedImage.id,
+        axis,
+        lineIndex,
+        segmentIndex,
+        position,
+      );
+    }
+  }
+
+  function handleSetMajorLineWavePoint(
+    axis: GridAxis,
+    lineIndex: number,
+    waveIndex: number,
+    offset: number,
+  ): void {
+    if (selectedImage) {
+      onSetGridMajorLineWavePoint(selectedImage.id, axis, lineIndex, waveIndex, offset);
+    }
+  }
+
+  function handleRemoveMajorLineWavePoint(
+    axis: GridAxis,
+    lineIndex: number,
+    waveIndex: number,
+  ): void {
+    if (selectedImage) {
+      onRemoveGridMajorLineWavePoint(selectedImage.id, axis, lineIndex, waveIndex);
+    }
+  }
+
+  function handleResetWarp(): void {
+    if (selectedImage) onResetGridWarp(selectedImage.id);
+  }
 </script>
 
 <section class="gridding-step" aria-labelledby="gridding-heading">
@@ -130,6 +303,7 @@
     <h2 id="gridding-heading">Raster</h2>
     <p class="hint">
       Vier Grid-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten festlegen.
+      Dicke Linien lassen sich im Raster verschieben und bei Bedarf hinzufügen.
     </p>
   </div>
 
@@ -151,21 +325,11 @@
         </select>
       </label>
 
-      <label class="field-label size-field">
-        Zeilen
-        <input
-          class="input"
-          type="number"
-          min={MIN_GRID_SIZE}
-          max={MAX_GRID_SIZE}
-          step="1"
-          value={grid?.rows ?? DEFAULT_GRID_ROWS}
-          onchange={(event) => updateGridSize('rows', event)}
-        />
-      </label>
-
-      <label class="field-label size-field">
-        Spalten
+      <label
+        class="field-label size-field"
+        title="Spalten: Anzahl der senkrechten Reihen"
+      >
+        <span class="size-label"><Icon name="columns" /> Spalten</span>
         <input
           class="input"
           type="number"
@@ -174,6 +338,22 @@
           step="1"
           value={grid?.columns ?? DEFAULT_GRID_COLUMNS}
           onchange={(event) => updateGridSize('columns', event)}
+        />
+      </label>
+
+      <label
+        class="field-label size-field"
+        title="Zeilen: Anzahl der waagerechten Reihen"
+      >
+        <span class="size-label"><Icon name="rows" /> Zeilen</span>
+        <input
+          class="input"
+          type="number"
+          min={MIN_GRID_SIZE}
+          max={MAX_GRID_SIZE}
+          step="1"
+          value={grid?.rows ?? DEFAULT_GRID_ROWS}
+          onchange={(event) => updateGridSize('rows', event)}
         />
       </label>
 
@@ -200,6 +380,18 @@
         fileName={selectedImage.fileName}
         {grid}
         onSetCorner={handleSetCorner}
+        onMoveMajorLine={handleMoveMajorLine}
+        onAddMajorLine={handleAddMajorLine}
+        onRemoveMajorLine={handleRemoveMajorLine}
+        onSetMajorLineIntersection={handleSetMajorLineIntersection}
+        onSetMajorLineBoundaryPoint={handleSetMajorLineBoundaryPoint}
+        onAddGridBoundaryWavePoint={handleAddBoundaryWavePoint}
+        onSetGridBoundaryWavePoint={handleSetBoundaryWavePoint}
+        onRemoveGridBoundaryWavePoint={handleRemoveBoundaryWavePoint}
+        onAddMajorLineWavePoint={handleAddMajorLineWavePoint}
+        onSetMajorLineWavePoint={handleSetMajorLineWavePoint}
+        onRemoveMajorLineWavePoint={handleRemoveMajorLineWavePoint}
+        onResetWarp={handleResetWarp}
       />
     {/if}
   {/if}
@@ -241,6 +433,12 @@
 
   .size-field {
     flex: 0 1 7rem;
+  }
+
+  .size-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
   }
 
   .reset-field {

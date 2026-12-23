@@ -9,7 +9,7 @@ zunächst auf Firefox.
 ## Grundmodell
 
 - Nutzer können **Projekte** anlegen.
-- Ein Projekt durchläuft die Schritte **Bilder → Gridding → Tracing → Marking**.
+- Ein Projekt durchläuft die Schritte **Bilder → Raster → Zuordnung → Markieren**.
 - Jeder Prozessschritt ist wiederholbar (Schritte können erneut ausgeführt
   bzw. wieder betreten werden).
 - Papiercharts können aus **mehreren Bildern** bestehen.
@@ -25,14 +25,13 @@ zunächst auf Firefox.
 
 - Lokale Bilddateien auswählen und dem Projekt hinzufügen.
 - Bilder werden in zwei Typen unterschieden:
-  - **Chart-Bilder:** Werden durch Gridding, Tracing und Marking bearbeitet und
-    markiert.
+  - **Chart-Bilder:** Dienen als Grundlage für Raster, Zuordnung und Markieren.
   - **Key-Bilder:** Dienen ausschließlich als Referenz (z. B. die
     Originallegende) zum Nachschauen. Sie werden weder markiert noch bearbeitet.
 
-## 2. Gridding
+## 2. Raster
 
-Das Gridding besteht aus mehreren Teilschritten:
+Das Raster besteht aus mehreren Teilschritten:
 
 1. **Grid-Ecken wählen:** Die Ecken des Grids auf einem Bild auswählen.
 2. **Grid anlegen:** Zeilen- und Spaltenanzahl angeben. Die Bilderkennung
@@ -47,7 +46,7 @@ Begradigung: Je nach Bildqualität ist eine Begradigung des Bildes in mehreren
 Schritten nötig. Nach Schritt 1, 3 und 4 wird das Bild begradigt (nicht nach
 Schritt 2).
 
-## 3. Tracing
+## 3. Zuordnung
 
 - **Floss (Fäden) anlegen:** Ein Floss wird einem Kästchen zugeordnet,
   indem ein Symbol auf einem Kästchen angeklickt wird.
@@ -66,9 +65,9 @@ Schritt 2).
   Floss ist das zuerst angeklickte Kästchen. Stichart und optionale Nummer
   sind dort auf einen Blick sichtbar.
 
-## 4. Marking
+## 4. Markieren
 
-- Nach dem Tracing kann in den Marking-Schritt gewechselt werden.
+- Nach der Zuordnung kann in den Schritt Markieren gewechselt werden.
 - Klick auf einen Floss-Eintrag in der Seitenleiste hebt die zugehörigen
   Kästchen hervor.
 - Klick auf ein Kästchen markiert es farbig als „fertig gestitcht“.

@@ -12,10 +12,15 @@
       | 'pencil'
       | 'plus'
       | 'redo'
+      | 'reset-waves'
       | 'rotate-ccw'
+      | 'rows'
+      | 'columns'
       | 'trash'
+      | 'trash-line'
       | 'undo'
-      | 'upload';
+      | 'upload'
+      | 'waves';
   }
 
   let { name }: Props = $props();
@@ -31,6 +36,7 @@
   stroke-linecap="round"
   stroke-linejoin="round"
   aria-hidden="true"
+  data-icon={name}
 >
   {#if name === 'pencil'}
     <path d="M12 20h9" />
@@ -44,6 +50,13 @@
     <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
     <path d="M10 11v6" />
     <path d="M14 11v6" />
+  {:else if name === 'trash-line'}
+    <path d="M2 5h9" stroke-width="3" />
+    <path d="M6 12h15" />
+    <path d="M9 12v7a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-7" />
+    <path d="M12 12v-2h4v2" />
+    <path d="M14 15v3" />
+    <path d="M17 15v3" />
   {:else if name === 'expand'}
     <path d="M8 3H5a2 2 0 0 0-2 2v3" />
     <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
@@ -76,6 +89,10 @@
   {:else if name === 'rotate-ccw'}
     <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
     <path d="M3 3v5h5" />
+  {:else if name === 'reset-waves'}
+    <path d="M4 10a8 8 0 1 1 2 5.3" />
+    <path d="M4 5v5h5" />
+    <path d="M2 19c1.4-2.8 3.2-2.8 4.6 0s3.2 2.8 4.6 0 3.2-2.8 4.6 0 3.2 2.8 4.6 0" />
   {:else if name === 'eye'}
     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
     <circle cx="12" cy="12" r="3" />
@@ -84,5 +101,15 @@
     <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
     <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
     <path d="m2 2 20 20" />
+  {:else if name === 'waves'}
+    <path d="M2 12c1.5-4 3.5-4 5 0s3.5 4 5 0 3.5-4 5 0 3.5 4 5 0" />
+  {:else if name === 'rows'}
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3 9.7h18" />
+    <path d="M3 14.3h18" />
+  {:else if name === 'columns'}
+    <rect x="5" y="3" width="14" height="18" rx="2" />
+    <path d="M9.7 3v18" />
+    <path d="M14.3 3v18" />
   {/if}
 </svg>
