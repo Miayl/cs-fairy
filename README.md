@@ -103,6 +103,64 @@ yarn dev
 Starts the dev server with hot reload (by default at
 `http://localhost:5173`).
 
+## Hosting and local network access
+
+The app is a static client-side Vite application: there is no backend to run.
+Local projects are stored in the browser's IndexedDB; Supabase sync is
+optional.
+
+### Build and deploy
+
+```bash
+yarn install
+yarn build
+```
+
+The production files are written to `dist/`. Upload that folder to any static
+web host (for example Cloudflare Pages, Netlify, Vercel, GitHub Pages, or your
+own nginx/Caddy/Apache server). No rewrite rules are required because the app
+does not use URL-based client-side routing. Hosted platforms provide HTTPS
+automatically; use HTTPS for production and for access from iPads/other
+devices.
+
+If you want to prefill the optional Supabase settings at build time, copy
+`.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_ANON_KEY` before running `yarn build`. These values are baked
+into the public client bundle; never put the service-role/secret key there.
+In Supabase, add the deployed URL to **Authentication → URL Configuration**
+so confirmation e-mails/redirects point to the right address.
+
+### Access from other devices on the local network
+
+1. Connect the computer and the other device (iPad, phone, another PC) to the
+   same Wi-Fi/LAN.
+2. Find the computer's LAN IP address, for example with `hostname -I` on
+   Linux (`ipconfig getifaddr en0` on macOS, `ipconfig` on Windows).
+3. Serve the app on all interfaces:
+   - Development server: `yarn dev --host 0.0.0.0 --port 5173`, then open
+     `http://<LAN-IP>:5173` on the other device.
+   - Built app: `yarn build && yarn preview --host 0.0.0.0 --port 4173`, then
+     open `http://<LAN-IP>:4173`.
+4. If the connection is refused or times out, allow the chosen port in the
+   computer's firewall (e.g. `sudo ufw allow 4173/tcp`) and make sure the
+   router/Wi-Fi does not enable client/AP isolation between devices.
+
+The dev/preview servers are for testing in your trusted local network only;
+do not expose them directly to the internet. For a permanent LAN setup, serve
+the built `dist/` folder with a proper static web server.
+
+**HTTPS and local LAN addresses:** browsers only provide Web Crypto
+(`crypto.subtle`) in secure contexts (`https://…` or `http://localhost`). Over
+plain `http://<LAN-IP>` the app's local editing still works, but features that
+hash data — such as Supabase sync with inline symbol/legend assets and
+checksum-backed operations — are unavailable or fail. To use those features
+from other devices, serve the app through an HTTPS reverse proxy (e.g. Caddy
+with a local/internal certificate trusted on the devices) or deploy it to an
+HTTPS static host. Each origin (`http://localhost:5173`,
+`http://<LAN-IP>:4173`, or your hosted domain) has its own local IndexedDB
+storage; use Supabase sync or `.csfairy` export/import to move projects between
+origins/devices.
+
 ## Supabase cloud sync (optional)
 
 The app works fully local without Supabase. To sync projects between devices:
