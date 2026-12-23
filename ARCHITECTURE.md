@@ -30,15 +30,90 @@
 
 - **Local-first:** IndexedDB ist die lokale Quelle. Jede Eingabe wird sofort
   lokal gespeichert.
-- **Synchronisation:** Hintergrund-Sync mit Supabase Free; Zugriff über einen
-  austauschbaren `SyncAdapter`, damit der Anbieter später wechselbar bleibt.
-- **Auth:** Supabase Auth; jeder Nutzer sieht nur seine eigenen Projekte.
-- **Datenaufteilung:** Projektmetadaten in Postgres, Bilder im Supabase
-  Storage. Bilder werden zur Speicherersparnis sinnvoll komprimiert.
-- **Konfliktbehandlung:** Einzelnutzer-Szenario mit einfacher
-  Revisions-/Last-Write-Wins-Logik; bei Bedarf später durch CRDTs ersetzbar.
-- **Grenzen des Free-Tarifs:** 1 GB Dateispeicher, max. 50 MB pro Datei,
-  Pause nach 1 Woche Inaktivität (im Dashboard fortsetzbar).
+- **Synchronisation:** Optionaler Hintergrund-Sync mit Supabase Cloud (Free);
+  der Client `@supabase/supabase-js` wird nur bei gespeicherter Konfiguration
+  dynamisch nachgeladen (eigener Chunk). Ohne Konfiguration bleibt die App rein
+  lokal.
+- **Auth:** Supabase Auth mit E-Mail/Passwort (Anmeldung und Registrierung);
+  spätere OAuth-Provider sind über dieselbe Supabase-Client-Session
+  erweiterbar. Jeder Nutzer sieht über RLS nur seine eigenen Projekte.
+- **Datenaufteilung:** Projektzustand/Verlauf in Postgres (`public.projects`),
+  Bilder im privaten Storage-Bucket `project-images` plus Metadaten in
+  `public.project_images`.
+- **Konfliktbehandlung:** Einzelnutzer-Szenario mit
+  Last-Write-Wins anhand `updatedAt`, Tombstones für Löschungen und lokal
+  eindeutigen Namen; bei Bedarf später durch Konfliktkopien/CRDTs ersetzbar.
+- **Grenzen des Free-Tarifs:** 1 GB Dateispeicher, 500 MB Datenbank,
+  max. 50 MB pro Datei; Pause nach ca. 7 Tagen geringer Aktivität mit
+  Wiederherstellung im Dashboard (aktuell 1 Jahr Fenster). `.csfairy` bleibt
+  unabhängiges Backup. Details unter „Supabase-Cloud-Sync“.
+
+## Supabase-Cloud-Sync (optional)
+
+- **Schema (`supabase/schema.sql`):**
+  - `public.projects`: `user_id`, `project_id`, `name`, `revision`,
+    `updated_at`, `deleted_at` (Tombstone), `project_json` (JSONB),
+    `history_json` (JSONB, max. 30 Aktionen); Unique `(user_id, project_id)`,
+    RLS `auth.uid() = user_id`.
+  - `public.project_images`: `user_id`, `project_id`, `image_id`, `mime_type`,
+    `size`, `sha256`, `storage_path`; Unique `(user_id, image_id)`, RLS wie
+    oben.
+  - Privater Bucket `project-images` mit Storage-Policies auf
+    `storage.foldername(name)[1] = auth.uid()`; Ablage unter
+    `<userId>/<imageId>.<ext>`.
+- **Konfiguration (`src/lib/sync/supabase-config.ts`):** URL + Anon-Key in
+  `localStorage` (`cs-fairy.supabase-sync`) oder optional per
+  `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`; Validierung von URL/Key,
+  Ablehnung von `sb_secret_`- und Service-Role-JWTs; `null`-Marker für
+  explizites Entfernen.
+- **Outbox (`syncOutbox` in `database.ts`, Version 3):** Persistente
+  Datensätze `project:<id>`, `image:<imageId>`, `delete:<projectId>` mit
+  `token`, `attempts`, `lastError`, Index `by-projectId`. Speichern desselben
+  Projekts/Bilds wird zusammengefasst; `enqueueDelete` entfernt offene
+  Projekt-/Bildarbeit und legt einen Tombstone-Auftrag an; `removeIfCurrent`/
+  `markAttempt` prüfen das Token, damit während eines laufenden Syncs neu
+  gespeicherte Änderungen nicht verloren gehen; `clearProject` entfernt
+  Aufträge nach Remote-Löschung.
+- **Repository-Decorator (`synced-project-repository.ts`):** Umschließt das
+  lokale IndexedDB-Repository; Schreiboperationen (`saveEditorState`,
+  `importProject`, `putImageBlob`, `deleteProject`) speichern zuerst lokal und
+  reihen danach Outbox-Einträge ein. Der Sync-Manager selbst schreibt per
+  Roh-Repository zurück, damit Pulls keine neuen Aufträge erzeugen.
+- **Sync-Service (`supabase-sync-service.svelte.ts`):**
+  - Reaktiver Status (`local-only`, `connecting`, `signed-out`, `syncing`,
+    `synced`, `pending`, `offline`, `error`), `pendingCount`, `lastSyncAt`,
+    `lastError`, `dataVersion`.
+  - Lazy-Import von `@supabase/supabase-js`; Auth-Session überwacht;
+    E-Mail/Passwort-Login, Registrierung, Logout.
+  - Zeitlimits (15 s), Retry-Backoff (2 s → 30 s), Events `online`/
+    `visibilitychange`, 30-s-Poll und manuelles `syncNow`; Offline-Fehler
+    setzen `offline` und lassen die App lokal weiterarbeiten.
+  - `performSync`: Outbox leeren (Delete-Tombstone, Bild-Upload in Storage +
+    `project_images`-Upsert, Projekt-Upsert mit Konfliktprüfung gegen remote
+    `updated_at`), Remote-Zustand paginiert laden (500er-Seiten), lokale
+    Projekte/Bilder abgleichen (fehlende/neuere einreihen), Remote-Zustand
+    pullen: Tombstones löschen lokale Projekte (älter als Tombstone) und räumen
+    die Outbox auf; aktivere Remote-Projekte gewinnen per `updatedAt`;
+    Namenskollisionen werden über `makeUniqueProjectName` aufgelöst; fehlende
+    Bilder werden heruntergeladen und mit dem Projekt-MIME-Typ normalisiert.
+    Bilder, die noch nicht in den Projektmetadaten stehen (Race zwischen
+    `putImageBlob` und `addImage`), bleiben in der Outbox (`pushImage` gibt
+    `false` zurück) und werden beim nächsten Lauf hochgeladen.
+  - `dataVersion` löst in `ProjectsView` ein Neuladen der Projektliste aus.
+- **UI (`src/features/sync/SyncControl.svelte`):** Status-Button in
+  Projektübersicht und Editor-Header; modaler Dialog mit Status, ausstehenden
+  Änderungen, letztem Sync, Supabase-Konfiguration, E-Mail/Passwort-Anmeldung,
+  Registrierung, Abmelden, „Jetzt synchronisieren“ und „Konfiguration
+  entfernen“. Fehlermeldungen und Erfolgsstatus werden direkt im Dialog
+  angezeigt.
+- **Tests:** Unit-Tests für Outbox, Konfigurationsprüfung und Repository-
+  Decorator; Playwright-E2E mit gemockter Supabase-API (Auth, PostgREST,
+  Storage) für Konfiguration/Login, Offline-Warteschlange mit Backoff-Fallback,
+  Pull/Push von Projekten und Bildern.
+- **Grenzen:** Konflikte sind Last-Write-Wins; ein gerade geöffneter Editor
+  übernimmt Remote-Änderungen am selben Projekt nicht live in den lokalen
+  Speicher, sondern beim nächsten Laden. Pausierte Free-Projekte erfordern
+  „Resume project“ im Dashboard; die App arbeitet bis dahin lokal weiter.
 
 ## Projekt-Export & -Import (`.csfairy`)
 

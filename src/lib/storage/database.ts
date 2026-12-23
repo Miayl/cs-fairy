@@ -9,6 +9,19 @@ export interface ImageBlobRecord {
   createdAt: string;
 }
 
+export type SyncOutboxKind = 'project' | 'image' | 'delete';
+
+export interface SyncOutboxRecord {
+  id: string;
+  kind: SyncOutboxKind;
+  projectId: string;
+  imageId?: string;
+  token: string;
+  enqueuedAt: string;
+  attempts: number;
+  lastError?: string;
+}
+
 export interface CsFairyDatabase extends DBSchema {
   projects: {
     key: string;
@@ -25,10 +38,17 @@ export interface CsFairyDatabase extends DBSchema {
       'by-projectId': string;
     };
   };
+  syncOutbox: {
+    key: string;
+    value: SyncOutboxRecord;
+    indexes: {
+      'by-projectId': string;
+    };
+  };
 }
 
 export const APP_DATABASE_NAME = 'cs-fairy';
-export const APP_DATABASE_VERSION = 2;
+export const APP_DATABASE_VERSION = 3;
 
 export function openAppDatabase(
   name: string = APP_DATABASE_NAME,
@@ -52,6 +72,12 @@ export function openAppDatabase(
         }
         const imageBlobs = database.createObjectStore('imageBlobs', { keyPath: 'imageId' });
         imageBlobs.createIndex('by-projectId', 'projectId');
+      }
+
+      // Pending sync operations survive reloads and keep working offline.
+      if (oldVersion < 3 && !database.objectStoreNames.contains('syncOutbox')) {
+        const syncOutbox = database.createObjectStore('syncOutbox', { keyPath: 'id' });
+        syncOutbox.createIndex('by-projectId', 'projectId');
       }
     },
   });

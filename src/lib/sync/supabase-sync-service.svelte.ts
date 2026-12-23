@@ -1,0 +1,792 @@
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import type { Project } from '../../domain/project/model';
+import { makeUniqueProjectName } from '../../domain/project/project-name';
+import { sha256Hex } from '../crypto/sha256';
+import { createEmptyHistory, limitHistory, type ProjectHistory } from '../history/project-history';
+import type { ProjectRepository } from '../storage/project-repository';
+import {
+  loadSupabaseSyncConfig,
+  normalizeSupabaseSyncConfig,
+  type SupabaseSyncConfig,
+  saveSupabaseSyncConfig,
+} from './supabase-config';
+import type { IndexedDbSyncOutbox } from './sync-outbox';
+
+const STORAGE_BUCKET = 'project-images';
+const REQUEST_TIMEOUT_MS = 15000;
+const MAX_RETRY_DELAY_MS = 30000;
+const POLL_INTERVAL_MS = 30000;
+const PAGE_SIZE = 500;
+
+const MIME_EXTENSIONS: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/bmp': 'bmp',
+  'image/svg+xml': 'svg',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
+};
+
+export type SupabaseSyncStatus =
+  | 'local-only'
+  | 'connecting'
+  | 'signed-out'
+  | 'syncing'
+  | 'synced'
+  | 'pending'
+  | 'offline'
+  | 'error';
+
+interface RemoteProjectRow {
+  project_id: string;
+  name: string;
+  revision: number;
+  updated_at: string;
+  deleted_at: string | null;
+  project_json: unknown;
+  history_json: unknown;
+}
+
+interface RemoteImageRow {
+  project_id: string;
+  image_id: string;
+  mime_type: string;
+  size: number;
+  storage_path: string;
+}
+
+interface RemoteState {
+  projects: Map<string, RemoteProjectRow>;
+  images: Map<string, RemoteImageRow>;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  if (isRecord(error) && typeof error.message === 'string' && error.message) {
+    return error.message;
+  }
+  return 'Unbekannter Fehler';
+}
+
+function isNetworkError(error: unknown): boolean {
+  if (error instanceof TypeError) return true;
+  if (error instanceof DOMException && error.name === 'AbortError') return true;
+  const message = errorMessage(error).toLowerCase();
+  return /failed to fetch|networkerror|network error|load failed|fetch failed|zeitüberschreitung|timeout/.test(
+    message,
+  );
+}
+
+function isAuthError(error: unknown): boolean {
+  const status = isRecord(error) ? error.status : undefined;
+  const message = errorMessage(error).toLowerCase();
+  return (
+    status === 401 ||
+    /jwt|invalid login|not authenticated|invalid api key|refresh token|email not confirmed/.test(
+      message,
+    )
+  );
+}
+
+function mapAuthError(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes('invalid login credentials')) {
+    return 'E-Mail-Adresse oder Passwort ist falsch.';
+  }
+  if (lower.includes('email not confirmed')) {
+    return 'Bitte zuerst die E-Mail-Adresse bestätigen oder im Supabase-Projekt die Bestätigung deaktivieren.';
+  }
+  if (lower.includes('user already registered')) {
+    return 'Diese E-Mail-Adresse ist bereits registriert.';
+  }
+  if (lower.includes('password should be at least')) {
+    return 'Das Passwort ist zu kurz (mindestens 6 Zeichen).';
+  }
+  if (lower.includes('signups not allowed')) {
+    return 'Registrierungen sind in diesem Supabase-Projekt deaktiviert.';
+  }
+  return `Supabase-Anmeldung fehlgeschlagen: ${message}`;
+}
+
+function withTimeout<T>(promise: PromiseLike<T>, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), REQUEST_TIMEOUT_MS);
+    Promise.resolve(promise).then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+function toStringOrThrow(value: unknown, message: string): string {
+  if (typeof value !== 'string') throw new Error(message);
+  return value;
+}
+
+function toRemoteProjectRow(raw: unknown): RemoteProjectRow {
+  if (!isRecord(raw)) throw new Error('Ungültige Projektdaten von Supabase erhalten.');
+  return {
+    project_id: toStringOrThrow(raw.project_id, 'Ungültige Projekt-ID von Supabase erhalten.'),
+    name: typeof raw.name === 'string' ? raw.name : '',
+    revision: typeof raw.revision === 'number' ? raw.revision : 1,
+    updated_at: toStringOrThrow(raw.updated_at, 'Ungültiger Zeitstempel von Supabase erhalten.'),
+    deleted_at: typeof raw.deleted_at === 'string' ? raw.deleted_at : null,
+    project_json: raw.project_json,
+    history_json: raw.history_json,
+  };
+}
+
+function toRemoteImageRow(raw: unknown): RemoteImageRow {
+  if (!isRecord(raw)) throw new Error('Ungültige Bilddaten von Supabase erhalten.');
+  return {
+    project_id: toStringOrThrow(raw.project_id, 'Ungültige Bilddaten von Supabase erhalten.'),
+    image_id: toStringOrThrow(raw.image_id, 'Ungültige Bilddaten von Supabase erhalten.'),
+    mime_type: typeof raw.mime_type === 'string' ? raw.mime_type : 'application/octet-stream',
+    size: typeof raw.size === 'number' ? raw.size : 0,
+    storage_path: toStringOrThrow(raw.storage_path, 'Ungültige Bilddaten von Supabase erhalten.'),
+  };
+}
+
+function parseRemoteProject(row: RemoteProjectRow): {
+  project: Project;
+  history: ProjectHistory;
+} {
+  const rawProject = row.project_json;
+  if (
+    !isRecord(rawProject) ||
+    rawProject.id !== row.project_id ||
+    typeof rawProject.name !== 'string' ||
+    typeof rawProject.updatedAt !== 'string' ||
+    typeof rawProject.revision !== 'number' ||
+    !Array.isArray(rawProject.images) ||
+    !Array.isArray(rawProject.grids) ||
+    !Array.isArray(rawProject.flosses) ||
+    !Array.isArray(rawProject.assignments)
+  ) {
+    throw new Error('Ungültiger Projektzustand von Supabase erhalten.');
+  }
+  const project = structuredClone(rawProject) as unknown as Project;
+  const rawHistory = row.history_json;
+  if (
+    !isRecord(rawHistory) ||
+    rawHistory.projectId !== row.project_id ||
+    !Array.isArray(rawHistory.past) ||
+    !Array.isArray(rawHistory.future)
+  ) {
+    throw new Error('Ungültiger Undo-/Redo-Verlauf von Supabase erhalten.');
+  }
+  const history = limitHistory(rawHistory as unknown as ProjectHistory);
+  return { project, history };
+}
+
+function extensionForMimeType(mimeType: string): string {
+  const normalized = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
+  return MIME_EXTENSIONS[normalized] ?? 'bin';
+}
+
+export class SupabaseSyncService {
+  config = $state<SupabaseSyncConfig | null>(loadSupabaseSyncConfig());
+  userId = $state<string | null>(null);
+  userEmail = $state<string | null>(null);
+  authLoading = $state(true);
+  syncing = $state(false);
+  pendingCount = $state(0);
+  offline = $state(false);
+  lastError = $state<string | null>(null);
+  lastSyncAt = $state<string | null>(null);
+  dataVersion = $state(0);
+
+  private client: SupabaseClient | null = null;
+  private unsubscribeAuth: (() => void) | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private retryDelay = 2000;
+  private nextRetryAt = 0;
+  private syncQueued = false;
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private configGeneration = 0;
+
+  constructor(
+    private readonly repository: ProjectRepository,
+    private readonly outbox: IndexedDbSyncOutbox,
+  ) {
+    void this.initialize();
+  }
+
+  get status(): SupabaseSyncStatus {
+    if (!this.config) return 'local-only';
+    if (this.authLoading) return 'connecting';
+    if (!this.userId) return 'signed-out';
+    if (this.offline) return 'offline';
+    if (this.syncing) return 'syncing';
+    if (this.lastError) return 'error';
+    if (this.pendingCount > 0) return 'pending';
+    return 'synced';
+  }
+
+  queueChanged(): void {
+    void this.refreshPendingCount();
+    if (this.syncing) {
+      this.syncQueued = true;
+      return;
+    }
+    this.requestSync();
+  }
+
+  requestSync(force = false): void {
+    if (!this.client || !this.userId || this.syncing) return;
+    if (!force && Date.now() < this.nextRetryAt) return;
+    void this.runSync();
+  }
+
+  async syncNow(): Promise<void> {
+    if (!this.config) throw new Error('Keine Supabase-Konfiguration gespeichert.');
+    if (!this.client || !this.userId) {
+      throw new Error('Bitte zuerst bei Supabase anmelden.');
+    }
+    this.nextRetryAt = 0;
+    await this.runSync();
+  }
+
+  async saveConfig(input: SupabaseSyncConfig): Promise<void> {
+    const config = normalizeSupabaseSyncConfig(input);
+    saveSupabaseSyncConfig(config);
+    this.config = config;
+    this.lastError = null;
+    this.offline = false;
+    await this.configureClient();
+    await this.refreshPendingCount();
+  }
+
+  async clearConfig(): Promise<void> {
+    const client = this.client;
+    this.disposeClient();
+    saveSupabaseSyncConfig(null);
+    this.config = null;
+    this.userId = null;
+    this.userEmail = null;
+    this.authLoading = false;
+    this.offline = false;
+    this.lastError = null;
+    this.clearRetry();
+    if (client) {
+      try {
+        await client.auth.signOut();
+      } catch {
+        // Clearing local configuration must work even when offline.
+      }
+    }
+  }
+
+  async signIn(email: string, password: string): Promise<void> {
+    const client = this.requireClient();
+    const { data, error } = await withTimeout(
+      client.auth.signInWithPassword({ email: email.trim(), password }),
+      'Die Anmeldung dauert zu lange.',
+    );
+    if (error) throw new Error(mapAuthError(error.message));
+    if (data.session) {
+      this.applySession(data.session);
+      this.lastError = null;
+      this.offline = false;
+      await this.runSync();
+    }
+  }
+
+  async signUp(email: string, password: string): Promise<string> {
+    const client = this.requireClient();
+    const { data, error } = await withTimeout(
+      client.auth.signUp({ email: email.trim(), password }),
+      'Die Registrierung dauert zu lange.',
+    );
+    if (error) throw new Error(mapAuthError(error.message));
+    if (data.session) {
+      this.applySession(data.session);
+      this.lastError = null;
+      this.offline = false;
+      await this.runSync();
+      return 'Konto erstellt und angemeldet.';
+    }
+    return 'Konto erstellt. Bitte bestätige die E-Mail-Adresse und melde dich danach an.';
+  }
+
+  async signOut(): Promise<void> {
+    const client = this.client;
+    if (client) {
+      await withTimeout(client.auth.signOut(), 'Die Abmeldung dauert zu lange.');
+    }
+    this.applySession(null);
+    this.lastError = null;
+    this.offline = false;
+  }
+
+  dispose(): void {
+    this.disposeClient();
+    this.clearRetry();
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+
+  private async initialize(): Promise<void> {
+    await this.refreshPendingCount();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => {
+        this.offline = false;
+        this.nextRetryAt = 0;
+        this.requestSync(true);
+      });
+      window.addEventListener('offline', () => {
+        this.offline = true;
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') this.requestSync();
+      });
+    }
+    this.pollTimer = setInterval(() => {
+      if (this.config && this.userId) this.requestSync();
+    }, POLL_INTERVAL_MS);
+    await this.configureClient();
+  }
+
+  private requireClient(): SupabaseClient {
+    if (!this.client) throw new Error('Bitte zuerst die Supabase-Konfiguration speichern.');
+    return this.client;
+  }
+
+  private async configureClient(): Promise<void> {
+    const generation = ++this.configGeneration;
+    this.disposeClient();
+    this.applySession(null);
+    this.authLoading = true;
+    const config = this.config;
+    if (!config) {
+      this.authLoading = false;
+      return;
+    }
+    let createClient: typeof import('@supabase/supabase-js').createClient;
+    try {
+      ({ createClient } = await import('@supabase/supabase-js'));
+    } catch (error) {
+      if (generation !== this.configGeneration) return;
+      console.error('Failed to load Supabase client', error);
+      this.lastError = 'Supabase-Client konnte nicht geladen werden.';
+      this.authLoading = false;
+      return;
+    }
+    if (generation !== this.configGeneration) return;
+    const client = createClient(config.url, config.anonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
+    });
+    this.client = client;
+    const { data: authListener } = client.auth.onAuthStateChange((_event, session) => {
+      const hadUser = this.userId !== null;
+      this.applySession(session);
+      if (session) {
+        this.requestSync();
+      } else if (hadUser) {
+        this.clearRetry();
+      }
+    });
+    this.unsubscribeAuth = () => authListener.subscription.unsubscribe();
+    try {
+      const { data, error } = await withTimeout(
+        client.auth.getSession(),
+        'Die Anmeldung dauert zu lange.',
+      );
+      if (generation !== this.configGeneration) return;
+      if (error) throw error;
+      this.applySession(data.session);
+      if (data.session) this.requestSync();
+    } catch (error) {
+      if (generation !== this.configGeneration) return;
+      console.error('Failed to restore Supabase session', error);
+      this.lastError = errorMessage(error);
+      this.offline = isNetworkError(error);
+    } finally {
+      if (generation === this.configGeneration) this.authLoading = false;
+    }
+  }
+
+  private disposeClient(): void {
+    if (this.client) {
+      try {
+        this.client.auth.stopAutoRefresh();
+      } catch {
+        // The client may already be closed.
+      }
+    }
+    this.unsubscribeAuth?.();
+    this.unsubscribeAuth = null;
+    this.client = null;
+  }
+
+  private applySession(session: Session | null): void {
+    this.userId = session?.user.id ?? null;
+    this.userEmail = session?.user.email ?? null;
+    if (!session) this.clearRetry();
+  }
+
+  private clearRetry(): void {
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    this.nextRetryAt = 0;
+  }
+
+  private scheduleRetry(): void {
+    if (this.retryTimer || !this.config || !this.userId) return;
+    const delay = this.retryDelay;
+    this.retryDelay = Math.min(MAX_RETRY_DELAY_MS, this.retryDelay * 2);
+    this.nextRetryAt = Date.now() + delay;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      this.nextRetryAt = 0;
+      void this.runSync();
+    }, delay);
+  }
+
+  private async refreshPendingCount(): Promise<void> {
+    try {
+      const items = await this.outbox.list();
+      this.pendingCount = items.length;
+    } catch (error) {
+      console.error('Failed to read sync outbox', error);
+    }
+  }
+
+  private async runSync(): Promise<void> {
+    if (!this.client || !this.userId || this.syncing) return;
+    this.syncing = true;
+    this.syncQueued = false;
+    try {
+      await this.performSync();
+      this.offline = false;
+      this.lastError = null;
+      this.lastSyncAt = new Date().toISOString();
+      this.retryDelay = 2000;
+      this.clearRetry();
+    } catch (error) {
+      console.error('Supabase sync failed', error);
+      this.lastError = errorMessage(error);
+      this.offline = isNetworkError(error);
+      if (isAuthError(error)) {
+        this.authLoading = false;
+      }
+      if (this.client && this.userId) this.scheduleRetry();
+    } finally {
+      this.syncing = false;
+      await this.refreshPendingCount();
+      if (this.syncQueued) {
+        this.syncQueued = false;
+        this.requestSync(true);
+      }
+    }
+  }
+
+  private async performSync(): Promise<void> {
+    await this.drainOutbox();
+    let remoteState = await this.fetchRemoteState();
+    if (await this.reconcileLocalProjects(remoteState)) {
+      await this.drainOutbox();
+      remoteState = await this.fetchRemoteState();
+    }
+    await this.pullRemoteState(remoteState);
+  }
+
+  private async drainOutbox(): Promise<void> {
+    const items = await this.outbox.list();
+    for (const item of items) {
+      try {
+        let completed = true;
+        if (item.kind === 'delete') await this.pushDelete(item);
+        else if (item.kind === 'image') completed = await this.pushImage(item);
+        else await this.pushProject(item);
+        if (completed) await this.outbox.removeIfCurrent(item.id, item.token);
+      } catch (error) {
+        await this.outbox.markAttempt(item.id, item.token, errorMessage(error));
+        throw error;
+      }
+    }
+  }
+
+  private async pushDelete(item: { projectId: string }): Promise<void> {
+    const client = this.requireClient();
+    const now = new Date().toISOString();
+    const { error } = await withTimeout(
+      client
+        .from('projects')
+        .update({ deleted_at: now, updated_at: now })
+        .eq('project_id', item.projectId),
+      'Supabase-Löschung dauert zu lange.',
+    );
+    if (error) throw error;
+  }
+
+  private async pushImage(item: { projectId: string; imageId?: string }): Promise<boolean> {
+    const client = this.requireClient();
+    const userId = this.userId;
+    if (!item.imageId || !userId) return true;
+    const project = await this.repository.getProject(item.projectId);
+    if (!project) return true;
+    const projectImage = project.images.find((image) => image.id === item.imageId);
+    if (!projectImage) return false;
+    const blob = await this.repository.getImageBlob(item.imageId);
+    if (!blob) return false;
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const mimeType = projectImage.mimeType || blob.type || 'application/octet-stream';
+    const sha256 = await sha256Hex(bytes);
+    const storagePath = `${userId}/${item.imageId}.${extensionForMimeType(mimeType)}`;
+
+    const upload = await withTimeout(
+      client.storage.from(STORAGE_BUCKET).upload(storagePath, bytes, {
+        upsert: true,
+        contentType: mimeType,
+      }),
+      'Bild-Upload zu Supabase dauert zu lange.',
+    );
+    if (upload.error) throw upload.error;
+
+    const { error } = await withTimeout(
+      client.from('project_images').upsert(
+        {
+          user_id: userId,
+          project_id: item.projectId,
+          image_id: item.imageId,
+          mime_type: mimeType,
+          size: blob.size,
+          sha256: sha256 ?? null,
+          storage_path: storagePath,
+        },
+        { onConflict: 'user_id,image_id' },
+      ),
+      'Bild-Metadaten konnten nicht zu Supabase übertragen werden.',
+    );
+    if (error) throw error;
+    return true;
+  }
+
+  private async pushProject(item: { projectId: string }): Promise<void> {
+    const client = this.requireClient();
+    const userId = this.userId;
+    if (!userId) return;
+    const project = await this.repository.getProject(item.projectId);
+    if (!project) return;
+    const history =
+      (await this.repository.getHistory(project.id)) ?? createEmptyHistory(project.id);
+
+    const remote = await withTimeout(
+      client.from('projects').select('updated_at').eq('project_id', project.id).maybeSingle(),
+      'Supabase-Abfrage dauert zu lange.',
+    );
+    if (remote.error) throw remote.error;
+    if (
+      remote.data &&
+      typeof remote.data.updated_at === 'string' &&
+      Date.parse(remote.data.updated_at) > Date.parse(project.updatedAt)
+    ) {
+      return;
+    }
+
+    const { error } = await withTimeout(
+      client.from('projects').upsert(
+        {
+          user_id: userId,
+          project_id: project.id,
+          name: project.name,
+          revision: project.revision,
+          updated_at: project.updatedAt,
+          deleted_at: null,
+          project_json: project,
+          history_json: limitHistory(history),
+        },
+        { onConflict: 'user_id,project_id' },
+      ),
+      'Projekt konnte nicht zu Supabase übertragen werden.',
+    );
+    if (error) throw error;
+  }
+
+  private async fetchRemoteState(): Promise<RemoteState> {
+    const client = this.requireClient();
+    const projects = new Map<string, RemoteProjectRow>();
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const result = await withTimeout(
+        client
+          .from('projects')
+          .select('project_id,name,revision,updated_at,deleted_at,project_json,history_json')
+          .order('project_id', { ascending: true })
+          .range(from, from + PAGE_SIZE - 1),
+        'Supabase-Abfrage dauert zu lange.',
+      );
+      if (result.error) throw result.error;
+      const page = result.data ?? [];
+      for (const raw of page) {
+        const row = toRemoteProjectRow(raw);
+        projects.set(row.project_id, row);
+      }
+      if (page.length < PAGE_SIZE) break;
+    }
+
+    const images = new Map<string, RemoteImageRow>();
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const result = await withTimeout(
+        client
+          .from('project_images')
+          .select('project_id,image_id,mime_type,size,storage_path')
+          .order('image_id', { ascending: true })
+          .range(from, from + PAGE_SIZE - 1),
+        'Supabase-Abfrage dauert zu lange.',
+      );
+      if (result.error) throw result.error;
+      const page = result.data ?? [];
+      for (const raw of page) {
+        const row = toRemoteImageRow(raw);
+        images.set(row.image_id, row);
+      }
+      if (page.length < PAGE_SIZE) break;
+    }
+    return { projects, images };
+  }
+
+  private async enqueueProjectWithImages(
+    project: Project,
+    remoteState: RemoteState,
+  ): Promise<void> {
+    await this.outbox.enqueueProject(project.id);
+    for (const image of project.images) {
+      if (!remoteState.images.has(image.id)) {
+        await this.outbox.enqueueImage(project.id, image.id);
+      }
+    }
+  }
+
+  private async reconcileLocalProjects(remoteState: RemoteState): Promise<boolean> {
+    let enqueued = false;
+    const localProjects = await this.repository.listProjects();
+    for (const project of localProjects) {
+      const remote = remoteState.projects.get(project.id);
+      const localTime = Date.parse(project.updatedAt);
+      if (remote?.deleted_at) {
+        const remoteTime = Date.parse(remote.updated_at);
+        if (Number.isFinite(localTime) && Number.isFinite(remoteTime) && localTime > remoteTime) {
+          await this.enqueueProjectWithImages(project, remoteState);
+          enqueued = true;
+        }
+        continue;
+      }
+      if (!remote) {
+        await this.enqueueProjectWithImages(project, remoteState);
+        enqueued = true;
+        continue;
+      }
+      const remoteTime = Date.parse(remote.updated_at);
+      if (Number.isFinite(localTime) && Number.isFinite(remoteTime) && localTime > remoteTime) {
+        await this.outbox.enqueueProject(project.id);
+        enqueued = true;
+      }
+      for (const image of project.images) {
+        if (!remoteState.images.has(image.id)) {
+          await this.outbox.enqueueImage(project.id, image.id);
+          enqueued = true;
+        }
+      }
+    }
+    return enqueued;
+  }
+
+  private async downloadMissingImages(
+    project: Project,
+    remoteImages: Map<string, RemoteImageRow>,
+  ): Promise<boolean> {
+    const client = this.requireClient();
+    let changed = false;
+    for (const image of project.images) {
+      if (await this.repository.getImageBlob(image.id)) continue;
+      const remote = remoteImages.get(image.id);
+      if (!remote) continue;
+      const result = await withTimeout(
+        client.storage.from(STORAGE_BUCKET).download(remote.storage_path),
+        'Bild-Download von Supabase dauert zu lange.',
+      );
+      if (result.error) throw result.error;
+      if (!result.data) {
+        throw new Error(`Bilddatei für „${image.fileName}“ konnte nicht heruntergeladen werden.`);
+      }
+      const downloaded = result.data;
+      const blob =
+        downloaded.type === image.mimeType
+          ? downloaded
+          : new Blob([await downloaded.arrayBuffer()], { type: image.mimeType });
+      await this.repository.putImageBlob(image.id, project.id, blob);
+      changed = true;
+    }
+    return changed;
+  }
+
+  private async pullRemoteState(remoteState: RemoteState): Promise<void> {
+    const localProjects = await this.repository.listProjects();
+    const localById = new Map(localProjects.map((project) => [project.id, project]));
+    let changed = false;
+
+    for (const remote of remoteState.projects.values()) {
+      const remoteTime = Date.parse(remote.updated_at);
+      if (remote.deleted_at !== null) {
+        const local = localById.get(remote.project_id);
+        if (!local) continue;
+        const localTime = Date.parse(local.updatedAt);
+        if (Number.isFinite(localTime) && Number.isFinite(remoteTime) && localTime > remoteTime) {
+          continue;
+        }
+        await this.outbox.clearProject(remote.project_id);
+        await this.repository.deleteProject(remote.project_id);
+        localById.delete(remote.project_id);
+        changed = true;
+        continue;
+      }
+
+      const remoteProject = parseRemoteProject(remote);
+      const local = localById.get(remote.project_id);
+      if (local) {
+        const localTime = Date.parse(local.updatedAt);
+        if (Number.isFinite(localTime) && Number.isFinite(remoteTime) && localTime >= remoteTime) {
+          if (await this.downloadMissingImages(local, remoteState.images)) changed = true;
+          continue;
+        }
+      }
+
+      const otherNames = [...localById.values()]
+        .filter((project) => project.id !== remoteProject.project.id)
+        .map((project) => project.name);
+      const uniqueName = makeUniqueProjectName(remoteProject.project.name, otherNames);
+      const project =
+        uniqueName === remoteProject.project.name
+          ? remoteProject.project
+          : { ...remoteProject.project, name: uniqueName };
+      if (await this.downloadMissingImages(project, remoteState.images)) changed = true;
+      await this.repository.saveEditorState(project, remoteProject.history);
+      localById.set(project.id, project);
+      changed = true;
+    }
+
+    if (changed) this.dataVersion += 1;
+  }
+}

@@ -27,6 +27,16 @@ cross-stitch charts.
   **Ersetzen**; replacing requires a second explicit confirmation because it
   permanently deletes the local project, its images and history. Imported
   projects with a colliding name are renamed to `Name (2)`, `Name (3)`, ….
+- **Optional Supabase cloud sync:** configure a Supabase project URL and
+  anon/publishable key plus email/password login (registration included). The
+  app stays local-first: every input saves immediately in IndexedDB and an
+  outbox queues snapshot/history/image sync. If Supabase is unreachable or
+  paused, editing continues locally, the status button shows queued changes and
+  retries use backoff; when the backend returns, pending work and remote
+  changes are reconciled automatically (images are content-addressed and
+  downloaded on demand). Local-only mode works without any configuration. The
+  header status button in the project overview and editor opens the sync
+  settings; `.csfairy` remains the independent backup format.
 - The process steps in the UI are **Bilder**, **Raster**, **Zuordnung** and
   **Markieren**; they are freely switchable and repeatable.
 - **Raster** currently supports:
@@ -180,8 +190,8 @@ cross-stitch charts.
   and removed. Legend images serve as reference and as legend source for floss
   extraction. HEIC/HEIF files are converted
   losslessly to PNG at full resolution on import using a lazy-loaded decoder.
-- Not implemented yet: cropped partial edge cells, stitching/marking/area mode,
-  PWA/offline support and cloud sync.
+- Not implemented yet: cropped partial edge cells, stitching/marking/area mode
+  and PWA/offline support.
 
 ## Installation
 
@@ -197,6 +207,52 @@ yarn dev
 
 Starts the dev server with hot reload (by default at
 `http://localhost:5173`).
+
+## Supabase cloud sync (optional)
+
+The app works fully local without Supabase. To sync projects between devices:
+
+1. Create a (free) Supabase project, preferably in an EU region.
+2. Open the Supabase SQL editor and run [`supabase/schema.sql`](./supabase/schema.sql)
+   once. It creates `public.projects`, `public.project_images`, RLS policies for
+   both tables and the private `project-images` Storage bucket with per-user
+   folder policies.
+3. In **Authentication → Providers**, keep **Email** enabled. For private use
+   without confirmation mails, disable **Confirm email** (sign-up then logs in
+   directly). Leave Sign-ups enabled if you want to create your account in the
+   app; otherwise create the user in the Supabase dashboard.
+4. In **Project Settings → API**, copy the **Project URL** and the
+   **anon/publishable key** (never the service-role/secret key) into the app's
+   **Synchronisation** dialog and sign in with email/password.
+
+Optionally copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` /
+`VITE_SUPABASE_ANON_KEY` to prefill the dialog on first use. Clearing the config
+in the app stores an explicit local opt-out.
+
+How it behaves:
+
+- IndexedDB is always the local source of truth; every save also updates a
+  persisted outbox in IndexedDB (`syncOutbox` store). Saving the same project
+  repeatedly coalesces to one pending entry; image blobs are queued once.
+- Project JSON/history (`history.json` equivalent, max 30 actions) and original
+  image blobs are pushed to Supabase. Images live in the private
+  `project-images` bucket under `<userId>/<imageId>.<ext>`; metadata is stored
+  in `project_images`. Downloads restore missing local blobs.
+- When Supabase is unreachable the status button shows **Offline · N ausstehend**
+  and the outbox retries with exponential backoff (also on `online`, visibility
+  changes, a 30 s poll and **Jetzt synchronisieren**). Work in the app is never
+  blocked. Authentication uses Supabase email/password sessions.
+- Remote changes are pulled on login, start, profile/visibility changes and
+  periodically. Conflicts use simple last-write-wins based on the project's
+  `updatedAt`; tombstones (`deleted_at`) propagate deletions. Incoming project
+  names are made unique with `(2)`, `(3)`, … if they collide locally.
+- **Free-tier caveat:** Free projects pause after roughly a week of low
+  activity (warning e-mails are sent; data stays and can be resumed in the
+  dashboard within the restore window, currently one year). A few sync requests
+  per day keep it active; use `.csfairy` exports as independent backups. Paid
+  Supabase plans are never paused for inactivity.
+- `@supabase/supabase-js` is loaded lazily only when a Supabase config exists,
+  so the local-only app keeps its smaller initial bundle.
 
 ## Project archive format (`.csfairy`)
 

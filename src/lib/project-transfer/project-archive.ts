@@ -1,6 +1,7 @@
 import { strFromU8, strToU8, unzipSync, type Zippable, zipSync } from 'fflate';
 import packageInfo from '../../../package.json';
 import type { Project } from '../../domain/project/model';
+import { sha256Hex } from '../crypto/sha256';
 import {
   createEmptyHistory,
   type HistoryEntry,
@@ -107,12 +108,6 @@ function sanitizePathSegment(value: string): string {
 function extensionForMimeType(mimeType: string): string {
   const normalized = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
   return MIME_EXTENSIONS[normalized] ?? 'bin';
-}
-
-async function sha256Hex(bytes: Uint8Array): Promise<string | undefined> {
-  if (!globalThis.crypto?.subtle) return undefined;
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function parseJson(bytes: Uint8Array, label: string): unknown {

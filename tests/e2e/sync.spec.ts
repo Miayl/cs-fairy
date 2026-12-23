@@ -1,0 +1,413 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { expect, type Page, type Route, test } from '@playwright/test';
+
+const chartFixture = fileURLToPath(new URL('./fixtures/chart.svg', import.meta.url));
+const USER_ID = '11111111-1111-4111-8111-111111111111';
+const STORAGE_BUCKET = 'project-images';
+
+interface MockProjectRow {
+  project_id: string;
+  name: string;
+  revision: number;
+  updated_at: string;
+  deleted_at: string | null;
+  project_json: Record<string, unknown>;
+  history_json: Record<string, unknown>;
+}
+
+interface MockImageRow {
+  project_id: string;
+  image_id: string;
+  mime_type: string;
+  size: number;
+  sha256: string | null;
+  storage_path: string;
+}
+
+class MockSupabase {
+  offline = false;
+  readonly projects = new Map<string, MockProjectRow>();
+  readonly images = new Map<string, MockImageRow>();
+  readonly storage = new Map<string, Uint8Array>();
+
+  async handle(route: Route): Promise<void> {
+    if (this.offline) {
+      await route.abort('failed');
+      return;
+    }
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+
+    if (path === '/auth/v1/token' || path === '/auth/v1/signup') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createSession()),
+      });
+      return;
+    }
+
+    if (path === '/rest/v1/projects') {
+      if (request.method() === 'GET') {
+        const select = url.searchParams.get('select') ?? '';
+        const filter = url.searchParams.get('project_id');
+        let rows = [...this.projects.values()];
+        if (filter?.startsWith('eq.')) {
+          const id = filter.slice(3);
+          rows = rows.filter((row) => row.project_id === id);
+        }
+        rows.sort((left, right) => left.project_id.localeCompare(right.project_id));
+        if (select === 'updated_at') {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(rows.map((row) => ({ updated_at: row.updated_at }))),
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(rows),
+        });
+        return;
+      }
+      if (request.method() === 'POST') {
+        const row = request.postDataJSON() as Record<string, unknown>;
+        const projectId = String(row.project_id);
+        this.projects.set(projectId, {
+          project_id: projectId,
+          name: String(row.name),
+          revision: Number(row.revision),
+          updated_at: String(row.updated_at),
+          deleted_at: typeof row.deleted_at === 'string' ? row.deleted_at : null,
+          project_json: row.project_json as Record<string, unknown>,
+          history_json: row.history_json as Record<string, unknown>,
+        });
+        await route.fulfill({ status: 201, contentType: 'application/json', body: '[]' });
+        return;
+      }
+      if (request.method() === 'PATCH') {
+        const patch = request.postDataJSON() as Record<string, unknown>;
+        const filter = url.searchParams.get('project_id');
+        if (filter?.startsWith('eq.')) {
+          const row = this.projects.get(filter.slice(3));
+          if (row) {
+            if (typeof patch.deleted_at === 'string') row.deleted_at = patch.deleted_at;
+            if (typeof patch.updated_at === 'string') row.updated_at = patch.updated_at;
+          }
+        }
+        await route.fulfill({ status: 204, body: '' });
+        return;
+      }
+    }
+
+    if (path === '/rest/v1/project_images') {
+      if (request.method() === 'GET') {
+        const rows = [...this.images.values()].sort((left, right) =>
+          left.image_id.localeCompare(right.image_id),
+        );
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(rows),
+        });
+        return;
+      }
+      if (request.method() === 'POST') {
+        const row = request.postDataJSON() as MockImageRow;
+        this.images.set(row.image_id, {
+          project_id: row.project_id,
+          image_id: row.image_id,
+          mime_type: row.mime_type,
+          size: Number(row.size),
+          sha256: row.sha256 ?? null,
+          storage_path: row.storage_path,
+        });
+        await route.fulfill({ status: 201, contentType: 'application/json', body: '[]' });
+        return;
+      }
+    }
+
+    const storagePrefix = `/storage/v1/object/${STORAGE_BUCKET}/`;
+    if (path.startsWith(storagePrefix)) {
+      const storagePath = decodeURIComponent(path.slice(storagePrefix.length));
+      if (request.method() === 'POST' || request.method() === 'PUT') {
+        const body = request.postDataBuffer();
+        if (!body) {
+          await route.fulfill({ status: 400, contentType: 'application/json', body: '{}' });
+          return;
+        }
+        this.storage.set(storagePath, new Uint8Array(body));
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ Key: `${STORAGE_BUCKET}/${storagePath}` }),
+        });
+        return;
+      }
+      if (request.method() === 'GET') {
+        const bytes = this.storage.get(storagePath);
+        if (!bytes) {
+          await route.fulfill({
+            status: 404,
+            contentType: 'application/json',
+            body: JSON.stringify({ statusCode: '404', error: 'not_found', message: 'Not found' }),
+          });
+          return;
+        }
+        const imageRow = [...this.images.values()].find(
+          (image) => image.storage_path === storagePath,
+        );
+        await route.fulfill({
+          status: 200,
+          contentType: imageRow?.mime_type ?? 'application/octet-stream',
+          body: Buffer.from(bytes),
+        });
+        return;
+      }
+    }
+
+    await route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({ message: `Unhandled mock request: ${request.method()} ${url}` }),
+    });
+  }
+}
+
+function createSession() {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    access_token: 'mock-access-token',
+    token_type: 'bearer',
+    expires_in: 3600,
+    expires_at: now + 3600,
+    refresh_token: 'mock-refresh-token',
+    user: {
+      id: USER_ID,
+      aud: 'authenticated',
+      role: 'authenticated',
+      email: 'sync-test@example.com',
+      email_confirmed_at: '2026-01-01T00:00:00.000Z',
+      phone: '',
+      confirmed_at: '2026-01-01T00:00:00.000Z',
+      last_sign_in_at: '2026-01-01T00:00:00.000Z',
+      app_metadata: { provider: 'email', providers: ['email'] },
+      user_metadata: {},
+      identities: [],
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:00.000Z',
+      is_anonymous: false,
+    },
+  };
+}
+
+async function prepareSyncStorage(
+  page: Page,
+  url: string,
+  options: { signedIn?: boolean } = {},
+): Promise<void> {
+  const session = createSession();
+  await page.addInitScript(
+    ({ supabaseUrl, sessionValue, signedIn }) => {
+      localStorage.setItem(
+        'cs-fairy.supabase-sync',
+        JSON.stringify({ url: supabaseUrl, anonKey: 'test-anon-key' }),
+      );
+      if (signedIn) {
+        const host = new URL(supabaseUrl).hostname.split('.')[0];
+        localStorage.setItem(`sb-${host}-auth-token`, JSON.stringify(sessionValue));
+      }
+    },
+    { supabaseUrl: url, sessionValue: session, signedIn: options.signedIn !== false },
+  );
+}
+
+test('configures Supabase and signs in through the sync settings dialog', async ({ page }) => {
+  const backend = new MockSupabase();
+  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+  await page.goto('/');
+
+  const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
+  await expect(syncButton).toContainText('Sync: Nur lokal');
+  await syncButton.click();
+  const dialog = page.locator('dialog.sync-dialog');
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByLabel('Supabase-URL').fill('https://mock-supabase.test');
+  await dialog.getByLabel('Anon-/Publishable-Key').fill('sb_secret_do_not_use');
+  await dialog.getByRole('button', { name: 'Konfiguration speichern' }).click();
+  await expect(dialog.locator('.sync-message.error')).toContainText(
+    'Bitte den Anon-/Publishable-Key verwenden, niemals den Service-Role-/Secret-Key.',
+  );
+  await expect(syncButton).toContainText('Sync: Nur lokal');
+
+  await dialog.getByLabel('Anon-/Publishable-Key').fill('test-anon-key');
+  await dialog.getByRole('button', { name: 'Konfiguration speichern' }).click();
+  await expect(dialog.locator('.sync-message')).toContainText(
+    'Supabase-Konfiguration gespeichert.',
+  );
+  await expect(dialog.locator('.sync-status-line')).toContainText('Supabase: abgemeldet');
+
+  await dialog.getByLabel('E-Mail').fill('sync-test@example.com');
+  await dialog.getByLabel('Passwort').fill('secret123');
+  await dialog.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await expect(dialog).toContainText('Angemeldet als');
+  await expect(dialog).toContainText('sync-test@example.com');
+  await expect(syncButton).toContainText('Sync: Synchronisiert');
+
+  await dialog.getByRole('button', { name: 'Abmelden', exact: true }).click();
+  await expect(dialog.locator('.sync-message')).toContainText('Abgemeldet');
+  await expect(dialog.locator('.sync-status-line')).toContainText('Supabase: abgemeldet');
+});
+
+test('falls back to local storage and queues changes while Supabase is unreachable', async ({
+  page,
+}) => {
+  const backend = new MockSupabase();
+  backend.offline = true;
+  await prepareSyncStorage(page, 'https://mock-supabase.test');
+  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+
+  await page.goto('/');
+  const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
+  await expect(syncButton).toContainText('Sync: Offline', { timeout: 15000 });
+
+  await page.getByLabel('Projektname').fill('E2E-Offline-Projekt');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(syncButton).toContainText('1 ausstehend');
+  await expect(page.getByRole('heading', { name: 'E2E-Offline-Projekt' })).toBeVisible();
+
+  await syncButton.click();
+  const dialog = page.locator('dialog.sync-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Ausstehende Änderungen: 1');
+  await expect(dialog).toContainText(
+    'Nicht übertragene Änderungen bleiben in der lokalen Warteschlange',
+  );
+
+  backend.offline = false;
+  await dialog.getByRole('button', { name: 'Jetzt synchronisieren', exact: true }).click();
+  await expect(dialog.locator('.sync-success')).toContainText('Synchronisierung abgeschlossen');
+  await expect(dialog).toContainText('Ausstehende Änderungen: 0');
+  await expect
+    .poll(() => [...backend.projects.values()].map((project) => project.name))
+    .toContain('E2E-Offline-Projekt');
+  await expect(syncButton).toContainText('Sync: Synchronisiert');
+
+  await page.getByRole('button', { name: 'Synchronisations-Einstellungen schließen' }).click();
+  await page.reload();
+  await expect(page.getByText('E2E-Offline-Projekt')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Synchronisation:/ })).toContainText(
+    'Sync: Synchronisiert',
+  );
+});
+
+test('pulls and pushes projects and images through a mocked Supabase backend', async ({ page }) => {
+  const backend = new MockSupabase();
+  const chartBytes = new Uint8Array(readFileSync(chartFixture));
+  const remoteProjectId = '00000000-0000-4000-8000-000000000042';
+  const remoteImageId = '00000000-0000-4000-8000-000000000043';
+  const remoteTimestamp = '2026-01-02T03:04:05.000Z';
+  const remoteStoragePath = `${USER_ID}/${remoteImageId}.svg`;
+  const remoteProject = {
+    schemaVersion: 1,
+    id: remoteProjectId,
+    name: 'Remote-Projekt',
+    createdAt: remoteTimestamp,
+    updatedAt: remoteTimestamp,
+    revision: 1,
+    activeStep: 'tracing',
+    images: [
+      {
+        id: remoteImageId,
+        kind: 'chart',
+        fileName: 'chart.svg',
+        mimeType: 'image/svg+xml',
+        size: chartBytes.byteLength,
+        width: 500,
+        height: 400,
+        createdAt: remoteTimestamp,
+      },
+    ],
+    grids: [],
+    flosses: [
+      {
+        id: 'floss-remote',
+        stitchType: 'cross',
+        brand: 'anchor',
+        count: 2,
+        number: '310',
+        createdAt: remoteTimestamp,
+      },
+    ],
+    assignments: [],
+    keyFlossCandidates: [],
+    keyFlossDiscards: [],
+    symbolThreshold: 0.8,
+  };
+  backend.projects.set(remoteProjectId, {
+    project_id: remoteProjectId,
+    name: remoteProject.name,
+    revision: 1,
+    updated_at: remoteTimestamp,
+    deleted_at: null,
+    project_json: remoteProject,
+    history_json: { projectId: remoteProjectId, past: [], future: [] },
+  });
+  backend.images.set(remoteImageId, {
+    project_id: remoteProjectId,
+    image_id: remoteImageId,
+    mime_type: 'image/svg+xml',
+    size: chartBytes.byteLength,
+    sha256: null,
+    storage_path: remoteStoragePath,
+  });
+  backend.storage.set(remoteStoragePath, chartBytes);
+
+  await prepareSyncStorage(page, 'https://mock-supabase.test');
+  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+
+  await page.goto('/');
+  const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
+  await expect(page.locator('.project-card')).toHaveCount(1);
+  await expect(page.locator('.project-card h3')).toHaveText('Remote-Projekt');
+  await expect(syncButton).toContainText('Sync: Synchronisiert');
+
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Remote-Projekt' })).toBeVisible();
+  await page.getByRole('button', { name: 'Bilder', exact: true }).click();
+  await expect(page.locator('.image-card img')).toBeVisible();
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+
+  await page.getByLabel('Projektname').fill('Lokales Sync-Projekt');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Lokales Sync-Projekt' })).toBeVisible();
+  await expect
+    .poll(() => [...backend.projects.values()].map((project) => project.name).sort())
+    .toEqual(['Lokales Sync-Projekt', 'Remote-Projekt']);
+  await expect(syncButton).toContainText('Sync: Synchronisiert');
+
+  await page.locator('input[type="file"]').setInputFiles(chartFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+  await expect.poll(() => backend.images.size).toBe(2);
+  await expect.poll(() => backend.storage.size).toBe(2);
+  await expect
+    .poll(() => {
+      const localProject = [...backend.projects.values()].find(
+        (project) => project.name === 'Lokales Sync-Projekt',
+      );
+      const images = localProject?.project_json.images;
+      return Array.isArray(images) ? images.length : 0;
+    })
+    .toBe(1);
+  await expect(syncButton).toContainText('Sync: Synchronisiert');
+
+  const localRemote = [...backend.projects.values()].find(
+    (project) => project.name === 'Lokales Sync-Projekt',
+  );
+  expect(localRemote?.project_json).toMatchObject({ name: 'Lokales Sync-Projekt' });
+});

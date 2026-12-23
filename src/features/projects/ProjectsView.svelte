@@ -14,14 +14,17 @@
     type ProjectImportMode,
   } from '../../lib/project-transfer/project-import';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
+  import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import Icon from '../../ui/Icon.svelte';
+  import SyncControl from '../sync/SyncControl.svelte';
 
   interface Props {
     repository: ProjectRepository;
+    syncService: SupabaseSyncService;
     onOpen: (projectId: string) => void;
   }
 
-  let { repository, onOpen }: Props = $props();
+  let { repository, syncService, onOpen }: Props = $props();
 
   let projects = $state<Project[]>([]);
   let loading = $state(true);
@@ -198,6 +201,14 @@
     pendingImport = null;
     conflictStep = 'conflict';
   }
+
+  $effect(() => {
+    if (syncService.dataVersion > 0) {
+      void repository.listProjects().then((nextProjects) => {
+        projects = nextProjects;
+      });
+    }
+  });
 </script>
 
 <div class="projects-page">
@@ -207,6 +218,7 @@
       <p class="subtitle">Kreuzstichvorlagen digitalisieren</p>
     </div>
     <div class="header-actions">
+      <SyncControl {syncService} />
       <button class="button" type="button" onclick={openImportPicker} disabled={importing}>
         <Icon name="upload" />
         {importing ? 'Wird importiert …' : 'Projekt importieren'}

@@ -22,7 +22,9 @@
     createFloss,
   } from '../../domain/project/model';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
+  import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import Icon from '../../ui/Icon.svelte';
+  import SyncControl from '../sync/SyncControl.svelte';
   import { ProjectEditorController } from './ProjectEditorController.svelte.ts';
   import FlossSidebar from './FlossSidebar.svelte';
   import KeyFlossExtractionDialog from './KeyFlossExtractionDialog.svelte';
@@ -36,10 +38,11 @@
   interface Props {
     projectId: string;
     repository: ProjectRepository;
+    syncService: SupabaseSyncService;
     onBack: () => void;
   }
 
-  let { projectId, repository, onBack }: Props = $props();
+  let { projectId, repository, syncService, onBack }: Props = $props();
 
   // The repository dependency is stable for the lifetime of this editor view.
   const editor = new ProjectEditorController(untrack(() => repository));
@@ -549,6 +552,8 @@
             </button>
           {/if}
         </div>
+
+        <SyncControl {syncService} />
 
         {#if canShowLegendImages}
           <button
