@@ -329,8 +329,10 @@ def main() -> int:
             (svg_dir / f'{candidate_id}.svg').write_text(preview_svg)
             previous = existing.get(candidate_id)
             if previous is not None:
+                retained = {**previous}
+                retained.pop('originalPath', None)
                 existing[candidate_id] = {
-                    **previous,
+                    **retained,
                     'path': normalized_path,
                     'sourceFile': source['sourceFile'],
                     'rawSvg': raw_svg,

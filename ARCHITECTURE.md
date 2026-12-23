@@ -96,8 +96,16 @@
   `scripts/symbol-review-server.mjs` serviert die lokale Review-Seite
   `scripts/symbol-review.html` (Akzeptieren/Verwerfen, Name bearbeiten,
   Kategorie-Auswahl aus den vorhandenen Bibliothekskategorien per
-  `/api/categories` oder Anlage einer neuen Kategorie); „Akzeptierte übernehmen“
-  schreibt die Auswahl in
+  `/api/categories` oder Anlage einer neuen Kategorie) und einen manuellen
+  Vektor-Editor: Der Kandidat wird auf ein 384er-Canvas (64-ViewBox × 6)
+  gerendert; Werkzeuge „Entfernen“ (weißer Pinsel), „Zeichnen“ (schwarzer
+  Freihandpinsel) und „Linie“ (gerade schwarze Linie) mit Pinselgröße,
+  Rückgängig und Original-Reset bearbeiten die Rasterdarstellung. POST
+  `/api/candidates/:id/retrace` schickt das Canvas als PNG an
+  `scripts/retrace-symbol-icon.py`, das mit `potrace` ohne erneute
+  Bounding-Box-Normierung im 64er-Koordinatensystem neu vektorisiert; der erste
+  Pfad bleibt als `originalPath` erhalten (`/restore-original` stellt ihn
+  wieder her). „Akzeptierte übernehmen“ schreibt die Auswahl in
   `src/lib/symbols/custom-symbols.ts`. Deren `CUSTOM_STITCH_SYMBOLS` werden in
   `STITCH_SYMBOLS` eingemischt und stehen damit Vorschlägen, Übersicht und
   Anzeige zur Verfügung. Der Review-Ordner ist gitignored.

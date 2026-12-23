@@ -1,8 +1,13 @@
 #!/usr/bin/env node
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
@@ -126,12 +131,46 @@ function sanitizeCandidateUpdate(candidate, changes) {
     const category = String(changes.category).trim();
     if (category.length > 0) next.category = category;
   }
+  if (changes.path !== undefined) {
+    const editedPath = String(changes.path).trim();
+    if (editedPath.length === 0) throw new Error('Leerer Vektorpfad.');
+    next.path = editedPath;
+  }
+  if (changes.originalPath !== undefined) {
+    if (changes.originalPath === null) {
+      delete next.originalPath;
+    } else {
+      const originalPath = String(changes.originalPath).trim();
+      if (originalPath.length > 0) next.originalPath = originalPath;
+    }
+  }
   if (changes.status !== undefined) {
     const status = String(changes.status);
     if (!allowedStatuses.has(status)) throw new Error('Ungültiger Status.');
     next.status = status;
   }
   return next;
+}
+
+async function retraceImageDataUrl(dataUrl) {
+  const match = /^data:image\/png;base64,(.+)$/s.exec(String(dataUrl));
+  if (!match) throw new Error('Ungültige Bilddaten.');
+  const bytes = Buffer.from(match[1] || '', 'base64');
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), 'cs-fairy-retrace-'));
+  try {
+    const imagePath = path.join(tempDir, 'edited.png');
+    await writeFile(imagePath, bytes);
+    const python = process.env.PYTHON || 'python3';
+    const { stdout } = await execFileAsync(python, [
+      path.join(__dirname, 'retrace-symbol-icon.py'),
+      imagePath,
+    ]);
+    const editedPath = stdout.trim();
+    if (!editedPath) throw new Error('Kein Vektorpfad erzeugt.');
+    return editedPath;
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
 }
 
 function isValidCandidate(candidate) {
@@ -181,6 +220,48 @@ const server = createServer(async (request, response) => {
       candidates[index] = updated;
       await saveCandidates(candidates);
       sendJson(response, 200, updated);
+      return;
+    }
+    const retraceMatch = requestUrl.pathname.match(/^\/api\/candidates\/([^/]+)\/retrace$/);
+    if (retraceMatch && request.method === 'POST') {
+      const id = decodeURIComponent(retraceMatch[1] || '');
+      const candidates = await loadCandidates();
+      const index = candidates.findIndex((candidate) => candidate.id === id);
+      if (index < 0) {
+        sendJson(response, 404, { error: 'Kandidat nicht gefunden.' });
+        return;
+      }
+      const body = await readJsonBody(request);
+      const editedPath = await retraceImageDataUrl(body.imageDataUrl);
+      const previous = candidates[index];
+      candidates[index] = {
+        ...previous,
+        originalPath: previous.originalPath ?? previous.path,
+        path: editedPath,
+      };
+      await saveCandidates(candidates);
+      sendJson(response, 200, candidates[index]);
+      return;
+    }
+    const restoreMatch = requestUrl.pathname.match(
+      /^\/api\/candidates\/([^/]+)\/restore-original$/,
+    );
+    if (restoreMatch && request.method === 'POST') {
+      const id = decodeURIComponent(restoreMatch[1] || '');
+      const candidates = await loadCandidates();
+      const index = candidates.findIndex((candidate) => candidate.id === id);
+      if (index < 0) {
+        sendJson(response, 404, { error: 'Kandidat nicht gefunden.' });
+        return;
+      }
+      const candidate = { ...candidates[index] };
+      if (typeof candidate.originalPath === 'string') {
+        candidate.path = candidate.originalPath;
+        delete candidate.originalPath;
+      }
+      candidates[index] = candidate;
+      await saveCandidates(candidates);
+      sendJson(response, 200, candidate);
       return;
     }
     if (request.method === 'POST' && requestUrl.pathname === '/api/apply') {

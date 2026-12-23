@@ -252,6 +252,89 @@
         color: var(--text-muted);
         text-align: center;
       }
+      .editor-dialog {
+        width: min(96vw, 48rem);
+        max-height: 94vh;
+        padding: 0;
+        border: 1px solid var(--border);
+        border-radius: 0.75rem;
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: 0 22px 60px rgb(0 0 0 / 45%);
+      }
+      .editor-dialog::backdrop {
+        background: rgb(0 0 0 / 55%);
+      }
+      .editor-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.9rem 1rem 0.75rem;
+        border-bottom: 1px solid var(--border);
+      }
+      .editor-header h2 {
+        margin: 0;
+        font-size: 1.1rem;
+      }
+      .editor-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(13rem, 0.8fr);
+        gap: 1rem;
+        padding: 1rem;
+      }
+      .editor-stage {
+        display: grid;
+        place-items: start;
+      }
+      #editor-canvas {
+        width: 100%;
+        max-width: 24rem;
+        aspect-ratio: 1;
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+        background: #ffffff;
+        cursor: crosshair;
+        touch-action: none;
+      }
+      .editor-controls {
+        display: grid;
+        align-content: start;
+        gap: 0.7rem;
+      }
+      .tool-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      .tool-group legend {
+        width: 100%;
+        margin-bottom: 0.25rem;
+        color: var(--text-muted);
+        font-size: 0.78rem;
+      }
+      .tool[aria-pressed='true'] {
+        border-color: var(--accent);
+        background: var(--muted);
+        font-weight: 600;
+      }
+      .editor-hint {
+        margin: 0;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        line-height: 1.35;
+      }
+      .editor-controls input[type='range'] {
+        width: 100%;
+      }
+      @media (max-width: 640px) {
+        .editor-body {
+          grid-template-columns: 1fr;
+        }
+      }
     </style>
   </head>
   <body>
@@ -288,6 +371,64 @@
       <div class="grid" id="candidate-grid"></div>
     </div>
 
+    <dialog class="editor-dialog" id="editor-dialog" aria-labelledby="editor-heading">
+      <div class="editor-header">
+        <div>
+          <h2 id="editor-heading">Symbol bearbeiten</h2>
+          <p class="subtitle" id="editor-subtitle"></p>
+        </div>
+        <button class="btn" id="editor-close" type="button" aria-label="Editor schließen">
+          Schließen
+        </button>
+      </div>
+      <div class="editor-body">
+        <div class="editor-stage">
+          <canvas
+            id="editor-canvas"
+            width="384"
+            height="384"
+            aria-label="Vektor-Symbol bearbeiten"
+          ></canvas>
+        </div>
+        <div class="editor-controls">
+          <fieldset class="tool-group">
+            <legend>Werkzeug</legend>
+            <button
+              class="btn tool"
+              id="tool-erase"
+              type="button"
+              aria-pressed="true"
+            >
+              Entfernen
+            </button>
+            <button class="btn tool" id="tool-draw" type="button" aria-pressed="false">
+              Zeichnen
+            </button>
+            <button class="btn tool" id="tool-line" type="button" aria-pressed="false">
+              Linie
+            </button>
+          </fieldset>
+          <label class="field" for="brush-size">
+            Pinselgröße <span id="brush-size-value">3</span>
+            <input id="brush-size" type="range" min="1" max="8" step="0.5" value="3" />
+          </label>
+          <p class="editor-hint">
+            Mit Maus oder Stift auf der Zeichenfläche ziehen. „Entfernen“ malt weiß,
+            „Zeichnen“ malt schwarz, „Linie“ zieht eine gerade Linie.
+          </p>
+          <div class="actions">
+            <button class="btn" id="editor-undo" type="button" disabled>Rückgängig</button>
+            <button class="btn" id="editor-reset" type="button">Original</button>
+            <button class="btn btn-primary" id="editor-apply" type="button">
+              Anwenden &amp; neu vektorisieren
+            </button>
+            <button class="btn" id="editor-cancel" type="button">Abbrechen</button>
+          </div>
+          <p class="status-line" id="editor-status" role="status"></p>
+        </div>
+      </div>
+    </dialog>
+
     <script>
       const state = {
         candidates: [],
@@ -299,6 +440,231 @@
       const statusLine = document.getElementById('status-line');
       const applyButton = document.getElementById('apply-button');
       const filters = [...document.querySelectorAll('.filter')];
+      const editorDialog = document.getElementById('editor-dialog');
+      const editorCanvas = document.getElementById('editor-canvas');
+      const editorCtx = editorCanvas.getContext('2d');
+      const editorSubtitle = document.getElementById('editor-subtitle');
+      const editorUndo = document.getElementById('editor-undo');
+      const editorReset = document.getElementById('editor-reset');
+      const editorApply = document.getElementById('editor-apply');
+      const editorStatus = document.getElementById('editor-status');
+      const editorBrushSize = document.getElementById('brush-size');
+      const editorBrushSizeValue = document.getElementById('brush-size-value');
+      const editorToolButtons = {
+        erase: document.getElementById('tool-erase'),
+        draw: document.getElementById('tool-draw'),
+        line: document.getElementById('tool-line'),
+      };
+      const editorState = {
+        candidateId: null,
+        tool: 'erase',
+        brushSize: 3,
+        drawing: false,
+        lastPoint: null,
+        startPoint: null,
+        snapshot: null,
+        undoStack: [],
+      };
+
+      function setEditorStatus(message, isError = false) {
+        editorStatus.textContent = message;
+        editorStatus.style.color = isError ? 'var(--danger)' : 'var(--text-muted)';
+      }
+
+      function setEditorTool(tool) {
+        editorState.tool = tool;
+        updateEditorControls();
+      }
+
+      function updateEditorControls() {
+        for (const [tool, button] of Object.entries(editorToolButtons)) {
+          button.setAttribute('aria-pressed', String(editorState.tool === tool));
+        }
+        editorUndo.disabled = editorState.undoStack.length === 0;
+        editorBrushSize.value = String(editorState.brushSize);
+        editorBrushSizeValue.textContent = String(editorState.brushSize);
+      }
+
+      function drawPathIntoCanvas(path) {
+        editorCtx.setTransform(1, 0, 0, 1, 0, 0);
+        editorCtx.fillStyle = '#ffffff';
+        editorCtx.fillRect(0, 0, editorCanvas.width, editorCanvas.height);
+        editorCtx.save();
+        editorCtx.scale(editorCanvas.width / 64, editorCanvas.height / 64);
+        editorCtx.fillStyle = '#111111';
+        editorCtx.fill(new Path2D(path), 'evenodd');
+        editorCtx.restore();
+      }
+
+      function getCanvasPoint(event) {
+        const rect = editorCanvas.getBoundingClientRect();
+        return {
+          x: (event.clientX - rect.left) * (editorCanvas.width / rect.width),
+          y: (event.clientY - rect.top) * (editorCanvas.height / rect.height),
+        };
+      }
+
+      function drawEditorStroke(from, to) {
+        const color = editorState.tool === 'erase' ? '#ffffff' : '#111111';
+        const lineWidth = editorState.brushSize * (editorCanvas.width / 64);
+        editorCtx.save();
+        editorCtx.strokeStyle = color;
+        editorCtx.fillStyle = color;
+        editorCtx.lineWidth = lineWidth;
+        editorCtx.lineCap = 'round';
+        editorCtx.lineJoin = 'round';
+        if (Math.hypot(to.x - from.x, to.y - from.y) < 0.2) {
+          editorCtx.beginPath();
+          editorCtx.arc(to.x, to.y, lineWidth / 2, 0, Math.PI * 2);
+          editorCtx.fill();
+        } else {
+          editorCtx.beginPath();
+          editorCtx.moveTo(from.x, from.y);
+          editorCtx.lineTo(to.x, to.y);
+          editorCtx.stroke();
+        }
+        editorCtx.restore();
+      }
+
+      function openEditor(candidate) {
+        editorState.candidateId = candidate.id;
+        editorState.tool = 'erase';
+        editorState.brushSize = 3;
+        editorState.drawing = false;
+        editorState.lastPoint = null;
+        editorState.startPoint = null;
+        editorState.snapshot = null;
+        editorState.undoStack = [];
+        editorSubtitle.textContent = `${candidate.id} · ${candidate.name}`;
+        setEditorStatus('');
+        drawPathIntoCanvas(candidate.path);
+        updateEditorControls();
+        editorDialog.showModal();
+      }
+
+      function closeEditor() {
+        if (editorDialog.open) editorDialog.close();
+      }
+
+      async function restoreOriginal(candidateId) {
+        try {
+          const updated = await api(`/api/candidates/${encodeURIComponent(candidateId)}/restore-original`, {
+            method: 'POST',
+            body: '{}',
+          });
+          const index = state.candidates.findIndex((candidate) => candidate.id === candidateId);
+          if (index >= 0) state.candidates[index] = updated;
+          render();
+          setStatus(`Original-Vektorisierung für ${updated.name} wiederhergestellt.`);
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+      }
+
+      editorToolButtons.erase.addEventListener('click', () => setEditorTool('erase'));
+      editorToolButtons.draw.addEventListener('click', () => setEditorTool('draw'));
+      editorToolButtons.line.addEventListener('click', () => setEditorTool('line'));
+      editorBrushSize.addEventListener('input', () => {
+        editorState.brushSize = Number(editorBrushSize.value);
+        editorBrushSizeValue.textContent = String(editorState.brushSize);
+      });
+      editorUndo.addEventListener('click', () => {
+        const snapshot = editorState.undoStack.pop();
+        if (!snapshot) return;
+        editorCtx.putImageData(snapshot, 0, 0);
+        updateEditorControls();
+      });
+      editorReset.addEventListener('click', () => {
+        const candidate = state.candidates.find((entry) => entry.id === editorState.candidateId);
+        if (!candidate) return;
+        drawPathIntoCanvas(candidate.originalPath ?? candidate.path);
+        editorState.undoStack = [];
+        updateEditorControls();
+        setEditorStatus('Ausgangsvektor wiederhergestellt – noch nicht angewendet.');
+      });
+      editorApply.addEventListener('click', async () => {
+        if (!editorState.candidateId) return;
+        editorApply.disabled = true;
+        setEditorStatus('Vektorisierung läuft …');
+        try {
+          const updated = await api(
+            `/api/candidates/${encodeURIComponent(editorState.candidateId)}/retrace`,
+            {
+              method: 'POST',
+              body: JSON.stringify({ imageDataUrl: editorCanvas.toDataURL('image/png') }),
+            },
+          );
+          const index = state.candidates.findIndex((candidate) => candidate.id === updated.id);
+          if (index >= 0) state.candidates[index] = updated;
+          closeEditor();
+          render();
+          setStatus(`Vektorisierung für ${updated.name} aktualisiert.`);
+        } catch (error) {
+          setEditorStatus(error.message, true);
+        } finally {
+          editorApply.disabled = false;
+        }
+      });
+      document.getElementById('editor-close').addEventListener('click', closeEditor);
+      document.getElementById('editor-cancel').addEventListener('click', closeEditor);
+      editorDialog.addEventListener('close', () => {
+        editorState.candidateId = null;
+        editorState.drawing = false;
+        editorState.snapshot = null;
+        editorState.undoStack = [];
+      });
+      editorCanvas.addEventListener('pointerdown', (event) => {
+        if (!editorState.candidateId) return;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        event.preventDefault();
+        editorCanvas.setPointerCapture(event.pointerId);
+        const point = getCanvasPoint(event);
+        editorState.drawing = true;
+        editorState.startPoint = point;
+        editorState.lastPoint = point;
+        editorState.snapshot = editorCtx.getImageData(
+          0,
+          0,
+          editorCanvas.width,
+          editorCanvas.height,
+        );
+        if (editorState.tool !== 'line') {
+          drawEditorStroke(point, point);
+        }
+      });
+      editorCanvas.addEventListener('pointermove', (event) => {
+        if (!editorState.drawing || !editorState.startPoint) return;
+        const point = getCanvasPoint(event);
+        if (editorState.tool === 'line') {
+          if (editorState.snapshot) editorCtx.putImageData(editorState.snapshot, 0, 0);
+          drawEditorStroke(editorState.startPoint, point);
+          editorState.lastPoint = point;
+          return;
+        }
+        drawEditorStroke(editorState.lastPoint ?? editorState.startPoint, point);
+        editorState.lastPoint = point;
+      });
+      const finishEditorStroke = (event) => {
+        if (!editorState.drawing) return;
+        if (editorCanvas.hasPointerCapture(event.pointerId)) {
+          editorCanvas.releasePointerCapture(event.pointerId);
+        }
+        if (editorState.tool === 'line' && editorState.snapshot && editorState.startPoint) {
+          const point = event.type === 'pointercancel'
+            ? editorState.lastPoint ?? editorState.startPoint
+            : getCanvasPoint(event);
+          editorCtx.putImageData(editorState.snapshot, 0, 0);
+          drawEditorStroke(editorState.startPoint, point);
+        }
+        if (editorState.snapshot) editorState.undoStack.push(editorState.snapshot);
+        editorState.snapshot = null;
+        editorState.drawing = false;
+        editorState.startPoint = null;
+        editorState.lastPoint = null;
+        updateEditorControls();
+      };
+      editorCanvas.addEventListener('pointerup', finishEditorStroke);
+      editorCanvas.addEventListener('pointercancel', finishEditorStroke);
 
       function setStatus(message, isError = false) {
         statusLine.textContent = message;
@@ -470,6 +836,11 @@
 
         const actions = document.createElement('div');
         actions.className = 'actions';
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'btn';
+        edit.textContent = 'Bearbeiten';
+        edit.addEventListener('click', () => openEditor(candidate));
         const accept = document.createElement('button');
         accept.type = 'button';
         accept.className = 'btn btn-accept';
@@ -500,7 +871,17 @@
             setStatus(error.message, true),
           );
         });
-        actions.append(accept, reject, reset);
+        actions.append(edit, accept, reject, reset);
+        if (candidate.originalPath) {
+          const restore = document.createElement('button');
+          restore.type = 'button';
+          restore.className = 'btn';
+          restore.textContent = 'Original wiederherstellen';
+          restore.addEventListener('click', () => {
+            restoreOriginal(candidate.id).catch((error) => setStatus(error.message, true));
+          });
+          actions.append(restore);
+        }
 
         card.append(preview, meta, nameField, categoryField, newCategoryRow, source, actions);
         return card;
