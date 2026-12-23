@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../../lib/i18n.svelte';
   import type { SaveStatus } from './ProjectEditorController.svelte.ts';
 
   interface Props {
@@ -7,18 +8,24 @@
 
   let { status }: Props = $props();
 
-  const labels: Record<SaveStatus, string> = {
-    idle: '',
-    saving: 'Speichert …',
-    saved: 'Gespeichert',
-    error: 'Speichern fehlgeschlagen',
-  };
+  function labelFor(status: SaveStatus): string {
+    switch (status) {
+      case 'saving':
+        return t('Speichert …');
+      case 'saved':
+        return t('Gespeichert');
+      case 'error':
+        return t('Speichern fehlgeschlagen');
+      default:
+        return '';
+    }
+  }
 </script>
 
-{#if labels[status]}
+{#if labelFor(status)}
   <span class="save-status" data-status={status} role="status" aria-live="polite">
     <span class="dot" aria-hidden="true"></span>
-    {labels[status]}
+    {labelFor(status)}
   </span>
 {/if}
 

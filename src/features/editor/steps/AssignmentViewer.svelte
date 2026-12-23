@@ -27,6 +27,7 @@
     type CellFeatureSet,
     type SymbolCandidate,
   } from '../../../lib/image/symbol-recognition';
+  import { t } from '../../../lib/i18n.svelte';
   import type { ProjectImage } from '../../../domain/project/model';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import StitchSymbolSvg from '../../../ui/StitchSymbolSvg.svelte';
@@ -259,7 +260,7 @@
         if (!cancelled) {
           cellFeatures = null;
           analysisCanvas = null;
-          analysisError = 'Symbole konnten nicht analysiert werden.';
+          analysisError = t('Symbole konnten nicht analysiert werden.');
           analysisLoading = false;
         }
       });
@@ -447,11 +448,11 @@
 
 <div class="chart-overlay-viewer assignment-viewer">
   {#if chartImages.length === 0}
-    <p class="empty-hint">Für die Zuordnung wird zuerst eine Stickvorlage benötigt.</p>
+    <p class="empty-hint">{t('Für die Zuordnung wird zuerst eine Stickvorlage benötigt.')}</p>
   {:else}
     <div class="assignment-controls">
       <label class="field-label image-field">
-        Stickvorlage
+        {t('Stickvorlage')}
         <select class="input" value={selectedImage?.id ?? ''} onchange={handleImageSelect}>
           {#each chartImages as image (image.id)}
             <option value={image.id}>{image.fileName}</option>
@@ -460,7 +461,7 @@
       </label>
 
       <label class="field-label threshold-field">
-        Erkennungsschwelle
+        {t('Erkennungsschwelle')}
         <span class="threshold-input">
           <input
             class="input"
@@ -488,7 +489,7 @@
             {/if}
           </span>
           <span class="active-floss-text">
-            <span>Aktives Garn:</span>
+            <span>{t('Aktives Garn:')}</span>
             <strong>
               {getStitchTypeLabel(activeFloss.stitchType)} · {getFlossBrandLabel(activeFloss.brand)}{activeFloss.number
                 ? ` · ${activeFloss.number}`
@@ -496,7 +497,7 @@
             </strong>
           </span>
         {:else}
-          Noch kein Garn ausgewählt – Klick auf ein {splitMode ? 'Dreieck' : 'Kästchen'} legt ein neues Garn an.
+          {#if splitMode}{t('Noch kein Garn ausgewählt – Klick auf ein Dreieck legt ein neues Garn an.')}{:else}{t('Noch kein Garn ausgewählt – Klick auf ein Kästchen legt ein neues Garn an.')}{/if}
         {/if}
       </div>
     </div>
@@ -504,25 +505,22 @@
     <div class="assignment-hint-row">
       <p class="assignment-hint">
         {#if removeMode && activeFloss}
-          Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu
-          entfernen. Rechtsklick entfernt eine Zuordnung.
+          {t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen. Rechtsklick entfernt eine Zuordnung.')}
         {:else if splitMode}
-          Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick
-          entfernt eine Zuordnung.
+          {t('Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
         {:else}
-          Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine
-          Zuordnung.
+          {t('Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
         {/if}
       </p>
       <div class="candidate-actions">
         {#if activeFloss && candidateList.length > 0}
-          <span class="candidate-count">{candidateList.length} Kandidaten</span>
+          <span class="candidate-count">{t('{count} Kandidaten', { count: candidateList.length })}</span>
           <button class="button button-small" type="button" onclick={openCandidateWindow}>
             <Icon name="eye" />
-            Kandidaten ansehen
+            {t('Kandidaten ansehen')}
           </button>
         {:else if activeFloss && candidateEvaluationReady && activeCells.length > 0}
-          <span class="candidate-empty-message" role="status">Keine Kandidaten gefunden.</span>
+          <span class="candidate-empty-message" role="status">{t('Keine Kandidaten gefunden.')}</span>
         {/if}
         {#if activeFloss && activeCells.length > 0}
           <button
@@ -530,33 +528,33 @@
             type="button"
             aria-pressed={removeMode}
             onclick={toggleRemoveMode}
-            title="Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen"
+            title={t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen')}
           >
             <Icon name="minus" />
-            Entfernen
+            {t('Entfernen')}
           </button>
         {/if}
-        <div class="assignment-mode" role="group" aria-label="Zuordnungsmodus">
+        <div class="assignment-mode" role="group" aria-label={t('Zuordnungsmodus')}>
           <button
             class={splitMode ? 'button button-small active-toggle' : 'button button-small'}
             type="button"
             aria-pressed={splitMode}
             onclick={toggleSplitMode}
-            title="3/4-Stiche als geteilte Dreiecke zuordnen"
+            title={t('3/4-Stiche als geteilte Dreiecke zuordnen')}
           >
             <Icon name="split-cell" />
-            3/4-Stich
+            {t('3/4-Stich')}
           </button>
           {#if splitMode}
-            <div class="split-diagonal" role="group" aria-label="Diagonale wählen">
+            <div class="split-diagonal" role="group" aria-label={t('Diagonale wählen')}>
               <button
                 class={splitDiagonal === 'backslash'
                   ? 'button button-small icon-button active-toggle'
                   : 'button button-small icon-button'}
                 type="button"
                 aria-pressed={splitDiagonal === 'backslash'}
-                aria-label="Diagonale von oben links nach unten rechts"
-                title="Diagonale von oben links nach unten rechts"
+                aria-label={t('Diagonale von oben links nach unten rechts')}
+                title={t('Diagonale von oben links nach unten rechts')}
                 onclick={() => setSplitDiagonal('backslash')}
               >
                 <Icon name="diagonal-backslash" />
@@ -567,8 +565,8 @@
                   : 'button button-small icon-button'}
                 type="button"
                 aria-pressed={splitDiagonal === 'slash'}
-                aria-label="Diagonale von oben rechts nach unten links"
-                title="Diagonale von oben rechts nach unten links"
+                aria-label={t('Diagonale von oben rechts nach unten links')}
+                title={t('Diagonale von oben rechts nach unten links')}
                 onclick={() => setSplitDiagonal('slash')}
               >
                 <Icon name="diagonal-slash" />
@@ -579,23 +577,23 @@
       </div>
     </div>
 
-    <div class="assignment-legend" aria-label="Farblegende">
+    <div class="assignment-legend" aria-label={t('Farblegende')}>
       <span class="legend-item">
         <span class="legend-swatch legend-active" aria-hidden="true"></span>
-        Aktives Garn
+        {t('Aktives Garn')}
       </span>
       <span class="legend-item">
         <span class="legend-swatch legend-other" aria-hidden="true"></span>
-        Andere Garne
+        {t('Andere Garne')}
       </span>
       <span class="legend-item">
         <span class="legend-swatch legend-candidate" aria-hidden="true"></span>
-        Kandidaten
+        {t('Kandidaten')}
       </span>
     </div>
 
     {#if chartView.imageLoading}
-      <p class="status-text">Bild wird geladen …</p>
+      <p class="status-text">{t('Bild wird geladen …')}</p>
     {:else if chartView.imageError}
       <p class="error" role="alert">{chartView.imageError}</p>
     {:else if chartView.imageUrl && selectedImage}
@@ -603,11 +601,11 @@
         {#if chartView.rectifyError}
           <p class="error" role="alert">{chartView.rectifyError}</p>
         {:else if chartView.rectifying || !chartView.displayedRectifiedUrl}
-          <p class="status-text">Bild wird begradigt …</p>
+          <p class="status-text">{t('Bild wird begradigt …')}</p>
         {:else if analysisError}
           <p class="error" role="alert">{analysisError}</p>
         {:else if analysisLoading}
-          <p class="status-text">Symbole werden analysiert …</p>
+          <p class="status-text">{t('Symbole werden analysiert …')}</p>
         {:else}
           <GriddingCanvas
             src={chartView.displayedRectifiedUrl}
@@ -625,7 +623,7 @@
         {/if}
       {:else}
         <p class="status-text">
-          Für die Zuordnung wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.
+          {t('Für die Zuordnung wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
         </p>
         <GriddingCanvas
           src={chartView.imageUrl}
@@ -645,7 +643,7 @@
   >
     <div class="candidate-dialog-header">
       <div>
-        <h2 id="candidate-dialog-heading">Kandidaten ({candidateList.length})</h2>
+        <h2 id="candidate-dialog-heading">{t('Kandidaten ({count})', { count: candidateList.length })}</h2>
         {#if activeFloss}
           <p class="candidate-dialog-subtitle">
             {getStitchTypeLabel(activeFloss.stitchType)} · {getFlossBrandLabel(activeFloss.brand)}{activeFloss.number
@@ -658,20 +656,19 @@
         class="button button-ghost icon-button"
         type="button"
         onclick={closeCandidateWindow}
-        aria-label="Kandidatenfenster schließen"
-        title="Schließen"
+        aria-label={t('Kandidatenfenster schließen')}
+        title={t('Schließen')}
       >
         <Icon name="close" />
       </button>
     </div>
 
     <p class="candidate-dialog-hint">
-      Kandidaten antippen, um sie zum Verwerfen zu markieren. Eingabetaste akzeptiert die
-      Auswahl.
+      {t('Kandidaten antippen, um sie zum Verwerfen zu markieren. Eingabetaste akzeptiert die Auswahl.')}
     </p>
 
     {#if candidateList.length === 0}
-      <p class="candidate-dialog-empty">Keine Kandidaten mehr vorhanden.</p>
+      <p class="candidate-dialog-empty">{t('Keine Kandidaten mehr vorhanden.')}</p>
     {:else}
       <ul class="candidate-grid">
         {#each candidateItems as candidate (candidate.key)}
@@ -680,10 +677,17 @@
               class={candidate.marked ? 'candidate-tile marked' : 'candidate-tile'}
               type="button"
               aria-pressed={candidate.marked}
-              aria-label={`Kandidat Zeile ${candidate.row + 1}, Spalte ${candidate.column + 1}${candidate.cell.part ? `, Dreieck ${CELL_PART_LABELS[candidate.cell.part]}` : ''}${candidate.marked ? ', zum Verwerfen markiert' : ''}`}
+              aria-label={t('Kandidat Zeile {row}, Spalte {column}{part}{marked}', {
+                row: candidate.row + 1,
+                column: candidate.column + 1,
+                part: candidate.cell.part
+                  ? `, ${t('Dreieck')} ${t(CELL_PART_LABELS[candidate.cell.part])}`
+                  : '',
+                marked: candidate.marked ? `, ${t('zum Verwerfen markiert')}` : '',
+              })}
               title={candidate.marked
-                ? 'Zum Verwerfen markiert – erneut anklicken zum Aufheben'
-                : 'Zum Verwerfen markieren'}
+                ? t('Zum Verwerfen markiert – erneut anklicken zum Aufheben')
+                : t('Zum Verwerfen markieren')}
               onclick={() => toggleCandidateMark(candidate.cell)}
             >
               <span
@@ -692,15 +696,15 @@
                 aria-hidden="true"
               ></span>
               <span class="candidate-tile-info">
-                <span>Zeile {candidate.row + 1}</span>
-                <span>Spalte {candidate.column + 1}</span>
+                <span>{t('Zeile {row}', { row: candidate.row + 1 })}</span>
+                <span>{t('Spalte {column}', { column: candidate.column + 1 })}</span>
                 {#if candidate.cell.part}
-                  <span>Dreieck {CELL_PART_LABELS[candidate.cell.part]}</span>
+                  <span>{t('Dreieck {part}', { part: t(CELL_PART_LABELS[candidate.cell.part]) })}</span>
                 {/if}
                 <span>{Math.round(candidate.similarity * 100)} %</span>
               </span>
               {#if candidate.marked}
-                <span class="candidate-tile-badge">Verwerfen</span>
+                <span class="candidate-tile-badge">{t('Verwerfen')}</span>
               {/if}
             </button>
           </li>
@@ -711,32 +715,32 @@
     <div class="candidate-dialog-footer">
       {#if markedCandidates.size > 0}
         <span class="candidate-selection-info">
-          {markedCandidates.size} zum Verwerfen markiert
+          {t('{count} zum Verwerfen markiert', { count: markedCandidates.size })}
         </span>
       {/if}
       <button class="button button-small" type="button" onclick={closeCandidateWindow}>
-        Abbrechen
+        {t('Abbrechen')}
       </button>
       <button
         class="button button-small"
         type="button"
         onclick={handleDismissAllCandidates}
         disabled={candidateList.length === 0}
-        title="Alle Kandidaten verwerfen"
+        title={t('Alle Kandidaten verwerfen')}
       >
         <Icon name="trash" />
-        Alle verwerfen
+        {t('Alle verwerfen')}
       </button>
       <button
         bind:this={acceptCandidatesButton}
         class="button button-primary button-small candidate-accept-button"
         type="button"
-        title="Akzeptieren (Eingabetaste)"
+        title={t('Akzeptieren (Eingabetaste)')}
         onclick={handleAcceptReviewedCandidates}
         disabled={candidateList.length === 0}
       >
         <Icon name="check" />
-        Akzeptieren
+        {t('Akzeptieren')}
       </button>
     </div>
   </dialog>

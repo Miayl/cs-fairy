@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ImageKind, ProjectImage } from '../../../domain/project/model';
   import type { ImageImportResult } from '../../../lib/images/image-import';
+  import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
   import ImageCard from './ImageCard.svelte';
@@ -41,15 +42,15 @@
       if (result.importedCount > 0) {
         statusMessage =
           result.importedCount === 1
-            ? '1 Bild importiert.'
-            : `${result.importedCount} Bilder importiert.`;
+            ? t('1 Bild importiert.')
+            : t('{count} Bilder importiert.', { count: result.importedCount });
       }
       importErrors = result.errors.map(
-        (error) => `${error.fileName} konnte nicht importiert werden.`,
+        (error) => t('{name} konnte nicht importiert werden.', { name: error.fileName }),
       );
     } catch (error) {
       console.error('Failed to import images', error);
-      importErrors = ['Bilder konnten nicht importiert werden.'];
+      importErrors = [t('Bilder konnten nicht importiert werden.')];
     } finally {
       importing = false;
       if (fileInput) fileInput.value = '';
@@ -105,28 +106,27 @@
 
 <section class="import-panel" aria-labelledby="import-heading">
   <div class="section-title">
-    <h2 id="import-heading">Bilder importieren</h2>
+    <h2 id="import-heading">{t('Bilder importieren')}</h2>
     <p class="hint">
-      Stickvorlagen dienen als Grundlage für Raster, Zuordnung und Markieren. Legenden
-      dienen als Referenz und zur Extraktion der Garne.
+      {t('Stickvorlagen dienen als Grundlage für Raster, Zuordnung und Markieren. Legenden dienen als Referenz und zur Extraktion der Garne.')}
     </p>
   </div>
 
   <div
     class={dragActive ? 'drop-zone drag-active' : 'drop-zone'}
     role="group"
-    aria-label="Bilder per Drag and Drop importieren"
+    aria-label={t('Bilder per Drag and Drop importieren')}
     ondragover={handleDragOver}
     ondragleave={handleDragLeave}
     ondrop={handleDrop}
   >
-    <p class="drop-hint">Bilder hierher ziehen oder auswählen</p>
+    <p class="drop-hint">{t('Bilder hierher ziehen oder auswählen')}</p>
     <div class="import-controls">
       <label class="field-label inline-field">
-        Bildtyp
+        {t('Bildtyp')}
         <select class="input" bind:value={importKind} disabled={importing}>
-          <option value="chart">Stickvorlage</option>
-          <option value="key">Legende</option>
+          <option value="chart">{t('Stickvorlage')}</option>
+          <option value="key">{t('Legende')}</option>
         </select>
       </label>
       <button
@@ -136,7 +136,7 @@
         disabled={importing}
       >
         <Icon name="upload" />
-        {importing ? 'Wird importiert …' : 'Dateien auswählen'}
+        {importing ? t('Wird importiert …') : t('Dateien auswählen')}
       </button>
       <input
         bind:this={fileInput}
@@ -146,7 +146,7 @@
         multiple
         onchange={handleFileChange}
         disabled={importing}
-        aria-label="Bilddateien auswählen"
+        aria-label={t('Bilddateien auswählen')}
       />
     </div>
   </div>
@@ -164,19 +164,19 @@
 </section>
 
 {#if images.length === 0}
-  <p class="empty-state">Noch keine Bilder importiert.</p>
+  <p class="empty-state">{t('Noch keine Bilder importiert.')}</p>
 {:else}
   <section class="image-section" aria-labelledby="chart-images-heading">
     <div class="section-title row">
       <div>
-        <h2 id="chart-images-heading">Stickvorlagen</h2>
-        <p class="hint">Werden für Raster, Zuordnung und Markieren verwendet.</p>
+        <h2 id="chart-images-heading">{t('Stickvorlagen')}</h2>
+        <p class="hint">{t('Werden für Raster, Zuordnung und Markieren verwendet.')}</p>
       </div>
       <span class="count-badge">{chartImages.length}</span>
     </div>
 
     {#if chartImages.length === 0}
-      <p class="empty-section">Keine Stickvorlagen vorhanden.</p>
+      <p class="empty-section">{t('Keine Stickvorlagen vorhanden.')}</p>
     {:else}
       <ul class="image-list">
         {#each chartImages as image, index (image.id)}
@@ -200,16 +200,16 @@
   <section class="image-section" aria-labelledby="key-images-heading">
     <div class="section-title row">
       <div>
-        <h2 id="key-images-heading">Legenden</h2>
+        <h2 id="key-images-heading">{t('Legenden')}</h2>
         <p class="hint">
-          Als Referenz und für die Legenden-Extraktion – werden weder markiert noch bearbeitet.
+          {t('Als Referenz und für die Legenden-Extraktion – werden weder markiert noch bearbeitet.')}
         </p>
       </div>
       <span class="count-badge">{keyImages.length}</span>
     </div>
 
     {#if keyImages.length === 0}
-      <p class="empty-section">Keine Legenden vorhanden.</p>
+      <p class="empty-section">{t('Keine Legenden vorhanden.')}</p>
     {:else}
       <ul class="image-list">
         {#each keyImages as image, index (image.id)}

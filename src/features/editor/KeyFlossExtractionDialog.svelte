@@ -37,6 +37,7 @@
     type NormalizedRegion,
   } from '../../lib/image/key-legend-recognition';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
+  import { t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
   import ImageViewport from '../../ui/ImageViewport.svelte';
   import ZoomControls from '../../ui/ZoomControls.svelte';
@@ -179,16 +180,16 @@
       if (!discard) return null;
       const image = discard.previewImage ?? discard.symbolIcon;
       return {
-        source: 'Automatisch verworfen',
-        heading: 'Erkannter Symbolkasten ohne lesbare Nummer',
-        description: `${discardReasonLabel(discard.reason)}. Der Eintrag wird nicht als Kandidat übernommen.`,
+        source: t('Automatisch verworfen'),
+        heading: t('Erkannter Symbolkasten ohne lesbare Nummer'),
+        description: `${discardReasonLabel(discard.reason)}. ${t('Der Eintrag wird nicht als Kandidat übernommen.')}`,
         ...(image ? { image } : {}),
-        imageAlt: 'Vergrößerte Vorschau des automatisch verworfenen Legendeneintrags',
+        imageAlt: t('Vergrößerte Vorschau des automatisch verworfenen Legendeneintrags'),
         details: [
-          { label: 'Grund', value: discardReasonLabel(discard.reason) },
+          { label: t('Grund'), value: discardReasonLabel(discard.reason) },
           {
-            label: 'Vorschau',
-            value: discard.previewImage ? 'Symbol und Nummernfeld' : 'Nur Symbol',
+            label: t('Vorschau'),
+            value: discard.previewImage ? t('Symbol und Nummernfeld') : t('Nur Symbol'),
           },
         ],
       };
@@ -209,10 +210,10 @@
       });
     }
     return {
-      source: 'Verworfener Kandidat',
-      heading: getFlossNumberLabel(candidate) || 'Ohne Nummer',
+      source: t('Verworfener Kandidat'),
+      heading: getFlossNumberLabel(candidate) || t('Ohne Nummer'),
       description:
-        'Dieser Kandidat wurde verworfen und bleibt bei erneutem Scan ausgeblendet.',
+        t('Dieser Kandidat wurde verworfen und bleibt bei erneutem Scan ausgeblendet.'),
       ...(candidate.symbolIcon ? { image: candidate.symbolIcon } : {}),
       imageAlt: candidate.number
         ? `Symbol des verworfenen Kandidaten Nummer ${candidate.number}`
@@ -433,7 +434,7 @@
     } else if (status.includes('load') || status.includes('init')) {
       scanStatus = 'OCR wird vorbereitet';
     } else {
-      scanStatus = 'OCR läuft';
+      scanStatus = t('OCR läuft');
     }
   }
 
@@ -581,11 +582,11 @@
   function discardReasonLabel(reason: KeyFlossDiscardReason): string {
     switch (reason) {
       case 'number-area-too-small':
-        return 'Kein Platz für ein Nummernfeld neben dem Symbol';
+        return t('Kein Platz für ein Nummernfeld neben dem Symbol');
       case 'number-unreadable':
-        return 'Im Nummernfeld wurden keine Ziffern erkannt';
+        return t('Im Nummernfeld wurden keine Ziffern erkannt');
       case 'no-number-recognized':
-        return 'OCR hat keine Nummer erkannt';
+        return t('OCR hat keine Nummer erkannt');
     }
   }
 
@@ -632,7 +633,7 @@
 >
   <div class="dialog-header">
     <div>
-      <h2 id="key-extraction-heading">Garne aus Legende extrahieren</h2>
+      <h2 id="key-extraction-heading">{t('Garne aus Legende extrahieren')}</h2>
       <p class="dialog-subtitle">
         Legendenbereich markieren, Nummern und Symbole im Browser erkennen und mit bestehenden
         Garnen abgleichen.
@@ -642,8 +643,8 @@
       class="button button-ghost icon-button"
       type="button"
       onclick={closeDialog}
-      aria-label="Legendenextraktion schließen"
-      title="Schließen"
+      aria-label={t('Legendenextraktion schließen')}
+      title={t('Schließen')}
     >
       <Icon name="close" />
     </button>
@@ -656,7 +657,7 @@
       </p>
     {:else}
       <section class="scan-panel" aria-labelledby="key-scan-heading">
-        <h3 id="key-scan-heading">Legende scannen</h3>
+        <h3 id="key-scan-heading">{t('Legende scannen')}</h3>
         <div class="scan-controls">
           <label class="field-label">
             Legende
@@ -693,8 +694,8 @@
           <label class="field-label">
             Symbolspalte
             <select class="input" bind:value={symbolSide} disabled={scanning}>
-              <option value="left">Links (Nummern rechts)</option>
-              <option value="right">Rechts (Nummern links)</option>
+              <option value="left">{t('Links (Nummern rechts)')}</option>
+              <option value="right">{t('Rechts (Nummern links)')}</option>
             </select>
           </label>
         </div>
@@ -708,7 +709,7 @@
         <div class="scan-layout">
           <div class="key-image-panel">
             <div class="key-image-toolbar">
-              <span class="key-image-label">Legenden-Vorschau</span>
+              <span class="key-image-label">{t('Legenden-Vorschau')}</span>
               <ZoomControls
                 zoom={keyPreviewZoom}
                 onZoomIn={zoomInKeyPreview}
@@ -718,14 +719,14 @@
             </div>
             <div class="key-image-viewport">
               {#if keyImage.loading}
-                <p class="status-text">Legende wird geladen …</p>
+                <p class="status-text">{t('Legende wird geladen …')}</p>
               {:else if keyImage.error}
                 <p class="error" role="alert">{keyImage.error}</p>
               {:else if keyImage.url && selectedKeyImage}
                 <ImageViewport
                   src={keyImage.url}
                   alt={selectedKeyImage.fileName}
-                  title="Legendenbereich in der Legende markieren"
+                  title={t('Legendenbereich in der Legende markieren')}
                   bind:zoom={keyPreviewZoom}
                   overlay={regionOverlay}
                 />
@@ -757,9 +758,7 @@
               <p class="error" role="alert">{scanError}</p>
             {/if}
             <p class="scan-hint">
-              Im Bild zoomen mit den Zoom-Buttons, Mausrad oder Doppelklick; mit der rechten
-              Maustaste bzw. zwei Fingern verschieben. Legendenbereich mit der linken Maustaste
-              aufziehen.
+              {t('Im Bild zoomen mit den Zoom-Buttons, Mausrad oder Doppelklick; mit der rechten Maustaste bzw. zwei Fingern verschieben. Legendenbereich mit der linken Maustaste aufziehen.')}
             </p>
           </div>
         </div>
@@ -767,7 +766,7 @@
 
       <section class="review-panel" aria-labelledby="key-review-heading">
         <div class="review-heading-row">
-          <h3 id="key-review-heading">Erkannte Garne</h3>
+          <h3 id="key-review-heading">{t('Erkannte Garne')}</h3>
           <span class="review-summary">
             {pendingCandidates.length} offen{#if dismissedCount > 0}
               · {dismissedCount} verworfen{/if}{#if currentDiscards.length > 0}
@@ -777,24 +776,22 @@
 
         {#if pendingCandidates.length === 0 && currentDiscards.length === 0 && dismissedCandidates.length === 0}
           <p class="empty-state">
-            Noch keine Kandidaten für diese Legende. Markiere den Legendenbereich und starte
-            „Legende scannen“.
+            {t('Noch keine Kandidaten für diese Legende. Markiere den Legendenbereich und starte „Legende scannen“.')}
           </p>
         {:else}
           {#if pendingCandidates.length === 0}
-            <p class="empty-state">Keine offenen Kandidaten für diese Legende.</p>
+            <p class="empty-state">{t('Keine offenen Kandidaten für diese Legende.')}</p>
           {:else}
             {#if newReviews.length > 0}
               <section class="review-section" aria-labelledby="new-key-floss-heading">
                 <div class="section-header">
                   <div>
                     <h4 id="new-key-floss-heading">
-                      Neue Garne
+                      {t('Neue Garne')}
                       <span class="section-count">{newReviews.length}</span>
                     </h4>
                     <p class="section-hint">
-                      Keinem bestehenden Garn zugeordnet. Nummern, Blend-Nummer und Stichart vor
-                      dem Übernehmen prüfen.
+                      {t('Keinem bestehenden Garn zugeordnet. Nummern, Blend-Nummer und Stichart vor dem Übernehmen prüfen.')}
                     </p>
                   </div>
                   {#if newReviews.length > 1}
@@ -804,7 +801,7 @@
                       onclick={handleAcceptNewCandidates}
                     >
                       <Icon name="check" />
-                      Alle neuen übernehmen
+                      {t('Alle neuen übernehmen')}
                     </button>
                   {/if}
                 </div>
@@ -822,13 +819,11 @@
                 <div class="section-header">
                   <div>
                     <h4 id="existing-key-floss-heading">
-                      Bereits vorhanden
+                      {t('Bereits vorhanden')}
                       <span class="section-count">{existingReviews.length}</span>
                     </h4>
                     <p class="section-hint">
-                      Abgleich mit bestehenden Garnen über Marke + Nummern und/oder Symbolbild.
-                      Fehlende Angaben werden ergänzt; ein Icon wird nur nach Bestätigung
-                      übernommen.
+                      {t('Abgleich mit bestehenden Garnen über Marke + Nummern und/oder Symbolbild. Fehlende Angaben werden ergänzt; ein Icon wird nur nach Bestätigung übernommen.')}
                     </p>
                   </div>
                 </div>
@@ -850,13 +845,11 @@
               <div class="section-header">
                 <div>
                   <h4 id="discarded-key-floss-heading">
-                    Automatisch verworfen
+                    {t('Automatisch verworfen')}
                     <span class="section-count">{currentDiscards.length}</span>
                   </h4>
                   <p class="section-hint">
-                    Erkannte Symbolkästen, denen die automatische Erkennung keine Nummer zuordnen
-                    konnte. Sie werden nicht als Kandidat übernommen. Vorschau anklicken, um den
-                    Ausschnitt vergrößert anzusehen.
+                    {t('Erkannte Symbolkästen, denen die automatische Erkennung keine Nummer zuordnen konnte. Sie werden nicht als Kandidat übernommen. Vorschau anklicken, um den Ausschnitt vergrößert anzusehen.')}
                   </p>
                 </div>
               </div>
@@ -869,22 +862,22 @@
                       type="button"
                       onclick={() => openDiscardViewer('automatic', discard.id)}
                       aria-label={`Automatisch verworfenen Eintrag groß ansehen: ${discardReasonLabel(discard.reason)}`}
-                      title="Groß ansehen"
+                      title={t('Groß ansehen')}
                     >
                       {#if discard.previewImage}
                         <img class="discarded-preview-image" src={discard.previewImage} alt="" />
                       {:else if discard.symbolIcon}
                         <img class="discarded-symbol-icon" src={discard.symbolIcon} alt="" />
                       {:else}
-                        <span class="symbol-placeholder">Keine Vorschau</span>
+                        <span class="symbol-placeholder">{t('Keine Vorschau')}</span>
                       {/if}
                       <span class="preview-hint">
                         <Icon name="expand" />
-                        Groß ansehen
+                        {t('Groß ansehen')}
                       </span>
                     </button>
                     <div class="discarded-card-body">
-                      <span class="meta-badge">Automatisch verworfen</span>
+                      <span class="meta-badge">{t('Automatisch verworfen')}</span>
                       <p class="discarded-reason">{discardReasonLabel(discard.reason)}</p>
                     </div>
                   </article>
@@ -901,13 +894,11 @@
               <div class="section-header">
                 <div>
                   <h4 id="dismissed-key-floss-heading">
-                    Verworfene Kandidaten
+                    {t('Verworfene Kandidaten')}
                     <span class="section-count">{dismissedCandidates.length}</span>
                   </h4>
                   <p class="section-hint">
-                    Diese Kandidaten bleiben bei erneutem Scan ausgeblendet. Vorschau anklicken,
-                    um Symbol und Angaben vergrößert anzusehen. Mit „Entfernen“ verschwinden sie
-                    aus dieser Liste und bekommen beim nächsten Scan wieder eine Chance.
+                    {t('Diese Kandidaten bleiben bei erneutem Scan ausgeblendet. Vorschau anklicken, um Symbol und Angaben vergrößert anzusehen. Mit „Entfernen“ verschwinden sie aus dieser Liste und bekommen beim nächsten Scan wieder eine Chance.')}
                   </p>
                 </div>
               </div>
@@ -924,16 +915,16 @@
                           ? `Nummer ${getFlossNumberLabel(candidate)}`
                           : 'ohne Nummer'
                       }`}
-                      title="Groß ansehen"
+                      title={t('Groß ansehen')}
                     >
                       {#if candidate.symbolIcon}
                         <img class="discarded-symbol-icon" src={candidate.symbolIcon} alt="" />
                       {:else}
-                        <span class="symbol-placeholder">Kein Symbol</span>
+                        <span class="symbol-placeholder">{t('Kein Symbol')}</span>
                       {/if}
                       <span class="preview-hint">
                         <Icon name="expand" />
-                        Groß ansehen
+                        {t('Groß ansehen')}
                       </span>
                     </button>
                     <div class="discarded-card-body">
@@ -957,10 +948,10 @@
                             ? `Nummer ${getFlossNumberLabel(candidate)}`
                             : 'ohne Nummer'
                         } entfernen`}
-                        title="Aus der Liste der verworfenen Kandidaten entfernen; bei erneutem Scan wieder berücksichtigen"
+                        title={t('Aus der Liste der verworfenen Kandidaten entfernen; bei erneutem Scan wieder berücksichtigen')}
                       >
                         <Icon name="trash" />
-                        Entfernen
+                        {t('Entfernen')}
                       </button>
                     </div>
                   </article>
@@ -977,7 +968,7 @@
     <span class="footer-info">
       {pendingCandidates.length} Kandidaten offen
     </span>
-    <button class="button" type="button" onclick={closeDialog}>Schließen</button>
+    <button class="button" type="button" onclick={closeDialog}>{t('Schließen')}</button>
   </div>
 
   {#if discardViewerContent}
@@ -987,7 +978,7 @@
         type="button"
         tabindex="-1"
         onclick={closeDiscardViewer}
-        aria-label="Detailansicht schließen"
+        aria-label={t('Detailansicht schließen')}
       ></button>
       <div
         class="discard-viewer"
@@ -1004,8 +995,8 @@
             class="button button-ghost icon-button"
             type="button"
             onclick={closeDiscardViewer}
-            aria-label="Detailansicht schließen"
-            title="Detailansicht schließen"
+            aria-label={t('Detailansicht schließen')}
+            title={t('Detailansicht schließen')}
           >
             <Icon name="close" />
           </button>
@@ -1015,7 +1006,7 @@
             {#if discardViewerContent.image}
               <img src={discardViewerContent.image} alt={discardViewerContent.imageAlt} />
             {:else}
-              <span class="symbol-placeholder">Keine Bildvorschau vorhanden</span>
+              <span class="symbol-placeholder">{t('Keine Bildvorschau vorhanden')}</span>
             {/if}
           </div>
           <div class="discard-viewer-details">
@@ -1033,7 +1024,7 @@
                 class="button button-small dismissed-remove-button"
                 type="button"
                 onclick={handleRemoveViewedDismissedCandidate}
-                title="Aus der Liste der verworfenen Kandidaten entfernen; bei erneutem Scan wieder berücksichtigen"
+                title={t('Aus der Liste der verworfenen Kandidaten entfernen; bei erneutem Scan wieder berücksichtigen')}
               >
                 <Icon name="trash" />
                 Aus Verworfenen entfernen
@@ -1051,7 +1042,7 @@
     bind:this={stageElement}
     class={draggingRegion ? 'key-region-layer dragging' : 'key-region-layer'}
     role="group"
-    aria-label="Legendenbereich in der Legende markieren"
+    aria-label={t('Legendenbereich in der Legende markieren')}
     onpointerdown={handleRegionPointerDown}
     onpointermove={handleRegionPointerMove}
     onpointerup={finishRegionDrag}
@@ -1074,7 +1065,7 @@
         alt={`${altPrefix}${candidate.number ? ` für Nummer ${candidate.number}` : ''}`}
       />
     {:else}
-      <span class="symbol-placeholder">Kein Symbol</span>
+      <span class="symbol-placeholder">{t('Kein Symbol')}</span>
     {/if}
   </span>
 {/snippet}
@@ -1090,7 +1081,7 @@
         pattern="[0-9]*"
         maxlength="10"
         autocomplete="off"
-        placeholder="optional"
+        placeholder={t('optional')}
         value={candidate.number ?? ''}
         onchange={(event) => handleNumberChange(candidate.id, 'number', event)}
       />
@@ -1104,7 +1095,7 @@
         pattern="[0-9]*"
         maxlength="10"
         autocomplete="off"
-        placeholder="optional"
+        placeholder={t('optional')}
         value={candidate.number2 ?? ''}
         onchange={(event) => handleNumberChange(candidate.id, 'number2', event)}
       />
@@ -1189,10 +1180,10 @@
           </p>
           <div class="match-badges">
             {#if review.match.evaluation.numberMatch}
-              <span class="match-badge">Nummer stimmt überein</span>
+              <span class="match-badge">{t('Nummer stimmt überein')}</span>
             {/if}
             {#if review.match.evaluation.numberPartialMatch}
-              <span class="match-badge">Nummern passen teilweise</span>
+              <span class="match-badge">{t('Nummern passen teilweise')}</span>
             {/if}
             {#if review.match.evaluation.iconMatch}
               <span class="match-badge">
@@ -1210,7 +1201,7 @@
 
           {#if mergeChangeLabels(review).length > 0}
             <div class="merge-preview">
-              <span>Wird ergänzt:</span>
+              <span>{t('Wird ergänzt:')}</span>
               <ul>
                 {#each mergeChangeLabels(review) as change (change)}
                   <li>{change}</li>
@@ -1223,7 +1214,7 @@
               werden.
             </p>
           {:else}
-            <p class="review-hint">Keine fehlenden Nummern oder Marke.</p>
+            <p class="review-hint">{t('Keine fehlenden Nummern oder Marke.')}</p>
           {/if}
 
           {#if review.iconAction}
@@ -1249,19 +1240,19 @@
               type="button"
               disabled={!canMergeCandidate(review)}
               onclick={() => handleMergeCandidate(review)}
-              title="Fehlende Angaben mit bestätigtem Icon in bestehendes Garn übernehmen"
+              title={t('Fehlende Angaben mit bestätigtem Icon in bestehendes Garn übernehmen')}
             >
               <Icon name="check" />
-              Zusammenführen
+              {t('Zusammenführen')}
             </button>
             <button
               class="button button-small"
               type="button"
               onclick={() => onAcceptCandidates([candidate.id])}
-              title="Trotz Übereinstimmung als eigenes neues Garn anlegen"
+              title={t('Trotz Übereinstimmung als eigenes neues Garn anlegen')}
             >
               <Icon name="plus" />
-              Als neues Garn
+              {t('Als neues Garn')}
             </button>
             <button
               class="button button-small"
@@ -1269,7 +1260,7 @@
               onclick={() => onDismissCandidates([candidate.id])}
             >
               <Icon name="close" />
-              Verwerfen
+              {t('Verwerfen')}
             </button>
           </div>
         </div>
