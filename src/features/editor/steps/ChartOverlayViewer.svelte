@@ -373,13 +373,17 @@
   }
 
   .legend-marked {
-    border: 1px solid #009e73;
-    background: rgb(0 158 115 / 30%);
+    border: 1px solid #0072b2;
+    background: repeating-linear-gradient(
+      45deg,
+      rgb(0 114 178 / 32%) 0 2px,
+      rgb(0 114 178 / 12%) 2px 4px
+    );
   }
 
   .legend-highlighted {
-    border: 2px solid #0072b2;
-    background: rgb(0 114 179 / 10%);
+    border: 2px dashed #d55e00;
+    background: rgb(213 94 0 / 14%);
   }
 
   .legend-muted {

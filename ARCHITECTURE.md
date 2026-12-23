@@ -377,16 +377,20 @@
   Rechtsklick) pflegen die Markierungen; `removeImage` und `setImageKind` auf
   ein Nicht-Chart-Bild bereinigen sie. Die Ansicht nutzt
   `createChartImageView` wie Raster/Zuordnung und rendert die Kästchen über
-  die neue Overlay-Schicht im `GriddingCanvas`: fertig markierte Kästchen grün
-  (`cell-marked`, #009E73), die Kästchen des über `activeFlossId` gewählten
-  Garns blau umrandet (`cell-marking-highlight`, #0072B2, auch für
-  Dreiecks-Teile). Die Seitenleiste bleibt für die Garnauswahl sichtbar; ein
+  die neue Overlay-Schicht im `GriddingCanvas`: fertig markierte Kästchen blau
+  schraffiert (`cell-marked`, #0072B2), die Kästchen des über `activeFlossId`
+  gewählten Garns gestrichelt zinnoberrot umrandet (`cell-marking-highlight`,
+  #D55E00, auch für Dreiecks-Teile). Die Seitenleiste bleibt für die Garnauswahl sichtbar; ein
   Klick auf ein Garn hebt dessen zugeordnete Kästchen hervor; in der
   Markieren-Ansicht wählt ein erneuter Klick das aktive Garn ab
   (`FlossSidebar`-Prop `allowDeselect`, `selectedFlossId` fällt dort nicht
   auf das erste Garn zurück, sodass `activeFlossId` null sein kann).
   `ChartOverlayViewer` kennt drei Werkzeuge: `toggle` (Klick schaltet die
-  Markierung um), `area` (Flächenmodus) und `erase` (Entfernen-Modus). Für
+  Markierung um), `area` (Flächenmodus) und `erase` (Entfernen-Modus). Die
+  Markierungs-Schicht ist farbenblindfreundlich und zusätzlich über Muster
+  unterscheidbar: fertige Kästchen nutzen ein blaues Schraffur-`<pattern>`
+  (`#0072B2`, `cell-marked`), die Kästchen des aktiven Garns eine gestrichelte
+  zinnoberrote Umrandung (`#D55E00`, `cell-marking-highlight`). Für
   beide Sweep-Werkzeuge liefert `GriddingCanvas` Pointer-Sweep-Callbacks
   (`onCellSweepStart`/`Move`/`End`, Abschluss über das Fenster-Pointerup);
   `ChartOverlayViewer` interpoliert zwischen den Zellpositionen per

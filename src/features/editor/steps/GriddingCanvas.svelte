@@ -229,6 +229,7 @@
   };
 
   const gridClipId = `grid-clip-${Math.random().toString(36).slice(2, 10)}`;
+  const markedCellPatternId = `marked-cell-pattern-${Math.random().toString(36).slice(2, 10)}`;
   let viewport = $state<ImageViewportHandle | undefined>();
   let overlayElement = $state<HTMLDivElement | undefined>();
   let zoom = $state(1);
@@ -2345,16 +2346,29 @@
         preserveAspectRatio="none"
         aria-hidden="true"
       >
+        <defs>
+          <pattern
+            id={markedCellPatternId}
+            width="0.5"
+            height="0.5"
+            patternUnits="userSpaceOnUse"
+          >
+            <rect width="0.5" height="0.5" fill="rgb(0 114 178 / 24%)" />
+            <path d="M0 0.5 L0.5 0" stroke="#005a8f" stroke-width="0.08" fill="none" />
+          </pattern>
+        </defs>
         {#each markedCells as cell (gridCellKey(cell))}
           {#if cell.part}
             <polygon
               class="cell-marked"
+              fill={`url(#${markedCellPatternId})`}
               points={cellPartPolygonPoints(cell)}
               vector-effect="non-scaling-stroke"
             />
           {:else}
             <rect
               class="cell-marked"
+              fill={`url(#${markedCellPatternId})`}
               x={cell.column}
               y={cell.row}
               width="1"
@@ -2995,15 +3009,17 @@
   }
 
   .cell-marked {
-    fill: rgb(0 158 115 / 30%);
-    stroke: #009e73;
+    stroke: #0072b2;
     stroke-width: 1.25px;
   }
 
+  /* Blue diagonal hatch marks finished cells; vermillion dashed outlines
+     highlight the active floss, staying distinguishable without color. */
   .cell-marking-highlight {
-    fill: rgb(0 114 178 / 10%);
-    stroke: #0072b2;
+    fill: rgb(213 94 0 / 14%);
+    stroke: #d55e00;
     stroke-width: 2px;
+    stroke-dasharray: 4 3;
   }
 
   .corner-brackets {

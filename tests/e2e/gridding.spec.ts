@@ -1865,6 +1865,13 @@ test('marks cells, highlights active floss cells and paints in area mode', async
   await clickMarkingCell(2, 2);
   await clickMarkingCell(3, 3);
   await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
+  await expect(markingViewer.locator('.cell-assignment-layer pattern')).toHaveCount(1);
+  await expect(markingViewer.locator('.cell-marked').first()).toHaveAttribute('fill', /^url\(#/);
+  const highlightDash = await markingViewer
+    .locator('.cell-marking-highlight')
+    .first()
+    .evaluate((element) => getComputedStyle(element).strokeDasharray);
+  expect(highlightDash).not.toBe('none');
 
   const areaButton = markingViewer.getByRole('button', { name: 'Flächenmodus', exact: true });
   await expect(areaButton).toHaveAttribute('aria-pressed', 'false');

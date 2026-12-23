@@ -63,7 +63,8 @@ cross-stitch charts.
   mark (right-drag still pans), use **Flächenmodus** to drag-paint an area or
   **Entfernen** to clear marks by click/drag, click a floss in the sidebar to
   highlight its assigned cells (click it again to deselect; no active floss
-  allowed in this step), with green (finished) and blue (active floss) legend,
+  allowed in this step), with colorblind-friendly patterned legend (blue hatch
+  for finished marks, vermillion dashed outline for the active floss),
   undo/redo, persistence, archive and sync support.
 - **Legend reference panel:** show/hide legends in Zuordnung and Markieren
   in a sticky, zoomable and pannable side panel.

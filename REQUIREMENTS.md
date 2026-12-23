@@ -420,9 +420,10 @@ Schritt 2).
   übernommen; im **Entfernen-Modus** werden Markierungen per Klick oder
   gezogenem Strich in einer Undo-fähigen Aktion entfernt, ebenso per
   Rechtsklick auf ein Kästchen (Rechtsklick-Ziehen verschiebt weiterhin die
-  Ansicht). Fertige Kästchen erscheinen grün (Okabe-Ito `#009E73`), die
-  Kästchen des in der Seitenleiste gewählten Garns werden blau umrandet
-  (`#0072B2`); die Farblegende erklärt beides. In der Markieren-Ansicht kann
+  Ansicht). Farbenblindfreundlich und zusätzlich ohne Farbinformation
+  unterscheidbar: fertige Kästchen werden blau schraffiert (`#0072B2`),
+  die Kästchen des in der Seitenleiste gewählten Garns gestrichelt
+  zinnoberrot umrandet (`#D55E00`); die Farblegende erklärt beides. In der Markieren-Ansicht kann
   das aktive Garn durch erneuten Klick abgewählt werden (kein Garn aktiv
   möglich), in der Zuordnung bleibt das bisherige Auswahlverhalten erhalten.
   Markierungen werden lokal
