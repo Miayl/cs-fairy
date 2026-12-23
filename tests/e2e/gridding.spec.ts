@@ -1191,15 +1191,12 @@ test('straightens chart image non-destructively and keeps it in later steps', as
     .toBe('320x240');
 });
 
-test('suggests grid columns and rows automatically from the chart image', async ({ page }) => {
-  await createProjectWithImage(page, 'E2E-GridDetection', gridChartFixture);
-  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+async function placeGridChartCorners(page: Page): Promise<void> {
   const image = page.locator('.image-stage img');
   await expect(image).toBeVisible();
   const imageBox = await image.boundingBox();
   expect(imageBox).not.toBeNull();
   if (!imageBox) return;
-
   for (const [nx, ny] of [
     [50 / 500, 50 / 400],
     [450 / 500, 50 / 400],
@@ -1209,6 +1206,12 @@ test('suggests grid columns and rows automatically from the chart image', async 
     await page.mouse.click(imageBox.x + imageBox.width * nx, imageBox.y + imageBox.height * ny);
   }
   await expect(page.locator('.corner-marker')).toHaveCount(4);
+}
+
+test('suggests grid columns and rows automatically from the chart image', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-GridDetection', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
 
   const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
   const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
@@ -1230,6 +1233,81 @@ test('suggests grid columns and rows automatically from the chart image', async 
   await rowsInput.fill('14');
   await rowsInput.press('Tab');
   await expect(rowsInput).toHaveValue('14');
+});
+
+test('assigns symbols to flosses with recognition, candidates and persistence', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-Tracing', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('20');
+  await expect(page.getByRole('spinbutton', { name: 'Zeilen' })).toHaveValue('15');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  await expect(page.locator('.assignment-viewer')).toBeVisible();
+  await expect(page.locator('.floss-item')).toHaveCount(0);
+
+  const clickCell = async (row: number, column: number) => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+
+  await clickCell(0, 0);
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
+  await expect(page.locator('.assignment-active')).toContainText('Aktiver Faden:');
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-candidate')).toHaveCount(79);
+  await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+
+  await clickCell(0, 2);
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.cell-candidate')).toHaveCount(78);
+
+  const dismissButton = page.getByRole('button', { name: 'Verwerfen', exact: true });
+  await dismissButton.click();
+  await expect(dismissButton).toHaveAttribute('aria-pressed', 'true');
+  await clickCell(0, 4);
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.cell-candidate')).toHaveCount(77);
+  await dismissButton.click();
+  await expect(dismissButton).toHaveAttribute('aria-pressed', 'false');
+
+  await clickCell(0, 1);
+  await expect(page.locator('.cell-assigned')).toHaveCount(3);
+  await expect(page.locator('.cell-candidate')).toHaveCount(77);
+
+  await page.getByRole('button', { name: 'Alle übernehmen', exact: true }).click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(80);
+  await expect(page.locator('.cell-candidate')).toHaveCount(0);
+
+  const thresholdSlider = page.locator('.assignment-viewer input[type="range"]');
+  await thresholdSlider.evaluate((element) => {
+    const input = element as HTMLInputElement;
+    input.value = '90';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(page.locator('.threshold-value')).toHaveText('90 %');
+
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.assignment-viewer .image-stage img')).toBeVisible();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned')).toHaveCount(80);
+  await expect(page.locator('.cell-candidate')).toHaveCount(0);
+  await expect(page.locator('.threshold-value')).toHaveText('90 %');
 });
 
 test('supports right-drag panning only while the right button is held', async ({ page }) => {

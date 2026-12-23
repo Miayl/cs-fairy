@@ -79,11 +79,30 @@ export interface ProjectImage {
   createdAt: string;
 }
 
+export const DEFAULT_SYMBOL_THRESHOLD = 0.8;
+
+export interface GridCellRef {
+  row: number;
+  column: number;
+}
+
+export interface FlossAssignment {
+  imageId: string;
+  flossId: string;
+  cells: GridCellRef[];
+  dismissedCandidates: GridCellRef[];
+}
+
+export function gridCellKey(cell: GridCellRef): string {
+  return `${cell.row}:${cell.column}`;
+}
+
 export interface Floss {
   id: string;
   stitchType: StitchTypeId;
   brand?: FlossBrandId;
   number?: string;
+  symbolIcon?: string;
   createdAt: string;
 }
 
@@ -98,6 +117,8 @@ export interface Project {
   images: ProjectImage[];
   grids: ImageGrid[];
   flosses: Floss[];
+  assignments: FlossAssignment[];
+  symbolThreshold: number;
 }
 
 export function normalizeProjectName(name: string): string {
@@ -135,6 +156,8 @@ export function createProject(name: string, options: CreateProjectOptions = {}):
     images: [],
     grids: [],
     flosses: [],
+    assignments: [],
+    symbolThreshold: DEFAULT_SYMBOL_THRESHOLD,
   };
 }
 

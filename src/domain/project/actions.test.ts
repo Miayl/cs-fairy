@@ -1097,6 +1097,124 @@ describe('transitionProject', () => {
     expect(resetCorners.project.grids[0].straighteningEnabled).toBe(false);
   });
 
+  it('assigns cells to flosses, keeps icons, candidates and threshold, and cleans up', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const resized = transitionProject(withImage, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 10,
+      columns: 12,
+    }).project;
+    const withFloss = transitionProject(resized, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'cross',
+        brand: 'anchor',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+
+    const assigned = transitionProject(withFloss, {
+      type: 'assignGridCells',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [
+        { row: 0, column: 0 },
+        { row: 1, column: 1 },
+        { row: 20, column: 0 },
+      ],
+      symbolIcon: 'data:image/png;base64,AAA',
+    });
+    expect(assigned.project.flosses[0].symbolIcon).toBe('data:image/png;base64,AAA');
+    expect(assigned.project.assignments).toEqual([
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-1',
+        cells: [
+          { row: 0, column: 0 },
+          { row: 1, column: 1 },
+        ],
+        dismissedCandidates: [],
+      },
+    ]);
+
+    const dismissed = transitionProject(assigned.project, {
+      type: 'dismissSymbolCandidates',
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [
+        { row: 2, column: 2 },
+        { row: 2, column: 2 },
+        { row: 0, column: 0 },
+      ],
+    });
+    expect(dismissed.project.assignments[0]?.dismissedCandidates).toEqual([{ row: 2, column: 2 }]);
+
+    const newFloss = {
+      id: 'floss-2',
+      stitchType: 'half' as const,
+      brand: 'dmc' as const,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const reassigned = transitionProject(dismissed.project, {
+      type: 'assignGridCells',
+      imageId: chartImage.id,
+      flossId: newFloss.id,
+      cells: [{ row: 0, column: 0 }],
+      newFloss,
+    });
+    expect(reassigned.project.flosses.map((floss) => floss.id)).toEqual(['floss-1', 'floss-2']);
+    expect(reassigned.project.assignments).toEqual([
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-1',
+        cells: [{ row: 1, column: 1 }],
+        dismissedCandidates: [{ row: 2, column: 2 }],
+      },
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-2',
+        cells: [{ row: 0, column: 0 }],
+        dismissedCandidates: [],
+      },
+    ]);
+
+    const threshold = transitionProject(reassigned.project, {
+      type: 'setSymbolThreshold',
+      threshold: 0.65,
+    });
+    expect(threshold.project.symbolThreshold).toBe(0.65);
+    expect(
+      transitionProject(threshold.project, {
+        type: 'setSymbolThreshold',
+        threshold: 0.65,
+      }).patches,
+    ).toHaveLength(0);
+    expect(
+      transitionProject(threshold.project, {
+        type: 'setSymbolThreshold',
+        threshold: 2,
+      }).project.symbolThreshold,
+    ).toBe(1);
+
+    const removedFloss = transitionProject(threshold.project, {
+      type: 'removeFloss',
+      flossId: 'floss-1',
+    });
+    expect(removedFloss.project.assignments).toHaveLength(1);
+    expect(removedFloss.project.assignments[0]?.flossId).toBe('floss-2');
+
+    const removedImage = transitionProject(removedFloss.project, {
+      type: 'removeImage',
+      imageId: chartImage.id,
+    });
+    expect(removedImage.project.assignments).toEqual([]);
+  });
+
   it('removes the grid together with its image', () => {
     const withCorner = transitionProject(
       transitionProject(baseProject, { type: 'addImage', image: chartImage }).project,

@@ -63,9 +63,17 @@ cross-stitch charts.
     aligning lines; thin and thick grid lines get bolder with zoom (up to a
     capped stroke width) so they stay clearly visible against the enlarged
     chart. Keyboard and pointer editing remain available on the original view.
-- **Zuordnung** and **Markieren** currently show the chart with the toggleable
-  grid overlay (and straightened view when enabled); their editing features
-  are still placeholders.
+  - **Zuordnung** works on the rectified chart with a uniform cell grid:
+    clicking a cell assigns it to the active floss (selecting/bolding flosses in
+    the sidebar); clicking without an existing floss creates one automatically.
+    The first assigned cell's symbol crop is saved as the floss icon. Similar
+    cells are found in-browser by normalized cell-patch comparison and shown as
+    dashed candidates; the adjustable similarity threshold (default 80 %, saved
+    in the project) controls matching. Candidates can be accepted individually
+    or all at once, dismissed via the **Verwerfen** mode (or Shift-click), and
+    manually adding further cells to the active floss is always possible.
+- **Markieren** currently shows the chart with the toggleable grid/straightened
+  overlay; its marking features are still a placeholder.
 - Floss entries can already be added, edited and removed with a stitch type,
   brand and optional numeric number, shown in the sidebar.
 - Chart and key images can be imported (file picker or drag & drop), viewed
@@ -73,8 +81,8 @@ cross-stitch charts.
   right-click drag or two-finger drag), switched between chart/key, reordered,
   and removed. Key images are reference-only. HEIC/HEIF files are converted
   losslessly to PNG at full resolution on import using a lazy-loaded decoder.
-- Not implemented yet: cropped partial edge cells, symbol assignment/recognition,
-  marking/area mode, PWA/offline support and cloud sync.
+- Not implemented yet: cropped partial edge cells, stitching/marking/area mode,
+  PWA/offline support and cloud sync.
 
 ## Installation
 

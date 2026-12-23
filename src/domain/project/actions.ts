@@ -43,6 +43,8 @@ import {
 import {
   type Floss,
   type FlossBrandId,
+  type GridCellRef,
+  gridCellKey,
   type ImageKind,
   normalizeFlossNumber,
   normalizeProjectName,
@@ -215,6 +217,21 @@ export type ProjectAction =
   | { type: 'addFloss'; floss: Floss }
   | { type: 'updateFloss'; flossId: string; changes: FlossChanges }
   | { type: 'removeFloss'; flossId: string }
+  | {
+      type: 'assignGridCells';
+      imageId: string;
+      flossId: string;
+      cells: GridCellRef[];
+      symbolIcon?: string;
+      newFloss?: Floss;
+    }
+  | {
+      type: 'dismissSymbolCandidates';
+      imageId: string;
+      flossId: string;
+      cells: GridCellRef[];
+    }
+  | { type: 'setSymbolThreshold'; threshold: number }
   | { type: 'addImage'; image: ProjectImage }
   | { type: 'removeImage'; imageId: string }
   | { type: 'setImageKind'; imageId: string; kind: ImageKind }
@@ -356,6 +373,106 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       if (index >= 0) {
         draft.flosses.splice(index, 1);
       }
+      draft.assignments = draft.assignments.filter(
+        (assignment) => assignment.flossId !== action.flossId,
+      );
+      break;
+    }
+    case 'assignGridCells': {
+      const image = draft.images.find((candidate) => candidate.id === action.imageId);
+      if (image?.kind !== 'chart') return;
+      if (action.newFloss && !draft.flosses.some((floss) => floss.id === action.newFloss?.id)) {
+        draft.flosses.push(action.newFloss);
+      }
+      const floss = draft.flosses.find((candidate) => candidate.id === action.flossId);
+      if (!floss) return;
+      const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
+      const validCells = action.cells.filter(
+        (cell) =>
+          Number.isInteger(cell.row) &&
+          Number.isInteger(cell.column) &&
+          cell.row >= 0 &&
+          cell.column >= 0 &&
+          (grid === undefined || (cell.row < grid.rows && cell.column < grid.columns)),
+      );
+      if (validCells.length === 0) return;
+
+      let assignment = draft.assignments.find(
+        (candidate) => candidate.imageId === action.imageId && candidate.flossId === action.flossId,
+      );
+      if (!assignment) {
+        draft.assignments.push({
+          imageId: action.imageId,
+          flossId: action.flossId,
+          cells: [],
+          dismissedCandidates: [],
+        });
+        assignment = draft.assignments[draft.assignments.length - 1];
+      }
+      if (!assignment) return;
+
+      if (action.symbolIcon && !floss.symbolIcon) {
+        floss.symbolIcon = action.symbolIcon;
+      }
+
+      const target = assignment;
+      for (const cell of validCells) {
+        const key = gridCellKey(cell);
+        if (!target.cells.some((candidate) => gridCellKey(candidate) === key)) {
+          target.cells.push({ row: cell.row, column: cell.column });
+        }
+        target.dismissedCandidates = target.dismissedCandidates.filter(
+          (candidate) => gridCellKey(candidate) !== key,
+        );
+        for (const other of draft.assignments) {
+          if (other.imageId !== action.imageId || other.flossId === action.flossId) continue;
+          other.cells = other.cells.filter((candidate) => gridCellKey(candidate) !== key);
+        }
+      }
+      break;
+    }
+    case 'dismissSymbolCandidates': {
+      const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
+      if (!grid) return;
+      const floss = draft.flosses.find((candidate) => candidate.id === action.flossId);
+      if (!floss) return;
+      const validCells = action.cells.filter(
+        (cell) =>
+          Number.isInteger(cell.row) &&
+          Number.isInteger(cell.column) &&
+          cell.row >= 0 &&
+          cell.column >= 0 &&
+          cell.row < grid.rows &&
+          cell.column < grid.columns,
+      );
+      if (validCells.length === 0) return;
+      let assignment = draft.assignments.find(
+        (candidate) => candidate.imageId === action.imageId && candidate.flossId === action.flossId,
+      );
+      if (!assignment) {
+        draft.assignments.push({
+          imageId: action.imageId,
+          flossId: action.flossId,
+          cells: [],
+          dismissedCandidates: [],
+        });
+        assignment = draft.assignments[draft.assignments.length - 1];
+      }
+      if (!assignment) return;
+      for (const cell of validCells) {
+        const key = gridCellKey(cell);
+        if (assignment.cells.some((candidate) => gridCellKey(candidate) === key)) continue;
+        if (!assignment.dismissedCandidates.some((candidate) => gridCellKey(candidate) === key)) {
+          assignment.dismissedCandidates.push({ row: cell.row, column: cell.column });
+        }
+      }
+      break;
+    }
+    case 'setSymbolThreshold': {
+      if (!Number.isFinite(action.threshold)) return;
+      const threshold = Math.min(1, Math.max(0, action.threshold));
+      if (threshold === draft.symbolThreshold) return;
+      draft.symbolThreshold = threshold;
       break;
     }
     case 'addImage': {
@@ -373,6 +490,9 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           draft.grids.splice(gridIndex, 1);
         }
       }
+      draft.assignments = draft.assignments.filter(
+        (assignment) => assignment.imageId !== action.imageId,
+      );
       break;
     }
     case 'setImageKind': {
@@ -429,6 +549,15 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         resetAllMajorCurves(grid);
         resetAllMajorWaves(grid);
         resetAllMajorLineIntersections(grid);
+        for (const assignment of draft.assignments) {
+          if (assignment.imageId !== action.imageId) continue;
+          assignment.cells = assignment.cells.filter(
+            (cell) => cell.row < grid.rows && cell.column < grid.columns,
+          );
+          assignment.dismissedCandidates = assignment.dismissedCandidates.filter(
+            (cell) => cell.row < grid.rows && cell.column < grid.columns,
+          );
+        }
       }
       break;
     }

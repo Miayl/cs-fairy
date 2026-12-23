@@ -36,6 +36,7 @@
     sampleGridLine,
     unmapGridPoint,
   } from '../../../domain/gridding/model';
+  import type { GridCellRef } from '../../../domain/project/model';
   import Icon from '../../../ui/Icon.svelte';
   import ImageViewport from '../../../ui/ImageViewport.svelte';
   import ZoomControls from '../../../ui/ZoomControls.svelte';
@@ -75,6 +76,11 @@
     ) => void;
     onRemoveMajorLineWavePoint?: (axis: GridAxis, lineIndex: number, waveIndex: number) => void;
     onResetWarp?: () => void;
+    assignmentRows?: number;
+    assignmentColumns?: number;
+    assignedCells?: GridCellRef[];
+    candidateCells?: GridCellRef[];
+    onCellClick?: (cell: GridCellRef, event: MouseEvent | PointerEvent) => void;
     readOnly?: boolean;
   }
 
@@ -95,6 +101,11 @@
     onSetMajorLineWavePoint,
     onRemoveMajorLineWavePoint,
     onResetWarp,
+    assignmentRows,
+    assignmentColumns,
+    assignedCells = [],
+    candidateCells = [],
+    onCellClick,
     readOnly = false,
   }: Props = $props();
 
@@ -1064,7 +1075,22 @@
     return best;
   }
 
+  function cellFromImagePoint(point: NormalizedPoint): GridCellRef | null {
+    if (!assignmentRows || !assignmentColumns) return null;
+    const column = Math.min(
+      assignmentColumns - 1,
+      Math.max(0, Math.floor(point.x * assignmentColumns)),
+    );
+    const row = Math.min(assignmentRows - 1, Math.max(0, Math.floor(point.y * assignmentRows)));
+    return { row, column };
+  }
+
   function handleStageClick(event: MouseEvent | PointerEvent, rect: DOMRect): void {
+    if (onCellClick && assignmentRows && assignmentColumns) {
+      const cell = cellFromImagePoint(toNormalizedPoint(event.clientX, event.clientY, rect));
+      if (cell) onCellClick(cell, event);
+      return;
+    }
     if (readOnly || !onSetCorner || !nextCorner || !showOverlay) return;
     onSetCorner(nextCorner, toNormalizedPoint(event.clientX, event.clientY, rect));
   }
@@ -2238,6 +2264,34 @@
     <div bind:this={overlayElement} class="grid-overlay" aria-hidden="true">
       {@render gridArtwork()}
     </div>
+    {#if assignmentRows && assignmentColumns && (assignedCells.length > 0 || candidateCells.length > 0)}
+      <svg
+        class="cell-assignment-layer"
+        viewBox={`0 0 ${assignmentColumns} ${assignmentRows}`}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        {#each assignedCells as cell (`${cell.row}:${cell.column}`)}
+          <rect
+            class="cell-assigned"
+            x={cell.column}
+            y={cell.row}
+            width="1"
+            height="1"
+          />
+        {/each}
+        {#each candidateCells as cell (`${cell.row}:${cell.column}`)}
+          <rect
+            class="cell-candidate"
+            x={cell.column}
+            y={cell.row}
+            width="1"
+            height="1"
+            vector-effect="non-scaling-stroke"
+          />
+        {/each}
+      </svg>
+    {/if}
     {#if cornerBrackets.length > 0}
       <svg class="corner-brackets" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
         {#each cornerBrackets as bracket (bracket.cornerId)}
@@ -2760,6 +2814,27 @@
     height: 100%;
     overflow: visible;
     pointer-events: none;
+  }
+
+  .cell-assignment-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .cell-assigned {
+    fill: rgb(21 128 61 / 24%);
+  }
+
+  .cell-candidate {
+    fill: rgb(234 88 12 / 16%);
+    stroke: #ea580c;
+    stroke-width: 1.5px;
+    stroke-dasharray: 4 3;
   }
 
   .corner-brackets {

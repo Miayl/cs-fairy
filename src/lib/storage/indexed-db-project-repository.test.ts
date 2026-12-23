@@ -127,7 +127,40 @@ describe('IndexedDbProjectRepository', () => {
     const loaded = await repository.getProject(legacy.id);
     expect(loaded?.grids).toEqual([]);
     expect(loaded?.flosses).toEqual([legacyFloss]);
+    expect(loaded?.assignments).toEqual([]);
+    expect(loaded?.symbolThreshold).toBe(0.8);
     expect(loaded && 'threads' in loaded).toBe(false);
+  });
+
+  it('preserves floss symbol assignments, icons and recognition threshold', async () => {
+    const repository = createRepository();
+    const project = createProject('Assignments', { id: 'assignments' });
+    project.flosses = [
+      {
+        id: 'floss-1',
+        stitchType: 'cross',
+        brand: 'anchor',
+        number: '310',
+        symbolIcon: 'data:image/png;base64,AAA',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    project.assignments = [
+      {
+        imageId: 'image-1',
+        flossId: 'floss-1',
+        cells: [{ row: 2, column: 3 }],
+        dismissedCandidates: [{ row: 4, column: 5 }],
+      },
+    ];
+    project.symbolThreshold = 0.72;
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.flosses[0]?.symbolIcon).toBe('data:image/png;base64,AAA');
+    expect(loaded?.assignments).toEqual(project.assignments);
+    expect(loaded?.symbolThreshold).toBe(0.72);
   });
 
   it('normalizes legacy grids with integer major line indices', async () => {

@@ -17,12 +17,23 @@ import {
   normalizeMajorLineIntersections,
   normalizeMajorWaves,
 } from '../../domain/gridding/model';
-import type { Floss, Project } from '../../domain/project/model';
+import {
+  DEFAULT_SYMBOL_THRESHOLD,
+  type Floss,
+  type FlossAssignment,
+  type GridCellRef,
+  gridCellKey,
+  type Project,
+} from '../../domain/project/model';
 import type { ProjectHistory } from '../history/project-history';
 import { APP_DATABASE_NAME, type CsFairyDatabase, openAppDatabase } from './database';
 import type { ProjectRepository } from './project-repository';
 
-type StoredProject = Project & { threads?: Floss[] };
+type StoredProject = Project & {
+  threads?: Floss[];
+  assignments?: FlossAssignment[];
+  symbolThreshold?: number;
+};
 type StoredGrid = {
   imageId: string;
   corners: GridCorners;
@@ -141,6 +152,78 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
   };
 }
 
+function isValidGridCell(value: unknown): value is GridCellRef {
+  if (typeof value !== 'object' || value === null) return false;
+  const cell = value as Partial<GridCellRef>;
+  return (
+    Number.isInteger(cell.row) &&
+    Number.isInteger(cell.column) &&
+    (cell.row ?? -1) >= 0 &&
+    (cell.column ?? -1) >= 0
+  );
+}
+
+function normalizeCellList(value: unknown): GridCellRef[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const result: GridCellRef[] = [];
+  for (const candidate of value) {
+    if (!isValidGridCell(candidate)) continue;
+    const cell = { row: candidate.row, column: candidate.column };
+    const key = gridCellKey(cell);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(cell);
+  }
+  return result;
+}
+
+function normalizeAssignments(value: unknown): FlossAssignment[] {
+  if (!Array.isArray(value)) return [];
+  const valid = value.every((candidate) => {
+    if (typeof candidate !== 'object' || candidate === null) return false;
+    const assignment = candidate as Partial<FlossAssignment>;
+    return (
+      typeof assignment.imageId === 'string' &&
+      assignment.imageId.length > 0 &&
+      typeof assignment.flossId === 'string' &&
+      assignment.flossId.length > 0 &&
+      Array.isArray(assignment.cells) &&
+      assignment.cells.every(isValidGridCell) &&
+      Array.isArray(assignment.dismissedCandidates) &&
+      assignment.dismissedCandidates.every(isValidGridCell)
+    );
+  });
+  if (valid) return value as FlossAssignment[];
+  const result: FlossAssignment[] = [];
+  for (const candidate of value) {
+    if (typeof candidate !== 'object' || candidate === null) continue;
+    const assignment = candidate as Partial<FlossAssignment>;
+    if (
+      typeof assignment.imageId !== 'string' ||
+      assignment.imageId.length === 0 ||
+      typeof assignment.flossId !== 'string' ||
+      assignment.flossId.length === 0
+    ) {
+      continue;
+    }
+    result.push({
+      imageId: assignment.imageId,
+      flossId: assignment.flossId,
+      cells: normalizeCellList(assignment.cells),
+      dismissedCandidates: normalizeCellList(assignment.dismissedCandidates),
+    });
+  }
+  return result;
+}
+
+function normalizeSymbolThreshold(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_SYMBOL_THRESHOLD;
+  }
+  return Math.min(1, Math.max(0, value));
+}
+
 // Projects stored by older versions may miss newer collections or fields and
 // may still use the legacy "threads" field for floss entries.
 function normalizeProject(project: Project): Project {
@@ -172,11 +255,30 @@ function normalizeProject(project: Project): Project {
       typeof (grids[index] as StoredGrid).straighteningEnabled !== 'boolean',
   );
 
-  if (stored.flosses === flosses && !gridsChanged && !('threads' in stored)) {
+  const storedAssignments = (stored as Partial<Project>).assignments;
+  const assignments = normalizeAssignments(storedAssignments);
+  const assignmentsChanged = assignments !== storedAssignments;
+  const storedThreshold = (stored as Partial<Project>).symbolThreshold;
+  const symbolThreshold = normalizeSymbolThreshold(storedThreshold);
+  const thresholdChanged = symbolThreshold !== storedThreshold;
+
+  if (
+    stored.flosses === flosses &&
+    !gridsChanged &&
+    !('threads' in stored) &&
+    !assignmentsChanged &&
+    !thresholdChanged
+  ) {
     return project;
   }
 
-  const normalized: StoredProject = { ...stored, grids: normalizedGrids, flosses };
+  const normalized: StoredProject = {
+    ...stored,
+    grids: normalizedGrids,
+    flosses,
+    assignments,
+    symbolThreshold,
+  };
   delete normalized.threads;
   return normalized;
 }

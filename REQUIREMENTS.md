@@ -78,8 +78,6 @@ Schritt 2).
 
 - **Raster:** Behandlung abgeschnittener Randkästchen/Teilzellen und ein
   persistenter Begradigungs-Cache über vollständige Seiten-Reloads hinweg.
-- **Zuordnung:** Symbolzuordnung, Symbolerkennung, manuelles Hinzufügen von
-  Kästchen und Floss-Icons aus Kästchen-Ausschnitten.
 - **Markieren:** Kästchen-Markierung, Hervorhebung per Floss und Flächenmodus.
 - **Speicherung & Sync:** Technische Umsetzung der geräteübergreifenden
   Synchronisation und des Speicherorts; PWA/Offline-Unterstützung.
@@ -121,10 +119,15 @@ Schritt 2).
     verwendet.
   - Kompatibilität mit älteren gespeicherten 3×3-Mesh-/Kurvendaten
     (Normalisierung beim Laden, gemeinsames Zurücksetzen).
-- **Floss-Seitenleiste:** Einträge anlegen, bearbeiten, löschen mit Stichart,
-  Marke und optionaler Nummer.
-- **Zuordnung/Markieren:** Anzeige des Chart-Bilds mit Raster-Overlay bzw.
-  begradigter Ansicht; Bearbeitungsfunktionen stehen noch aus.
+- **Zuordnung:** Chart-Ansicht mit begradigtem, einheitlichem Kästchenraster;
+  Klick auf ein Kästchen ordnet es dem aktiven Faden zu (ohne Faden wird
+  automatisch ein neuer Faden angelegt); Symbol-Ausschnitt des ersten
+  Kästchens wird als Floss-Icon gespeichert. Symbolerkennung im Browser über
+  normierte Zellbild-Vergleiche, einstellbare gespeicherte Schwelle
+  (Standard 80 %), gestrichelte Kandidaten, einzelnes/gesamtes Übernehmen,
+  Verwerfen per Modus oder Shift-Klick sowie manuelles Hinzufügen weiterer
+  Kästchen. Faden-Auswahl und Symbol-Icon in der Seitenleiste; Einträge
+  anlegen, bearbeiten, löschen mit Stichart, Marke und optionaler Nummer.
 
 ### Noch offen
 

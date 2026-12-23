@@ -17,12 +17,21 @@
 
   interface Props {
     flosses: Floss[];
+    activeFlossId?: string | null;
+    onSelect?: (flossId: string) => void;
     onAdd: (input: FlossInput) => void;
     onUpdate: (flossId: string, changes: FlossChanges) => void;
     onRemove: (flossId: string) => void;
   }
 
-  let { flosses, onAdd, onUpdate, onRemove }: Props = $props();
+  let {
+    flosses,
+    activeFlossId = null,
+    onSelect,
+    onAdd,
+    onUpdate,
+    onRemove,
+  }: Props = $props();
 
   let newStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
   let newBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
@@ -131,7 +140,7 @@
   {:else}
     <ul class="floss-list">
       {#each flosses as floss (floss.id)}
-        <li class="floss-item">
+        <li class={activeFlossId === floss.id ? 'floss-item active' : 'floss-item'}>
           {#if editingId === floss.id}
             <form class="edit-form" onsubmit={(event) => handleSave(event, floss.id)}>
               <label class="field-label">
@@ -174,15 +183,27 @@
               </div>
             </form>
           {:else}
-            <div class="floss-summary">
-              <span class="floss-icon" aria-hidden="true">{getFlossIconText(floss)}</span>
-              <div class="floss-info">
+            <button
+              class="floss-summary floss-select"
+              type="button"
+              aria-pressed={activeFlossId === floss.id}
+              onclick={() => onSelect?.(floss.id)}
+              title="Faden auswählen"
+            >
+              <span class="floss-icon" aria-hidden="true">
+                {#if floss.symbolIcon}
+                  <img class="floss-symbol-icon" src={floss.symbolIcon} alt="" />
+                {:else}
+                  {getFlossIconText(floss)}
+                {/if}
+              </span>
+              <span class="floss-info">
                 <span class="floss-stitch">{getStitchTypeLabel(floss.stitchType)}</span>
                 <span class="floss-number">
                   {getFlossBrandLabel(floss.brand)}{floss.number ? ` · ${floss.number}` : ''}
                 </span>
-              </div>
-            </div>
+              </span>
+            </button>
 
             <div class="floss-actions">
               <button
@@ -276,11 +297,33 @@
     background: var(--color-bg);
   }
 
+  .floss-item.active {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 1px var(--color-accent);
+  }
+
   .floss-summary {
     display: flex;
     align-items: center;
     gap: 0.6rem;
     min-width: 0;
+  }
+
+  .floss-select {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+  }
+
+  .floss-select:focus-visible {
+    border-radius: var(--radius-sm);
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
 
   .floss-icon {
@@ -296,6 +339,13 @@
     color: var(--color-accent);
     font-size: 0.75rem;
     font-weight: 700;
+  }
+
+  .floss-symbol-icon {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   .floss-info {

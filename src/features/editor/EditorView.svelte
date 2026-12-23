@@ -11,7 +11,9 @@
   import {
     PROJECT_STEPS,
     PROJECT_STEP_LABELS,
+    type Floss,
     type FlossInput,
+    type GridCellRef,
     type ImageKind,
     type ProjectStep,
     createFloss,
@@ -40,6 +42,14 @@
   const showFlossSidebar = $derived(
     project?.activeStep === 'tracing' || project?.activeStep === 'marking',
   );
+  let activeFlossId = $state<string | null>(null);
+  const selectedFlossId = $derived.by(() => {
+    const flosses = project?.flosses ?? [];
+    if (activeFlossId && flosses.some((floss) => floss.id === activeFlossId)) {
+      return activeFlossId;
+    }
+    return flosses[0]?.id ?? null;
+  });
 
   let renaming = $state(false);
   let renameValue = $state('');
@@ -67,7 +77,10 @@
   }
 
   function addFloss(input: FlossInput): void {
-    editor.dispatch({ type: 'addFloss', floss: createFloss(input) }, 'Add floss');
+    const floss = createFloss(input);
+    if (editor.dispatch({ type: 'addFloss', floss }, 'Add floss')) {
+      activeFlossId = floss.id;
+    }
   }
 
   function updateFloss(flossId: string, changes: FlossChanges): void {
@@ -76,6 +89,39 @@
 
   function removeFloss(flossId: string): void {
     editor.dispatch({ type: 'removeFloss', flossId }, 'Remove floss');
+    if (activeFlossId === flossId) activeFlossId = null;
+  }
+
+  function selectFloss(flossId: string): void {
+    activeFlossId = flossId;
+  }
+
+  function assignGridCells(input: {
+    imageId: string;
+    flossId: string;
+    cells: GridCellRef[];
+    symbolIcon?: string;
+    newFloss?: Floss;
+  }): void {
+    const label = input.newFloss ? 'Create floss from cell' : 'Assign cells to floss';
+    if (editor.dispatch({ type: 'assignGridCells', ...input }, label) && input.newFloss) {
+      activeFlossId = input.newFloss.id;
+    }
+  }
+
+  function dismissSymbolCandidates(
+    imageId: string,
+    flossId: string,
+    cells: GridCellRef[],
+  ): void {
+    editor.dispatch(
+      { type: 'dismissSymbolCandidates', imageId, flossId, cells },
+      'Dismiss symbol candidates',
+    );
+  }
+
+  function setSymbolThreshold(threshold: number): void {
+    editor.dispatch({ type: 'setSymbolThreshold', threshold }, 'Set symbol threshold');
   }
 
   function importImages(files: File[], kind: ImageKind) {
@@ -439,7 +485,18 @@
             onOpenImages={() => selectStep('images')}
           />
         {:else if project.activeStep === 'tracing'}
-          <TracingStep images={project.images} grids={project.grids ?? []} {repository} />
+          <TracingStep
+            images={project.images}
+            grids={project.grids ?? []}
+            flosses={project.flosses}
+            assignments={project.assignments}
+            activeFlossId={selectedFlossId}
+            symbolThreshold={project.symbolThreshold}
+            {repository}
+            onAssignCells={assignGridCells}
+            onDismissCandidates={dismissSymbolCandidates}
+            onSetSymbolThreshold={setSymbolThreshold}
+          />
         {:else}
           <MarkingStep images={project.images} grids={project.grids ?? []} {repository} />
         {/if}
@@ -448,6 +505,8 @@
       {#if showFlossSidebar}
         <FlossSidebar
           flosses={project.flosses}
+          activeFlossId={selectedFlossId}
+          onSelect={selectFloss}
           onAdd={addFloss}
           onUpdate={updateFloss}
           onRemove={removeFloss}

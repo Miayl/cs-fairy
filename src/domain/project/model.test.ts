@@ -25,6 +25,8 @@ describe('createProject', () => {
       images: [],
       grids: [],
       flosses: [],
+      assignments: [],
+      symbolThreshold: 0.8,
     });
   });
 

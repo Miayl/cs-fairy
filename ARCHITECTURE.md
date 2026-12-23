@@ -44,6 +44,13 @@
 - Austauschbare Erkennungs-Schnittstelle; initial Ähnlichkeitsvergleich
   normierter Kästchen-Ausschnitte.
 - Threshold standardmäßig 80 %, einstellbar und gespeichert.
+- Symbolzuordnung (`src/lib/image/symbol-recognition.ts`): Das begradigte Bild
+  wird in einheitliche Kästchen zerlegt, der Innenbereich jedes Kästchens auf
+  ein 12×12-Graustufenmerkmal normiert (Mittelwertabzug, L2-Normalisierung) und
+  per Kosinus-Ähnlichkeit mit dem Referenzkästchen des aktiven Flosses
+  verglichen. Kandidaten oberhalb der gespeicherten Schwelle werden
+  ausgeschlossen, sobald sie zugeordnet oder verworfen wurden; das Icon eines
+  Flosses ist ein PNG-Ausschnitt des zuerst zugeordneten Kästchens.
 - Rastervorschlag (`src/lib/image/grid-detection.ts`): Der anhand der vier
   Grid-Ecken bilinear entzerrte Grid-Ausschnitt wird in Graustufen analysiert.
   Schmale dunkle Linien werden über Ridge-Profile (Kontrast zu den
