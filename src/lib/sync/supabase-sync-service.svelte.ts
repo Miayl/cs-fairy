@@ -13,6 +13,7 @@ import {
   saveSupabaseSyncConfig,
   saveSupabaseSyncMode,
 } from './supabase-config';
+import { decodeSyncJson, encodeSyncJson } from './sync-json';
 import type { IndexedDbSyncOutbox } from './sync-outbox';
 
 const STORAGE_BUCKET = 'project-images';
@@ -195,7 +196,7 @@ function parseRemoteProject(row: RemoteProjectRow): {
   project: Project;
   history: ProjectHistory;
 } {
-  const rawProject = row.project_json;
+  const rawProject = decodeSyncJson(row.project_json);
   if (
     !isRecord(rawProject) ||
     rawProject.id !== row.project_id ||
@@ -210,7 +211,7 @@ function parseRemoteProject(row: RemoteProjectRow): {
     throw new Error('Ungültiger Projektzustand von Supabase erhalten.');
   }
   const project = structuredClone(rawProject) as unknown as Project;
-  const rawHistory = row.history_json;
+  const rawHistory = decodeSyncJson(row.history_json);
   if (
     !isRecord(rawHistory) ||
     rawHistory.projectId !== row.project_id ||
@@ -678,8 +679,8 @@ export class SupabaseSyncService {
           revision: project.revision,
           updated_at: project.updatedAt,
           deleted_at: null,
-          project_json: project,
-          history_json: limitHistory(history),
+          project_json: encodeSyncJson(project),
+          history_json: encodeSyncJson(limitHistory(history)),
         },
         { onConflict: 'user_id,project_id' },
       ),

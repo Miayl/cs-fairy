@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, type Route, test } from '@playwright/test';
+import { decodeSyncJson, encodeSyncJson } from '../../src/lib/sync/sync-json';
 
 const chartFixture = fileURLToPath(new URL('./fixtures/chart.svg', import.meta.url));
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -455,7 +456,10 @@ test('pulls and pushes projects and images through a mocked Supabase backend', a
       const localProject = [...backend.projects.values()].find(
         (project) => project.name === 'Lokales Sync-Projekt',
       );
-      const images = localProject?.project_json.images;
+      const decoded = decodeSyncJson(localProject?.project_json) as
+        | Record<string, unknown>
+        | undefined;
+      const images = decoded?.images;
       return Array.isArray(images) ? images.length : 0;
     })
     .toBe(1);
@@ -464,5 +468,49 @@ test('pulls and pushes projects and images through a mocked Supabase backend', a
   const localRemote = [...backend.projects.values()].find(
     (project) => project.name === 'Lokales Sync-Projekt',
   );
-  expect(localRemote?.project_json).toMatchObject({ name: 'Lokales Sync-Projekt' });
+  expect(Object.keys(localRemote?.project_json ?? {})).toEqual(['__csFairyGzip']);
+  expect(Object.keys(localRemote?.history_json ?? {})).toEqual(['__csFairyGzip']);
+  expect(decodeSyncJson(localRemote?.project_json)).toMatchObject({
+    name: 'Lokales Sync-Projekt',
+  });
+});
+
+test('reads compressed project JSON pushed by another device', async ({ page }) => {
+  const backend = new MockSupabase();
+  const projectId = '00000000-0000-4000-8000-000000000044';
+  const timestamp = '2026-01-03T04:05:06.000Z';
+  const remoteProject = {
+    schemaVersion: 1,
+    id: projectId,
+    name: 'Komprimiertes Remote-Projekt',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    revision: 1,
+    activeStep: 'tracing',
+    images: [],
+    grids: [],
+    flosses: [],
+    assignments: [],
+    keyFlossCandidates: [],
+    keyFlossDiscards: [],
+    symbolThreshold: 0.8,
+  };
+  backend.projects.set(projectId, {
+    project_id: projectId,
+    name: remoteProject.name,
+    revision: 1,
+    updated_at: timestamp,
+    deleted_at: null,
+    project_json: encodeSyncJson(remoteProject),
+    history_json: encodeSyncJson({ projectId, past: [], future: [] }),
+  });
+
+  await prepareSyncStorage(page, 'https://mock-supabase.test');
+  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+
+  await page.goto('/');
+  await expect(page.locator('.project-card')).toHaveCount(1);
+  await expect(page.locator('.project-card h3')).toHaveText('Komprimiertes Remote-Projekt');
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Komprimiertes Remote-Projekt' })).toBeVisible();
 });

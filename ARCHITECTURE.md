@@ -93,9 +93,16 @@
     `lastError`, `dataVersion`.
   - Lazy-Import von `@supabase/supabase-js`; Auth-Session überwacht;
     E-Mail/Passwort-Login, Registrierung, Logout.
-  - Zeitlimits (15 s), Retry-Backoff (2 s → 30 s), Events `online`/
-    `visibilitychange`, 30-s-Poll und manuelles `syncNow`; Offline-Fehler
-    setzen `offline` und lassen die App lokal weiterarbeiten.
+  - Zeitlimits (15 s für Abfragen, 60 s für Projekt-/Bildtransfers),
+    Retry-Backoff (2 s → 30 s), Events `online`/`visibilitychange`, 30-s-Poll
+    und manuelles `syncNow`; Offline-Fehler setzen `offline` und lassen die App
+    lokal weiterarbeiten.
+  - `sync-json.ts` komprimiert `project_json` und `history_json` vor dem
+    Upsert per gzip+Base64 zu `{ \"__csFairyGzip\": \"…\" }` (weiterhin JSONB);
+    beim Lesen werden komprimierte Wrapper und unkomprimierte Altzeilen
+    gleichermaßen dekodiert. Das verkleinert große Data-URL-Payloads und
+    doppelte Verlaufs-Patches deutlich und verhindert Postgres-Statement-
+    Timeouts (`57014`) beim Projekt-Upsert.
   - `performSync`: Outbox leeren (Delete-Tombstone, Bild-Upload in Storage +
     `project_images`-Upsert, Projekt-Upsert mit Konfliktprüfung gegen remote
     `updated_at`), Remote-Zustand paginiert laden (500er-Seiten), lokale

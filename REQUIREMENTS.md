@@ -62,11 +62,13 @@ zunächst auf Firefox.
     Backoff (zusätzlich bei Online-/Sichtbarkeitswechsel, 30-s-Poll und
     „Jetzt synchronisieren“).
   - **Übertragung:** Projektzustand und Verlauf (max. 30 Aktionen) werden in
-    `public.projects` gespiegelt, Originalbilder im privaten Storage-Bucket
-    `project-images` unter `<userId>/<imageId>.<ext>` mit Metadaten in
-    `public.project_images`. Beim Anmelden/Start/Aktualisieren werden
-    Remote-Änderungen geladen, fehlende Bilder heruntergeladen und
-    lokal fehlende oder neuere Projekte hochgeladen.
+    `public.projects` gespiegelt (vor dem Upsert gzip-komprimiert/Base64 als
+    JSONB-Wrapper, unkomprimierte Altzeilen bleiben lesbar), Originalbilder im
+    privaten Storage-Bucket `project-images` unter `<userId>/<imageId>.<ext>`
+    mit Metadaten in `public.project_images`. Beim
+    Anmelden/Start/Aktualisieren werden Remote-Änderungen geladen, fehlende
+    Bilder heruntergeladen und lokal fehlende oder neuere Projekte
+    hochgeladen.
   - **Konflikte/Löschungen:** Last-Write-Wins anhand `updatedAt`; Tombstones
     (`deleted_at`) verbreiten Löschungen. Kollidierende Remote-Namen werden mit
     `(2)`, `(3)` usw. lokal eindeutig gemacht. Gelöschte lokale Projekte werden

@@ -245,9 +245,14 @@ How it behaves:
   persisted outbox in IndexedDB (`syncOutbox` store). Saving the same project
   repeatedly coalesces to one pending entry; image blobs are queued once.
 - Project JSON/history (`history.json` equivalent, max 30 actions) and original
-  image blobs are pushed to Supabase. Images live in the private
-  `project-images` bucket under `<userId>/<imageId>.<ext>`; metadata is stored
-  in `project_images`. Downloads restore missing local blobs.
+  image blobs are pushed to Supabase. Before the upsert, `project_json` and
+  `history_json` are gzip-compressed and stored as a JSONB wrapper
+  (`{ "__csFairyGzip": "<base64>" }`), which keeps large embedded preview/data
+  URLs and repeated history patches from hitting PostgreSQL statement timeouts;
+  older uncompressed rows remain readable and are rewritten compressed on the
+  next push. Images live in the private `project-images` bucket under
+  `<userId>/<imageId>.<ext>`; metadata is stored in `project_images`. Downloads
+  restore missing local blobs.
 - When Supabase is unreachable the status button shows **Offline · N ausstehend**
   and the outbox retries with exponential backoff (also on `online`, visibility
   changes, a 30 s poll and **Jetzt synchronisieren**). Work in the app is never
@@ -321,6 +326,12 @@ my-project.csfairy
   suffix) and the anon/publishable key, never the service-role/secret key.
   For confirmed-email projects either confirm the user, disable confirmation,
   or let the admin auto-confirm the user.
+- **`canceling statement due to statement timeout` (Postgres `57014`) on the
+  project upsert:** the app compresses `project_json` and `history_json` before
+  pushing so large data-URL previews/history patches shrink substantially.
+  If the error persists, check the project's `.csfairy`/JSON size for many
+  unique embedded images; a minimal test project helps isolate a pure
+  network/configuration issue from a payload-size issue.
 - **`Zeitüberschreitung` / „konnte nicht zu Supabase übertragen werden“:** the
   request took longer than the configured timeout (60 s for project/image
   transfers). Check the browser Network tab, whether the Supabase project is
