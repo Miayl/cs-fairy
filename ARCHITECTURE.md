@@ -581,12 +581,14 @@
   targets. Inputs use `font-size: 1rem` (16 px) to avoid automatic zoom on
   iPadOS/iOS. The viewport meta tag includes `viewport-fit=cover` and
   `-webkit-text-size-adjust: 100%` avoids orientation text inflation.
-  Responsive breakpoints switch the editor/sidebar and dialogs to single-column
-  layouts on portrait widths. In that single-column sidebar the floss list and
-  filter tools are ordered before the key-extraction button and add form
-  (`order` in `FlossSidebar.svelte`), while the list remains height-capped and
-  scrollable so existing flosses are immediately visible instead of being
-  clipped by the controls above.
+  In Assignment/Marking the editor keeps a compact two-column layout (canvas
+  plus floss sidebar) down to tablet portrait widths (switch to single-column
+  only at ≤700 px), and only the sidebar scrolls internally. For tablet widths
+  and coarse pointers the floss list and filter tools are ordered before the
+  key-extraction button and add form (`order` in `FlossSidebar.svelte`), while
+  the list remains height-capped and scrollable, so existing flosses are
+  immediately visible and selectable without scrolling the page far down.
+  Dialogs switch to single-column layouts on narrow widths.
 - E2E touch coverage (`tests/e2e/touch.spec.ts`) runs with `hasTouch` at an
   iPad-sized viewport and checks touch taps for project creation, grid corners,
   assignment, marking toggles, pinch zoom and touch-drag area marking, plus no

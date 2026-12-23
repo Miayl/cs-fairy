@@ -180,16 +180,24 @@ test('shows the existing floss list in the sidebar at iPad portrait width', asyn
     await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
   }
   await expect(page.locator('.floss-item')).toHaveCount(8);
-  await page.locator('.floss-sidebar').scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, 0));
   const sidebar = page.locator('.floss-sidebar');
   const list = page.locator('.floss-list');
+  const main = page.locator('.step-content');
   const sidebarBox = await sidebar.boundingBox();
   const listBox = await list.boundingBox();
+  const mainBox = await main.boundingBox();
   expect(sidebarBox).not.toBeNull();
   expect(listBox).not.toBeNull();
-  if (!sidebarBox || !listBox) return;
+  expect(mainBox).not.toBeNull();
+  if (!sidebarBox || !listBox || !mainBox) return;
+  // On iPad portrait width the floss sidebar remains beside the canvas and
+  // shows the floss list above the add form, so switching flosses needs no
+  // long vertical scroll.
+  expect(sidebarBox.x).toBeGreaterThanOrEqual(mainBox.x + mainBox.width);
   expect(listBox.height).toBeGreaterThan(200);
-  expect(listBox.y - sidebarBox.y).toBeLessThan(sidebarBox.height / 2);
+  expect(listBox.y).toBeGreaterThanOrEqual(sidebarBox.y);
+  expect(listBox.y).toBeLessThan(sidebarBox.y + sidebarBox.height / 2);
   const listMetrics = await list.evaluate((element) => ({
     clientHeight: element.clientHeight,
     scrollHeight: element.scrollHeight,
@@ -197,6 +205,14 @@ test('shows the existing floss list in the sidebar at iPad portrait width', asyn
   expect(listMetrics.clientHeight).toBeGreaterThan(200);
   expect(listMetrics.scrollHeight).toBeGreaterThan(listMetrics.clientHeight);
   await expect(page.locator('.floss-item').first()).toContainText('310');
+
+  const secondFloss = page.locator('.floss-item').nth(1).locator('.floss-select');
+  const secondBox = await secondFloss.boundingBox();
+  expect(secondBox).not.toBeNull();
+  if (!secondBox) return;
+  expect(secondBox.y + secondBox.height).toBeLessThan(1180);
+  await touchTap(page, secondBox.x + secondBox.width / 2, secondBox.y + secondBox.height / 2);
+  await expect(page.locator('.floss-item').nth(1)).toHaveClass(/active/);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
   ).toBe(true);

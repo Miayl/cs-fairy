@@ -37,9 +37,10 @@ cross-stitch charts.
   assignment and marking (including touch drag in **Area mode** / **Remove**)
   are touch-operable; coarse pointers get larger touch targets, inputs use a
   16 px font to avoid iOS zoom, and the responsive layout fits iPad portrait
-  and landscape without horizontal overflow. At tablet portrait widths the
-  existing floss list and its filters appear before the add form so added
-  flosses are visible immediately.
+  and landscape without horizontal overflow. On tablets in Assignment and
+  Marking the floss sidebar stays beside the canvas even in portrait width,
+  and the existing floss list with its filters appears before the add form so
+  switching flosses needs no long vertical scroll.
 - **Images:** import charts and legends via file picker or drag & drop
   (HEIC/HEIF converts to PNG); fullscreen zoom/pan, type switch, reorder and
   remove.

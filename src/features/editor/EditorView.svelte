@@ -932,12 +932,21 @@
   }
 
   @media (max-width: 1100px) {
+    .editor-page {
+      width: min(100% - 1.5rem, 80rem);
+    }
+
+    .editor-body {
+      grid-template-columns: minmax(0, 1fr) minmax(13.5rem, 17rem);
+      gap: 0.9rem;
+    }
+
     .step-workspace.legend-open {
       grid-template-columns: minmax(0, 1fr);
     }
   }
 
-  @media (max-width: 900px) {
+  @media (max-width: 700px) {
     .editor-body {
       grid-template-columns: 1fr;
     }

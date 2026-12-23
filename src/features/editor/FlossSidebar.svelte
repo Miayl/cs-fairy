@@ -696,16 +696,9 @@
     color: var(--color-danger);
   }
 
-  @media (max-width: 900px) {
-    .floss-sidebar {
-      position: static;
-      max-height: none;
-      overflow: visible;
-    }
-
-    /* On tablets in portrait mode, show the existing floss list (and its
-       filters) before the large add/edit form so the user immediately sees
-       which flosses are already in the project. */
+  /* On tablets/touch devices show existing flosses and their filters before
+     the large add/edit form so switching flosses needs no long scrolling. */
+  @media (max-width: 1100px), (pointer: coarse) {
     .floss-sidebar > .sidebar-header {
       order: 0;
     }
@@ -725,6 +718,14 @@
 
     .floss-sidebar > .add-form {
       order: 4;
+    }
+  }
+
+  @media (max-width: 700px) {
+    .floss-sidebar {
+      position: static;
+      max-height: none;
+      overflow: visible;
     }
 
     .floss-list {
