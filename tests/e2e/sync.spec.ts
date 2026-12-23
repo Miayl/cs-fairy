@@ -236,7 +236,7 @@ test('switches between local and Supabase mode and syncs queued changes on retur
 
   await page.goto('/');
   const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
-  await expect(syncButton).toContainText('Sync: Synchronisiert');
+  await expect(syncButton).toContainText('Sync: Aktuell');
   await syncButton.click();
   const dialog = page.locator('dialog.sync-dialog');
   await expect(dialog).toBeVisible();
@@ -273,7 +273,7 @@ test('switches between local and Supabase mode and syncs queued changes on retur
   await expect
     .poll(() => [...backend.projects.values()].map((project) => project.name))
     .toContain('E2E-Lokal');
-  await expect(syncButton).toContainText('Sync: Synchronisiert');
+  await expect(syncButton).toContainText('Sync: Aktuell');
 });
 
 test('configures Supabase and signs in through the sync settings dialog', async ({ page }) => {
@@ -313,7 +313,7 @@ test('configures Supabase and signs in through the sync settings dialog', async 
   await dialog.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await expect(dialog).toContainText('Angemeldet als');
   await expect(dialog).toContainText('sync-test@example.com');
-  await expect(syncButton).toContainText('Sync: Synchronisiert');
+  await expect(syncButton).toContainText('Sync: Aktuell');
 
   await dialog.getByRole('button', { name: 'Abmelden', exact: true }).click();
   await expect(dialog.locator('.sync-message')).toContainText('Abgemeldet');
@@ -352,13 +352,13 @@ test('falls back to local storage and queues changes while Supabase is unreachab
   await expect
     .poll(() => [...backend.projects.values()].map((project) => project.name))
     .toContain('E2E-Offline-Projekt');
-  await expect(syncButton).toContainText('Sync: Synchronisiert');
+  await expect(syncButton).toContainText('Sync: Aktuell');
 
   await page.getByRole('button', { name: 'Synchronisations-Einstellungen schließen' }).click();
   await page.reload();
   await expect(page.getByText('E2E-Offline-Projekt')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Synchronisation:/ })).toContainText(
-    'Sync: Synchronisiert',
+    'Sync: Aktuell',
   );
 });
 
@@ -431,7 +431,7 @@ test('pulls and pushes projects and images through a mocked Supabase backend', a
   const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
   await expect(page.locator('.project-card')).toHaveCount(1);
   await expect(page.locator('.project-card h3')).toHaveText('Remote-Projekt');
-  await expect(syncButton).toContainText('Sync: Synchronisiert');
+  await expect(syncButton).toContainText('Sync: Aktuell');
 
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Remote-Projekt' })).toBeVisible();
@@ -445,7 +445,7 @@ test('pulls and pushes projects and images through a mocked Supabase backend', a
   await expect
     .poll(() => [...backend.projects.values()].map((project) => project.name).sort())
     .toEqual(['Lokales Sync-Projekt', 'Remote-Projekt']);
-  await expect(syncButton).toContainText('Sync: Synchronisiert');
+  await expect(syncButton).toContainText('Sync: Aktuell');
 
   await page.locator('input[type="file"]').setInputFiles(chartFixture);
   await expect(page.getByText('1 Bild importiert.')).toBeVisible();
@@ -463,7 +463,7 @@ test('pulls and pushes projects and images through a mocked Supabase backend', a
       return Array.isArray(images) ? images.length : 0;
     })
     .toBe(1);
-  await expect(syncButton).toContainText('Sync: Synchronisiert');
+  await expect(syncButton).toContainText('Sync: Aktuell');
 
   const localRemote = [...backend.projects.values()].find(
     (project) => project.name === 'Lokales Sync-Projekt',

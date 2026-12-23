@@ -27,7 +27,7 @@
       case 'signed-out':
         return 'Supabase: abgemeldet';
       case 'syncing':
-        return 'Synchronisiert …';
+        return 'Abgleich läuft';
       case 'offline':
         return syncService.pendingCount > 0
           ? `Offline · ${syncService.pendingCount} ausstehend`
@@ -37,7 +37,7 @@
       case 'pending':
         return `${syncService.pendingCount} ausstehend`;
       case 'synced':
-        return 'Synchronisiert';
+        return 'Aktuell';
     }
   });
 
@@ -296,7 +296,7 @@
               disabled={busy || syncService.syncing || !syncService.userId}
             >
               <Icon name="rotate-ccw" />
-              {syncService.syncing ? 'Synchronisiert …' : 'Jetzt synchronisieren'}
+              {syncService.syncing ? 'Abgleich läuft …' : 'Jetzt synchronisieren'}
             </button>
           {/if}
           {#if syncService.userEmail}
