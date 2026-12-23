@@ -57,6 +57,7 @@
     if (activeFlossId && flosses.some((floss) => floss.id === activeFlossId)) {
       return activeFlossId;
     }
+    if (project?.activeStep === 'marking') return null;
     return flosses[0]?.id ?? null;
   });
 
@@ -168,6 +169,10 @@
   }
 
   function selectFloss(flossId: string): void {
+    if (project?.activeStep === 'marking' && activeFlossId === flossId) {
+      activeFlossId = null;
+      return;
+    }
     activeFlossId = flossId;
   }
 
@@ -230,6 +235,10 @@
 
   function markGridCells(imageId: string, cells: GridCellRef[]): void {
     editor.dispatch({ type: 'markGridCells', imageId, cells }, 'Mark grid cells');
+  }
+
+  function unmarkGridCells(imageId: string, cells: GridCellRef[]): void {
+    editor.dispatch({ type: 'unmarkGridCells', imageId, cells }, 'Remove marked cells');
   }
 
   function setKeyFlossCandidates(
@@ -699,6 +708,7 @@
                 {repository}
                 onToggleMarkedCell={toggleMarkedCell}
                 onMarkCells={markGridCells}
+                onUnmarkCells={unmarkGridCells}
               />
             {/if}
           </div>
@@ -721,6 +731,7 @@
           onAdd={addFloss}
           onUpdate={updateFloss}
           onRemove={removeFloss}
+          allowDeselect={project.activeStep === 'marking'}
           keyExtractionCount={pendingKeyFlossCount}
           onOpenKeyExtraction={() => (showKeyExtraction = true)}
         />

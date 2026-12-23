@@ -372,23 +372,32 @@
   Stickvorlagenbild volle Kästchen in `Project.markings` (`ImageMarking[]`);
   `normalizeMarkings` bereinigt alte/ungültige Einträge beim Laden (Teile
   werden auf volle Kästchen reduziert, Duplikate/leere Bilder entfernt).
-  Die Undo-fähigen Aktionen `toggleMarkedCell` (einzelnes Kästchen) und
-  `markGridCells` (Flächenzug) pflegen die Markierungen; `removeImage` und
-  `setImageKind` auf ein Nicht-Chart-Bild bereinigen sie. Die Ansicht nutzt
+  Die Undo-fähigen Aktionen `toggleMarkedCell` (einzelnes Kästchen),
+  `markGridCells` (Flächenzug) und `unmarkGridCells` (Entfernen-Modus oder
+  Rechtsklick) pflegen die Markierungen; `removeImage` und `setImageKind` auf
+  ein Nicht-Chart-Bild bereinigen sie. Die Ansicht nutzt
   `createChartImageView` wie Raster/Zuordnung und rendert die Kästchen über
   die neue Overlay-Schicht im `GriddingCanvas`: fertig markierte Kästchen grün
   (`cell-marked`, #009E73), die Kästchen des über `activeFlossId` gewählten
   Garns blau umrandet (`cell-marking-highlight`, #0072B2, auch für
   Dreiecks-Teile). Die Seitenleiste bleibt für die Garnauswahl sichtbar; ein
-  Klick auf ein Garn hebt dessen zugeordnete Kästchen hervor. Im
-  **Flächenmodus** liefert `GriddingCanvas` Pointer-Sweep-Callbacks
+  Klick auf ein Garn hebt dessen zugeordnete Kästchen hervor; in der
+  Markieren-Ansicht wählt ein erneuter Klick das aktive Garn ab
+  (`FlossSidebar`-Prop `allowDeselect`, `selectedFlossId` fällt dort nicht
+  auf das erste Garn zurück, sodass `activeFlossId` null sein kann).
+  `ChartOverlayViewer` kennt drei Werkzeuge: `toggle` (Klick schaltet die
+  Markierung um), `area` (Flächenmodus) und `erase` (Entfernen-Modus). Für
+  beide Sweep-Werkzeuge liefert `GriddingCanvas` Pointer-Sweep-Callbacks
   (`onCellSweepStart`/`Move`/`End`, Abschluss über das Fenster-Pointerup);
-  `ChartOverlayViewer` interpoliert zwischen den
-  Zellpositionen per Bresenham-Linie, zeigt den Zug als Vorschau und
-  übernimmt ihn beim Loslassen als eine `markGridCells`-Aktion. Außerhalb des
-  Flächenmodus schaltet ein Klick die Markierung des Kästchens um. Die
-  Markierungen sind Teil des normalen Projektzustands und werden daher über
-  `.csfairy` und Supabase-Sync mitgeführt.
+  `ChartOverlayViewer` interpoliert zwischen den Zellpositionen per
+  Bresenham-Linie, zeigt den Zug als Vorschau (bei `erase` werden getroffene
+  Kästchen sofort ausgeblendet) und übernimmt ihn beim Loslassen als eine
+  `markGridCells`- bzw. `unmarkGridCells`-Aktion. Rechtsklick auf dem PC wird
+  von `ImageViewport` erst nach einem Pointerup ohne Bewegung als
+  `onstagerightclick` gemeldet (Rechtsklick-Ziehen bleibt Panning) und
+  entfernt die Markierung des getroffenen Kästchens. Die Markierungen sind
+  Teil des normalen Projektzustands und werden daher über `.csfairy` und
+  Supabase-Sync mitgeführt.
 - Legenden-Referenz in Zuordnung/Markieren (`LegendImagesPanel.svelte`):
   EditorView schaltet im Header beider Arbeitsstufen eine optionale
   Seitenleiste mit den Key-Bildern frei (`cs-fairy.show-legend-images` in

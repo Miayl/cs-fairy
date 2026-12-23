@@ -59,10 +59,12 @@ cross-stitch charts.
   symbol crops; review new/existing flosses, merge or dismiss candidates,
   inspect recoverable discards, and undo/redo everything.
 - **Markieren:** chart view with toggleable grid/straightened overlay; click
-  cells to toggle finished marks, use **Flächenmodus** to drag-paint an area,
-  click a floss in the sidebar to highlight its assigned cells, with green
-  (finished) and blue (active floss) legend, undo/redo, persistence, archive
-  and sync support.
+  cells to toggle finished marks, right-click a cell on desktop to remove its
+  mark (right-drag still pans), use **Flächenmodus** to drag-paint an area or
+  **Entfernen** to clear marks by click/drag, click a floss in the sidebar to
+  highlight its assigned cells (click it again to deselect; no active floss
+  allowed in this step), with green (finished) and blue (active floss) legend,
+  undo/redo, persistence, archive and sync support.
 - **Legend reference panel:** show/hide legends in Zuordnung and Markieren
   in a sticky, zoomable and pannable side panel.
 

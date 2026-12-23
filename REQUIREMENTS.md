@@ -244,9 +244,14 @@ Schritt 2).
 
 - Nach der Zuordnung kann in den Schritt Markieren gewechselt werden.
 - Klick auf einen Garn-Eintrag in der Seitenleiste hebt die zugehörigen
-  Kästchen hervor.
+  Kästchen hervor; ein erneuter Klick auf das aktive Garn wählt es ab, sodass
+  beim Markieren auch kein Garn aktiv sein kann.
 - Klick auf ein Kästchen markiert es farbig als „fertig gestitcht“; ein
-  erneuter Klick hebt die Markierung wieder auf.
+  erneuter Klick hebt die Markierung wieder auf. Auf dem PC entfernt ein
+  Rechtsklick auf ein Kästchen dessen Markierung (Rechtsklick-Ziehen bleibt
+  weiterhin Verschieben).
+- **Entfernen-Modus:** Es gibt einen Modus, um Markierungen per Klick oder
+  gezogenem Strich über mehrere Kästchen zu entfernen.
 - **Flächenmodus:** Es gibt einen Modus, um eine Fläche einzuzeichnen; die
   überstrichenen Kästchen werden als fertig markiert (Ziehen mit gedrückter
   Maustaste).
@@ -412,9 +417,15 @@ Schritt 2).
   dedupliziert). Ein Klick auf ein Kästchen schaltet die Markierung um; im
   **Flächenmodus** werden die überstrichenen Kästchen beim Ziehen mit
   interpolierter Linie als fertig markiert und in einer Undo-fähigen Aktion
-  übernommen. Fertige Kästchen erscheinen grün (Okabe-Ito `#009E73`), die
+  übernommen; im **Entfernen-Modus** werden Markierungen per Klick oder
+  gezogenem Strich in einer Undo-fähigen Aktion entfernt, ebenso per
+  Rechtsklick auf ein Kästchen (Rechtsklick-Ziehen verschiebt weiterhin die
+  Ansicht). Fertige Kästchen erscheinen grün (Okabe-Ito `#009E73`), die
   Kästchen des in der Seitenleiste gewählten Garns werden blau umrandet
-  (`#0072B2`); die Farblegende erklärt beides. Markierungen werden lokal
+  (`#0072B2`); die Farblegende erklärt beides. In der Markieren-Ansicht kann
+  das aktive Garn durch erneuten Klick abgewählt werden (kein Garn aktiv
+  möglich), in der Zuordnung bleibt das bisherige Auswahlverhalten erhalten.
+  Markierungen werden lokal
   gespeichert, sind undo-/redo-fähig und werden über `.csfairy` sowie Supabase
   mit dem Projektzustand übertragen. Beim Entfernen oder Umwandeln eines
   Stickvorlagenbilds werden die zugehörigen Markierungen bereinigt.

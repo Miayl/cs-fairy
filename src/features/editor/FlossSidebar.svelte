@@ -39,6 +39,7 @@
     onRemove: (flossId: string) => void;
     keyExtractionCount?: number;
     onOpenKeyExtraction?: () => void;
+    allowDeselect?: boolean;
   }
 
   let {
@@ -51,6 +52,7 @@
     onRemove,
     keyExtractionCount = 0,
     onOpenKeyExtraction,
+    allowDeselect = false,
   }: Props = $props();
 
   let newStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
@@ -353,7 +355,9 @@
               type="button"
               aria-pressed={activeFlossId === floss.id}
               onclick={() => onSelect?.(floss.id)}
-              title="Garn auswählen"
+              title={allowDeselect && activeFlossId === floss.id
+                ? 'Garn abwählen'
+                : 'Garn auswählen'}
             >
               <span class="floss-icon" aria-hidden="true">
                 {#if floss.symbolId}

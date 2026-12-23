@@ -25,6 +25,7 @@
     repository: ProjectRepository;
     onToggleMarkedCell: (imageId: string, cell: GridCellRef) => void;
     onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
+    onUnmarkCells: (imageId: string, cells: GridCellRef[]) => void;
   }
 
   let {
@@ -36,6 +37,7 @@
     repository,
     onToggleMarkedCell,
     onMarkCells,
+    onUnmarkCells,
   }: Props = $props();
 
   const view = createChartImageView(
@@ -45,10 +47,11 @@
     { imageLogLabel: 'grid image', rectificationLogLabel: 'overlay image' },
   );
 
-  let areaMode = $state(false);
+  let toolMode = $state<'toggle' | 'area' | 'erase'>('toggle');
   let sweepCells = $state<GridCellRef[]>([]);
   let sweepKeys = new Set<string>();
   let sweepImageId: string | null = null;
+  let sweepMode: 'area' | 'erase' | null = null;
   let lastSweepCell: GridCellRef | null = null;
 
   const selectedGrid = $derived(view.grid);
@@ -61,7 +64,11 @@
   const displayedMarkedCells = $derived.by(() => {
     const merged = new Map<string, GridCellRef>();
     for (const cell of currentMarkingCells) merged.set(gridCellKey(cell), cell);
-    for (const cell of sweepCells) merged.set(gridCellKey(cell), cell);
+    if (sweepMode === 'erase') {
+      for (const cell of sweepCells) merged.delete(gridCellKey(cell));
+    } else if (sweepMode === 'area') {
+      for (const cell of sweepCells) merged.set(gridCellKey(cell), cell);
+    }
     return [...merged.values()];
   });
   const highlightedCells = $derived.by(() => {
@@ -78,6 +85,7 @@
     sweepCells = [];
     sweepKeys = new Set();
     sweepImageId = null;
+    sweepMode = null;
     lastSweepCell = null;
   }
 
@@ -86,15 +94,21 @@
     view.selectImage(event);
   }
 
-  function toggleAreaMode(): void {
+  function toggleTool(mode: 'area' | 'erase'): void {
     clearSweep();
-    areaMode = !areaMode;
+    toolMode = toolMode === mode ? 'toggle' : mode;
   }
 
   function handleCellClick(cell: GridCellRef): void {
     const image = view.selectedImage;
     if (!image || !selectedGrid) return;
     onToggleMarkedCell(image.id, { row: cell.row, column: cell.column });
+  }
+
+  function handleCellRightClick(cell: GridCellRef): void {
+    const image = view.selectedImage;
+    if (!image || !selectedGrid) return;
+    onUnmarkCells(image.id, [{ row: cell.row, column: cell.column }]);
   }
 
   function addSweepCell(cell: GridCellRef): void {
@@ -135,6 +149,7 @@
     if (!image || !selectedGrid) return;
     clearSweep();
     sweepImageId = image.id;
+    sweepMode = toolMode === 'erase' ? 'erase' : 'area';
     const start: GridCellRef = { row: cell.row, column: cell.column };
     lastSweepCell = start;
     addSweepCell(start);
@@ -151,8 +166,11 @@
   function handleSweepEnd(): void {
     const imageId = sweepImageId;
     const cells = sweepCells;
+    const mode = sweepMode;
     clearSweep();
-    if (imageId && cells.length > 0) onMarkCells(imageId, cells);
+    if (!imageId || cells.length === 0) return;
+    if (mode === 'erase') onUnmarkCells(imageId, cells);
+    else onMarkCells(imageId, cells);
   }
 </script>
 
@@ -172,10 +190,11 @@
     assignmentColumns={columns}
     markedCells={displayedMarkedCells}
     highlightedCells={highlightedCells}
-    onCellClick={areaMode ? undefined : handleCellClick}
-    onCellSweepStart={areaMode ? handleSweepStart : undefined}
-    onCellSweepMove={areaMode ? handleSweepMove : undefined}
-    onCellSweepEnd={areaMode ? handleSweepEnd : undefined}
+    onCellClick={toolMode === 'toggle' ? handleCellClick : undefined}
+    onCellRightClick={handleCellRightClick}
+    onCellSweepStart={toolMode === 'toggle' ? undefined : handleSweepStart}
+    onCellSweepMove={toolMode === 'toggle' ? undefined : handleSweepMove}
+    onCellSweepEnd={toolMode === 'toggle' ? undefined : handleSweepEnd}
   />
 {/snippet}
 
@@ -195,14 +214,24 @@
 
       <div class="marking-controls">
         <button
-          class={areaMode ? 'button button-small active-toggle' : 'button button-small'}
+          class={toolMode === 'area' ? 'button button-small active-toggle' : 'button button-small'}
           type="button"
-          onclick={toggleAreaMode}
-          aria-pressed={areaMode}
+          onclick={() => toggleTool('area')}
+          aria-pressed={toolMode === 'area'}
           title="Flächenmodus: mit gedrückter Maustaste über Kästchen ziehen, um sie als fertig zu markieren"
         >
           <Icon name="pencil" />
           Flächenmodus
+        </button>
+        <button
+          class={toolMode === 'erase' ? 'button button-small active-toggle' : 'button button-small'}
+          type="button"
+          onclick={() => toggleTool('erase')}
+          aria-pressed={toolMode === 'erase'}
+          title="Markierungen entfernen: Kästchen anklicken oder mit gedrückter Maustaste überstreichen; Rechtsklick entfernt eine Markierung"
+        >
+          <Icon name="minus" />
+          Entfernen
         </button>
         {#if selectedGrid && gridComplete}
           <span class="marking-count" role="status">
@@ -213,10 +242,14 @@
       </div>
 
       <p class="marking-hint">
-        {#if areaMode}
+        {#if toolMode === 'area'}
           Mit gedrückter Maustaste über die Kästchen ziehen, um sie als fertig zu markieren.
+        {:else if toolMode === 'erase'}
+          Kästchen anklicken oder mit gedrückter Maustaste überstreichen, um Markierungen zu
+          entfernen. Rechtsklick entfernt eine Markierung.
         {:else}
           Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben.
+          Rechtsklick entfernt eine Markierung.
         {/if}
       </p>
 
@@ -225,10 +258,16 @@
           <span class="legend-swatch legend-marked" aria-hidden="true"></span>
           fertig markiert
         </span>
-        <span class="legend-item">
-          <span class="legend-swatch legend-highlighted" aria-hidden="true"></span>
-          Kästchen des aktiven Garns
-        </span>
+        {#if activeFlossId}
+          <span class="legend-item">
+            <span class="legend-swatch legend-highlighted" aria-hidden="true"></span>
+            Kästchen des aktiven Garns (Garn erneut anklicken zum Abwählen)
+          </span>
+        {:else}
+          <span class="legend-item legend-muted">
+            Kein Garn aktiv – Garn in der Seitenleiste anklicken zum Hervorheben
+          </span>
+        {/if}
       </div>
     </div>
 
@@ -341,6 +380,10 @@
   .legend-highlighted {
     border: 2px solid #0072b2;
     background: rgb(0 114 179 / 10%);
+  }
+
+  .legend-muted {
+    font-style: italic;
   }
 
   .empty-hint,

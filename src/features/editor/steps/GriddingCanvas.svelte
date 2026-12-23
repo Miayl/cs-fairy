@@ -92,6 +92,11 @@
       event: MouseEvent | PointerEvent,
       localPoint: { x: number; y: number },
     ) => void;
+    onCellRightClick?: (
+      cell: GridCellRef,
+      event: MouseEvent | PointerEvent,
+      localPoint: { x: number; y: number },
+    ) => void;
     onCellSweepStart?: (cell: GridCellRef) => void;
     onCellSweepMove?: (cell: GridCellRef) => void;
     onCellSweepEnd?: () => void;
@@ -123,6 +128,7 @@
     markedCells = [],
     highlightedCells = [],
     onCellClick,
+    onCellRightClick,
     onCellSweepStart,
     onCellSweepMove,
     onCellSweepEnd,
@@ -1142,6 +1148,12 @@
     }
     if (readOnly || !onSetCorner || !nextCorner || !showOverlay) return;
     onSetCorner(nextCorner, toNormalizedPoint(event.clientX, event.clientY, rect));
+  }
+
+  function handleStageRightClick(event: MouseEvent | PointerEvent, rect: DOMRect): void {
+    if (!onCellRightClick || !assignmentRows || !assignmentColumns) return;
+    const hit = cellFromImagePoint(toNormalizedPoint(event.clientX, event.clientY, rect));
+    if (hit) onCellRightClick(hit.cell, event, hit.localPoint);
   }
 
   function handleStagePointerMove(event: PointerEvent, rect: DOMRect): void {
@@ -2744,6 +2756,7 @@
       title="Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben"
       {overlay}
       onstageclick={handleStageClick}
+      onstagerightclick={handleStageRightClick}
       onstagepointermove={handleStagePointerMove}
       onstagepointerleave={handleStagePointerLeave}
     />

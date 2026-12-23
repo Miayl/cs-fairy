@@ -366,6 +366,7 @@ export type ProjectAction =
     }
   | { type: 'toggleMarkedCell'; imageId: string; cell: GridCellRef }
   | { type: 'markGridCells'; imageId: string; cells: GridCellRef[] }
+  | { type: 'unmarkGridCells'; imageId: string; cells: GridCellRef[] }
   | { type: 'setSymbolThreshold'; threshold: number }
   | {
       type: 'setKeyFlossCandidates';
@@ -721,6 +722,19 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         marking = draft.markings[draft.markings.length - 1];
       }
       marking.cells.push(...newCells);
+      break;
+    }
+    case 'unmarkGridCells': {
+      const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
+      const cells = normalizeMarkedCells(action.cells, grid);
+      if (cells.length === 0) return;
+      const marking = draft.markings.find((candidate) => candidate.imageId === action.imageId);
+      if (!marking) return;
+      const removeKeys = new Set(cells.map((cell) => gridCellKey(cell)));
+      marking.cells = marking.cells.filter((cell) => !removeKeys.has(gridCellKey(cell)));
+      if (marking.cells.length === 0) {
+        draft.markings = draft.markings.filter((candidate) => candidate.imageId !== action.imageId);
+      }
       break;
     }
     case 'setSymbolThreshold': {

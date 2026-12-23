@@ -2204,6 +2204,33 @@ describe('transitionProject', () => {
     });
     expect(repeatedSweep.patches).toHaveLength(0);
 
+    const partiallyUnmarked = transitionProject(swept.project, {
+      type: 'unmarkGridCells',
+      imageId: 'image-1',
+      cells: [
+        { row: 1, column: 2 },
+        { row: 1, column: 2 },
+      ],
+    });
+    expect(partiallyUnmarked.project.markings).toEqual([
+      { imageId: 'image-1', cells: [{ row: 0, column: 0 }] },
+    ]);
+
+    const fullyUnmarked = transitionProject(partiallyUnmarked.project, {
+      type: 'unmarkGridCells',
+      imageId: 'image-1',
+      cells: [{ row: 0, column: 0 }],
+    });
+    expect(fullyUnmarked.project.markings).toEqual([]);
+    expect(fullyUnmarked.patches.length).toBeGreaterThan(0);
+
+    const missingUnmarked = transitionProject(swept.project, {
+      type: 'unmarkGridCells',
+      imageId: 'image-1',
+      cells: [{ row: 9, column: 9 }],
+    });
+    expect(missingUnmarked.patches).toHaveLength(0);
+
     const keyImage: ProjectImage = { ...chartImage, id: 'image-key', kind: 'key' };
     const keyGrid = createImageGrid('image-key');
     keyGrid.rows = 2;

@@ -18,6 +18,7 @@
     repository: ProjectRepository;
     onToggleMarkedCell: (imageId: string, cell: GridCellRef) => void;
     onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
+    onUnmarkCells: (imageId: string, cells: GridCellRef[]) => void;
   }
 
   let {
@@ -29,6 +30,7 @@
     repository,
     onToggleMarkedCell,
     onMarkCells,
+    onUnmarkCells,
   }: Props = $props();
 </script>
 
@@ -42,6 +44,7 @@
     {repository}
     {onToggleMarkedCell}
     {onMarkCells}
+    {onUnmarkCells}
   />
 </div>
 

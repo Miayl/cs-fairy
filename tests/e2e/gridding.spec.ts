@@ -1814,7 +1814,7 @@ test('marks cells, highlights active floss cells and paints in area mode', async
   const markingImage = markingViewer.locator('.image-stage img');
   await expect(markingImage).toBeVisible();
   await expect(markingViewer.locator('.marking-hint')).toHaveText(
-    'Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben.',
+    'Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt eine Markierung.',
   );
   await expect(markingViewer.locator('.cell-marking-highlight')).toHaveCount(2);
 
@@ -1823,6 +1823,16 @@ test('marks cells, highlights active floss cells and paints in area mode', async
   await expect(flossItems.nth(0)).toHaveClass(/active/);
   await expect(markingViewer.locator('.cell-marking-highlight')).toHaveCount(1);
   await flossItems.nth(1).locator('.floss-select').click();
+  await expect(markingViewer.locator('.cell-marking-highlight')).toHaveCount(2);
+  const activeSecondFloss = flossItems.nth(1).locator('.floss-select');
+  await expect(activeSecondFloss).toHaveAttribute('title', 'Garn abwählen');
+  await activeSecondFloss.click();
+  await expect(flossItems.nth(1)).not.toHaveClass(/active/);
+  await expect(markingViewer.locator('.cell-marking-highlight')).toHaveCount(0);
+  await expect(markingViewer.locator('.marking-legend')).toContainText('Kein Garn aktiv');
+  await expect(activeSecondFloss).toHaveAttribute('title', 'Garn auswählen');
+  await activeSecondFloss.click();
+  await expect(flossItems.nth(1)).toHaveClass(/active/);
   await expect(markingViewer.locator('.cell-marking-highlight')).toHaveCount(2);
 
   const clickMarkingCell = async (row: number, column: number) => {
@@ -1835,11 +1845,23 @@ test('marks cells, highlights active floss cells and paints in area mode', async
     );
   };
 
+  const rightClickMarkingCell = async (row: number, column: number) => {
+    const box = await markingImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+      { button: 'right' },
+    );
+  };
+
   await clickMarkingCell(2, 2);
   await expect(markingViewer.locator('.cell-marked')).toHaveCount(1);
   await expect(markingViewer.locator('.marking-count')).toContainText('1 von 300 Kästchen');
-  await clickMarkingCell(2, 2);
+  await rightClickMarkingCell(2, 2);
   await expect(markingViewer.locator('.cell-marked')).toHaveCount(0);
+  await expect(markingViewer.locator('.marking-count')).toContainText('0 von 300 Kästchen');
   await clickMarkingCell(2, 2);
   await clickMarkingCell(3, 3);
   await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
@@ -1869,6 +1891,37 @@ test('marks cells, highlights active floss cells and paints in area mode', async
   await expect(markingViewer.locator('.cell-marked')).toHaveCount(7);
   await expect(markingViewer.locator('.marking-count')).toContainText('7 von 300 Kästchen');
 
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
+
+  const eraseButton = markingViewer.getByRole('button', { name: 'Entfernen', exact: true });
+  await expect(eraseButton).toHaveAttribute('aria-pressed', 'false');
+  await eraseButton.click();
+  await expect(eraseButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(markingViewer.locator('.marking-hint')).toHaveText(
+    'Kästchen anklicken oder mit gedrückter Maustaste überstreichen, um Markierungen zu entfernen. Rechtsklick entfernt eine Markierung.',
+  );
+  await clickMarkingCell(2, 2);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(1);
+  const eraseBox = await markingImage.boundingBox();
+  expect(eraseBox).not.toBeNull();
+  if (!eraseBox) return;
+  await page.mouse.move(
+    eraseBox.x + eraseBox.width * (3.5 / 20),
+    eraseBox.y + eraseBox.height * (3.5 / 15),
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    eraseBox.x + eraseBox.width * (3.5 / 20),
+    eraseBox.y + eraseBox.height * (4.5 / 15),
+    { steps: 6 },
+  );
+  await page.mouse.up();
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(0);
+  await expect(markingViewer.locator('.marking-count')).toContainText('0 von 300 Kästchen');
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(1);
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
   await expect(page.getByText('Gespeichert')).toBeVisible();
