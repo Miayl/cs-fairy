@@ -1690,7 +1690,7 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await expect(dialog.locator('.candidate-tile')).toHaveCount(77);
   await dialog.locator('.candidate-tile').first().click();
   await expect(dialog.locator('.candidate-selection-info')).toHaveText('1 zum Verwerfen markiert');
-  await dialog.getByRole('button', { name: 'Akzeptieren', exact: true }).click();
+  await page.keyboard.press('Enter');
   await expect(dialog).not.toBeVisible();
   await expect(page.locator('.cell-assigned')).toHaveCount(79);
   await expect(page.locator('.cell-candidate')).toHaveCount(0);
@@ -1853,8 +1853,9 @@ test('shows symbol candidates in a grid window, marks tiles for dismissal and re
   const dialog = page.locator('dialog.candidate-dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.candidate-dialog-hint')).toHaveText(
-    'Kandidaten antippen, um sie zum Verwerfen zu markieren.',
+    'Kandidaten antippen, um sie zum Verwerfen zu markieren. Eingabetaste akzeptiert die Auswahl.',
   );
+  await expect(dialog.getByRole('button', { name: 'Akzeptieren', exact: true })).toBeFocused();
   await expect(dialog.locator('.candidate-selection-info')).toHaveCount(0);
   const tiles = dialog.locator('.candidate-tile');
   await expect(tiles).toHaveCount(79);

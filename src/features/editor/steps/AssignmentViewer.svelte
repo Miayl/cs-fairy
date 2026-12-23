@@ -123,6 +123,7 @@
   let splitDiagonal = $state<CellSplit>('backslash');
   let thresholdPercent = $state(80);
   let candidateDialog = $state<HTMLDialogElement>();
+  let acceptCandidatesButton = $state<HTMLButtonElement>();
   let markedCandidates = $state<Set<string>>(new Set());
 
   const chartView = createChartImageView(
@@ -201,10 +202,8 @@
     if (!autoOpenCandidates || !candidateEvaluationReady) return;
     autoOpenCandidates = false;
     const candidates = candidateList;
-    const dialog = candidateDialog;
-    if (candidates.length === 0 || !dialog || dialog.open) return;
-    markedCandidates = new Set();
-    dialog.showModal();
+    if (candidates.length === 0) return;
+    showCandidateDialog();
   });
 
   $effect(() => {
@@ -338,10 +337,36 @@
     });
   }
 
-  function openCandidateWindow(): void {
+  function showCandidateDialog(): void {
     if (!candidateDialog || candidateDialog.open) return;
     markedCandidates = new Set();
     candidateDialog.showModal();
+    requestAnimationFrame(() => {
+      if (candidateDialog?.open) acceptCandidatesButton?.focus();
+    });
+  }
+
+  function openCandidateWindow(): void {
+    showCandidateDialog();
+  }
+
+  function handleCandidateDialogKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.defaultPrevented || event.repeat || event.isComposing) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target;
+    if (target instanceof Element) {
+      const button = target.closest('button');
+      if (
+        button &&
+        !button.classList.contains('candidate-tile') &&
+        !button.classList.contains('candidate-accept-button')
+      ) {
+        return;
+      }
+    }
+    if (candidateList.length === 0) return;
+    event.preventDefault();
+    handleAcceptReviewedCandidates();
   }
 
   function closeCandidateWindow(): void {
@@ -589,6 +614,7 @@
     bind:this={candidateDialog}
     class="candidate-dialog"
     aria-labelledby="candidate-dialog-heading"
+    onkeydown={handleCandidateDialogKeydown}
   >
     <div class="candidate-dialog-header">
       <div>
@@ -613,7 +639,8 @@
     </div>
 
     <p class="candidate-dialog-hint">
-      Kandidaten antippen, um sie zum Verwerfen zu markieren.
+      Kandidaten antippen, um sie zum Verwerfen zu markieren. Eingabetaste akzeptiert die
+      Auswahl.
     </p>
 
     {#if candidateList.length === 0}
@@ -674,8 +701,10 @@
         Alle verwerfen
       </button>
       <button
-        class="button button-primary button-small"
+        bind:this={acceptCandidatesButton}
+        class="button button-primary button-small candidate-accept-button"
         type="button"
+        title="Akzeptieren (Eingabetaste)"
         onclick={handleAcceptReviewedCandidates}
         disabled={candidateList.length === 0}
       >

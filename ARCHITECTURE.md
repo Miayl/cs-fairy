@@ -337,7 +337,8 @@
   Das
   Kandidatenfenster zeigt die Kandidaten als Raster aus Symbolvorschauen (bei
   Teilzellen mit geclippter Dreiecksvorschau und Dreiecksangabe); Antippen
-  markiert zum Verwerfen, der allgemeine Akzeptieren-Button löst
+  markiert zum Verwerfen, der allgemeine Akzeptieren-Button (beim Öffnen
+  fokussiert, im Dialog auch per Eingabetaste auslösbar) löst
   Übernehmen/Verwerfen in einer einzelnen Undo-fähigen `resolveSymbolCandidates`-
   Aktion auf; **Alle verwerfen** (Papierkorb-Icon) verwirft sämtliche Kandidaten
   in derselben Aktion. Übernehmen/Verwerfen ist nur im Kandidatenfenster verfügbar.
