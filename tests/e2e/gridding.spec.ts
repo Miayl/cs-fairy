@@ -198,6 +198,8 @@ test('keeps project names unique on creation and rename', async ({ page }) => {
   await page.goto('/');
   const nameInput = page.getByLabel('Projektname');
   const createButton = page.getByRole('button', { name: 'Projekt anlegen', exact: true });
+  await expect(createButton.locator('svg[data-icon="plus"]')).toBeVisible();
+  await expect(createButton).toHaveText('');
 
   await nameInput.fill('E2E-Eindeutig');
   await createButton.click();

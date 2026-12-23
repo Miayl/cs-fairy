@@ -255,12 +255,13 @@
         bind:value={newProjectName}
       />
       <button
-        class="button button-primary"
+        class="button button-primary icon-button"
         type="submit"
         disabled={creating || newProjectName.trim().length === 0}
+        aria-label={creating ? 'Projekt wird angelegt' : 'Projekt anlegen'}
+        title="Projekt anlegen"
       >
         <Icon name="plus" />
-        {creating ? 'Wird angelegt …' : 'Projekt anlegen'}
       </button>
     </form>
   </section>
