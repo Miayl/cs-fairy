@@ -26,7 +26,8 @@ zunächst auf Firefox.
 - **Undo und Redo:** Für jede Eingabe gibt es Undo- und Redo-Buttons.
   Der Verlauf ist auf die **letzten 30 Aktionen** je Projekt begrenzt
   (Undo- und Redo-Stapel); ältere Einträge werden verworfen bzw. beim Laden
-  bestehender Projekte abgeschnitten.
+  bestehender Projekte abgeschnitten. Der Verlauf bleibt ausschließlich lokal
+  und ist nicht Teil von Export/Import oder Supabase-Sync.
 - **Projekt-Export/Import:** Projekte können in der Projektübersicht als
   einzelne `.csfairy`-Datei exportiert und auf einem anderen Gerät ohne Sync
   wieder importiert werden.
@@ -34,20 +35,21 @@ zunächst auf Firefox.
     `formatVersion`, Exportzeitpunkt, App-Version, Projektübersicht,
     Eintragsverzeichnis mit Bildpfaden, MIME-Typ, Größe und optionaler
     SHA-256-Prüfsumme), `project.json` (vollständiger Projektzustand mit
-    bestehendem `schemaVersion`), `history.json` (Undo-/Redo-Verlauf, standardmäßig
-    mitexportiert, maximal 30 Aktionen) und `images/` (Original-Bildblobs ohne
-    Base64-Umweg). Neue optionale Felder/Einträge sind ohne Versionserhöhung
-    ergänzbar; inkompatible Änderungen erhöhen `formatVersion`. Archive mit
-    neuerer Format- oder Projektversion werden mit klarer Meldung abgelehnt.
+    bestehendem `schemaVersion`) und `images/` (Original-Bildblobs ohne
+    Base64-Umweg). Der lokale Undo-/Redo-Verlauf wird nicht exportiert; alte
+    Archive mit `history.json` bleiben lesbar, der Verlauf wird dabei ignoriert.
+    Neue optionale Felder/Einträge sind ohne Versionserhöhung ergänzbar;
+    inkompatible Änderungen erhöhen `formatVersion`. Archive mit neuerer
+    Format- oder Projektversion werden mit klarer Meldung abgelehnt.
   - **Import:** prüft Format, Version, sichere Pfade, Größenlimits,
-    Prüfsummen, Bildbezüge und Verlauf und schreibt Projekt, Verlauf und Bilder
-    atomar in IndexedDB. Fehlt der Verlauf im Archiv, startet das Projekt mit
-    leerem Verlauf.
+    Prüfsummen und Bildbezüge und schreibt Projekt, leeren lokalen Verlauf und
+    Bilder atomar in IndexedDB. Importierte Projekte beginnen ohne Undo-Verlauf.
   - **ID-Konflikt:** Existiert die Projekt-ID bereits, erscheint ein Dialog mit
-    **Als Kopie importieren** (neue Projekt- und Bild-IDs inklusive umgeschriebener
-    Referenzen und Verlauf; Verlauf bleibt erhalten) und **Ersetzen**.
+    **Als Kopie importieren** (neue Projekt- und Bild-IDs inklusive
+    umgeschriebener Referenzen; Verlauf startet leer) und **Ersetzen**.
     **Ersetzen** erfordert eine zweite ausdrückliche Bestätigung mit Hinweis,
-    dass das lokale Projekt samt Bildern und Verlauf dauerhaft gelöscht wird.
+    dass das lokale Projekt samt Bildern und lokalem Verlauf dauerhaft gelöscht
+    wird.
 - **Synchronisation (optional):** Projekte können über **Supabase Cloud**
   (Free-Tier) zwischen Geräten synchronisiert werden. Dazu werden im
   Sync-Dialog Supabase-URL und Anon-/Publishable-Key hinterlegt und die
@@ -62,8 +64,8 @@ zunächst auf Firefox.
     Sync-Status zeigt die ausstehenden Änderungen, Wiederholversuche laufen mit
     Backoff (zusätzlich bei Online-/Sichtbarkeitswechsel, 30-s-Poll und
     „Jetzt synchronisieren“).
-  - **Übertragung:** Projektzustand und Verlauf (max. 30 Aktionen) werden in
-    `public.projects` gespiegelt; eingebettete Data-URL-Assets (Symbol-Icons,
+  - **Übertragung:** Nur der Projektzustand (ohne lokalen Undo-/Redo-Verlauf)
+    wird in `public.projects` gespiegelt; eingebettete Data-URL-Assets (Symbol-Icons,
     Legenden-Vorschauen) werden vorher extrahiert und als eigener
     komprimierter, inhaltsadressierter Storage-Blob unter
     `<userId>/project-assets/<projectId>/<sha256>.json.gz` abgelegt, die
@@ -262,18 +264,18 @@ Schritt 2).
   Speicherung in IndexedDB inklusive Historie; Undo/Redo per Button und
   Tastatur (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`), begrenzt auf die letzten 30
   Aktionen. Export als `.csfairy`-Datei (versioniertes Manifest, Projektzustand,
-  Originalbilder, Verlauf standardmäßig enthalten) und Import mit Prüfungen,
-  atomarem Schreiben sowie Konfliktdialog (**Als Kopie importieren** mit neu
-  vergebenen IDs oder **Ersetzen** mit zweiter Sicherheitsabfrage); Kopien
-  übernehmen den Verlauf mit umgeschriebenen IDs. Kollidierende Importnamen
-  erhalten automatisch `(2)`, `(3)` usw.
+  Originalbilder; ohne Verlauf) und Import mit Prüfungen, atomarem Schreiben
+  sowie Konfliktdialog (**Als Kopie importieren** mit neu vergebenen IDs oder
+  **Ersetzen** mit zweiter Sicherheitsabfrage); importierte Projekte starten
+  mit leerem lokalem Verlauf. Kollidierende Importnamen erhalten automatisch
+  `(2)`, `(3)` usw.
   - **Supabase-Cloud-Sync (optional):** Einstellungen/Dialog mit maskierter
     URL und maskiertem Anon-/Publishable-Key (Secret-/Service-Role-Keys werden
     abgelehnt; ein Augensymbol zeigt beides gemeinsam im Klartext),
     E-Mail/Passwort-Anmeldung und Registrierung; Statusanzeige in
     Projektübersicht und Editor; lokale IndexedDB + persistente Outbox mit
-    Zusammenfassung und Backoff; Push/Pull von Projektzustand, Verlauf (max.
-    30) und Bildern über `public.projects`, `public.project_images` und den
+    Zusammenfassung und Backoff; Push/Pull von Projektzustand (ohne Verlauf)
+    und Bildern über `public.projects`, `public.project_images` und den
     privaten Bucket `project-images`; RLS-Policies und Schema in
     `supabase/schema.sql`; Last-Write-Wins, Tombstones, eindeutige Namen;
     `.csfairy` bleibt unabhängiges Backup.

@@ -84,9 +84,9 @@ export interface ExtractedSyncAssets<T> {
 }
 
 // Large inline image data URLs (extracted symbol icons and legend previews)
-// blow up both project_json and repeated history patches. Replace them with
-// small content-addressed sentinels; the actual data URLs live in compressed
-// Storage blobs alongside the project row.
+// blow up project_json. Replace them with small content-addressed sentinels;
+// the actual data URLs live in compressed Storage blobs alongside the project
+// row.
 export async function extractSyncAssets<T>(value: T): Promise<ExtractedSyncAssets<T>> {
   const dataUrls = new Set<string>();
   collectInlineImageDataUrls(value, dataUrls);
@@ -151,9 +151,8 @@ export function getSyncJsonAssetRef(value: unknown): string | null {
   return typeof assetRef === 'string' && ASSET_REF_PATTERN.test(assetRef) ? assetRef : null;
 }
 
-// Project JSON and especially history patches can contain many repeated
-// preview/image data URLs. Compressing them before the Supabase upsert keeps
-// the JSONB payload small enough for PostgREST/Postgres statement timeouts.
+// Compress project JSON before the Supabase upsert to keep the JSONB payload
+// small enough for PostgREST/Postgres statement timeouts.
 export function encodeSyncJson(value: unknown, assetRef?: string): Record<string, string> {
   const compressed = gzipSync(strToU8(JSON.stringify(value)), { level: 6 });
   const encoded: Record<string, string> = { [COMPRESSED_KEY]: bytesToBase64(compressed) };

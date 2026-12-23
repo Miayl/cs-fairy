@@ -19,7 +19,6 @@ interface MockProjectRow {
   updated_at: string;
   deleted_at: string | null;
   project_json: Record<string, unknown>;
-  history_json: Record<string, unknown>;
 }
 
 interface MockImageRow {
@@ -82,6 +81,17 @@ class MockSupabase {
       }
       if (request.method() === 'POST') {
         const row = request.postDataJSON() as Record<string, unknown>;
+        if ('history_json' in row) {
+          await route.fulfill({
+            status: 400,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              code: 'PGRST204',
+              message: "Could not find the 'history_json' column of 'projects' in the schema cache",
+            }),
+          });
+          return;
+        }
         const projectId = String(row.project_id);
         this.projects.set(projectId, {
           project_id: projectId,
@@ -90,7 +100,6 @@ class MockSupabase {
           updated_at: String(row.updated_at),
           deleted_at: typeof row.deleted_at === 'string' ? row.deleted_at : null,
           project_json: row.project_json as Record<string, unknown>,
-          history_json: row.history_json as Record<string, unknown>,
         });
         await route.fulfill({ status: 201, contentType: 'application/json', body: '[]' });
         return;
@@ -440,7 +449,6 @@ test('pulls and pushes projects and images through a mocked Supabase backend', a
     updated_at: remoteTimestamp,
     deleted_at: null,
     project_json: remoteProject,
-    history_json: { projectId: remoteProjectId, past: [], future: [] },
   });
   backend.images.set(remoteImageId, {
     project_id: remoteProjectId,
@@ -497,7 +505,6 @@ test('pulls and pushes projects and images through a mocked Supabase backend', a
     (project) => project.name === 'Lokales Sync-Projekt',
   );
   expect(Object.keys(localRemote?.project_json ?? {})).toEqual(['__csFairyGzip']);
-  expect(Object.keys(localRemote?.history_json ?? {})).toEqual(['__csFairyGzip']);
   expect(decodeSyncJson(localRemote?.project_json)).toMatchObject({
     name: 'Lokales Sync-Projekt',
   });
@@ -530,7 +537,6 @@ test('reads compressed project JSON pushed by another device', async ({ page }) 
     updated_at: timestamp,
     deleted_at: null,
     project_json: encodeSyncJson(remoteProject),
-    history_json: encodeSyncJson({ projectId, past: [], future: [] }),
   });
 
   await prepareSyncStorage(page, 'https://mock-supabase.test');
@@ -657,9 +663,7 @@ test('extracts inline image assets into Storage and restores them on another dev
   expect(row.name).toBe('E2E-AssetSync');
   const assetRef = getSyncJsonAssetRef(row.project_json);
   expect(assetRef).toMatch(/^[0-9a-f]{64}$/);
-  expect(getSyncJsonAssetRef(row.history_json)).toBe(assetRef);
   expect(JSON.stringify(row.project_json)).not.toContain('data:image');
-  expect(JSON.stringify(row.history_json)).not.toContain('data:image');
 
   const storedAssets = backend.storage.get(
     `${USER_ID}/project-assets/${seeded.projectId}/${assetRef}.json.gz`,
@@ -713,7 +717,7 @@ test('extracts inline image assets into Storage and restores them on another dev
       return await new Promise<{
         flossIcon?: string;
         previewImage?: string;
-        historyIcon?: string;
+        historyPastLength?: number;
       }>((resolve, reject) => {
         const transaction = database.transaction(['projects', 'projectHistory'], 'readonly');
         const projectsRequest = transaction.objectStore('projects').getAll();
@@ -723,13 +727,11 @@ test('extracts inline image assets into Storage and restores them on another dev
             flosses?: Array<{ symbolIcon?: string }>;
             keyFlossDiscards?: Array<{ previewImage?: string }>;
           }>;
-          const histories = historiesRequest.result as Array<{
-            past?: Array<{ patches?: Array<{ value?: string }> }>;
-          }>;
+          const histories = historiesRequest.result as Array<{ past?: unknown[] }>;
           resolve({
             flossIcon: projects[0]?.flosses?.[0]?.symbolIcon,
             previewImage: projects[0]?.keyFlossDiscards?.[0]?.previewImage,
-            historyIcon: histories[0]?.past?.[0]?.patches?.[0]?.value,
+            historyPastLength: histories[0]?.past?.length,
           });
         };
         transaction.onerror = () => reject(transaction.error ?? new Error('Transaction failed'));
@@ -740,5 +742,5 @@ test('extracts inline image assets into Storage and restores them on another dev
   });
   expect(restored.flossIcon).toBe(icon);
   expect(restored.previewImage).toBe(preview);
-  expect(restored.historyIcon).toBe(icon);
+  expect(restored.historyPastLength).toBe(0);
 });

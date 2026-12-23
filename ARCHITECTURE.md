@@ -20,7 +20,7 @@
 | OCR Legende | Tesseract.js lazy im Web Worker, Vorverarbeitung per Canvas 2D |
 | Zustand & Undo/Redo | Eigene Domänenmodule + Command-/History-Pattern |
 | Lokale Persistenz | IndexedDB (Bilder als Blobs) |
-| Projekt-Transfer | `.csfairy`-ZIP (manifest.json, project.json, history.json, images/) mit `fflate` |
+| Projekt-Transfer | `.csfairy`-ZIP (manifest.json, project.json, images/, optional rectified/) mit `fflate` |
 | Cloud-Sync | Supabase Free (Auth, Postgres, Storage) |
 | PWA | Manifest + Service Worker |
 | Tests | Vitest (Unit), Playwright mit Firefox (E2E), optionaler Waterfox-Smoke-Test |
@@ -37,9 +37,10 @@
 - **Auth:** Supabase Auth mit E-Mail/Passwort (Anmeldung und Registrierung);
   spätere OAuth-Provider sind über dieselbe Supabase-Client-Session
   erweiterbar. Jeder Nutzer sieht über RLS nur seine eigenen Projekte.
-- **Datenaufteilung:** Projektzustand/Verlauf in Postgres (`public.projects`),
-  Bilder im privaten Storage-Bucket `project-images` plus Metadaten in
-  `public.project_images`.
+- **Datenaufteilung:** Projektzustand (ohne Undo-/Redo-Verlauf) in Postgres
+  (`public.projects`), Bilder im privaten Storage-Bucket `project-images` plus
+  Metadaten in `public.project_images`; der Undo-/Redo-Verlauf bleibt lokal in
+  IndexedDB.
 - **Payload-Leitlinien:** Große oder abgeleitete Daten gehören in Blob-/
   Storage-Speicher statt ins Projekt-JSON; Listenabfragen laden nur Metadaten,
   große JSONB-Payloads werden komprimiert übertragen und pro Projekt
@@ -57,9 +58,10 @@
 
 - **Schema (`supabase/schema.sql`):**
   - `public.projects`: `user_id`, `project_id`, `name`, `revision`,
-    `updated_at`, `deleted_at` (Tombstone), `project_json` (JSONB),
-    `history_json` (JSONB, max. 30 Aktionen); Unique `(user_id, project_id)`,
-    RLS `auth.uid() = user_id`.
+    `updated_at`, `deleted_at` (Tombstone), `project_json` (JSONB); Unique
+    `(user_id, project_id)`, RLS `auth.uid() = user_id`. Die frühere Spalte
+    `history_json` wird per `alter table … drop column if exists` entfernt;
+    der Undo-/Redo-Verlauf bleibt rein lokal.
   - `public.project_images`: `user_id`, `project_id`, `image_id`, `mime_type`,
     `size`, `sha256`, `storage_path`; Unique `(user_id, image_id)`, RLS wie
     oben.
@@ -108,23 +110,24 @@
     und manuelles `syncNow`; Offline-Fehler setzen `offline` und lassen die App
     lokal weiterarbeiten.
   - `sync-json.ts` extrahiert eingebettete `data:image/...`-Data-URLs
-    (extrahierte Symbol-Icons, Legenden-Vorschauen) rekursiv aus Projekt und
-    Verlauf, ersetzt sie durch `__csFairyAsset:<sha256>`-Sentinels und legt
+    (extrahierte Symbol-Icons, Legenden-Vorschauen) rekursiv aus dem
+    Projektzustand, ersetzt sie durch `__csFairyAsset:<sha256>`-Sentinels und legt
     die eindeutigen Assets gzip-komprimiert als eigenen Storage-Blob unter
     `<userId>/project-assets/<projectId>/<assetSha256>.json.gz` ab.
-    `project_json` und `history_json` werden anschließend per gzip+Base64 zu
+    `project_json` wird anschließend per gzip+Base64 zu
     `{ \"__csFairyGzip\": \"…\", \"__csFairyAssets\": \"<sha256>\" }`
     komprimiert (weiterhin JSONB); beim Lesen werden die Assets aus Storage
     geladen und die Sentinels wieder durch die Data-URLs ersetzt.
-    Unkomprimierte Altzeilen bleiben lesbar. Das verhindert große JSONB-
-    Payloads und Postgres-Statement-Timeouts (`57014`) beim Projekt-Upsert.
+    Unkomprimierte Altzeilen bleiben lesbar; der lokale Undo-/Redo-Verlauf
+    wird weder hoch- noch heruntergeladen. Das verhindert große JSONB-Payloads
+    und Postgres-Statement-Timeouts (`57014`) beim Projekt-Upsert.
   - `performSync`: Outbox leeren (Delete-Tombstone, Bild-Upload in Storage +
     `project_images`-Upsert, Projekt-Upsert mit Konfliktprüfung gegen remote
     `updated_at`), Remote-Zustand paginiert laden (500er-Seiten), lokale
     Projekte/Bilder abgleichen (fehlende/neuere einreihen), Remote-Zustand
     pullen: Zuerst wird nur die leichte Projekt-Metadatenliste
     (`project_id`, `name`, `revision`, `updated_at`, `deleted_at`) geladen;
-    `project_json`/`history_json` werden erst pro Projekt einzeln nachgeladen,
+    `project_json` wird erst pro Projekt einzeln nachgeladen,
     wenn es lokal fehlt oder remote neuer ist (verhindert Statement-Timeouts
     durch große JSONB-Spalten in Listenabfragen). Tombstones löschen lokale
     Projekte (älter als Tombstone) und räumen die Outbox auf; aktivere
@@ -160,12 +163,14 @@
 ## Projekt-Export & -Import (`.csfairy`)
 
 - **Format (`src/lib/project-transfer/project-archive.ts`):** ZIP-Container mit
-  `manifest.json`, `project.json`, `history.json`, `images/<nummer>-<imageId>.<ext>`
+  `manifest.json`, `project.json`, `images/<nummer>-<imageId>.<ext>`
   und optional `rectified/<nummer>-<imageId>.<ext>` für zwischengespeicherte
-  begradigte PNGs. Das Manifest trägt `format: "cs-fairy-project"`,
+  begradigte PNGs. Der lokale Undo-/Redo-Verlauf ist nicht Teil des Archivs;
+  alte Archive mit `history.json` bleiben lesbar und werden ohne Verlauf
+  importiert. Das Manifest trägt `format: "cs-fairy-project"`,
   `formatVersion: 1`, `exportedAt`, `appVersion`, eine Projekthülle (`id`,
   `name`, `schemaVersion`, `revision`) sowie `entries` mit den Pfaden zu
-  Projekt, Verlauf, Bildern und optional `rectifiedImages` (Bild-ID,
+  Projekt, Bildern und optional `rectifiedImages` (Bild-ID,
   `gridKey`, MIME-Typ, Größe, optionale SHA-256-Prüfsumme über WebCrypto).
   Bilder werden mit Kompressionsstufe 0 als Rohbytes abgelegt; JSON-Dateien
   werden normal komprimiert. Archive ohne `rectifiedImages` bleiben lesbar;
@@ -178,20 +183,20 @@
   Changes erhöhen `formatVersion`. Die Validierung prüft sichere relative Pfade,
   doppelte Einträge, Größenlimits (512 MiB Archiv, 1 GiB entpackt, max. 2048
   Bilder), JSON-Größen, eindeutige Bild-IDs und die Übereinstimmung von
-  Manifest, Projektzustand und Bilddateien. Der Verlauf ist optional; fehlt er,
-  startet der Import mit leerem Verlauf.
-- **Export (`project-export.ts`):** `exportProjectToArchive` lädt Verlauf und
-  Bildblobs über das Repository, begrenzt den Verlauf auf 30 Aktionen und baut
-  das Archiv; `downloadProjectArchive` löst den Browser-Download mit
+  Manifest, Projektzustand und Bilddateien; der Import startet immer mit
+  leerem lokalem Verlauf.
+- **Export (`project-export.ts`):** `exportProjectToArchive` lädt die
+  Bildblobs und optional die zwischengespeicherten begradigten Bilder über das
+  Repository und baut das Archiv; `downloadProjectArchive` löst den Browser-Download mit
   bereinigtem Dateinamen (`<Projekt>-<Datum>.csfairy`) aus.
 - **Import (`project-import.ts`):** `decodeProjectArchiveFile` liest und
   validiert die Datei. `importProjectArchive` schreibt im Modus `new`/`replace`
   die Original-IDs, im Modus `copy` eine über `createProjectCopy` erzeugte
   Kopie: neue Projekt-ID, neue Bild-IDs und umgeschriebene Referenzen in
-  Rastern, Zuordnungen, Kandidaten/Verwürfen sowie Verlaufs-Patches
-  (`<imageId>:legend-…`-Präfixe); Zeitstempel/Revision werden neu gesetzt.
+  Rastern, Zuordnungen, Kandidaten/Verwürfen (`<imageId>:legend-…`-Präfixe);
+  Zeitstempel/Revision werden neu gesetzt, der lokale Verlauf startet leer.
 - **Repository (`src/lib/storage`):** `ProjectRepository.importProject` schreibt
-  Projekt, Verlauf und Bildblobs in einer IndexedDB-Transaktion. Ohne
+  Projekt, leeren lokalen Verlauf und Bildblobs in einer IndexedDB-Transaktion. Ohne
   `replaceExisting` wirft es `ProjectAlreadyExistsError`; mit
   `replaceExisting` werden zuerst alle alten Bildblobs des Projekts (inkl.
   Waisen), Verlauf und Projekt gelöscht. Bild-IDs, die bereits einem anderen
@@ -200,13 +205,15 @@
 - **Undo-/Redo-Limit (`src/lib/history/project-history.ts`):**
   `MAX_HISTORY_ENTRIES = 30`; `recordHistoryEntry`, `undoProject`, `redoProject`
   und `limitHistory` halten `past` und `future` auf maximal 30 Einträge. Der
-  Controller lädt und exportiert nur begrenzte Verläufe.
+  Controller speichert den Verlauf nur lokal; Export/Import und Supabase-Sync
+  enthalten keine Verlaufseinträge.
 - **UI (`ProjectsView.svelte`):** Export-Button pro Projektkarte, Import-Button
   mit verstecktem Datei-Input (`.csfairy`) in der Kopfzeile. Bei
   ID-Kollision öffnet ein modales `<dialog>` den Konfliktdialog mit **Als Kopie
   importieren**, **Ersetzen** und **Abbrechen**; **Ersetzen** wechselt zu einer
   zweiten Warnstufe (**Ja, endgültig ersetzen** / **Zurück**), die auf die
-  dauerhafte Löschung des lokalen Projekts samt Bildern und Verlauf hinweist.
+  dauerhafte Löschung des lokalen Projekts samt Bildern und lokalem Verlauf
+  hinweist.
 - **Eindeutige Projektnamen (`src/domain/project/project-name.ts`):**
   `projectNameKey` normalisiert getrimmt und kleingeschrieben;
   `isProjectNameTaken` prüft auf Kollisionen (optional mit ausgeschlossener

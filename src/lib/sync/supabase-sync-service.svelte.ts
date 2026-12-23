@@ -2,7 +2,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import type { Project } from '../../domain/project/model';
 import { makeUniqueProjectName } from '../../domain/project/project-name';
 import { sha256Hex } from '../crypto/sha256';
-import { createEmptyHistory, limitHistory, type ProjectHistory } from '../history/project-history';
+import { createEmptyHistory } from '../history/project-history';
 import type { ProjectRepository } from '../storage/project-repository';
 import {
   loadSupabaseSyncConfig,
@@ -64,7 +64,6 @@ interface RemoteProjectMeta {
 
 interface RemoteProjectRow extends RemoteProjectMeta {
   project_json: unknown;
-  history_json: unknown;
 }
 
 interface RemoteImageRow {
@@ -186,7 +185,6 @@ function toRemoteProjectRow(raw: unknown): RemoteProjectRow {
   return {
     ...meta,
     project_json: raw.project_json,
-    history_json: raw.history_json,
   };
 }
 
@@ -204,20 +202,12 @@ function toRemoteImageRow(raw: unknown): RemoteImageRow {
 async function parseRemoteProject(
   row: RemoteProjectRow,
   loadAssets: (assetRef: string) => Promise<Record<string, string>>,
-): Promise<{
-  project: Project;
-  history: ProjectHistory;
-}> {
+): Promise<Project> {
   const decodedProject = decodeSyncJson(row.project_json);
-  const decodedHistory = decodeSyncJson(row.history_json);
-  const assetRef = getSyncJsonAssetRef(row.project_json) ?? getSyncJsonAssetRef(row.history_json);
-  const assetHashes = new Set([
-    ...collectSyncAssetHashes(decodedProject),
-    ...collectSyncAssetHashes(decodedHistory),
-  ]);
+  const assetRef = getSyncJsonAssetRef(row.project_json);
+  const assetHashes = collectSyncAssetHashes(decodedProject);
   let rawProject = decodedProject;
-  let rawHistory = decodedHistory;
-  if (assetHashes.size > 0) {
+  if (assetHashes.length > 0) {
     if (!assetRef) {
       throw new Error('Verknüpfte Symbol-Assets von Supabase fehlen (Asset-Referenz fehlt).');
     }
@@ -228,7 +218,6 @@ async function parseRemoteProject(
       }
     }
     rawProject = restoreSyncAssets(decodedProject, assets);
-    rawHistory = restoreSyncAssets(decodedHistory, assets);
   }
   if (
     !isRecord(rawProject) ||
@@ -243,17 +232,7 @@ async function parseRemoteProject(
   ) {
     throw new Error('Ungültiger Projektzustand von Supabase erhalten.');
   }
-  const project = structuredClone(rawProject) as unknown as Project;
-  if (
-    !isRecord(rawHistory) ||
-    rawHistory.projectId !== row.project_id ||
-    !Array.isArray(rawHistory.past) ||
-    !Array.isArray(rawHistory.future)
-  ) {
-    throw new Error('Ungültiger Undo-/Redo-Verlauf von Supabase erhalten.');
-  }
-  const history = limitHistory(rawHistory as unknown as ProjectHistory);
-  return { project, history };
+  return structuredClone(rawProject) as unknown as Project;
 }
 
 function projectAssetsStoragePath(userId: string, projectId: string, assetRef: string): string {
@@ -690,8 +669,6 @@ export class SupabaseSyncService {
     if (!userId) return;
     const project = await this.repository.getProject(item.projectId);
     if (!project) return;
-    const history =
-      (await this.repository.getHistory(project.id)) ?? createEmptyHistory(project.id);
 
     const remote = await withTimeout(
       client.from('projects').select('updated_at').eq('project_id', project.id).maybeSingle(),
@@ -706,8 +683,7 @@ export class SupabaseSyncService {
       return;
     }
 
-    const limitedHistory = limitHistory(history);
-    const prepared = await extractSyncAssets({ project, history: limitedHistory });
+    const prepared = await extractSyncAssets(project);
     let assetRef: string | undefined;
     if (Object.keys(prepared.assets).length > 0) {
       const assetBytes = encodeSyncAssets(prepared.assets);
@@ -737,8 +713,7 @@ export class SupabaseSyncService {
           revision: project.revision,
           updated_at: project.updatedAt,
           deleted_at: null,
-          project_json: encodeSyncJson(prepared.value.project, assetRef),
-          history_json: encodeSyncJson(prepared.value.history, assetRef),
+          project_json: encodeSyncJson(prepared.value, assetRef),
         },
         { onConflict: 'user_id,project_id' },
       ),
@@ -815,7 +790,7 @@ export class SupabaseSyncService {
     const result = await withTimeout(
       client
         .from('projects')
-        .select('project_id,name,revision,updated_at,deleted_at,project_json,history_json')
+        .select('project_id,name,revision,updated_at,deleted_at,project_json')
         .eq('project_id', projectId)
         .limit(1),
       'Projektinhalt von Supabase konnte nicht geladen werden.',
@@ -940,15 +915,13 @@ export class SupabaseSyncService {
       );
 
       const otherNames = [...localById.values()]
-        .filter((project) => project.id !== remoteProject.project.id)
+        .filter((project) => project.id !== remoteProject.id)
         .map((project) => project.name);
-      const uniqueName = makeUniqueProjectName(remoteProject.project.name, otherNames);
+      const uniqueName = makeUniqueProjectName(remoteProject.name, otherNames);
       const project =
-        uniqueName === remoteProject.project.name
-          ? remoteProject.project
-          : { ...remoteProject.project, name: uniqueName };
+        uniqueName === remoteProject.name ? remoteProject : { ...remoteProject, name: uniqueName };
       if (await this.downloadMissingImages(project, remoteState.images)) changed = true;
-      await this.repository.saveEditorState(project, remoteProject.history);
+      await this.repository.saveEditorState(project, createEmptyHistory(project.id));
       localById.set(project.id, project);
       changed = true;
     }

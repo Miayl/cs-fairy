@@ -223,6 +223,9 @@ test('exports a project as .csfairy and imports it back', async ({ page }) => {
   const downloadPath = await download.path();
   expect(downloadPath).toBeTruthy();
   if (!downloadPath) return;
+  const archiveEntries = Object.keys(unzipSync(new Uint8Array(readFileSync(downloadPath))));
+  expect(archiveEntries).toContain('project.json');
+  expect(archiveEntries).not.toContain('history.json');
   await expect(page.locator('.status-message')).toContainText('wurde exportiert');
 
   page.once('dialog', (dialog) => dialog.accept());
@@ -238,6 +241,7 @@ test('exports a project as .csfairy and imports it back', async ({ page }) => {
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-item')).toContainText('Cross · 2 Fäden');
+  await expect(page.getByRole('button', { name: 'Rückgängig', exact: true })).toBeDisabled();
 });
 
 test('handles project import conflicts with copy and confirmed replace', async ({ page }) => {

@@ -2,12 +2,6 @@ import { strFromU8, strToU8, unzipSync, type Zippable, zipSync } from 'fflate';
 import packageInfo from '../../../package.json';
 import type { Project } from '../../domain/project/model';
 import { sha256Hex } from '../crypto/sha256';
-import {
-  createEmptyHistory,
-  type HistoryEntry,
-  limitHistory,
-  type ProjectHistory,
-} from '../history/project-history';
 
 export const PROJECT_ARCHIVE_FORMAT = 'cs-fairy-project';
 export const PROJECT_ARCHIVE_FORMAT_VERSION = 1;
@@ -18,7 +12,6 @@ const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
 const MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024;
 const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 const MAX_PROJECT_BYTES = 64 * 1024 * 1024;
-const MAX_HISTORY_BYTES = 128 * 1024 * 1024;
 const MAX_IMAGE_ENTRIES = 2048;
 const MAX_RECTIFIED_IMAGE_BYTES = 64 * 1024 * 1024;
 
@@ -71,7 +64,6 @@ export interface ProjectArchiveManifest {
   };
   entries: {
     project: string;
-    history?: string;
     images: ProjectArchiveManifestImage[];
     rectifiedImages: ProjectArchiveManifestRectifiedImage[];
   };
@@ -91,14 +83,12 @@ export interface ProjectArchiveRectifiedImageInput {
 export interface ProjectArchiveData {
   manifest: ProjectArchiveManifest;
   project: Project;
-  history: ProjectHistory;
   images: Array<{ imageId: string; blob: Blob }>;
   rectifiedImages: Array<{ imageId: string; gridKey: string; blob: Blob }>;
 }
 
 export interface BuildProjectArchiveInput {
   project: Project;
-  history?: ProjectHistory;
   images: ReadonlyArray<ProjectArchiveImageInput>;
   rectifiedImages?: ReadonlyArray<ProjectArchiveRectifiedImageInput>;
   now?: Date;
@@ -177,19 +167,12 @@ function parseManifest(raw: unknown): ProjectArchiveManifest {
   if (typeof entries.project !== 'string' || !isSafeArchivePath(entries.project)) {
     fail('Der Projektpfad im manifest.json ist ungültig.');
   }
-  if (
-    entries.history !== undefined &&
-    (typeof entries.history !== 'string' || !isSafeArchivePath(entries.history))
-  ) {
-    fail('Der Verlaufspfad im manifest.json ist ungültig.');
-  }
   if (!Array.isArray(entries.images) || entries.images.length > MAX_IMAGE_ENTRIES) {
     fail('Die Bildliste im manifest.json ist ungültig.');
   }
 
   const seenImageIds = new Set<string>();
   const seenPaths = new Set<string>([entries.project]);
-  if (typeof entries.history === 'string') seenPaths.add(entries.history);
   const images: ProjectArchiveManifestImage[] = [];
   for (const entry of entries.images) {
     if (!isRecord(entry)) fail('Ein Bildeintrag im manifest.json ist ungültig.');
@@ -278,40 +261,10 @@ function parseManifest(raw: unknown): ProjectArchiveManifest {
     },
     entries: {
       project: entries.project,
-      ...(typeof entries.history === 'string' ? { history: entries.history } : {}),
       images,
       rectifiedImages,
     },
   };
-}
-
-function isHistoryEntry(value: unknown): value is HistoryEntry {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.label === 'string' &&
-    Array.isArray(value.patches) &&
-    Array.isArray(value.inversePatches) &&
-    typeof value.createdAt === 'string'
-  );
-}
-
-function parseHistory(raw: unknown, projectId: string): ProjectHistory {
-  if (
-    !isRecord(raw) ||
-    raw.projectId !== projectId ||
-    !Array.isArray(raw.past) ||
-    !Array.isArray(raw.future) ||
-    !raw.past.every(isHistoryEntry) ||
-    !raw.future.every(isHistoryEntry)
-  ) {
-    fail('Der Undo-/Redo-Verlauf im Projektarchiv ist ungültig.');
-  }
-  return limitHistory({
-    projectId,
-    past: raw.past as HistoryEntry[],
-    future: raw.future as HistoryEntry[],
-  });
 }
 
 function isProjectPayload(value: unknown): value is Project {
@@ -328,7 +281,6 @@ function isProjectPayload(value: unknown): value is Project {
 
 export async function buildProjectArchive(input: BuildProjectArchiveInput): Promise<Uint8Array> {
   const { project } = input;
-  const history = limitHistory(input.history ?? createEmptyHistory(project.id));
   const blobsById = new Map(input.images.map((image) => [image.imageId, image.blob]));
   const files: Zippable = {};
   const manifestImages: ProjectArchiveManifestImage[] = [];
@@ -402,7 +354,6 @@ export async function buildProjectArchive(input: BuildProjectArchiveInput): Prom
     },
     entries: {
       project: 'project.json',
-      history: 'history.json',
       images: manifestImages,
       rectifiedImages: manifestRectifiedImages,
     },
@@ -410,7 +361,6 @@ export async function buildProjectArchive(input: BuildProjectArchiveInput): Prom
 
   files['manifest.json'] = strToU8(JSON.stringify(manifest, null, 2));
   files['project.json'] = strToU8(JSON.stringify(project, null, 2));
-  files['history.json'] = strToU8(JSON.stringify(history, null, 2));
 
   return zipSync(files, {
     level: 6,
@@ -474,13 +424,9 @@ export async function decodeProjectArchive(
   }
 
   const wantedPaths = new Set<string>([manifest.entries.project]);
-  if (manifest.entries.history) wantedPaths.add(manifest.entries.history);
   for (const image of manifest.entries.images) wantedPaths.add(image.path);
   for (const image of manifest.entries.rectifiedImages) wantedPaths.add(image.path);
   const entryLimits = new Map<string, number>([[manifest.entries.project, MAX_PROJECT_BYTES]]);
-  if (manifest.entries.history) {
-    entryLimits.set(manifest.entries.history, MAX_HISTORY_BYTES);
-  }
   for (const image of manifest.entries.rectifiedImages) {
     entryLimits.set(image.path, MAX_RECTIFIED_IMAGE_BYTES);
   }
@@ -613,20 +559,9 @@ export async function decodeProjectArchive(
     });
   }
 
-  const history = manifest.entries.history
-    ? parseHistory(
-        parseJson(
-          getEntry(manifest.entries.history, manifest.entries.history),
-          manifest.entries.history,
-        ),
-        rawProject.id,
-      )
-    : createEmptyHistory(rawProject.id);
-
   return {
     manifest,
     project: rawProject,
-    history,
     images,
     rectifiedImages,
   };

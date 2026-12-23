@@ -11,10 +11,12 @@ create table if not exists public.projects (
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
   project_json jsonb not null,
-  history_json jsonb not null,
   created_at timestamptz not null default now(),
   unique (user_id, project_id)
 );
+
+-- Undo/redo history stays local-only; drop the legacy synced history column.
+alter table public.projects drop column if exists history_json;
 
 create index if not exists projects_user_id_idx on public.projects (user_id);
 

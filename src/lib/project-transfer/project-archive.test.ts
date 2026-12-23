@@ -2,12 +2,6 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { createImageGrid } from '../../domain/gridding/model';
 import { createFloss, createProject, type Project } from '../../domain/project/model';
-import {
-  createEmptyHistory,
-  createHistoryEntry,
-  MAX_HISTORY_ENTRIES,
-  type ProjectHistory,
-} from '../history/project-history';
 import { getRectificationKey } from '../image/rectify';
 import {
   buildProjectArchive,
@@ -86,21 +80,11 @@ function createFixture() {
       previewImage: 'data:image/png;base64,CCCC',
     },
   ];
-  const history: ProjectHistory = createEmptyHistory(project.id);
-  for (let index = 0; index < MAX_HISTORY_ENTRIES + 5; index += 1) {
-    history.past.push(
-      createHistoryEntry(
-        `Aktion ${index}`,
-        [{ op: 'replace', path: ['name'], value: `Name ${index}` }],
-        [{ op: 'replace', path: ['name'], value: 'Mein Projekt' }],
-      ),
-    );
-  }
   const images = [
     { imageId: 'image-chart', blob: new Blob(['abc'], { type: 'image/png' }) },
     { imageId: 'image-key', blob: new Blob(['wxyz'], { type: 'image/jpeg' }) },
   ];
-  return { project, history, images };
+  return { project, images };
 }
 
 async function readArchiveJson(bytes: Uint8Array, path: string): Promise<unknown> {
@@ -120,12 +104,11 @@ async function rewriteArchive(
 }
 
 describe('project archive', () => {
-  it('builds and decodes a versioned archive with project, history and images', async () => {
-    const { project, history, images } = createFixture();
+  it('builds and decodes a versioned archive with project and images', async () => {
+    const { project, images } = createFixture();
     const now = new Date('2026-02-03T04:05:06.000Z');
     const bytes = await buildProjectArchive({
       project,
-      history,
       images,
       now,
       appVersion: '9.9.9',
@@ -146,21 +129,19 @@ describe('project archive', () => {
     });
     const entries = unzipSync(bytes);
     expect(Object.keys(entries).sort()).toEqual([
-      'history.json',
       'images/001-image-chart.png',
       'images/002-image-key.jpg',
       'manifest.json',
       'project.json',
     ]);
+    expect(manifest).not.toHaveProperty('entries.history');
 
     const decoded = await decodeProjectArchive(
       bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
     );
     expect(decoded.manifest.formatVersion).toBe(1);
     expect(decoded.project).toEqual(project);
-    expect(decoded.history.past).toHaveLength(MAX_HISTORY_ENTRIES);
-    expect(decoded.history.past[0]?.label).toBe('Aktion 5');
-    expect(decoded.history.past.at(-1)?.label).toBe('Aktion 34');
+    expect(decoded).not.toHaveProperty('history');
     expect(decoded.images).toHaveLength(2);
     expect(decoded.images[0]?.blob.type).toBe('image/png');
     expect(await decoded.images[0]?.blob.text()).toBe('abc');
@@ -171,13 +152,12 @@ describe('project archive', () => {
   });
 
   it('round-trips cached rectified images in the archive', async () => {
-    const { project, history, images } = createFixture();
+    const { project, images } = createFixture();
     const grid = project.grids[0];
     if (!grid) throw new Error('Expected grid in fixture');
     const gridKey = getRectificationKey(grid);
     const bytes = await buildProjectArchive({
       project,
-      history,
       images,
       rectifiedImages: [
         {
@@ -201,11 +181,10 @@ describe('project archive', () => {
   });
 
   it('rejects rectified images that do not belong to a project image', async () => {
-    const { project, history, images } = createFixture();
+    const { project, images } = createFixture();
     await expect(
       buildProjectArchive({
         project,
-        history,
         images,
         rectifiedImages: [
           {
@@ -258,8 +237,8 @@ describe('project archive', () => {
   });
 
   it('rejects tampered archives, unsafe paths and mismatched metadata', async () => {
-    const { project, history, images } = createFixture();
-    const valid = await buildProjectArchive({ project, history, images });
+    const { project, images } = createFixture();
+    const valid = await buildProjectArchive({ project, images });
 
     const badChecksum = await rewriteArchive(valid, (entries) => {
       const manifest = JSON.parse(strFromU8(entries['manifest.json'] ?? new Uint8Array()));
@@ -294,15 +273,6 @@ describe('project archive', () => {
     await expect(decodeProjectArchive(mismatchedId)).rejects.toThrow(
       'Die Projekt-ID im Manifest und im Projektzustand stimmt nicht überein.',
     );
-
-    const badHistory = await rewriteArchive(valid, (entries) => {
-      const historyPayload = JSON.parse(strFromU8(entries['history.json'] ?? new Uint8Array()));
-      historyPayload.projectId = 'other-project';
-      entries['history.json'] = strToU8(JSON.stringify(historyPayload));
-    });
-    await expect(decodeProjectArchive(badHistory)).rejects.toThrow(
-      'Der Undo-/Redo-Verlauf im Projektarchiv ist ungültig.',
-    );
   });
 
   it('decodes older archives without the optional rectified images field', async () => {
@@ -318,18 +288,24 @@ describe('project archive', () => {
     expect(decoded.rectifiedImages).toEqual([]);
   });
 
-  it('tolerates a missing optional history entry', async () => {
+  it('ignores legacy history entries in older archives', async () => {
     const { project, images } = createFixture();
     const valid = await buildProjectArchive({ project, images });
-    const withoutHistory = await rewriteArchive(valid, (entries) => {
+    const legacyWithHistory = await rewriteArchive(valid, (entries) => {
       const manifest = JSON.parse(strFromU8(entries['manifest.json'] ?? new Uint8Array()));
-      delete manifest.entries.history;
+      manifest.entries.history = 'history.json';
       entries['manifest.json'] = strToU8(JSON.stringify(manifest));
-      delete entries['history.json'];
+      entries['history.json'] = strToU8(
+        JSON.stringify({
+          projectId: project.id,
+          past: [{ id: 'legacy', label: 'Alt', patches: [], inversePatches: [], createdAt: '' }],
+          future: [],
+        }),
+      );
     });
-    const decoded = await decodeProjectArchive(withoutHistory);
-    expect(decoded.history.past).toHaveLength(0);
-    expect(decoded.history.future).toHaveLength(0);
+    const decoded = await decodeProjectArchive(legacyWithHistory);
+    expect(decoded.project).toEqual(project);
+    expect(decoded).not.toHaveProperty('history');
   });
 
   it('rejects archives with a project payload for a newer schema', async () => {
@@ -346,8 +322,8 @@ describe('project archive', () => {
   });
 
   it('throws when an image blob is missing during export', async () => {
-    const { project, history } = createFixture();
-    await expect(buildProjectArchive({ project, history, images: [] })).rejects.toThrow(
+    const { project } = createFixture();
+    await expect(buildProjectArchive({ project, images: [] })).rejects.toThrow(
       'Bilddatei für „chart.png“ wurde nicht gefunden.',
     );
   });

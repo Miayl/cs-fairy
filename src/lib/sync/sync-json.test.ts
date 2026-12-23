@@ -19,7 +19,7 @@ describe('sync JSON compression', () => {
     const payload = {
       name: 'Projekt',
       images: [{ id: 'image-1', symbolIcon: 'data:image/png;base64,AAAA'.repeat(50) }],
-      history: Array.from({ length: 20 }, (_, index) => ({
+      nested: Array.from({ length: 20 }, (_, index) => ({
         label: `Aktion ${index}`,
         value: 'data:image/png;base64,AAAA'.repeat(50),
       })),
@@ -63,7 +63,7 @@ describe('sync asset extraction', () => {
       name: 'Projekt',
       flosses: [{ symbolIcon: ICON_DATA_URL }, { symbolIcon: ICON_DATA_URL }],
       keyFlossDiscards: [{ previewImage: PREVIEW_DATA_URL }],
-      history: [
+      nested: [
         { patches: [{ value: ICON_DATA_URL }] },
         { inversePatches: [{ value: PREVIEW_DATA_URL }] },
       ],
