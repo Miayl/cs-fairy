@@ -190,6 +190,7 @@
     bottomLeft: { u: { x: 1, y: 0 }, v: { x: 0, y: -1 } },
   };
 
+  const gridClipId = `grid-clip-${Math.random().toString(36).slice(2, 10)}`;
   let viewport = $state<ImageViewportHandle | undefined>();
   let overlayElement = $state<HTMLDivElement | undefined>();
   let zoom = $state(1);
@@ -591,6 +592,31 @@
       },
     );
     return [...renderedLines, ...customBoundaryLines];
+  });
+  const gridClipPoints = $derived.by(() => {
+    if (!grid || !isGridComplete(grid.corners)) return '';
+    const points: NormalizedPoint[] = [];
+    const appendEdge = (edge: GridBoundaryEdge, reverse: boolean) => {
+      const sampleCount = getBoundarySampleCount(edge, displayedBoundaryWaves);
+      const edgePoints = Array.from({ length: sampleCount + 1 }, (_unused, step) => {
+        const gridPoint = getGridBoundaryGridPoint(
+          edge,
+          step / sampleCount,
+          verticalMajorPositions,
+          horizontalMajorPositions,
+          displayedBoundaryOffsets,
+          displayedBoundaryWaves,
+        );
+        return mapGridPoint(grid.corners, gridPoint.u, gridPoint.v, displayedWarpPoints);
+      });
+      if (reverse) edgePoints.reverse();
+      points.push(...edgePoints);
+    };
+    appendEdge('top', false);
+    appendEdge('right', false);
+    appendEdge('bottom', true);
+    appendEdge('left', true);
+    return points.map((point) => `${point.x},${point.y}`).join(' ');
   });
   const majorLineSegments = $derived(
     grid && isGridComplete(grid.corners) && showOverlay
@@ -2173,10 +2199,16 @@
 {#snippet gridArtwork()}
   {#if lines.length > 0}
     <svg class="grid-svg" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <clipPath id={gridClipId}>
+          <polygon points={gridClipPoints} />
+        </clipPath>
+      </defs>
       {#each lines as line, index (index)}
         <polyline
           class={line.major ? 'grid-line major' : 'grid-line'}
           points={formatPoints(line.points)}
+          clip-path={line.boundaryEdge ? undefined : `url(#${gridClipId})`}
           vector-effect="non-scaling-stroke"
         />
       {/each}
