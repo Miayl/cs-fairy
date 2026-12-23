@@ -13,7 +13,15 @@ cross-stitch charts.
 - Projects can be created, opened, renamed and deleted.
 - Every change is saved locally in IndexedDB and survives a reload.
 - Undo/redo is available as buttons and keyboard shortcuts (`Ctrl/Cmd+Z`,
-  `Ctrl/Cmd+Shift+Z`); the history is persisted locally as well.
+  `Ctrl/Cmd+Shift+Z`); the history is persisted locally as well and keeps the
+  latest 30 actions per project.
+- Projects can be exported as a single `.csfairy` file and imported on another
+  device without sync. The archive contains the project state, all original
+  image blobs and the undo/redo history (latest 30 actions) in a versioned ZIP
+  container. If the imported project ID already exists locally, a dialog offers
+  **Als Kopie importieren** (new project and image IDs, history preserved) or
+  **Ersetzen**; replacing requires a second explicit confirmation because it
+  permanently deletes the local project, its images and history.
 - The process steps in the UI are **Bilder**, **Raster**, **Zuordnung** and
   **Markieren**; they are freely switchable and repeatable.
 - **Raster** currently supports:
@@ -184,6 +192,36 @@ yarn dev
 
 Starts the dev server with hot reload (by default at
 `http://localhost:5173`).
+
+## Project archive format (`.csfairy`)
+
+Exported projects are ZIP containers (built with `fflate`) with a versioned
+manifest and plain JSON/binary entries:
+
+```text
+my-project.csfairy
+├── manifest.json   # format, formatVersion, appVersion, exportedAt, project summary, entries
+├── project.json    # Project state (schemaVersion, grids, flosses, assignments, ...)
+├── history.json    # undo/redo history, latest 30 actions
+└── images/
+    ├── 001-<imageId>.png
+    └── ...
+```
+
+- `manifest.json` identifies the container with `format: "cs-fairy-project"` and
+  `formatVersion: 1`; `entries.images` lists each image with its archive path,
+  MIME type, byte size and optional SHA-256 checksum.
+- `project.json` carries the existing `Project.schemaVersion` and is normalized
+  and validated on import; unknown or newer format/schema versions are rejected
+  with a clear message. Optional fields and extra entries may be added later
+  without breaking older readers, while breaking changes bump `formatVersion`.
+- `images/…` stores the original image bytes unmodified (no Base64 overhead).
+- On import, archive paths, sizes and checksums are validated; images, project
+  state and history are written atomically. Importing an existing project ID
+  never overwrites silently: the user chooses **Als Kopie importieren** or
+  **Ersetzen**, and replacing asks for a second confirmation.
+- Undo/redo history is bounded to the latest 30 actions both in the app and in
+  archives; older entries are dropped when recording, loading or importing.
 
 ## Vector symbol curation (development)
 
