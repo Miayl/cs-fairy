@@ -54,7 +54,9 @@
   vereinigt (höchste Ähnlichkeit je Kästchen). Kandidaten oberhalb der
   gespeicherten Schwelle werden ausgeschlossen, sobald sie zugeordnet oder
   verworfen wurden; das Icon eines Flosses ist ein PNG-Ausschnitt des zuerst
-  zugeordneten Kästchens. Das
+  zugeordneten Kästchens. `EditorView` summiert die `cells` je Floss über alle
+  `assignments` und reicht die Zuordnungszahlen an `FlossSidebar` weiter, die
+  bei Werten > 0 „N Kästchen zugeordnet“ im Floss-Eintrag anzeigt. Das
   Kandidatenfenster zeigt die Kandidaten als Raster aus Symbolvorschauen;
   Antippen markiert zum Verwerfen, der allgemeine Akzeptieren-Button löst
   Übernehmen/Verwerfen in einer einzelnen Undo-fähigen `resolveSymbolCandidates`-

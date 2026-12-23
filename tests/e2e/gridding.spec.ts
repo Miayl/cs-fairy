@@ -1289,6 +1289,7 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await clickCell(0, 0);
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen zugeordnet');
   await expect(page.locator('.assignment-active')).toContainText('Aktiver Faden:');
   await expect(page.locator('.assignment-active .active-floss-icon img')).toHaveCount(1);
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
@@ -1305,6 +1306,7 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await clickCell(0, 4);
   await expect(page.locator('.cell-assigned')).toHaveCount(3);
   await expect(page.locator('.cell-candidate')).toHaveCount(77);
+  await expect(page.locator('.floss-item')).toContainText('3 Kästchen zugeordnet');
 
   await page.getByRole('button', { name: 'Kandidaten ansehen', exact: true }).click();
   const dialog = page.locator('dialog.candidate-dialog');
@@ -1316,6 +1318,7 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await expect(dialog).not.toBeVisible();
   await expect(page.locator('.cell-assigned')).toHaveCount(79);
   await expect(page.locator('.cell-candidate')).toHaveCount(0);
+  await expect(page.locator('.floss-item')).toContainText('79 Kästchen zugeordnet');
 
   const thresholdSlider = page.locator('.assignment-viewer input[type="range"]');
   await thresholdSlider.evaluate((element) => {
@@ -1333,6 +1336,7 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await expect(page.locator('.assignment-viewer .image-stage img')).toBeVisible();
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('79 Kästchen zugeordnet');
   await expect(page.locator('.cell-assigned')).toHaveCount(79);
   await expect(page.locator('.cell-candidate')).toHaveCount(0);
   await expect(page.locator('.threshold-value')).toHaveText('90 %');
@@ -1401,9 +1405,11 @@ test('removes assigned cells from the active floss in remove mode', async ({ pag
   await clickCell(0, 0);
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
   await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen zugeordnet');
   await clickCell(0, 2);
   await expect(page.locator('.cell-assigned')).toHaveCount(2);
   await expect(page.locator('.candidate-count')).toHaveText('78 Kandidaten');
+  await expect(page.locator('.floss-item')).toContainText('2 Kästchen zugeordnet');
 
   const removeButton = page.getByRole('button', { name: 'Entfernen', exact: true });
   await expect(removeButton).toHaveAttribute('aria-pressed', 'false');
@@ -1416,11 +1422,13 @@ test('removes assigned cells from the active floss in remove mode', async ({ pag
   await clickCell(0, 0);
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
   await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen zugeordnet');
   await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
 
   await clickCell(0, 2);
   await expect(page.locator('.cell-assigned')).toHaveCount(0);
   await expect(page.locator('.candidate-count')).toHaveCount(0);
+  await expect(page.locator('.floss-item .floss-assigned')).toHaveCount(0);
   await expect(removeButton).toHaveCount(0);
   await expect(page.locator('.assignment-hint')).toContainText(
     'Kästchen anklicken, um es dem aktiven Faden zuzuordnen.',
@@ -1428,6 +1436,7 @@ test('removes assigned cells from the active floss in remove mode', async ({ pag
 
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen zugeordnet');
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(page.locator('.cell-assigned')).toHaveCount(2);
   await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();

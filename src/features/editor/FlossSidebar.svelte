@@ -20,6 +20,7 @@
 
   interface Props {
     flosses: Floss[];
+    assignedCellCounts?: Record<string, number>;
     activeFlossId?: string | null;
     onSelect?: (flossId: string) => void;
     onAdd: (input: FlossInput) => void;
@@ -31,6 +32,7 @@
 
   let {
     flosses,
+    assignedCellCounts = {},
     activeFlossId = null,
     onSelect,
     onAdd,
@@ -93,6 +95,10 @@
       number2: editNumber2,
     });
     editingId = null;
+  }
+
+  function getAssignedCellCount(flossId: string): number {
+    return assignedCellCounts[flossId] ?? 0;
   }
 
   function readNumberInput(event: Event): string {
@@ -316,6 +322,11 @@
                     ? ` · ${getFlossNumberLabel(floss)}`
                     : ''}
                 </span>
+                {#if getAssignedCellCount(floss.id) > 0}
+                  <span class="floss-assigned">
+                    {getAssignedCellCount(floss.id)} Kästchen zugeordnet
+                  </span>
+                {/if}
               </span>
             </button>
 
@@ -496,6 +507,11 @@
     font-size: 0.88rem;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .floss-assigned {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
   }
 
   .floss-actions {

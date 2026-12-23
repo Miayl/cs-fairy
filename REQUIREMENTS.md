@@ -117,7 +117,9 @@ Schritt 2).
     undo-/redo-fähig und werden lokal gespeichert.
 - **Seitenleiste:** Zeigt die bisher benutzten Floss-Einträge. Das Icon eines
   Floss ist das zuerst angeklickte Kästchen. Stichart und optionale Nummer
-  sind dort auf einen Blick sichtbar.
+  sind dort auf einen Blick sichtbar. Sobald dem Faden Kästchen zugeordnet
+  sind, zeigt der Eintrag zusätzlich die Anzahl der zugeordneten Kästchen
+  (z. B. „3 Kästchen zugeordnet“); bei 0 Zuordnungen bleibt die Zeile aus.
 
 ## 4. Markieren
 

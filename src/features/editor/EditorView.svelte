@@ -80,6 +80,13 @@
   const pendingKeyFlossCount = $derived(
     (project?.keyFlossCandidates ?? []).filter((candidate) => !candidate.dismissed).length,
   );
+  const assignedCellCounts = $derived.by<Record<string, number>>(() => {
+    const counts: Record<string, number> = {};
+    for (const assignment of project?.assignments ?? []) {
+      counts[assignment.flossId] = (counts[assignment.flossId] ?? 0) + assignment.cells.length;
+    }
+    return counts;
+  });
 
   $effect(() => {
     try {
@@ -640,6 +647,7 @@
       {#if showFlossSidebar}
         <FlossSidebar
           flosses={project.flosses}
+          assignedCellCounts={assignedCellCounts}
           activeFlossId={selectedFlossId}
           onSelect={selectFloss}
           onAdd={addFloss}

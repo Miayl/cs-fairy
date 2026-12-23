@@ -133,7 +133,9 @@ cross-stitch charts.
   kept when switching between both steps.
 - Floss entries can already be added, edited and removed with a stitch type,
   a count (positive whole number, default **2**, 0 is rejected), brand, optional
-  numeric number and optional second blend number, shown in the sidebar.
+  numeric number and optional second blend number, shown in the sidebar. Once
+  cells are assigned, each floss entry also shows how many cells are assigned
+  to it (hidden while the count is zero).
 - Chart images (**Stickvorlagen**) and key/legend images (**Legendenbilder**) can be imported (file picker or drag & drop), viewed
   fullscreen with zoom (buttons, mouse wheel or double-click; pan by
   right-click drag or two-finger drag), switched between chart/key, reordered,
