@@ -56,6 +56,7 @@ import {
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
   normalizeProjectName,
+  normalizeUnicodeSymbol,
   type Project,
   type ProjectImage,
   type ProjectStep,
@@ -220,6 +221,7 @@ export interface FlossChanges {
   brand?: FlossBrandId;
   number?: string;
   number2?: string;
+  unicodeSymbol?: string | null;
 }
 
 export interface KeyFlossCandidateChanges {
@@ -433,6 +435,15 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           delete floss.number2;
         } else {
           floss.number2 = number2;
+        }
+      }
+
+      if ('unicodeSymbol' in action.changes) {
+        const unicodeSymbol = normalizeUnicodeSymbol(action.changes.unicodeSymbol);
+        if (unicodeSymbol === undefined) {
+          delete floss.unicodeSymbol;
+        } else {
+          floss.unicodeSymbol = unicodeSymbol;
         }
       }
       break;

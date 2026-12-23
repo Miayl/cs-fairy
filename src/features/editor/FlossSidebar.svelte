@@ -16,7 +16,9 @@
     type FlossInput,
     type StitchTypeId,
   } from '../../domain/project/model';
+  import { formatUnicodeSymbol } from '../../lib/image/unicode-symbols';
   import Icon from '../../ui/Icon.svelte';
+  import FlossIconEditorDialog from './FlossIconEditorDialog.svelte';
 
   interface Props {
     flosses: Floss[];
@@ -48,6 +50,10 @@
   let newNumber = $state('');
   let newNumber2 = $state('');
   let editingId = $state<string | null>(null);
+  let editingIconId = $state<string | null>(null);
+  const editingIconFloss = $derived(
+    flosses.find((floss) => floss.id === editingIconId) ?? null,
+  );
   let editStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
   let editCount = $state(String(DEFAULT_FLOSS_COUNT));
   let editBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
@@ -99,6 +105,24 @@
 
   function getAssignedCellCount(flossId: string): number {
     return assignedCellCounts[flossId] ?? 0;
+  }
+
+  function openIconEditor(floss: Floss): void {
+    editingIconId = floss.id;
+  }
+
+  function closeIconEditor(): void {
+    editingIconId = null;
+  }
+
+  function selectUnicodeSymbol(flossId: string, symbol: string): void {
+    onUpdate(flossId, { unicodeSymbol: symbol });
+    editingIconId = null;
+  }
+
+  function useExtractedIcon(flossId: string): void {
+    onUpdate(flossId, { unicodeSymbol: null });
+    editingIconId = null;
   }
 
   function readNumberInput(event: Event): string {
@@ -307,7 +331,9 @@
               title="Faden auswählen"
             >
               <span class="floss-icon" aria-hidden="true">
-                {#if floss.symbolIcon}
+                {#if floss.unicodeSymbol}
+                  <span class="floss-unicode-icon">{formatUnicodeSymbol(floss.unicodeSymbol)}</span>
+                {:else if floss.symbolIcon}
                   <img class="floss-symbol-icon" src={floss.symbolIcon} alt="" />
                 {:else}
                   {getFlossIconText(floss)}
@@ -334,6 +360,17 @@
               <button
                 class="button button-ghost button-small icon-button"
                 type="button"
+                onclick={() => openIconEditor(floss)}
+                aria-label={`Icon von ${getStitchTypeLabel(floss.stitchType)}${
+                  floss.number ? ` ${floss.number}` : ''
+                } bearbeiten`}
+                title="Icon bearbeiten"
+              >
+                <Icon name="shapes" />
+              </button>
+              <button
+                class="button button-ghost button-small icon-button"
+                type="button"
                 onclick={() => startEdit(floss)}
                 aria-label={`Faden ${getStitchTypeLabel(floss.stitchType)} bearbeiten`}
                 title="Bearbeiten"
@@ -354,6 +391,17 @@
         </li>
       {/each}
     </ul>
+  {/if}
+
+  {#if editingIconFloss}
+    {#key editingIconFloss.id}
+      <FlossIconEditorDialog
+        floss={editingIconFloss}
+        onSelectSymbol={(symbol) => selectUnicodeSymbol(editingIconFloss.id, symbol)}
+        onUseExtracted={() => useExtractedIcon(editingIconFloss.id)}
+        onClose={closeIconEditor}
+      />
+    {/key}
   {/if}
 </aside>
 
@@ -503,6 +551,15 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  .floss-unicode-icon {
+    display: block;
+    font-family:
+      'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Noto Sans Symbols', 'DejaVu Sans', sans-serif;
+    font-size: 1.65rem;
+    font-variant-emoji: text;
+    line-height: 1;
   }
 
   .floss-info {

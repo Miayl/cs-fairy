@@ -119,6 +119,38 @@ describe('transitionProject', () => {
     expect(updated.project.flosses[0]).toMatchObject({ number: '310', number2: '379' });
   });
 
+  it('updates or clears a display unicode symbol while keeping the extracted icon', () => {
+    const withFloss = transitionProject(baseProject, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'half',
+        count: 2,
+        brand: 'anchor',
+        symbolIcon: 'data:image/png;base64,EXTRACTED',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+
+    const updated = transitionProject(withFloss, {
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { unicodeSymbol: ' ★\uFE0E ' },
+    });
+    expect(updated.project.flosses[0]).toMatchObject({
+      symbolIcon: 'data:image/png;base64,EXTRACTED',
+      unicodeSymbol: '★',
+    });
+
+    const cleared = transitionProject(updated.project, {
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { unicodeSymbol: null },
+    });
+    expect(cleared.project.flosses[0]?.unicodeSymbol).toBeUndefined();
+    expect(cleared.project.flosses[0]?.symbolIcon).toBe('data:image/png;base64,EXTRACTED');
+  });
+
   it('updates floss count only with positive whole numbers', () => {
     const withFloss = transitionProject(baseProject, {
       type: 'addFloss',

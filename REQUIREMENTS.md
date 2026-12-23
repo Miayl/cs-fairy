@@ -123,6 +123,15 @@ Schritt 2).
   Die Seitenleiste bleibt innerhalb der Viewport-Höhe (sticky) und nur die
   Fadenliste scrollt bei vielen Fäden eigenständig; das Rad-Scrolling am
   Listenende springt nicht auf die ganze Seite über.
+- **Icon bearbeiten:** Über die Schaltfläche „Icon bearbeiten“ am Fadeneintrag
+  lässt sich das angezeigte Symbol ersetzen. Ein Dialog zeigt die 5 ähnlichsten
+  Unicode-Vorschläge aus einem kuratierten Katalog von 180 häufig verwendeten
+  Kreuzstich-Zeichen (Abgleich mit dem extrahierten Icon, inklusive
+  Ähnlichkeitswert) und eine durchsuchbare, nach Kategorien gruppierte
+  Unicode-Übersicht. Ein ausgewähltes Zeichen wird als Anzeige-Icon verwendet;
+  das extrahierte Icon bleibt intern unverändert in `symbolIcon` gespeichert und
+  wird weiterhin für den Abgleich bei der Fadenextraktion genutzt. „Extrahiertes
+  Icon verwenden“ stellt die ursprüngliche Anzeige wieder her.
 
 ## 4. Markieren
 

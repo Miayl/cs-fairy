@@ -17,6 +17,7 @@
       | 'rotate-ccw'
       | 'rows'
       | 'scan'
+      | 'shapes'
       | 'columns'
       | 'straighten'
       | 'trash'
@@ -116,6 +117,10 @@
     <rect x="5" y="3" width="14" height="18" rx="2" />
     <path d="M9.7 3v18" />
     <path d="M14.3 3v18" />
+  {:else if name === 'shapes'}
+    <rect x="3" y="3" width="10" height="10" rx="1.5" />
+    <circle cx="16" cy="16" r="4.5" />
+    <path d="M3 21l4-7 4 7Z" />
   {:else if name === 'scan'}
     <path d="M3 7V5a2 2 0 0 1 2-2h2" />
     <path d="M17 3h2a2 2 0 0 1 2 2v2" />

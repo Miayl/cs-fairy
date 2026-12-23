@@ -28,6 +28,7 @@
   } from '../../../lib/image/symbol-recognition';
   import type { ProjectImage } from '../../../domain/project/model';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
+  import { formatUnicodeSymbol } from '../../../lib/image/unicode-symbols';
   import Icon from '../../../ui/Icon.svelte';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
@@ -450,7 +451,9 @@
       <div class="assignment-active">
         {#if activeFloss}
           <span class="active-floss-icon" aria-hidden="true">
-            {#if activeFloss.symbolIcon}
+            {#if activeFloss.unicodeSymbol}
+              <span class="active-floss-unicode">{formatUnicodeSymbol(activeFloss.unicodeSymbol)}</span>
+            {:else if activeFloss.symbolIcon}
               <img src={activeFloss.symbolIcon} alt="" />
             {:else}
               {getFlossIconText(activeFloss)}
@@ -727,6 +730,15 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  .active-floss-unicode {
+    display: block;
+    font-family:
+      'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Noto Sans Symbols', 'DejaVu Sans', sans-serif;
+    font-size: 1.6rem;
+    font-variant-emoji: text;
+    line-height: 1;
   }
 
   .active-floss-text {

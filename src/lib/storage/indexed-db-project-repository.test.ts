@@ -144,6 +144,7 @@ describe('IndexedDbProjectRepository', () => {
         brand: 'anchor',
         number: '310',
         symbolIcon: 'data:image/png;base64,AAA',
+        unicodeSymbol: '★',
         createdAt: '2026-01-01T00:00:00.000Z',
       },
     ];
@@ -168,6 +169,7 @@ describe('IndexedDbProjectRepository', () => {
 
     const loaded = await repository.getProject(project.id);
     expect(loaded?.flosses[0]?.symbolIcon).toBe('data:image/png;base64,AAA');
+    expect(loaded?.flosses[0]?.unicodeSymbol).toBe('★');
     expect(loaded?.assignments).toEqual(project.assignments);
     expect(loaded?.keyFlossCandidates).toEqual([]);
     expect(loaded?.symbolThreshold).toBe(0.72);

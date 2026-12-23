@@ -30,6 +30,7 @@ import {
   normalizeFlossCount,
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
+  normalizeUnicodeSymbol,
   type Project,
   resolveFlossBrand,
 } from '../../domain/project/model';
@@ -374,14 +375,26 @@ function normalizeFlosses(value: unknown): Floss[] {
   const normalized = value.map((entry) => {
     if (typeof entry !== 'object' || entry === null) return entry as Floss;
     const floss = entry as Partial<Floss> & Record<string, unknown>;
-    if (typeof floss.count === 'number' && Number.isInteger(floss.count) && floss.count >= 1) {
+    const normalizedSymbol = normalizeUnicodeSymbol(floss.unicodeSymbol);
+    if (
+      typeof floss.count === 'number' &&
+      Number.isInteger(floss.count) &&
+      floss.count >= 1 &&
+      (floss.unicodeSymbol === undefined || normalizedSymbol === floss.unicodeSymbol)
+    ) {
       return entry as Floss;
     }
     changed = true;
-    return {
+    const next = {
       ...floss,
       count: normalizeFlossCount(floss.count),
     } as Floss;
+    if (normalizedSymbol === undefined) {
+      delete next.unicodeSymbol;
+    } else {
+      next.unicodeSymbol = normalizedSymbol;
+    }
+    return next;
   });
   return changed ? normalized : (value as Floss[]);
 }

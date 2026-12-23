@@ -61,6 +61,16 @@
   Kopf, Extraktions-Button und Formular bleiben stehen, während `.floss-list`
   mit `overflow-y: auto`, `min-height: 0` und `overscroll-behavior: contain`
   unabhängig scrollt (auf schmalen Viewports statisch mit `max-height: 70vh`).
+  Icon-Bearbeitung (`FlossIconEditorDialog.svelte`): Der kuratierte Katalog
+  `src/lib/image/unicode-symbols.ts` enthält 180 nach Kategorien gruppierte,
+  häufige Kreuzstich-Symbole (Text-Variation `U+FE0E` für die Anzeige).
+  `unicode-symbol-matching.ts` rendert Zeichen auf ein 64er-Canvas und
+  vergleicht die mit `icon-matching.ts` inhaltsnormierten Merkmale; die 5
+  ähnlichsten Vorschläge werden neben einer durchsuchbaren Übersicht angezeigt.
+  Auswahl/Aufheben laufen über `updateFloss` (`unicodeSymbol`), das ausschließlich
+  das Anzeigefeld `Floss.unicodeSymbol` setzt oder löscht; `Floss.symbolIcon`
+  bleibt als extrahiertes Icon für den Legendenabgleich unverändert erhalten.
+  Sidebar und aktiver Faden bevorzugen `unicodeSymbol` nur bei der Darstellung.
   Das
   Kandidatenfenster zeigt die Kandidaten als Raster aus Symbolvorschauen;
   Antippen markiert zum Verwerfen, der allgemeine Akzeptieren-Button löst

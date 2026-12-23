@@ -8,6 +8,7 @@ import {
   normalizeFlossCount,
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
+  normalizeUnicodeSymbol,
   resolveFlossBrand,
 } from './model';
 
@@ -95,6 +96,18 @@ describe('createFloss', () => {
   it('omits blank or non-numeric floss numbers', () => {
     expect(createFloss({ number: '   ' }).number).toBeUndefined();
     expect(createFloss({ number: 'ABC' }).number).toBeUndefined();
+  });
+
+  it('stores an optional display unicode symbol without replacing the extracted icon', () => {
+    const floss = createFloss({
+      symbolIcon: 'data:image/png;base64,AAA',
+      unicodeSymbol: ' ★\uFE0E ',
+    });
+    expect(floss.symbolIcon).toBe('data:image/png;base64,AAA');
+    expect(floss.unicodeSymbol).toBe('★');
+    expect(normalizeUnicodeSymbol('  ▶\uFE0E ')).toBe('▶');
+    expect(normalizeUnicodeSymbol('   ')).toBeUndefined();
+    expect(normalizeUnicodeSymbol(42)).toBeUndefined();
   });
 
   it('stores a second blend number and displays both numbers', () => {

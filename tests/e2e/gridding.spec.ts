@@ -1612,7 +1612,7 @@ test('adds and edits floss count with whole positive numbers only', async ({ pag
   await page
     .locator('.floss-item')
     .first()
-    .getByRole('button', { name: /bearbeiten/ })
+    .getByRole('button', { name: 'Faden Cross bearbeiten', exact: true })
     .click();
   const editForm = page.locator('.floss-item form');
   const editCount = editForm.getByRole('spinbutton', { name: 'Anzahl', exact: true });
@@ -1871,7 +1871,7 @@ test('matches key candidates by symbol icon when an existing floss has no number
   await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
 
   const firstFloss = page.locator('.floss-item').first();
-  await firstFloss.getByRole('button', { name: /bearbeiten/ }).click();
+  await firstFloss.getByRole('button', { name: 'Faden Cross bearbeiten', exact: true }).click();
   await firstFloss.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('');
   await firstFloss.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(firstFloss).not.toContainText('310');
@@ -1984,6 +1984,90 @@ test('matches key candidates by normalized symbol icon across different crops', 
   await expect(page.locator('.floss-item')).toContainText('310');
   await expect(page.locator('.floss-item')).toContainText('Half');
   await expect(page.locator('.floss-item')).toContainText('Anzahl: 2');
+});
+
+test('edits floss display icon to a unicode symbol while keeping the extracted icon for matching', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-IconEditor', keyLegendFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ }).click();
+  const extractionDialog = page.locator('dialog.key-extraction-dialog');
+  await extractionDialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(extractionDialog.locator('.key-candidate-card.new')).toHaveCount(4, {
+    timeout: 90_000,
+  });
+  await extractionDialog
+    .locator('.key-candidate-card.new')
+    .first()
+    .getByRole('button', { name: 'Übernehmen', exact: true })
+    .click();
+  await expect(extractionDialog.locator('.key-candidate-card.new')).toHaveCount(3);
+  await extractionDialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-item .floss-symbol-icon')).toHaveCount(1);
+
+  await page
+    .locator('.floss-item')
+    .getByRole('button', { name: 'Faden Cross bearbeiten', exact: true })
+    .click();
+  const editForm = page.locator('.floss-item form');
+  await editForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('');
+  await editForm.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.locator('.floss-item')).not.toContainText('Anchor · 310');
+
+  await page
+    .locator('.floss-item')
+    .getByRole('button', { name: 'Icon von Cross bearbeiten', exact: true })
+    .click();
+  const iconDialog = page.locator('dialog.icon-editor-dialog');
+  await expect(iconDialog).toBeVisible();
+  await expect(iconDialog.locator('.extracted-reference img')).toHaveCount(1);
+  await expect(iconDialog.locator('.suggestion-card')).toHaveCount(5, { timeout: 15_000 });
+  await iconDialog.locator('.suggestion-card').first().click();
+  await expect(iconDialog.locator('.suggestion-card.selected')).toHaveCount(1);
+  await expect(iconDialog.locator('.icon-preview-glyph')).toBeVisible();
+
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('★');
+  await expect(iconDialog.locator('.unicode-tile')).toHaveCount(1);
+  await iconDialog.locator('.unicode-tile').click();
+  await expect(iconDialog.locator('.icon-preview-glyph')).toContainText('★');
+  await iconDialog.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await expect(iconDialog).toHaveCount(0);
+  await expect(page.locator('.floss-item .floss-unicode-icon')).toContainText('★');
+  await expect(page.locator('.floss-item .floss-symbol-icon')).toHaveCount(0);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.floss-item .floss-unicode-icon')).toContainText('★');
+  await expect(page.locator('.floss-item .floss-symbol-icon')).toHaveCount(0);
+
+  await page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ }).click();
+  const rescanDialog = page.locator('dialog.key-extraction-dialog');
+  await rescanDialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(rescanDialog.locator('.key-candidate-card.new')).toHaveCount(3, {
+    timeout: 90_000,
+  });
+  const existingCard = rescanDialog.locator('.key-candidate-card.existing');
+  await expect(existingCard).toHaveCount(1);
+  await expect(existingCard).toContainText('Symbol ähnlich 100 %');
+  await expect(existingCard).toContainText('Nummer: 310');
+  await rescanDialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+
+  await page
+    .locator('.floss-item')
+    .getByRole('button', { name: 'Icon von Cross bearbeiten', exact: true })
+    .click();
+  const secondIconDialog = page.locator('dialog.icon-editor-dialog');
+  await expect(secondIconDialog).toBeVisible();
+  await secondIconDialog
+    .getByRole('button', { name: 'Extrahiertes Icon verwenden', exact: true })
+    .click();
+  await expect(secondIconDialog).toHaveCount(0);
+  await expect(page.locator('.floss-item .floss-symbol-icon')).toHaveCount(1);
+  await expect(page.locator('.floss-item .floss-unicode-icon')).toHaveCount(0);
 });
 
 test('extracts all numbered entries from a photographed multi-column key legend', async ({

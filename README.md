@@ -140,7 +140,14 @@ cross-stitch charts.
   numeric number and optional second blend number, shown in the sidebar. Once
   cells are assigned, each floss entry also shows how many cells are assigned
   to it (hidden while the count is zero). The sidebar sticks inside the viewport
-  and only its floss list scrolls independently when many flosses exist.
+  and only its floss list scrolls independently when many flosses exist. Each
+  floss entry has an **Icon bearbeiten** button: the dialog compares the
+  extracted icon with 180 curated common cross-stitch Unicode symbols and shows
+  the 5 most similar suggestions plus a searchable categorized Unicode overview.
+  A chosen glyph is stored as the display symbol (`unicodeSymbol`) while the
+  extracted `symbolIcon` stays untouched and continues to be used for key
+  extraction matching; **Extrahiertes Icon verwenden** restores the original
+  display.
 - Chart images (**Stickvorlagen**) and key/legend images (**Legendenbilder**) can be imported (file picker or drag & drop), viewed
   fullscreen with zoom (buttons, mouse wheel or double-click; pan by
   right-click drag or two-finger drag), switched between chart/key, reordered,

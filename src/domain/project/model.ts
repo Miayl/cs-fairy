@@ -109,6 +109,7 @@ export interface Floss {
   number?: string;
   number2?: string;
   symbolIcon?: string;
+  unicodeSymbol?: string;
   createdAt: string;
 }
 
@@ -197,6 +198,15 @@ export function normalizeFlossCount(count: unknown): number {
     : DEFAULT_FLOSS_COUNT;
 }
 
+// Optional display glyph; the extracted symbolIcon is kept separately for
+// matching flosses during key legend extraction.
+export function normalizeUnicodeSymbol(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const cleaned = value.replace(/[\uFE0E\uFE0F]/g, '').trim();
+  if (!cleaned) return undefined;
+  return Array.from(cleaned).slice(0, 4).join('');
+}
+
 export interface CreateProjectOptions {
   id?: string;
   now?: Date;
@@ -235,6 +245,7 @@ export interface FlossInput {
   number?: string;
   number2?: string;
   symbolIcon?: string;
+  unicodeSymbol?: string;
 }
 
 export interface CreateFlossOptions {
@@ -261,6 +272,10 @@ export function createFloss(input: FlossInput = {}, options: CreateFlossOptions 
   }
   if (input.symbolIcon) {
     floss.symbolIcon = input.symbolIcon;
+  }
+  const unicodeSymbol = normalizeUnicodeSymbol(input.unicodeSymbol);
+  if (unicodeSymbol !== undefined) {
+    floss.unicodeSymbol = unicodeSymbol;
   }
 
   return floss;
