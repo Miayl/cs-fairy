@@ -1641,7 +1641,7 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await expect(assignmentImage).toBeVisible();
   await expect(page.locator('.assignment-viewer')).toBeVisible();
   await expect(page.locator('.assignment-hint')).toHaveText(
-    'Kästchen anklicken, um es dem aktiven Garn zuzuordnen.',
+    'Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.',
   );
   await expect(page.locator('.floss-item')).toHaveCount(0);
 
@@ -1764,6 +1764,240 @@ test('runs symbol recognition for every manually clicked reference cell', async 
   await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
   await expect(page.locator('.cell-assigned')).toHaveCount(2);
   await expect(page.locator('.candidate-count')).toContainText(`${multiReferenceCount} Kandidaten`);
+});
+
+test('marks cells, highlights active floss cells and paints in area mode', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-Marking', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('20');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const clickAssignmentCell = async (row: number, column: number) => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  const closeCandidates = async () => {
+    if (await candidateDialog.isVisible()) {
+      await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    }
+  };
+
+  await clickAssignmentCell(0, 0);
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await closeCandidates();
+
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('310');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  await expect(page.locator('.floss-item').nth(1)).toHaveClass(/active/);
+
+  await clickAssignmentCell(1, 1);
+  await closeCandidates();
+  await clickAssignmentCell(1, 2);
+  await closeCandidates();
+  await expect(page.locator('.floss-item').nth(1)).toContainText('2 Kästchen');
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingViewer = page.locator('.chart-overlay-viewer');
+  const markingImage = markingViewer.locator('.image-stage img');
+  await expect(markingImage).toBeVisible();
+  await expect(markingViewer.locator('.marking-hint')).toHaveText(
+    'Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt eine Markierung.',
+  );
+  await expect(markingViewer.locator('.cell-marking-highlight')).toHaveCount(2);
+
+  const flossItems = page.locator('.floss-item');
+  await flossItems.nth(0).locator('.floss-select').click();
+  await expect(flossItems.nth(0)).toHaveClass(/active/);
+  await expect(markingViewer.locator('.cell-marking-highlight')).toHaveCount(1);
+  await flossItems.nth(1).locator('.floss-select').click();
+  await expect(markingViewer.locator('.cell-marking-highlight')).toHaveCount(2);
+  const activeSecondFloss = flossItems.nth(1).locator('.floss-select');
+  await expect(activeSecondFloss).toHaveAttribute('title', 'Garn abwählen');
+  await activeSecondFloss.click();
+  await expect(flossItems.nth(1)).not.toHaveClass(/active/);
+  await expect(markingViewer.locator('.cell-marking-highlight')).toHaveCount(0);
+  await expect(markingViewer.locator('.marking-legend')).toContainText('Kein Garn aktiv');
+  await expect(activeSecondFloss).toHaveAttribute('title', 'Garn auswählen');
+  await activeSecondFloss.click();
+  await expect(flossItems.nth(1)).toHaveClass(/active/);
+  await expect(markingViewer.locator('.cell-marking-highlight')).toHaveCount(2);
+
+  const clickMarkingCell = async (row: number, column: number) => {
+    const box = await markingImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+
+  const rightClickMarkingCell = async (row: number, column: number) => {
+    const box = await markingImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+      { button: 'right' },
+    );
+  };
+
+  await clickMarkingCell(2, 2);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(1);
+  await expect(markingViewer.locator('.marking-count')).toContainText('1 von 300 Kästchen');
+  await rightClickMarkingCell(2, 2);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(0);
+  await expect(markingViewer.locator('.marking-count')).toContainText('0 von 300 Kästchen');
+  await clickMarkingCell(2, 2);
+  await clickMarkingCell(3, 3);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
+  await expect(markingViewer.locator('.cell-assignment-layer pattern')).toHaveCount(1);
+  await expect(markingViewer.locator('.cell-marked').first()).toHaveAttribute('fill', /^url\(#/);
+  const highlightDash = await markingViewer
+    .locator('.cell-marking-highlight')
+    .first()
+    .evaluate((element) => getComputedStyle(element).strokeDasharray);
+  expect(highlightDash).not.toBe('none');
+
+  const areaButton = markingViewer.getByRole('button', { name: 'Flächenmodus', exact: true });
+  await expect(areaButton).toHaveAttribute('aria-pressed', 'false');
+  await areaButton.click();
+  await expect(areaButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(markingViewer.locator('.marking-hint')).toHaveText(
+    'Mit gedrückter Maustaste über die Kästchen ziehen, um sie als fertig zu markieren.',
+  );
+
+  const markingBox = await markingImage.boundingBox();
+  expect(markingBox).not.toBeNull();
+  if (!markingBox) return;
+  await page.mouse.move(
+    markingBox.x + markingBox.width * (0.5 / 20),
+    markingBox.y + markingBox.height * (6.5 / 15),
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    markingBox.x + markingBox.width * (4.5 / 20),
+    markingBox.y + markingBox.height * (6.5 / 15),
+    { steps: 8 },
+  );
+  await page.mouse.up();
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(7);
+  await expect(markingViewer.locator('.marking-count')).toContainText('7 von 300 Kästchen');
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
+
+  const eraseButton = markingViewer.getByRole('button', { name: 'Entfernen', exact: true });
+  await expect(eraseButton).toHaveAttribute('aria-pressed', 'false');
+  await eraseButton.click();
+  await expect(eraseButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(markingViewer.locator('.marking-hint')).toHaveText(
+    'Kästchen anklicken oder mit gedrückter Maustaste überstreichen, um Markierungen zu entfernen. Rechtsklick entfernt eine Markierung.',
+  );
+  await clickMarkingCell(2, 2);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(1);
+  const eraseBox = await markingImage.boundingBox();
+  expect(eraseBox).not.toBeNull();
+  if (!eraseBox) return;
+  await page.mouse.move(
+    eraseBox.x + eraseBox.width * (3.5 / 20),
+    eraseBox.y + eraseBox.height * (3.5 / 15),
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    eraseBox.x + eraseBox.width * (3.5 / 20),
+    eraseBox.y + eraseBox.height * (4.5 / 15),
+    { steps: 6 },
+  );
+  await page.mouse.up();
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(0);
+  await expect(markingViewer.locator('.marking-count')).toContainText('0 von 300 Kästchen');
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expect(page.locator('.chart-overlay-viewer .image-stage img')).toBeVisible();
+  await expect(page.locator('.chart-overlay-viewer .cell-marked')).toHaveCount(2);
+});
+
+test('removes assigned cells with right click in Zuordnung', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-AssignRightClick', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  const clickCell = async (row: number, column: number, button: 'left' | 'right' = 'left') => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+      { button },
+    );
+  };
+  const closeCandidates = async () => {
+    if (await candidateDialog.isVisible()) {
+      await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    }
+  };
+
+  await clickCell(0, 0);
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await closeCandidates();
+  await clickCell(0, 2);
+  await closeCandidates();
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.floss-item')).toContainText('2 Kästchen');
+
+  await clickCell(0, 0, 'right');
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen');
+  await expect(candidateDialog).not.toBeVisible();
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('310');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  await clickCell(1, 1);
+  await closeCandidates();
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(2);
+
+  const flossItems = page.locator('.floss-item');
+  await flossItems.nth(0).locator('.floss-select').click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+  await clickCell(1, 1, 'right');
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
 });
 
 test('removes assigned cells from the active floss in remove mode', async ({ page }) => {
@@ -2045,7 +2279,7 @@ test('assigns diagonal 3/4 stitch halves in split mode and removes them per tria
   await expect(backslashButton).toHaveAttribute('aria-pressed', 'true');
   await expect(slashButton).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.assignment-hint')).toHaveText(
-    'Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen.',
+    'Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.',
   );
 
   await clickInCell(0, 0, 0.75, 0.25);
@@ -2127,7 +2361,7 @@ test('assigns diagonal 3/4 stitch halves in split mode and removes them per tria
   await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
   await expect(removeButton).toHaveCount(0);
   await expect(page.locator('.assignment-hint')).toHaveText(
-    'Kästchen anklicken, um es dem aktiven Garn zuzuordnen.',
+    'Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.',
   );
 });
 
@@ -2228,6 +2462,45 @@ test('prevents duplicate flosses with identical attributes', async ({ page }) =>
   await addCount.fill('4');
   await addButton.click();
   await expect(page.locator('.floss-item')).toHaveCount(2);
+  await expect(page.locator('.floss-item').nth(1)).toHaveClass(/active/);
+  await expect(page.locator('.floss-item').nth(1).locator('.floss-select')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+test('confirms before deleting a floss', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-FlossDelete');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('310');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+
+  const removeButton = page
+    .locator('.floss-item')
+    .nth(1)
+    .getByRole('button', { name: 'Garn Cross entfernen', exact: true });
+  let cancelledMessage = '';
+  page.once('dialog', (dialog) => {
+    cancelledMessage = dialog.message();
+    void dialog.dismiss();
+  });
+  await removeButton.click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  expect(cancelledMessage).toBe('Garn „Cross · 2 Fäden · 310“ wirklich löschen?');
+
+  let acceptedMessage = '';
+  page.once('dialog', (dialog) => {
+    acceptedMessage = dialog.message();
+    void dialog.accept();
+  });
+  await removeButton.click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  expect(acceptedMessage).toBe('Garn „Cross · 2 Fäden · 310“ wirklich löschen?');
 });
 
 test('filters and sorts flosses and searches stitch type, number and blend number', async ({
@@ -2521,6 +2794,7 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await expect(page.locator('.floss-item').nth(1)).toContainText('3 Fäden');
   await expect(page.locator('.floss-item').nth(1)).toContainText('311');
   await expect(page.locator('.floss-item').nth(1).locator('.floss-symbol-icon')).toHaveCount(1);
+  await expect(page.locator('.floss-item').nth(1)).toHaveClass(/active/);
 
   const blendCard = newCards.nth(1);
   await expect(blendCard.locator('input').nth(0)).toHaveValue('310');

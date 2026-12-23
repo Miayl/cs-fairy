@@ -29,7 +29,13 @@
 ## Sync & Speicherung
 
 - **Local-first:** IndexedDB ist die lokale Quelle. Jede Eingabe wird sofort
-  lokal gespeichert.
+  lokal gespeichert. Reines Wechseln der Prozessschritte ist davon ausgenommen:
+  `EditorView` hält den aktiven Schritt als lokalen UI-Zustand
+  (`cs-fairy.active-step:<projectId>` in `localStorage`) und dispatcht keine
+  `setActiveStep`-Aktion; dadurch bleiben `updatedAt`/`revision`, Undo-Verlauf,
+  Outbox und Supabase-Sync unberührt. Das historische Feld
+  `Project.activeStep` bleibt für alte Projekte/Archive erhalten, wird in der
+  Oberfläche aber nicht mehr fortgeschrieben.
 - **Synchronisation:** Optionaler Hintergrund-Sync mit Supabase Cloud (Free);
   der Client `@supabase/supabase-js` wird nur bei gespeicherter Konfiguration
   dynamisch nachgeladen (eigener Chunk). Ohne Konfiguration bleibt die App rein
@@ -106,9 +112,19 @@
   - Lazy-Import von `@supabase/supabase-js`; Auth-Session überwacht;
     E-Mail/Passwort-Login, Registrierung, Logout.
   - Zeitlimits (15 s für Abfragen, 60 s für Projekt-/Bildtransfers),
-    Retry-Backoff (2 s → 30 s), Events `online`/`visibilitychange`, 30-s-Poll
-    und manuelles `syncNow`; Offline-Fehler setzen `offline` und lassen die App
-    lokal weiterarbeiten.
+    Retry-Backoff (2 s → 30 s), Events `online`/`visibilitychange`,
+    60-s-Poll nur bei sichtbarem Tab und manuelles `syncNow`; Offline-Fehler
+    setzen `offline` und lassen die App lokal weiterarbeiten. Lokale
+    Änderungen (`queueChanged`) werden 1 s entprellt, sodass schnelle
+    Bearbeitungsfolgen nur einen Projekt-Upsert auslösen; Änderungen während
+    eines laufenden Syncs werden danach ebenfalls entprellt nachgezogen.
+  - `pushProject` prüft vor dem Upload `updated_at` und `revision` der
+    Remote-Zeile: Ist der Remote-Stand neuer oder exakt gleich (Zeitstempel +
+    Revision, z. B. nach einem Retry eines bereits committeten Upserts), wird
+    der Upsert übersprungen. Hochgeladene Asset-Refs werden pro Nutzer/Projekt
+    in `localStorage` (`cs-fairy.sync-asset:<userId>:<projectId>`) gemerkt;
+    ist derselbe inhaltsadressierte Asset-Blob bereits hochgeladen, entfällt
+    der erneute Storage-Upsert.
   - `sync-json.ts` extrahiert eingebettete `data:image/...`-Data-URLs
     (extrahierte Symbol-Icons, Legenden-Vorschauen) rekursiv aus dem
     Projektzustand, ersetzt sie durch `__csFairyAsset:<sha256>`-Sentinels und legt
@@ -254,7 +270,12 @@
   `acceptKeyFlossCandidates` und `assignGridCells` lehnen doppelte Identitäten
   ab bzw. verwenden beim automatischen Anlegen aus einem Kästchen das
   vorhandene Garn. `FlossSidebar` zeigt bei doppelter Eingabe „Ein Garn mit
-  diesen Angaben existiert bereits.“ und legt keinen Eintrag an.
+  diesen Angaben existiert bereits.“ und legt keinen Eintrag an. Neu angelegte
+  Garne (manuell in `EditorView.addFloss` oder per
+  `acceptKeyFlossCandidates`) werden sofort als `activeFlossId` gesetzt. Vor dem
+  Entfernen eines Garns fragt `FlossSidebar` per Bestätigungsdialog nach
+  (inklusive Anzahl der zugeordneten Kästchen, die mit dem Garn entfernt
+  werden).
   `FlossSidebar` ist sticky (`top: 1rem`) auf `calc(100vh - 2rem)` begrenzt;
   Kopf, Extraktions-Button und Formular bleiben stehen, während `.floss-list`
   mit `overflow-y: auto`, `min-height: 0` und `overscroll-behavior: contain`
@@ -354,7 +375,13 @@
   das Fenster geschlossen und die Hauptansicht zeigt „Keine Kandidaten
   gefunden.“ (`candidateEvaluationReady`). Der Modus **Entfernen** nutzt die Undo-fähige Aktion
   `unassignGridCells`, die Kästchen aus `cells` und `referenceCells` entfernt
-  und leere Zuordnungen ohne Verwurfs-Historie bereinigt. In der Ansicht werden
+  und leere Zuordnungen ohne Verwurfs-Historie bereinigt. Derselbe Effekt ist
+  per Rechtsklick möglich: `ImageViewport` meldet `onstagerightclick` nur nach
+  einem Pointerup ohne Bewegung (Rechtsklick-Ziehen bleibt Panning),
+  `GriddingCanvas` reicht Zelle und lokalen Punkt an `handleCellRightClick`
+  weiter, und `AssignmentViewer` sucht in allen Bildzuordnungen das passende
+  volle Kästchen bzw. die getroffene Dreieckshälfte (`isPointInCellPart`) und
+  entfernt sie über den zugehörigen Floss. In der Ansicht werden
   alle Zuordnungen des Bildes gerendert: aktives Garn blau
   (`cell-assigned`, #0072B2), andere Garne rotviolett (`cell-assigned-other`,
   #CC79A7) und Kandidaten gestrichelt zinnoberrot (`cell-candidate`, #D55E00)
@@ -362,6 +389,41 @@
   Farblegende im Zuordnungsschritt erklärt sie. Kandidaten sind zusätzlich
   über den gestrichelten Rand von den durchgezogen umrandeten Zuordnungen
   unterscheidbar.
+- **Markieren (`MarkingStep.svelte`, `ChartOverlayViewer.svelte`,
+  `GriddingCanvas.svelte`):** Der Projektzustand speichert pro
+  Stickvorlagenbild volle Kästchen in `Project.markings` (`ImageMarking[]`);
+  `normalizeMarkings` bereinigt alte/ungültige Einträge beim Laden (Teile
+  werden auf volle Kästchen reduziert, Duplikate/leere Bilder entfernt).
+  Die Undo-fähigen Aktionen `toggleMarkedCell` (einzelnes Kästchen),
+  `markGridCells` (Flächenzug) und `unmarkGridCells` (Entfernen-Modus oder
+  Rechtsklick) pflegen die Markierungen; `removeImage` und `setImageKind` auf
+  ein Nicht-Chart-Bild bereinigen sie. Die Ansicht nutzt
+  `createChartImageView` wie Raster/Zuordnung und rendert die Kästchen über
+  die neue Overlay-Schicht im `GriddingCanvas`: fertig markierte Kästchen blau
+  schraffiert (`cell-marked`, #0072B2), die Kästchen des über `activeFlossId`
+  gewählten Garns gestrichelt zinnoberrot umrandet (`cell-marking-highlight`,
+  #D55E00, auch für Dreiecks-Teile). Die Seitenleiste bleibt für die Garnauswahl sichtbar; ein
+  Klick auf ein Garn hebt dessen zugeordnete Kästchen hervor; in der
+  Markieren-Ansicht wählt ein erneuter Klick das aktive Garn ab
+  (`FlossSidebar`-Prop `allowDeselect`, `selectedFlossId` fällt dort nicht
+  auf das erste Garn zurück, sodass `activeFlossId` null sein kann).
+  `ChartOverlayViewer` kennt drei Werkzeuge: `toggle` (Klick schaltet die
+  Markierung um), `area` (Flächenmodus) und `erase` (Entfernen-Modus). Die
+  Markierungs-Schicht ist farbenblindfreundlich und zusätzlich über Muster
+  unterscheidbar: fertige Kästchen nutzen ein blaues Schraffur-`<pattern>`
+  (`#0072B2`, `cell-marked`), die Kästchen des aktiven Garns eine gestrichelte
+  zinnoberrote Umrandung (`#D55E00`, `cell-marking-highlight`). Für
+  beide Sweep-Werkzeuge liefert `GriddingCanvas` Pointer-Sweep-Callbacks
+  (`onCellSweepStart`/`Move`/`End`, Abschluss über das Fenster-Pointerup);
+  `ChartOverlayViewer` interpoliert zwischen den Zellpositionen per
+  Bresenham-Linie, zeigt den Zug als Vorschau (bei `erase` werden getroffene
+  Kästchen sofort ausgeblendet) und übernimmt ihn beim Loslassen als eine
+  `markGridCells`- bzw. `unmarkGridCells`-Aktion. Rechtsklick auf dem PC wird
+  von `ImageViewport` erst nach einem Pointerup ohne Bewegung als
+  `onstagerightclick` gemeldet (Rechtsklick-Ziehen bleibt Panning) und
+  entfernt die Markierung des getroffenen Kästchens. Die Markierungen sind
+  Teil des normalen Projektzustands und werden daher über `.csfairy` und
+  Supabase-Sync mitgeführt.
 - Legenden-Referenz in Zuordnung/Markieren (`LegendImagesPanel.svelte`):
   EditorView schaltet im Header beider Arbeitsstufen eine optionale
   Seitenleiste mit den Key-Bildern frei (`cs-fairy.show-legend-images` in

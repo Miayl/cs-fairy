@@ -11,7 +11,11 @@ zunächst auf Firefox.
 - Nutzer können **Projekte** anlegen.
 - Ein Projekt durchläuft die Schritte **Bilder → Raster → Zuordnung → Markieren**.
 - Jeder Prozessschritt ist wiederholbar (Schritte können erneut ausgeführt
-  bzw. wieder betreten werden).
+  bzw. wieder betreten werden). Das Wechseln zwischen den Schritten ist reine
+  lokale Navigation: Es erzeugt keine Undo-Aktion, ändert weder `updatedAt`
+  noch `revision`, wird nicht in die Sync-Outbox eingereiht und löst keinen
+  Supabase-Sync aus; der zuletzt gewählte Schritt wird lokal unter
+  `cs-fairy.active-step:<projectId>` gemerkt.
 - Papiercharts können aus **mehreren Bildern** bestehen.
 
 ## Speicherung & Bearbeitung
@@ -62,22 +66,29 @@ zunächst auf Firefox.
     Projekts werden zusammengefasst, Bilder einmalig vorgemerkt. Ist Supabase
     nicht erreichbar oder pausiert, arbeitet die App lokal weiter; der
     Sync-Status zeigt die ausstehenden Änderungen, Wiederholversuche laufen mit
-    Backoff (zusätzlich bei Online-/Sichtbarkeitswechsel, 30-s-Poll und
-    „Jetzt synchronisieren“).
+    Backoff (zusätzlich bei Online-/Sichtbarkeitswechsel, 60-s-Poll nur bei
+    sichtbarem Tab und „Jetzt synchronisieren“). Kurz aufeinanderfolgende
+    lokale Änderungen werden über eine 1-s-Entprellung gebündelt, bevor
+    geschrieben wird.
   - **Übertragung:** Nur der Projektzustand (ohne lokalen Undo-/Redo-Verlauf)
     wird in `public.projects` gespiegelt; eingebettete Data-URL-Assets (Symbol-Icons,
     Legenden-Vorschauen) werden vorher extrahiert und als eigener
     komprimierter, inhaltsadressierter Storage-Blob unter
-    `<userId>/project-assets/<projectId>/<sha256>.json.gz` abgelegt, die
-    JSONB-Spalten selbst werden gzip-komprimiert/Base64 als Wrapper mit
-    optionaler Asset-Referenz gespeichert (unkomprimierte Altzeilen bleiben
-    lesbar). Originalbilder liegen im privaten Storage-Bucket
+    `<userId>/project-assets/<projectId>/<sha256>.json.gz` abgelegt; bereits
+    erfolgreich hochgeladene Asset-Hashes werden lokal gemerkt und nicht
+    erneut in Storage geschrieben. Die JSONB-Spalten selbst werden
+    gzip-komprimiert/Base64 als Wrapper mit optionaler Asset-Referenz
+    gespeichert (unkomprimierte Altzeilen bleiben lesbar). Ein Projekt-Upsert
+    wird übersprungen, wenn der Remote-Stand bereits denselben Zeitstempel und
+    dieselbe Revision trägt (kein unnötiger No-op-Schreibvorgang). Originalbilder liegen im privaten Storage-Bucket
     `project-images` unter `<userId>/<imageId>.<ext>` mit Metadaten in
     `public.project_images`. Beim Anmelden/Start/Aktualisieren werden
     Remote-Änderungen samt referenzierter Assets geladen, fehlende Bilder
     heruntergeladen und lokal fehlende oder neuere Projekte hochgeladen.
     `supabase/schema.sql` erhöht zudem das `statement_timeout` der Rolle
-    `authenticated` auf 60 s (Standard 8 s) und lädt PostgREST neu.
+    `authenticated` auf 60 s (Standard 8 s) und lädt PostgREST neu; die alte
+    `history_json`-Spalte wird entfernt, damit der Projekt-Upsert keine großen
+    Verlaufswerte mehr umschreibt.
   - **Konflikte/Löschungen:** Last-Write-Wins anhand `updatedAt`; Tombstones
     (`deleted_at`) verbreiten Löschungen. Kollidierende Remote-Namen werden mit
     `(2)`, `(3)` usw. lokal eindeutig gemacht. Gelöschte lokale Projekte werden
@@ -154,7 +165,9 @@ Schritt 2).
   Dreiecksausschnitt und zeigt Kandidaten mit Dreiecksangabe; **Entfernen**
   entfernt angeklickte Hälften einzeln.
 - **Entfernen-Modus:** Es gibt einen Modus, um zugeordnete Kästchen per Klick
-  wieder vom aktiven Garn zu entfernen.
+  wieder vom aktiven Garn zu entfernen. Auf dem PC entfernt ein Rechtsklick
+  auf ein zugeordnetes Kästchen oder Dreieck die Zuordnung direkt (auch bei
+  einem anderen Garn); Rechtsklick-Ziehen verschiebt weiterhin die Ansicht.
 - **Garne aus Legende extrahieren:** In der Garn-Seitenleiste öffnet ein
   Button ein Dialogfenster für Legenden.
   - Legendenbereich in der Legende als Rechteck aufziehen (auch für abfotografierte,
@@ -205,7 +218,9 @@ Schritt 2).
     lokal gemerkt.
   - Kandidaten, Bearbeitungen, Übernahmen, Zusammenführungen und Verwürfe sind
     undo-/redo-fähig und werden lokal gespeichert.
-- **Seitenleiste:** Zeigt die bisher benutzten Garne. Das Icon eines
+- **Seitenleiste:** Zeigt die bisher benutzten Garne. Das Löschen eines Garns
+  wird vorher bestätigt; sind dem Garn Kästchen zugeordnet, nennt der Dialog
+  auch deren Anzahl und dass sie mit entfernt werden. Das Icon eines
   Garns ist das zuerst angeklickte Kästchen. Stichart, Fädenanzahl in Kurzform
   (z. B. „Cross · 2 Fäden“) und optionale Nummer sind dort auf einen Blick
   sichtbar; die Formularfelder heißen weiterhin „Anzahl Fäden“. Oberhalb der
@@ -218,9 +233,10 @@ Schritt 2).
   ist zweispaltig kompakt. Sobald dem Garn Kästchen zugeordnet
   sind, zeigt der Eintrag zusätzlich die Anzahl der zugeordneten Kästchen
   (z. B. „3 Kästchen“); bei 0 Zuordnungen bleibt die Zeile aus.
-  Die Seitenleiste bleibt innerhalb der Viewport-Höhe (sticky) und nur die
-  Garnliste scrollt bei vielen Garnen eigenständig; das Rad-Scrolling am
-  Listenende springt nicht auf die ganze Seite über.
+  Neu angelegte Garne (manuell oder per Legenden-Übernahme) werden automatisch
+  zum aktiven Garn. Die Seitenleiste bleibt innerhalb der Viewport-Höhe
+  (sticky) und nur die Garnliste scrollt bei vielen Garnen eigenständig; das
+  Rad-Scrolling am Listenende springt nicht auf die ganze Seite über.
 - **Icon bearbeiten:** Über die Schaltfläche „Icon bearbeiten“ am Garneintrag
   lässt sich das angezeigte Symbol ersetzen. Ein Dialog zeigt die 5 ähnlichsten
   Symbol-Vorschläge aus einer mitgelieferten Vektor-Symbolbibliothek mit 259
@@ -241,15 +257,21 @@ Schritt 2).
 
 - Nach der Zuordnung kann in den Schritt Markieren gewechselt werden.
 - Klick auf einen Garn-Eintrag in der Seitenleiste hebt die zugehörigen
-  Kästchen hervor.
-- Klick auf ein Kästchen markiert es farbig als „fertig gestitcht“.
+  Kästchen hervor; ein erneuter Klick auf das aktive Garn wählt es ab, sodass
+  beim Markieren auch kein Garn aktiv sein kann.
+- Klick auf ein Kästchen markiert es farbig als „fertig gestitcht“; ein
+  erneuter Klick hebt die Markierung wieder auf. Auf dem PC entfernt ein
+  Rechtsklick auf ein Kästchen dessen Markierung (Rechtsklick-Ziehen bleibt
+  weiterhin Verschieben).
+- **Entfernen-Modus:** Es gibt einen Modus, um Markierungen per Klick oder
+  gezogenem Strich über mehrere Kästchen zu entfernen.
 - **Flächenmodus:** Es gibt einen Modus, um eine Fläche einzuzeichnen; die
-  überstrichenen Kästchen werden als fertig markiert.
+  überstrichenen Kästchen werden als fertig markiert (Ziehen mit gedrückter
+  Maustaste).
 
 ## Offene Punkte
 
 - **Raster:** Behandlung abgeschnittener Randkästchen/Teilzellen.
-- **Markieren:** Kästchen-Markierung, Hervorhebung per Garn und Flächenmodus.
 - **Speicherung & Sync:** PWA/Offline-Unterstützung; der optionale
   geräteübergreifende Sync über Supabase Cloud ist umgesetzt, Konfliktkopien
   statt Last-Write-Wins bleiben eine mögliche spätere Verbesserung.
@@ -349,8 +371,12 @@ Schritt 2).
     Okabe-Ito-basierte Palette); eine Farblegende erklärt die Farben. Der
     Modus **Entfernen** entfernt zugeordnete Kästchen per Klick wieder vom
     aktiven Garn (inklusive Erkennungsreferenz; verbleibende Kästchen können
-    erneut als Kandidaten erscheinen).
-  - **Garne & Seitenleiste:** Anlegen, Bearbeiten und Löschen mit Stichart,
+    erneut als Kandidaten erscheinen). Ein Rechtsklick auf ein zugeordnetes
+    Kästchen oder Dreieck entfernt die Zuordnung direkt (über den jeweiligen
+    Floss, auch ohne aktiven Modus und bei anderem Garn) in einer Undo-fähigen
+    Aktion.
+  - **Garne & Seitenleiste:** Anlegen, Bearbeiten und Löschen (mit vorheriger
+    Bestätigung, inklusive Hinweis auf mitgelöschte zugeordnete Kästchen) mit Stichart,
     Anzahl Fäden (Standard 2, nur ganze Zahlen ≥ 1, 0 nicht erlaubt), Marke
     sowie optionaler Nummer und optionaler Blend-Nummer. Einträge zeigen
     Stichart, Fädenanzahl in Kurzform (z. B. „Cross · 2 Fäden“), Marke/Nummern
@@ -402,9 +428,28 @@ Schritt 2).
     Originalpfads. Akzeptierte Symbole landen in `custom-symbols.ts` und stehen
     der App als eigene Bibliothek zur Verfügung.
 
+- **Markieren:** Pro Stickvorlagenbild werden die fertig markierten Kästchen
+  in `Project.markings` gespeichert (volle Kästchen, normalisiert und
+  dedupliziert). Ein Klick auf ein Kästchen schaltet die Markierung um; im
+  **Flächenmodus** werden die überstrichenen Kästchen beim Ziehen mit
+  interpolierter Linie als fertig markiert und in einer Undo-fähigen Aktion
+  übernommen; im **Entfernen-Modus** werden Markierungen per Klick oder
+  gezogenem Strich in einer Undo-fähigen Aktion entfernt, ebenso per
+  Rechtsklick auf ein Kästchen (Rechtsklick-Ziehen verschiebt weiterhin die
+  Ansicht). Farbenblindfreundlich und zusätzlich ohne Farbinformation
+  unterscheidbar: fertige Kästchen werden blau schraffiert (`#0072B2`),
+  die Kästchen des in der Seitenleiste gewählten Garns gestrichelt
+  zinnoberrot umrandet (`#D55E00`); die Farblegende erklärt beides. In der Markieren-Ansicht kann
+  das aktive Garn durch erneuten Klick abgewählt werden (kein Garn aktiv
+  möglich), in der Zuordnung bleibt das bisherige Auswahlverhalten erhalten.
+  Markierungen werden lokal
+  gespeichert, sind undo-/redo-fähig und werden über `.csfairy` sowie Supabase
+  mit dem Projektzustand übertragen. Beim Entfernen oder Umwandeln eines
+  Stickvorlagenbilds werden die zugehörigen Markierungen bereinigt.
+
 ### Noch offen
 
 - Ausschnitt aus der Anforderungsliste „Offene Punkte“ oben sowie die noch
-  nicht implementierten Schritte Markieren, PWA/Offline und Konfliktkopien beim
-  Sync. Der Offline-Transfer per `.csfairy`-Datei und der optionale
+  nicht implementierten Bereiche PWA/Offline und Konfliktkopien beim Sync.
+  Der Offline-Transfer per `.csfairy`-Datei und der optionale
   Supabase-Cloud-Sync sind umgesetzt.

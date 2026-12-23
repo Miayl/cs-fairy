@@ -28,7 +28,8 @@ cross-stitch charts.
   between **Lokal** and **Supabase** mode; `.csfairy` remains the independent
   backup.
 - **Workflow:** freely switchable, repeatable **Bilder**, **Raster**,
-  **Zuordnung** and **Markieren** steps.
+  **Zuordnung** and **Markieren** steps; switching steps is local UI-only
+  navigation (no undo entry, project update or sync triggered).
 - **Images:** import charts and legends via file picker or drag & drop
   (HEIC/HEIF converts to PNG); fullscreen zoom/pan, type switch, reorder and
   remove.
@@ -45,26 +46,33 @@ cross-stitch charts.
   candidate review tiles (accept/dismiss, **Alle verwerfen** with trash icon,
   Enter key accepts), a **3/4-Stich** mode for diagonally
   split cells (selectable diagonal, per-triangle assignment, triangle-cropped
-  candidates and removal), **Entfernen** mode and a colorblind-friendly cell
+  candidates and removal), **Entfernen** mode, right-click removal of any
+  assigned cell/triangle (right-drag still pans) and a colorblind-friendly cell
   legend.
 - **Floss list (Garne):** add/edit/remove with stitch type, count, brand,
   numbers and blend number; duplicate entries with identical stitch type,
-  count, brand, number and blend number are rejected; search (including icon
-  name), filters, sorting and reset; icon editor with similarity suggestions,
+  count, brand, number and blend number are rejected; deleting a floss asks for
+  confirmation (including assigned cell count); newly added flosses become
+  active immediately; search (including icon name), filters, sorting and reset; icon editor with similarity suggestions,
   259 bundled vector symbols (including bold uppercase letters, a slanted bold
   H, a double-W, filled-triangle arrows, a witch hat and custom symbols).
 - **Legend extraction:** select the legend region, brand, stitch type and
   symbol column; in-browser OCR (lazy Tesseract worker) recognizes numbers and
   symbol crops; review new/existing flosses, merge or dismiss candidates,
   inspect recoverable discards, and undo/redo everything.
-- **Markieren:** chart view with toggleable grid/straightened overlay (marking
-  tools are still pending).
+- **Markieren:** chart view with toggleable grid/straightened overlay; click
+  cells to toggle finished marks, right-click a cell on desktop to remove its
+  mark (right-drag still pans), use **Flächenmodus** to drag-paint an area or
+  **Entfernen** to clear marks by click/drag, click a floss in the sidebar to
+  highlight its assigned cells (click it again to deselect; no active floss
+  allowed in this step), with colorblind-friendly patterned legend (blue hatch
+  for finished marks, vermillion dashed outline for the active floss),
+  undo/redo, persistence, archive and sync support.
 - **Legend reference panel:** show/hide legends in Zuordnung and Markieren
   in a sticky, zoomable and pannable side panel.
 
 ## Future features
 
-- **Markieren:** cell marking, highlighting by floss and area mode.
 - **Raster:** handling cropped partial edge cells and partial cells.
 - **PWA/offline app shell:** manifest and service worker.
 - **Sync:** optional conflict copies instead of last-write-wins.
@@ -116,15 +124,19 @@ How it behaves:
   Storage blob under `<userId>/project-assets/<projectId>/<sha256>.json.gz`;
   `project_json` keeps small asset placeholders plus the compressed JSONB
   wrapper (`{ "__csFairyGzip": "<base64>", "__csFairyAssets": "<sha256>" }`).
-  On pull the assets are downloaded and restored, and older uncompressed rows
-  remain readable. Pulled/imported projects start with an empty local undo
-  history. Images live in the private `project-images` bucket under
-  `<userId>/<imageId>.<ext>`; metadata is stored in `project_images`. Downloads
-  restore missing local blobs.
+  Already uploaded asset hashes are remembered locally and not written to
+  Storage again. On pull the assets are downloaded and restored, and older
+  uncompressed rows remain readable. Pulled/imported projects start with an
+  empty local undo history. Images live in the private `project-images` bucket
+  under `<userId>/<imageId>.<ext>`; metadata is stored in `project_images`.
+  Downloads restore missing local blobs. Rapid local edits are debounced for
+  1 s before syncing, no-op upserts (same remote `updated_at` and `revision`)
+  are skipped, and the background poll runs every 60 s only while the tab is
+  visible.
 - When Supabase is unreachable the status button shows **Offline · N ausstehend**
   and the outbox retries with exponential backoff (also on `online`, visibility
-  changes, a 30 s poll and **Jetzt synchronisieren**). Work in the app is never
-  blocked. Authentication uses Supabase email/password sessions.
+  changes, a 60 s visible-tab poll and **Jetzt synchronisieren**). Work in the
+  app is never blocked. Authentication uses Supabase email/password sessions.
 - Remote changes are pulled on login, start, profile/visibility changes and
   periodically. Conflicts use simple last-write-wins based on the project's
   `updatedAt`; tombstones (`deleted_at`) propagate deletions. Incoming project
@@ -203,6 +215,14 @@ my-project.csfairy
   PostgREST config). If the error persists, check the project's `.csfairy`/JSON
   size; a minimal test project helps isolate a pure network/configuration issue
   from a payload-size issue.
+- **Disk IO budget warning / large `pg_stat_statements` totals:** the counters
+  are cumulative since the last stats reset and can still show old calls with
+  `history_json` or inline data URLs. After rerunning the schema and updating
+  the app, reset or filter the stats to a recent interval before judging usage.
+  The app keeps history local, moves inline assets to Storage, debounces rapid
+  edits (1 s), skips no-op project upserts and polls only every 60 s while the
+  tab is visible. The temp-writing function-catalog query comes from the
+  Supabase dashboard/AI tooling, not from the app.
 - **`Zeitüberschreitung` / „konnte nicht zu Supabase übertragen werden“:** the
   request took longer than the configured timeout (60 s for project/image
   transfers). Check the browser Network tab, whether the Supabase project is

@@ -85,11 +85,21 @@
     assignedCells?: GridCellRef[];
     otherAssignedCells?: GridCellRef[];
     candidateCells?: GridCellRef[];
+    markedCells?: GridCellRef[];
+    highlightedCells?: GridCellRef[];
     onCellClick?: (
       cell: GridCellRef,
       event: MouseEvent | PointerEvent,
       localPoint: { x: number; y: number },
     ) => void;
+    onCellRightClick?: (
+      cell: GridCellRef,
+      event: MouseEvent | PointerEvent,
+      localPoint: { x: number; y: number },
+    ) => void;
+    onCellSweepStart?: (cell: GridCellRef) => void;
+    onCellSweepMove?: (cell: GridCellRef) => void;
+    onCellSweepEnd?: () => void;
     readOnly?: boolean;
   }
 
@@ -115,7 +125,13 @@
     assignedCells = [],
     otherAssignedCells = [],
     candidateCells = [],
+    markedCells = [],
+    highlightedCells = [],
     onCellClick,
+    onCellRightClick,
+    onCellSweepStart,
+    onCellSweepMove,
+    onCellSweepEnd,
     readOnly = false,
   }: Props = $props();
 
@@ -213,6 +229,7 @@
   };
 
   const gridClipId = `grid-clip-${Math.random().toString(36).slice(2, 10)}`;
+  const markedCellPatternId = `marked-cell-pattern-${Math.random().toString(36).slice(2, 10)}`;
   let viewport = $state<ImageViewportHandle | undefined>();
   let overlayElement = $state<HTMLDivElement | undefined>();
   let zoom = $state(1);
@@ -233,6 +250,7 @@
     clientX: number;
     clientY: number;
   } | null>(null);
+  let sweepPointerId: number | null = null;
   let hoveredMajorLine = $state<{ axis: GridAxis; lineIndex: number } | null>(null);
   let addLineMode = $state<GridAxis | null>(null);
   let deleteLineMode = $state(false);
@@ -1110,13 +1128,33 @@
   }
 
   function handleStageClick(event: MouseEvent | PointerEvent, rect: DOMRect): void {
-    if (onCellClick && assignmentRows && assignmentColumns) {
+    if (
+      (onCellClick || onCellSweepStart) &&
+      assignmentRows &&
+      assignmentColumns
+    ) {
       const hit = cellFromImagePoint(toNormalizedPoint(event.clientX, event.clientY, rect));
-      if (hit) onCellClick(hit.cell, event, hit.localPoint);
+      if (hit) {
+        if (onCellSweepStart && event.type === 'pointerdown' && 'pointerId' in event) {
+          sweepPointerId = (event as PointerEvent).pointerId;
+          onCellSweepStart(hit.cell);
+        } else if (onCellSweepStart) {
+          onCellSweepStart(hit.cell);
+          onCellSweepEnd?.();
+        } else {
+          onCellClick?.(hit.cell, event, hit.localPoint);
+        }
+      }
       return;
     }
     if (readOnly || !onSetCorner || !nextCorner || !showOverlay) return;
     onSetCorner(nextCorner, toNormalizedPoint(event.clientX, event.clientY, rect));
+  }
+
+  function handleStageRightClick(event: MouseEvent | PointerEvent, rect: DOMRect): void {
+    if (!onCellRightClick || !assignmentRows || !assignmentColumns) return;
+    const hit = cellFromImagePoint(toNormalizedPoint(event.clientX, event.clientY, rect));
+    if (hit) onCellRightClick(hit.cell, event, hit.localPoint);
   }
 
   function handleStagePointerMove(event: PointerEvent, rect: DOMRect): void {
@@ -1988,6 +2026,14 @@
   }
 
   function handleWindowPointerMove(event: PointerEvent): void {
+    if (sweepPointerId !== null && event.pointerId === sweepPointerId) {
+      const rect = getStageRect();
+      if (rect) {
+        const hit = cellFromImagePoint(toNormalizedPoint(event.clientX, event.clientY, rect));
+        if (hit) onCellSweepMove?.(hit.cell);
+      }
+      return;
+    }
     if (draggingWavePoint && event.pointerId === draggingWavePoint.pointerId) {
       if (!grid || !isGridComplete(grid.corners)) return;
       const rect = getStageRect();
@@ -2154,6 +2200,11 @@
   }
 
   function handleWindowPointerEnd(event: PointerEvent): void {
+    if (sweepPointerId !== null && event.pointerId === sweepPointerId) {
+      sweepPointerId = null;
+      onCellSweepEnd?.();
+      return;
+    }
     if (draggingWavePoint && event.pointerId === draggingWavePoint.pointerId) {
       const { axis, lineIndex, waveIndex, offset, originalOffset } = draggingWavePoint;
       draggingWavePoint = null;
@@ -2283,72 +2334,61 @@
   {/if}
 {/snippet}
 
+{#snippet cellOverlay(cells: GridCellRef[], className: string, fill?: string)}
+  {#each cells as cell (gridCellKey(cell))}
+    {#if cell.part}
+      <polygon
+        class={className}
+        fill={fill}
+        points={cellPartPolygonPoints(cell)}
+        vector-effect="non-scaling-stroke"
+      />
+    {:else}
+      <rect
+        class={className}
+        fill={fill}
+        x={cell.column}
+        y={cell.row}
+        width="1"
+        height="1"
+        vector-effect="non-scaling-stroke"
+      />
+    {/if}
+  {/each}
+{/snippet}
+
 {#snippet overlay()}
   {#if showOverlay}
     <div bind:this={overlayElement} class="grid-overlay" aria-hidden="true">
       {@render gridArtwork()}
     </div>
-    {#if assignmentRows && assignmentColumns && (assignedCells.length > 0 || otherAssignedCells.length > 0 || candidateCells.length > 0)}
+    {#if assignmentRows && assignmentColumns && (assignedCells.length > 0 || otherAssignedCells.length > 0 || candidateCells.length > 0 || markedCells.length > 0 || highlightedCells.length > 0)}
       <svg
         class="cell-assignment-layer"
         viewBox={`0 0 ${assignmentColumns} ${assignmentRows}`}
         preserveAspectRatio="none"
         aria-hidden="true"
       >
-        {#each otherAssignedCells as cell (gridCellKey(cell))}
-          {#if cell.part}
-            <polygon
-              class="cell-assigned-other"
-              points={cellPartPolygonPoints(cell)}
-              vector-effect="non-scaling-stroke"
-            />
-          {:else}
-            <rect
-              class="cell-assigned-other"
-              x={cell.column}
-              y={cell.row}
-              width="1"
-              height="1"
-              vector-effect="non-scaling-stroke"
-            />
-          {/if}
-        {/each}
-        {#each assignedCells as cell (gridCellKey(cell))}
-          {#if cell.part}
-            <polygon
-              class="cell-assigned"
-              points={cellPartPolygonPoints(cell)}
-              vector-effect="non-scaling-stroke"
-            />
-          {:else}
-            <rect
-              class="cell-assigned"
-              x={cell.column}
-              y={cell.row}
-              width="1"
-              height="1"
-              vector-effect="non-scaling-stroke"
-            />
-          {/if}
-        {/each}
-        {#each candidateCells as cell (gridCellKey(cell))}
-          {#if cell.part}
-            <polygon
-              class="cell-candidate"
-              points={cellPartPolygonPoints(cell)}
-              vector-effect="non-scaling-stroke"
-            />
-          {:else}
-            <rect
-              class="cell-candidate"
-              x={cell.column}
-              y={cell.row}
-              width="1"
-              height="1"
-              vector-effect="non-scaling-stroke"
-            />
-          {/if}
-        {/each}
+        <defs>
+          <pattern
+            id={markedCellPatternId}
+            width="0.5"
+            height="0.5"
+            patternUnits="userSpaceOnUse"
+          >
+            <rect width="0.5" height="0.5" fill="rgb(0 114 178 / 24%)" />
+            <path d="M0 0.5 L0.5 0" stroke="#005a8f" stroke-width="0.08" fill="none" />
+          </pattern>
+        </defs>
+        {@render cellOverlay(
+          markedCells,
+          'cell-marked',
+          `url(#${markedCellPatternId})`,
+        )}
+        {@render cellOverlay(otherAssignedCells, 'cell-assigned-other')}
+        {@render cellOverlay(assignedCells, 'cell-assigned')}
+        {@render cellOverlay(candidateCells, 'cell-candidate')}
+        {@render cellOverlay(highlightedCells, 'cell-marking-highlight')}
       </svg>
     {/if}
     {#if cornerBrackets.length > 0}
@@ -2670,6 +2710,7 @@
       title="Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben"
       {overlay}
       onstageclick={handleStageClick}
+      onstagerightclick={handleStageRightClick}
       onstagepointermove={handleStagePointerMove}
       onstagepointerleave={handleStagePointerLeave}
     />
@@ -2904,6 +2945,20 @@
     fill: rgb(213 94 0 / 16%);
     stroke: #d55e00;
     stroke-width: 1.5px;
+    stroke-dasharray: 4 3;
+  }
+
+  .cell-marked {
+    stroke: #0072b2;
+    stroke-width: 1.25px;
+  }
+
+  /* Blue diagonal hatch marks finished cells; vermillion dashed outlines
+     highlight the active floss, staying distinguishable without color. */
+  .cell-marking-highlight {
+    fill: rgb(213 94 0 / 14%);
+    stroke: #d55e00;
+    stroke-width: 2px;
     stroke-dasharray: 4 3;
   }
 
