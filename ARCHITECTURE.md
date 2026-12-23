@@ -69,14 +69,26 @@
   über den gestrichelten Rand von den durchgezogen umrandeten Zuordnungen
   unterscheidbar.
 - Legendenbild-Extraktion (`src/lib/image/key-legend-recognition.ts`):
-  Der vom Nutzer markierte Legendenbild-Ausschnitt wird skaliert, per Otsu-Schwelle
-  binarisiert, über eine Projektionsvarianz leicht entzerrt (ca. ±8°),
-  Tabellenlinien werden über lange dunkle Zeilen-/Spaltenläufe entfernt und
-  die OCR läuft über dynamisch geladenes Tesseract.js im Web Worker. Die
-  Vorschau nutzt `ImageViewport`/`ZoomControls` mit Zoom und Verschieben; die
-  Rechteck-Auswahl liegt als Overlay über der Bildbühne. Die erkannten Zahlen-Wörter werden zeilenweise geclustert (Symbolspalte
-  links/rechts), Nummer + optionale Blend-Nummer extrahiert und der
-  Symbol-Ausschnitt aus der gegenüberliegenden Tabellenspalte geclippt.
+  Der vom Nutzer markierte Legendenbild-Ausschnitt wird auf ganze Quellpixel
+  gerundet und (außer bei sehr großen Ausschnitten > 2200 px) ohne
+  Herunterskalierung verwendet, per Otsu-Schwelle binarisiert, über eine
+  Projektionsvarianz leicht entzerrt (ca. ±8°), Tabellenlinien werden über
+  lange dunkle Zeilen-/Spaltenläufe entfernt und die OCR läuft über dynamisch
+  geladenes Tesseract.js im Web Worker. Die Vorschau nutzt
+  `ImageViewport`/`ZoomControls` mit Zoom und Verschieben; die
+  Rechteck-Auswahl liegt als Overlay über der Bildbühne.
+- Kastenbasierte Legenden: `detectSymbolBoxes` schließt kleine Lücken in der
+  Binärmaske, extrahiert horizontale/vertikale Liniensegmente, clustert sie
+  und findet rechteckige Symbolkästen über passende Seitenlinien; die
+  dominante Kastengröße wird als Median gefiltert. Für jeden Kasten wird der
+  Nummernbereich bis zum nächsten Kasten derselben Zeile (bzw. begrenzt)
+  ausgeschnitten, kleine Rauschkomponenten werden entfernt, die Ziffern werden
+  eng zugeschnitten und auf einem Nummern-Sheet gesammelt. Zwei OCR-Durchläufe
+  (PSM 6 und 11, Whitelist `0-9+`) werden je Kasten abgeglichen (führende Null
+  bzw. längere Ziffernfolge werden bevorzugt). Das Symbol-Icon wird aus dem
+  Inneren des gefundenen Kastens geclippt. Für Legenden ohne Symbolkästen
+  bleibt der bisherige OCR-Zeilenparser als Fallback erhalten; jeder Modus
+  nutzt einen eigenen OCR-Worker, damit Parameter sich nicht vermischen.
 - Fadenabgleich (`src/domain/project/floss-matching.ts`): Abgleich über
   Marke + normalisierte Nummernmenge sowie Symbol-Icon-Ähnlichkeit
   (`src/lib/image/icon-matching.ts`, normalisierte Graustufenmerkmale). Treffer

@@ -90,7 +90,13 @@ cross-stitch charts.
   flosses from a key image. Drag a rectangle around the legend table, choose
   one brand per scan, a default stitch type (Cross, editable per candidate
   before accepting) and whether the symbol column is left or right. The
-  selected photo region is deskewed, table lines are removed, and OCR runs
+  selected photo region is kept at natural resolution (no resampling for
+  typical photos), deskewed when needed and table lines are removed. For
+  boxed symbols the in-browser detector locates the square symbol cells across
+  multiple columns/panels (line-segment rectangle detection), crops each
+  adjacent number cell, cleans noise components and runs two numeric OCR
+  passes (single block + sparse text, digit/plus whitelist) whose readings are
+  reconciled; unboxed clean legends use a fallback line parser. OCR runs
   locally in a Web Worker (Tesseract.js is lazy-loaded; the model is fetched on
   the first scan). The key preview supports zoom (buttons, wheel,
   double-click), panning (right-drag/two-finger drag) and rectangular legend

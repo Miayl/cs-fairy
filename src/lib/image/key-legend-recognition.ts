@@ -212,44 +212,61 @@ interface TesseractPageLike {
 
 interface TesseractWorkerLike {
   recognize: (
-    image: HTMLCanvasElement,
+    image: HTMLCanvasElement | string,
     options?: Record<string, unknown>,
     output?: Record<string, boolean>,
   ) => Promise<{ data: TesseractPageLike }>;
+  setParameters: (parameters: Record<string, string | number | boolean>) => Promise<unknown>;
   terminate: () => Promise<unknown>;
 }
 
-let ocrWorkerPromise: Promise<TesseractWorkerLike> | null = null;
+type OcrWorkerKind = 'default' | 'numeric';
+
+const ocrWorkerPromises: Partial<Record<OcrWorkerKind, Promise<TesseractWorkerLike>>> = {};
 let activeProgressHandler: ((progress: number, status: string) => void) | null = null;
 
-async function getOcrWorker(): Promise<TesseractWorkerLike> {
-  if (!ocrWorkerPromise) {
+async function getOcrWorker(kind: OcrWorkerKind): Promise<TesseractWorkerLike> {
+  const existing = ocrWorkerPromises[kind];
+  if (existing) return existing;
+  const promise = (async () => {
     const module = await import('tesseract.js');
     const createWorker = module.createWorker ?? module.default?.createWorker;
     const oem = module.OEM ?? module.default?.OEM;
     if (!createWorker) throw new Error('OCR-Bibliothek konnte nicht geladen werden.');
-    ocrWorkerPromise = (
-      createWorker('eng', oem?.LSTM_ONLY ?? 1, {
-        logger: (message: { progress?: number; status?: string }) => {
-          if (typeof message.progress === 'number') {
-            activeProgressHandler?.(message.progress, message.status ?? '');
-          }
-        },
-      }) as Promise<unknown>
-    ).then((worker) => worker as TesseractWorkerLike);
-  }
-  return ocrWorkerPromise;
+    const worker = (await createWorker('eng', oem?.LSTM_ONLY ?? 1, {
+      logger: (message: { progress?: number; status?: string }) => {
+        if (typeof message.progress === 'number') {
+          activeProgressHandler?.(message.progress, message.status ?? '');
+        }
+      },
+    })) as TesseractWorkerLike;
+    if (kind === 'numeric') {
+      await worker.setParameters({
+        tessedit_pageseg_mode: '6',
+        tessedit_char_whitelist: '0123456789+',
+      });
+    }
+    return worker;
+  })();
+  ocrWorkerPromises[kind] = promise;
+  promise.catch(() => {
+    if (ocrWorkerPromises[kind] === promise) delete ocrWorkerPromises[kind];
+  });
+  return promise;
 }
 
-async function resetOcrWorker(): Promise<void> {
-  const pending = ocrWorkerPromise;
-  ocrWorkerPromise = null;
-  if (!pending) return;
-  try {
-    const worker = await pending;
-    await worker.terminate();
-  } catch {
-    // The failed worker is already unusable.
+async function resetOcrWorkers(): Promise<void> {
+  const pending = Object.entries(ocrWorkerPromises) as Array<
+    [OcrWorkerKind, Promise<TesseractWorkerLike>]
+  >;
+  for (const [kind] of pending) delete ocrWorkerPromises[kind];
+  for (const [, promise] of pending) {
+    try {
+      const worker = await promise;
+      await worker.terminate();
+    } catch {
+      // The failed worker is already unusable.
+    }
   }
 }
 
@@ -501,6 +518,286 @@ function rotateCanvas(source: HTMLCanvasElement, angleDegrees: number): HTMLCanv
   return canvas;
 }
 
+export interface SymbolBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface RawLineSegment {
+  a0: number;
+  a1: number;
+  pos: number;
+}
+
+interface ClusteredLine {
+  a0: number;
+  a1: number;
+  pos: number;
+  p0: number;
+  p1: number;
+}
+
+function dilateMask(mask: Uint8Array, width: number, height: number): Uint8Array {
+  const dilated = new Uint8Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (mask[y * width + x] !== 1) continue;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= height) continue;
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const nx = x + dx;
+          if (nx < 0 || nx >= width) continue;
+          dilated[ny * width + nx] = 1;
+        }
+      }
+    }
+  }
+  return dilated;
+}
+
+function erodeMask(mask: Uint8Array, width: number, height: number): Uint8Array {
+  const eroded = new Uint8Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      let dark = 1;
+      for (let dy = -1; dy <= 1 && dark === 1; dy += 1) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= height) continue;
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const nx = x + dx;
+          if (nx < 0 || nx >= width) continue;
+          if (mask[ny * width + nx] !== 1) {
+            dark = 0;
+            break;
+          }
+        }
+      }
+      eroded[y * width + x] = dark;
+    }
+  }
+  return eroded;
+}
+
+function closeMask(mask: Uint8Array, width: number, height: number): Uint8Array {
+  return erodeMask(dilateMask(mask, width, height), width, height);
+}
+
+function extractLineSegments(
+  mask: Uint8Array,
+  width: number,
+  height: number,
+  horizontal: boolean,
+  minLength: number,
+  maxLength: number,
+  maxGap: number,
+): RawLineSegment[] {
+  const segments: RawLineSegment[] = [];
+  const outerSize = horizontal ? height : width;
+  const innerSize = horizontal ? width : height;
+  for (let pos = 0; pos < outerSize; pos += 1) {
+    let start = -1;
+    let previous = -1;
+    for (let inner = 0; inner <= innerSize; inner += 1) {
+      const index = horizontal ? pos * width + inner : inner * width + pos;
+      const dark = inner < innerSize && mask[index] === 1;
+      if (dark) {
+        if (start < 0) {
+          start = inner;
+          previous = inner;
+        } else if (inner - previous - 1 <= maxGap) {
+          previous = inner;
+        } else {
+          const length = previous - start + 1;
+          if (length >= minLength && length <= maxLength) {
+            segments.push({ a0: start, a1: previous, pos });
+          }
+          start = inner;
+          previous = inner;
+        }
+      } else if (start >= 0) {
+        if (inner - previous - 1 > maxGap) {
+          const length = previous - start + 1;
+          if (length >= minLength && length <= maxLength) {
+            segments.push({ a0: start, a1: previous, pos });
+          }
+          start = -1;
+          previous = -1;
+        }
+      }
+    }
+    if (start >= 0) {
+      const length = previous - start + 1;
+      if (length >= minLength && length <= maxLength) {
+        segments.push({ a0: start, a1: previous, pos });
+      }
+    }
+  }
+  return segments;
+}
+
+function clusterLineSegments(segments: RawLineSegment[]): ClusteredLine[] {
+  const sorted = [...segments].sort((left, right) => left.pos - right.pos || left.a0 - right.a0);
+  const lines: Array<{
+    a0: number;
+    a1: number;
+    pos: number;
+    p0: number;
+    p1: number;
+    a0s: number[];
+    a1s: number[];
+    positions: number[];
+  }> = [];
+  for (const segment of sorted) {
+    let merged = false;
+    const searchStart = Math.max(0, lines.length - 120);
+    for (let index = lines.length - 1; index >= searchStart; index -= 1) {
+      const line = lines[index];
+      if (!line) continue;
+      const overlap = Math.min(line.a1, segment.a1) - Math.max(line.a0, segment.a0);
+      const minLength = Math.min(line.a1 - line.a0, segment.a1 - segment.a0);
+      if (Math.abs(line.p1 - segment.pos) <= 2 && overlap > 0.35 * minLength) {
+        line.a0s.push(segment.a0);
+        line.a1s.push(segment.a1);
+        line.positions.push(segment.pos);
+        line.a0 = Math.min(...line.a0s);
+        line.a1 = Math.max(...line.a1s);
+        line.p0 = Math.min(...line.positions);
+        line.p1 = Math.max(...line.positions);
+        line.pos = line.positions.reduce((sum, value) => sum + value, 0) / line.positions.length;
+        merged = true;
+        break;
+      }
+    }
+    if (!merged) {
+      lines.push({
+        a0: segment.a0,
+        a1: segment.a1,
+        pos: segment.pos,
+        p0: segment.pos,
+        p1: segment.pos,
+        a0s: [segment.a0],
+        a1s: [segment.a1],
+        positions: [segment.pos],
+      });
+    }
+  }
+  return lines.map(({ a0, a1, pos, p0, p1 }) => ({ a0, a1, pos, p0, p1 }));
+}
+
+export function detectSymbolBoxes(
+  darkMask: Uint8Array,
+  width: number,
+  height: number,
+): SymbolBox[] {
+  if (width < 20 || height < 20) return [];
+  const closed = closeMask(darkMask, width, height);
+  const minimumDimension = Math.min(width, height);
+  const minSide = Math.max(14, Math.round(minimumDimension * 0.018));
+  const maxSide = Math.max(80, Math.round(minimumDimension * 0.11));
+  const minSegment = Math.max(10, Math.round(minSide * 0.75));
+  const maxSegment = Math.round(maxSide * 1.35);
+  const maxGap = Math.max(2, Math.round(minimumDimension * 0.002));
+  const horizontalLines = clusterLineSegments(
+    extractLineSegments(closed, width, height, true, minSegment, maxSegment, maxGap),
+  );
+  const verticalLines = clusterLineSegments(
+    extractLineSegments(closed, width, height, false, minSegment, maxSegment, maxGap),
+  );
+
+  const verticalBuckets = new Map<number, ClusteredLine[]>();
+  for (const line of verticalLines) {
+    const bucket = Math.round(line.pos);
+    const existing = verticalBuckets.get(bucket);
+    if (existing) existing.push(line);
+    else verticalBuckets.set(bucket, [line]);
+  }
+
+  const hasVerticalCover = (x: number, top: number, bottom: number, tolerance: number): boolean => {
+    const span = bottom - top;
+    if (span <= 0) return false;
+    for (let xx = Math.floor(x - tolerance); xx <= Math.ceil(x + tolerance); xx += 1) {
+      for (const line of verticalBuckets.get(xx) ?? []) {
+        const overlap = Math.min(line.a1, bottom) - Math.max(line.a0, top);
+        if (overlap > 0.62 * span) return true;
+      }
+    }
+    return false;
+  };
+
+  const rawRectangles: SymbolBox[] = [];
+  for (const topLine of horizontalLines) {
+    for (const bottomLine of horizontalLines) {
+      const topY = (topLine.p0 + topLine.p1) / 2;
+      const bottomY = (bottomLine.p0 + bottomLine.p1) / 2;
+      const rectangleHeight = bottomY - topY;
+      if (rectangleHeight < minSide * 0.75 || rectangleHeight > maxSide * 1.15) continue;
+      const left = Math.max(topLine.a0, bottomLine.a0);
+      const right = Math.min(topLine.a1, bottomLine.a1);
+      const overlap = right - left + 1;
+      const topLength = topLine.a1 - topLine.a0 + 1;
+      const bottomLength = bottomLine.a1 - bottomLine.a0 + 1;
+      if (overlap < Math.max(12, minSide * 0.9)) continue;
+      if (Math.abs(topLength - bottomLength) > 0.35 * Math.max(topLength, bottomLength)) continue;
+      const topCenter = (topLine.a0 + topLine.a1) / 2;
+      const bottomCenter = (bottomLine.a0 + bottomLine.a1) / 2;
+      if (Math.abs(topCenter - bottomCenter) > Math.max(6, topLength * 0.22)) continue;
+      const tolerance = Math.max(4, minSide * 0.25);
+      if (
+        hasVerticalCover(left, topY, bottomY, tolerance) &&
+        hasVerticalCover(right, topY, bottomY, tolerance)
+      ) {
+        rawRectangles.push({
+          x: Math.round(left),
+          y: Math.round(topY),
+          width: Math.round(right - left + 1),
+          height: Math.round(rectangleHeight),
+        });
+      }
+    }
+  }
+
+  const deduped: SymbolBox[] = [];
+  for (const rectangle of [...rawRectangles].sort(
+    (left, right) => left.y - right.y || left.x - right.x,
+  )) {
+    const centerX = rectangle.x + rectangle.width / 2;
+    const centerY = rectangle.y + rectangle.height / 2;
+    const duplicate = deduped.some((existing) => {
+      const existingCenterX = existing.x + existing.width / 2;
+      const existingCenterY = existing.y + existing.height / 2;
+      return (
+        Math.abs(centerX - existingCenterX) < Math.min(rectangle.width, existing.width) * 0.5 &&
+        Math.abs(centerY - existingCenterY) < Math.min(rectangle.height, existing.height) * 0.5
+      );
+    });
+    if (!duplicate) deduped.push(rectangle);
+  }
+  if (deduped.length === 0) return [];
+
+  const sortedWidths = deduped.map((box) => box.width).sort((left, right) => left - right);
+  const sortedHeights = deduped.map((box) => box.height).sort((left, right) => left - right);
+  const median = (values: number[]): number =>
+    values.length % 2 === 1
+      ? (values[Math.floor(values.length / 2)] ?? 0)
+      : ((values[values.length / 2 - 1] ?? 0) + (values[values.length / 2] ?? 0)) / 2;
+  const medianWidth = median(sortedWidths);
+  const medianHeight = median(sortedHeights);
+  if (medianWidth <= 0 || medianHeight <= 0) return [];
+
+  return deduped
+    .filter(
+      (box) =>
+        box.width >= medianWidth * 0.72 &&
+        box.width <= medianWidth * 1.22 &&
+        box.height >= medianHeight * 0.72 &&
+        box.height <= medianHeight * 1.22,
+    )
+    .sort((left, right) => left.y + left.height / 2 - (right.y + right.height / 2));
+}
+
 function extractSymbolIcon(
   canvas: HTMLCanvasElement,
   row: KeyLegendRowGeometry,
@@ -598,6 +895,356 @@ function extractSymbolIcon(
   return cropToSquareIconDataUrl(canvas, box);
 }
 
+interface NumberCropSource {
+  box: SymbolBox;
+  canvas: HTMLCanvasElement;
+  height: number;
+}
+
+function createNumberCropCanvas(
+  workingData: Uint8ClampedArray,
+  sourceWidth: number,
+  regionX0: number,
+  regionY0: number,
+  regionX1: number,
+  regionY1: number,
+  threshold: number,
+): NumberCropSource['canvas'] | null {
+  const width = regionX1 - regionX0;
+  const height = regionY1 - regionY0;
+  if (width < 3 || height < 3) return null;
+
+  const mask = new Uint8Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    const sourceY = regionY0 + y;
+    for (let x = 0; x < width; x += 1) {
+      const offset = (sourceY * sourceWidth + regionX0 + x) * 4;
+      const alpha = (workingData[offset + 3] ?? 255) / 255;
+      const red = (workingData[offset] ?? 255) * alpha + 255 * (1 - alpha);
+      const green = (workingData[offset + 1] ?? 255) * alpha + 255 * (1 - alpha);
+      const blue = (workingData[offset + 2] ?? 255) * alpha + 255 * (1 - alpha);
+      const luminance = 0.299 * red + 0.587 * green + 0.114 * blue;
+      if (luminance < threshold) mask[y * width + x] = 1;
+    }
+  }
+
+  const visited = new Uint8Array(width * height);
+  const keep = new Uint8Array(width * height);
+  const queue: number[] = [];
+  const pixels: number[] = [];
+  const minInkHeight = Math.max(6, Math.round(height * 0.12));
+  for (let startIndex = 0; startIndex < mask.length; startIndex += 1) {
+    if (mask[startIndex] !== 1 || visited[startIndex] === 1) continue;
+    queue.length = 0;
+    pixels.length = 0;
+    queue.push(startIndex);
+    visited[startIndex] = 1;
+    let minX = width;
+    let maxX = -1;
+    let minY = height;
+    let maxY = -1;
+    for (let queueIndex = 0; queueIndex < queue.length; queueIndex += 1) {
+      const index = queue[queueIndex] ?? 0;
+      const y = Math.floor(index / width);
+      const x = index - y * width;
+      pixels.push(index);
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= height) continue;
+        for (let dx = -1; dx <= 1; dx += 1) {
+          if (dx === 0 && dy === 0) continue;
+          const nx = x + dx;
+          if (nx < 0 || nx >= width) continue;
+          const neighbor = ny * width + nx;
+          if (mask[neighbor] === 1 && visited[neighbor] !== 1) {
+            visited[neighbor] = 1;
+            queue.push(neighbor);
+          }
+        }
+      }
+    }
+    const componentWidth = maxX - minX + 1;
+    const componentHeight = maxY - minY + 1;
+    const area = pixels.length;
+    const lineLike = componentHeight > height * 0.72 && componentWidth < componentHeight * 0.4;
+    const touchesEdge = maxX >= width - 2 || minX <= 1;
+    if (
+      area >= 8 &&
+      componentHeight >= minInkHeight &&
+      !lineLike &&
+      !touchesEdge &&
+      componentWidth < width * 0.75
+    ) {
+      for (const pixel of pixels) keep[pixel] = 1;
+    }
+  }
+
+  let minX = width;
+  let minY = height;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (keep[y * width + x] !== 1) continue;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (maxX < 0 || maxY < 0) return null;
+
+  const tightWidth = maxX - minX + 1;
+  const tightHeight = maxY - minY + 1;
+  const padding = Math.max(4, Math.round(Math.max(tightWidth, tightHeight) * 0.12));
+  const canvas = document.createElement('canvas');
+  canvas.width = tightWidth + padding * 2;
+  canvas.height = tightHeight + padding * 2;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  const imageData = context.createImageData(tightWidth, tightHeight);
+  for (let y = 0; y < tightHeight; y += 1) {
+    for (let x = 0; x < tightWidth; x += 1) {
+      const dark = keep[(y + minY) * width + (x + minX)] === 1;
+      const offset = (y * tightWidth + x) * 4;
+      const value = dark ? 0 : 255;
+      imageData.data[offset] = value;
+      imageData.data[offset + 1] = value;
+      imageData.data[offset + 2] = value;
+      imageData.data[offset + 3] = 255;
+    }
+  }
+  context.putImageData(imageData, padding, padding);
+  return canvas;
+}
+
+async function scanBoxedSymbols(
+  worker: TesseractWorkerLike,
+  workingCanvas: HTMLCanvasElement,
+  workingData: Uint8ClampedArray,
+  darkThreshold: number,
+  boxes: SymbolBox[],
+  symbolSide: KeyLegendSymbolSide,
+): Promise<ScannedKeyLegendEntry[]> {
+  const sourceWidth = workingCanvas.width;
+  const sourceHeight = workingCanvas.height;
+  const sortedByPosition = [...boxes].sort((left, right) => left.y - right.y || left.x - right.x);
+  const averageBoxWidth =
+    sortedByPosition.reduce((sum, box) => sum + box.width, 0) /
+    Math.max(1, sortedByPosition.length);
+  const averageBoxHeight =
+    sortedByPosition.reduce((sum, box) => sum + box.height, 0) /
+    Math.max(1, sortedByPosition.length);
+  const numberThreshold = Math.max(35, Math.round(darkThreshold * 0.82));
+  const edgeGap = Math.max(7, Math.round(averageBoxWidth * 0.17));
+  const maxNumberWidth = Math.max(80, Math.round(averageBoxHeight * 4.6));
+
+  const crops: Array<{
+    box: SymbolBox;
+    canvas: HTMLCanvasElement;
+    sheetY0: number;
+    sheetY1: number;
+  }> = [];
+
+  for (const box of sortedByPosition) {
+    const centerY = box.y + box.height / 2;
+    let numberX0 = 0;
+    let numberX1 = sourceWidth;
+    if (symbolSide === 'left') {
+      let nextBoxX: number | null = null;
+      for (const other of sortedByPosition) {
+        if (other === box) continue;
+        const otherCenterY = other.y + other.height / 2;
+        if (Math.abs(otherCenterY - centerY) > Math.abs(box.height) * 0.55) continue;
+        if (other.x <= box.x + box.width) continue;
+        if (nextBoxX === null || other.x < nextBoxX) nextBoxX = other.x;
+      }
+      numberX0 = Math.floor(box.x + box.width + edgeGap);
+      numberX1 = Math.floor(
+        Math.min(
+          nextBoxX !== null ? nextBoxX - edgeGap : Number.POSITIVE_INFINITY,
+          box.x + box.width + maxNumberWidth,
+          sourceWidth,
+        ),
+      );
+    } else {
+      let previousBoxRight: number | null = null;
+      for (const other of sortedByPosition) {
+        if (other === box) continue;
+        const otherCenterY = other.y + other.height / 2;
+        if (Math.abs(otherCenterY - centerY) > Math.abs(box.height) * 0.55) continue;
+        if (other.x + other.width >= box.x) continue;
+        const otherRight = other.x + other.width;
+        if (previousBoxRight === null || otherRight > previousBoxRight) {
+          previousBoxRight = otherRight;
+        }
+      }
+      numberX1 = Math.ceil(box.x - edgeGap);
+      numberX0 = Math.ceil(
+        Math.max(
+          previousBoxRight !== null ? previousBoxRight + edgeGap : Number.NEGATIVE_INFINITY,
+          box.x - maxNumberWidth,
+          0,
+        ),
+      );
+    }
+    const regionY0 = Math.max(0, Math.floor(box.y - box.height * 0.25));
+    const regionY1 = Math.min(sourceHeight, Math.ceil(box.y + box.height * 1.25));
+    if (numberX1 - numberX0 < 6) continue;
+    const cropCanvas = createNumberCropCanvas(
+      workingData,
+      sourceWidth,
+      numberX0,
+      regionY0,
+      numberX1,
+      regionY1,
+      numberThreshold,
+    );
+    if (!cropCanvas) continue;
+    crops.push({ box, canvas: cropCanvas, sheetY0: 0, sheetY1: 0 });
+  }
+  if (crops.length === 0) return [];
+
+  const scale = 1.5;
+  const sheetPadding = 12;
+  const rowGap = 20;
+  const maxScaledWidth = Math.max(...crops.map((crop) => crop.canvas.width * scale));
+  let cursor = sheetPadding;
+  for (const crop of crops) {
+    const scaledHeight = crop.canvas.height * scale;
+    crop.sheetY0 = cursor;
+    crop.sheetY1 = cursor + scaledHeight;
+    cursor += scaledHeight + rowGap;
+  }
+  const sheet = document.createElement('canvas');
+  sheet.width = Math.max(640, Math.ceil((maxScaledWidth + sheetPadding * 2) / 64) * 64);
+  sheet.height = cursor + sheetPadding - rowGap + sheetPadding;
+  const sheetContext = sheet.getContext('2d');
+  if (!sheetContext) return [];
+  sheetContext.fillStyle = '#ffffff';
+  sheetContext.fillRect(0, 0, sheet.width, sheet.height);
+  sheetContext.imageSmoothingEnabled = false;
+  for (const crop of crops) {
+    const targetWidth = crop.canvas.width * scale;
+    const targetHeight = crop.canvas.height * scale;
+    sheetContext.drawImage(
+      crop.canvas,
+      0,
+      0,
+      crop.canvas.width,
+      crop.canvas.height,
+      sheetPadding,
+      crop.sheetY0,
+      targetWidth,
+      targetHeight,
+    );
+  }
+
+  const recognizeWithMode = async (pageSegmentationMode: string): Promise<KeyLegendOcrWord[][]> => {
+    await worker.setParameters({
+      tessedit_pageseg_mode: pageSegmentationMode,
+      tessedit_char_whitelist: '0123456789+',
+    });
+    const result = await worker.recognize(sheet, {}, { blocks: true, text: false });
+    const words = flattenOcrWords(result.data);
+    const grouped: KeyLegendOcrWord[][] = crops.map(() => []);
+    for (const word of words) {
+      if (!word.text.trim()) continue;
+      const centerY = (word.bbox.y0 + word.bbox.y1) / 2;
+      let bestIndex = -1;
+      let bestDistance = Number.POSITIVE_INFINITY;
+      for (let index = 0; index < crops.length; index += 1) {
+        const crop = crops[index];
+        if (!crop) continue;
+        if (centerY < crop.sheetY0 - 8 || centerY > crop.sheetY1 + 8) continue;
+        const distance = Math.abs(centerY - (crop.sheetY0 + crop.sheetY1) / 2);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestIndex = index;
+        }
+      }
+      if (bestIndex >= 0) grouped[bestIndex]?.push(word);
+    }
+    return grouped;
+  };
+  const primaryWords = await recognizeWithMode('6');
+  const alternateWords = await recognizeWithMode('11');
+
+  const readNumbers = (
+    cropWords: KeyLegendOcrWord[],
+  ): { numbers: string[]; confidence?: number } => {
+    const sortedWords = [...cropWords].sort(
+      (left, right) => left.bbox.x0 - right.bbox.x0 || left.bbox.y0 - right.bbox.y0,
+    );
+    const numbers: string[] = [];
+    for (const word of sortedWords) {
+      for (const number of extractNumbersFromOcrText(word.text)) {
+        if (!numbers.includes(number)) numbers.push(number);
+      }
+    }
+    const confidences = sortedWords
+      .map((word) => word.confidence)
+      .filter(
+        (value): value is number => value !== undefined && Number.isFinite(value) && value > 0,
+      );
+    const confidence =
+      confidences.length > 0
+        ? confidences.reduce((sum, value) => sum + value, 0) / confidences.length / 100
+        : undefined;
+    return { numbers, confidence };
+  };
+
+  const entries: ScannedKeyLegendEntry[] = [];
+  for (let index = 0; index < crops.length; index += 1) {
+    const crop = crops[index];
+    if (!crop) continue;
+    const primary = readNumbers(primaryWords[index] ?? []);
+    const alternate = readNumbers(alternateWords[index] ?? []);
+    let chosen = primary;
+    if (primary.numbers.length === 0) {
+      chosen = alternate;
+    } else if (alternate.numbers.length > 0) {
+      const primaryText = primary.numbers.join('');
+      const alternateText = alternate.numbers.join('');
+      const primaryStartsWithZero = primary.numbers[0]?.startsWith('0') === true;
+      const alternateStartsWithZero = alternate.numbers[0]?.startsWith('0') === true;
+      const alternateIsLonger =
+        alternateText.length > primaryText.length &&
+        primary.numbers.every((number) =>
+          alternate.numbers.some((candidate) => candidate.includes(number)),
+        );
+      if (
+        primaryText !== alternateText &&
+        ((primaryStartsWithZero && !alternateStartsWithZero) || alternateIsLonger)
+      ) {
+        chosen = alternate;
+      }
+    }
+    if (chosen.numbers.length === 0) continue;
+    const inset = Math.max(2, Math.round(Math.min(crop.box.width, crop.box.height) * 0.12));
+    const iconBox: OcrBoundingBox = {
+      x0: crop.box.x + inset,
+      y0: crop.box.y + inset,
+      x1: crop.box.x + crop.box.width - inset,
+      y1: crop.box.y + crop.box.height - inset,
+    };
+    const symbolIcon = cropToSquareIconDataUrl(workingCanvas, iconBox);
+    entries.push({
+      number: chosen.numbers[0],
+      number2: chosen.numbers[1],
+      symbolIcon,
+      ocrConfidence: chosen.confidence,
+    });
+  }
+  return entries;
+}
+
 export async function scanKeyLegend(
   imageUrl: string,
   region: NormalizedRegion,
@@ -609,20 +1256,21 @@ export async function scanKeyLegend(
   if (naturalWidth <= 0 || naturalHeight <= 0) {
     throw new Error('Legendenbild hat keine gültige Größe.');
   }
-  const sourceX = Math.max(0, Math.min(naturalWidth, region.x * naturalWidth));
-  const sourceY = Math.max(0, Math.min(naturalHeight, region.y * naturalHeight));
-  const sourceWidth = Math.max(1, Math.min(naturalWidth - sourceX, region.width * naturalWidth));
-  const sourceHeight = Math.max(
-    1,
-    Math.min(naturalHeight - sourceY, region.height * naturalHeight),
-  );
+  const rawLeft = Math.round(region.x * naturalWidth);
+  const rawTop = Math.round(region.y * naturalHeight);
+  const rawRight = Math.round((region.x + region.width) * naturalWidth);
+  const rawBottom = Math.round((region.y + region.height) * naturalHeight);
+  const sourceX = Math.max(0, Math.min(naturalWidth - 1, rawLeft));
+  const sourceY = Math.max(0, Math.min(naturalHeight - 1, rawTop));
+  const sourceWidth = Math.max(1, Math.min(naturalWidth - sourceX, rawRight - sourceX));
+  const sourceHeight = Math.max(1, Math.min(naturalHeight - sourceY, rawBottom - sourceY));
   if (sourceWidth < 12 || sourceHeight < 12) {
     throw new Error('Der gewählte Legendenbereich ist zu klein.');
   }
 
   let scale = 1;
   if (sourceWidth < 700) scale = Math.min(2.5, 700 / sourceWidth);
-  else if (sourceWidth > 1400) scale = 1400 / sourceWidth;
+  else if (sourceWidth > 2200) scale = 2200 / sourceWidth;
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(sourceWidth * scale));
   canvas.height = Math.max(1, Math.round(sourceHeight * scale));
@@ -659,19 +1307,42 @@ export async function scanKeyLegend(
     workingCanvas.height,
   ).data;
   const darkThreshold = computeOtsuThreshold(workingData);
-  const darkMask = buildDarkMask(
+  const boxThreshold = Math.max(45, Math.round(darkThreshold * 0.89));
+  const boxMask = buildDarkMask(
     workingData,
     workingCanvas.width,
     workingCanvas.height,
-    darkThreshold,
+    boxThreshold,
   );
-  const ocrMask = removeTableLines(darkMask, workingCanvas.width, workingCanvas.height);
-  const ocrCanvas = maskToCanvas(ocrMask, workingCanvas.width, workingCanvas.height);
+  const symbolBoxes = detectSymbolBoxes(boxMask, workingCanvas.width, workingCanvas.height);
 
   activeProgressHandler = options.onProgress ?? null;
   try {
-    const worker = await getOcrWorker();
-    const result = await worker.recognize(ocrCanvas, {}, { blocks: true, text: false });
+    if (symbolBoxes.length >= 4) {
+      const numericWorker = await getOcrWorker('numeric');
+      const boxedEntries = await scanBoxedSymbols(
+        numericWorker,
+        workingCanvas,
+        workingData,
+        darkThreshold,
+        symbolBoxes,
+        options.symbolSide,
+      );
+      if (boxedEntries.length >= Math.max(2, Math.ceil(symbolBoxes.length * 0.5))) {
+        return boxedEntries;
+      }
+    }
+
+    const defaultWorker = await getOcrWorker('default');
+    const darkMask = buildDarkMask(
+      workingData,
+      workingCanvas.width,
+      workingCanvas.height,
+      darkThreshold,
+    );
+    const ocrMask = removeTableLines(darkMask, workingCanvas.width, workingCanvas.height);
+    const ocrCanvas = maskToCanvas(ocrMask, workingCanvas.width, workingCanvas.height);
+    const result = await defaultWorker.recognize(ocrCanvas, {}, { blocks: true, text: false });
     const words = flattenOcrWords(result.data);
     const rows = parseKeyLegendRows(words, ocrCanvas.width, ocrCanvas.height, options.symbolSide);
     const entries: ScannedKeyLegendEntry[] = [];
@@ -686,7 +1357,7 @@ export async function scanKeyLegend(
     }
     return entries;
   } catch (error) {
-    await resetOcrWorker();
+    await resetOcrWorkers();
     throw error;
   } finally {
     activeProgressHandler = null;

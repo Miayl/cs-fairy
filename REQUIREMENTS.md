@@ -76,7 +76,12 @@ Schritt 2).
   - OCR läuft lokal im Browser in einem Web Worker; die Bibliothek wird lazy
     geladen, das Erkennungsmodell beim ersten Scan.
   - Pro erkannter Zeile werden Nummer, optionale Blend-Nummer und ein
-    Symbol-Ausschnitt als Kandidat vorgeschlagen.
+    Symbol-Ausschnitt als Kandidat vorgeschlagen. Auch abfotografierte
+    Legenden mit mehreren Spalten/Kästen und eingerahmten Symbolen werden
+    erkannt: Symbolkästen werden als Rechtecke gefunden, die Nummernfelder
+    daneben einzeln gelesen (zwei numerische OCR-Durchläufe mit
+    Ziffern-Whitelist) und zusammengeführt; Legenden ohne Symbolkästen nutzen
+    den bisherigen Zeilenparser als Fallback.
   - Kandidaten können übernommen oder verworfen werden (verworfene bleiben bei
     erneutem Scan ausgeblendet).
   - Abgleich mit bestehenden Fäden über Marke + Nummern und/oder Symbolbild;

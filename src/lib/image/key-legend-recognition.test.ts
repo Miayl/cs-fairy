@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  detectSymbolBoxes,
   estimateSkewAngleDegrees,
   extractNumbersFromOcrText,
   type KeyLegendOcrWord,
@@ -71,5 +72,39 @@ describe('key legend OCR parsing', () => {
     }
     const angle = estimateSkewAngleDegrees(mask, width, height, 8, 0.2);
     expect(Math.abs(angle - 3)).toBeLessThanOrEqual(0.3);
+  });
+
+  it('detects small rectangular symbol boxes in a dark mask', () => {
+    const width = 420;
+    const height = 320;
+    const mask = new Uint8Array(width * height);
+    const drawBox = (left: number, top: number, size: number, thickness = 3): void => {
+      for (let offset = 0; offset < thickness; offset += 1) {
+        for (let x = left; x < left + size; x += 1) {
+          mask[(top + offset) * width + x] = 1;
+          mask[(top + size - 1 - offset) * width + x] = 1;
+        }
+        for (let y = top; y < top + size; y += 1) {
+          mask[y * width + left + offset] = 1;
+          mask[y * width + left + size - 1 - offset] = 1;
+        }
+      }
+    };
+    for (const [left, top] of [
+      [40, 40],
+      [150, 42],
+      [40, 130],
+      [150, 132],
+    ] as const) {
+      drawBox(left, top, 42);
+    }
+    const boxes = detectSymbolBoxes(mask, width, height);
+    expect(boxes).toHaveLength(4);
+    for (const box of boxes) {
+      expect(box.width).toBeGreaterThanOrEqual(38);
+      expect(box.width).toBeLessThanOrEqual(46);
+      expect(box.height).toBeGreaterThanOrEqual(38);
+      expect(box.height).toBeLessThanOrEqual(46);
+    }
   });
 });

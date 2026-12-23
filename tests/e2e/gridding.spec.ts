@@ -7,6 +7,9 @@ const keyLegendFixture = fileURLToPath(new URL('./fixtures/key-legend.svg', impo
 const keyLegendRotatedFixture = fileURLToPath(
   new URL('./fixtures/key-legend-rotated.svg', import.meta.url),
 );
+const keyLegendPhotoFixture = fileURLToPath(
+  new URL('./fixtures/key-legend-photo.jpg', import.meta.url),
+);
 
 async function createProjectWithImage(
   page: Page,
@@ -1696,6 +1699,85 @@ test('matches key candidates by symbol icon when an existing floss has no number
   await existingCard.getByRole('button', { name: 'Zusammenführen', exact: true }).click();
   await expect(rescanDialog.locator('.key-candidate-card.existing')).toHaveCount(0);
   await expect(page.locator('.floss-item').first()).toContainText('Anchor · 310');
+});
+
+test('extracts all numbered entries from a photographed multi-column key legend', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeyPhoto', keyLegendPhotoFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  const stage = dialog.locator('.key-image-viewport .image-stage');
+  await expect(stage.locator('img')).toBeVisible();
+  const stageBox = await stage.boundingBox();
+  expect(stageBox).not.toBeNull();
+  if (!stageBox) return;
+  await page.mouse.move(stageBox.x + stageBox.width * 0.16, stageBox.y + stageBox.height * 0.0067);
+  await page.mouse.down();
+  await page.mouse.move(stageBox.x + stageBox.width * 0.89, stageBox.y + stageBox.height * 0.8667, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await expect(dialog.locator('.region-readout')).toContainText('73 % × 86 %');
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(42, { timeout: 90_000 });
+  await expect(dialog.locator('.key-candidate-card.new .key-symbol-icon')).toHaveCount(42);
+  const values = await dialog.locator('.key-candidate-card.new').evaluateAll((cards) =>
+    cards.map((card) => {
+      const inputs = card.querySelectorAll('input');
+      const number = inputs[0]?.value ?? '';
+      const number2 = inputs[1]?.value ?? '';
+      return number2 ? `${number}+${number2}` : number;
+    }),
+  );
+  const expected = [
+    '1',
+    '73',
+    '75',
+    '95',
+    '100',
+    '101',
+    '109',
+    '403+683',
+    '110',
+    '111',
+    '117',
+    '118',
+    '127',
+    '177',
+    '253',
+    '265',
+    '267',
+    '268',
+    '300',
+    '338',
+    '339',
+    '352',
+    '403+862',
+    '355',
+    '380',
+    '403',
+    '861',
+    '862',
+    '942',
+    '1045',
+    '120',
+    '109',
+    '128',
+    '129',
+    '145',
+    '262',
+    '265',
+    '267',
+    '862',
+    '869',
+    '870',
+    '871',
+  ];
+  expect(expected).toHaveLength(42);
+  expect([...values].sort()).toEqual([...expected].sort());
 });
 
 test('supports right-drag panning only while the right button is held', async ({ page }) => {
