@@ -9,6 +9,7 @@ import {
   createDefaultMajorWaves,
   createDefaultWarpPoints,
   createImageGrid,
+  createStraightenedGrid,
   evaluateMajorLineCurve,
   evaluateMajorLineWaves,
   GRID_CORNERS,
@@ -71,6 +72,7 @@ describe('grid corner helpers', () => {
       majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(0, 0),
       majorLineBoundaryWaves: createDefaultMajorLineBoundaryWaves(),
       warpPoints: createDefaultWarpPoints(),
+      straighteningEnabled: false,
     });
   });
 
@@ -451,6 +453,46 @@ describe('major grid lines', () => {
     expect(normalizeMajorLineIndexes(stored, [0.31, 0.84], 25)).toBe(stored);
     expect(normalizeMajorLineIndexes(undefined, [0.31, 0.84], 25)).toEqual([10, 20]);
     expect(normalizeMajorLineIndexes([8, 8], [0.2, 0.6], 40)).toEqual([8, 24]);
+  });
+
+  it('builds a straightened display grid from nominal cell indexes', () => {
+    const grid = createImageGrid('image-1');
+    grid.rows = 25;
+    grid.columns = 25;
+    grid.verticalMajorPositions = [0.42, 0.86];
+    grid.horizontalMajorPositions = [0.38, 0.79];
+    grid.verticalMajorIndexes = [10, 20];
+    grid.horizontalMajorIndexes = [10, 20];
+    grid.verticalMajorWaves = [[{ segmentIndex: 0, position: 0.4, offset: 0.05 }], []];
+    grid.horizontalMajorWaves = [[], [{ segmentIndex: 0, position: 0.4, offset: -0.03 }]];
+    grid.majorLineIntersectionOffsets = [[{ u: 0.01, v: 0.02 }], []];
+    grid.majorLineBoundaryOffsets.verticalTop[0] = { u: 0.01, v: 0.02 };
+    grid.majorLineBoundaryWaves.top = [{ segmentIndex: 0, position: 0.3, offset: 0.04 }];
+    grid.warpPoints[1] = { x: 0.5, y: 0.2 };
+    grid.straighteningEnabled = true;
+
+    const straightened = createStraightenedGrid(grid);
+    expect(straightened.corners).toEqual({
+      topLeft: { x: 0, y: 0 },
+      topRight: { x: 1, y: 0 },
+      bottomRight: { x: 1, y: 1 },
+      bottomLeft: { x: 0, y: 1 },
+    });
+    expect(straightened.verticalMajorPositions).toEqual([0.4, 0.8]);
+    expect(straightened.horizontalMajorPositions).toEqual([0.4, 0.8]);
+    expect(straightened.verticalMajorIndexes).toEqual([10, 20]);
+    expect(straightened.horizontalMajorIndexes).toEqual([10, 20]);
+    expect(straightened.verticalMajorWaves).toEqual([[], []]);
+    expect(straightened.horizontalMajorWaves).toEqual([[], []]);
+    expect(straightened.majorLineIntersectionOffsets).toEqual(
+      createDefaultMajorLineIntersections(2, 2),
+    );
+    expect(straightened.majorLineBoundaryOffsets).toEqual(
+      createDefaultMajorLineBoundaryOffsets(2, 2),
+    );
+    expect(straightened.majorLineBoundaryWaves).toEqual(createDefaultMajorLineBoundaryWaves());
+    expect(isDefaultWarpPoints(straightened.warpPoints)).toBe(true);
+    expect(straightened.straighteningEnabled).toBe(true);
   });
 
   it('creates draggable segments for internal major lines only', () => {

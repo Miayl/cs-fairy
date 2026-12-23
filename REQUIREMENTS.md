@@ -76,5 +76,52 @@ Schritt 2).
 
 ## Offene Punkte
 
+- **Raster:** automatischer Initialvorschlag für Zeilen/Spalten per
+  Bilderkennung, Behandlung abgeschnittener Randkästchen/Teilzellen und ein
+  persistenter Begradigungs-Cache über vollständige Seiten-Reloads hinweg.
+- **Zuordnung:** Symbolzuordnung, Symbolerkennung, manuelles Hinzufügen von
+  Kästchen und Floss-Icons aus Kästchen-Ausschnitten.
+- **Markieren:** Kästchen-Markierung, Hervorhebung per Floss und Flächenmodus.
 - **Speicherung & Sync:** Technische Umsetzung der geräteübergreifenden
-  Synchronisation und des Speicherorts.
+  Synchronisation und des Speicherorts; PWA/Offline-Unterstützung.
+
+## Aktueller Umsetzungsstand
+
+### Umgesetzt
+
+- **Projekte & Speicherung:** Anlegen, Öffnen, Umbenennen, Löschen; lokale
+  Speicherung in IndexedDB inklusive Historie; Undo/Redo per Button und
+  Tastatur (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`).
+- **Bilder:** Import per Dateiauswahl oder Drag & Drop, Chart-/Key-Typ,
+  Sortieren, Entfernen, Vollbildansicht mit Zoom und Pan, Overlay,
+  HEIC/HEIF-Konvertierung zu PNG, Key-Bilder nur als Referenz.
+- **Raster:**
+  - Grid-Ecken setzen/verschieben/zurücksetzen, Lupe und ein-/ausblendbares
+    Overlay.
+  - Spalten-/Zeilenanzahl (Spalten zuerst) mit Spalten-/Zeilen-Icons und
+    Tooltips; Standardwerte und 10er-Rasterlinien.
+  - Dicke 10er-Linien verschieben, hinzufügen, löschen; ganze
+    Kästchen-Beschriftungen außerhalb des Rasters (über vertikalen, links von
+    horizontalen Linien); dünne Linien proportional zwischen Rahmen und
+    verschobenen dicken Linien verteilt und am verformten Rahmen geclippt.
+  - Zwei Ebenen: blaue lokale Wellenpunkte auf dicken Linien und
+    Rahmenblöcken (Doppelklick löscht) sowie grüne Kreuzungen und freie
+    Randknoten; lokaler Reset.
+  - Nicht-destruktive Bildbegradigung per Canvas aus Ecken/Perspektive,
+    verschobenen dicken Linien, lokalen Wellen/Kurven, Kreuzungen,
+    Randverschiebungen/-wellen und Warp-Mesh. Umschaltbare bearbeitbare
+    Originalansicht und schreibgeschützte begradigte Ansicht mit
+    In-Memory-Cache; begradigte Ansicht wird auch in Zuordnung/Markieren
+    verwendet.
+  - Kompatibilität mit älteren gespeicherten 3×3-Mesh-/Kurvendaten
+    (Normalisierung beim Laden, gemeinsames Zurücksetzen).
+- **Floss-Seitenleiste:** Einträge anlegen, bearbeiten, löschen mit Stichart,
+  Marke und optionaler Nummer.
+- **Zuordnung/Markieren:** Anzeige des Chart-Bilds mit Raster-Overlay bzw.
+  begradigter Ansicht; Bearbeitungsfunktionen stehen noch aus.
+
+### Noch offen
+
+- Ausschnitt aus der Anforderungsliste „Offene Punkte“ oben sowie die noch
+  nicht implementierten Schritte Zuordnung/Markieren, Bilderkennung,
+  PWA/Offline und Synchronisation.

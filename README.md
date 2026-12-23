@@ -15,29 +15,47 @@ cross-stitch charts.
 - Undo/redo is available as buttons and keyboard shortcuts (`Ctrl/Cmd+Z`,
   `Ctrl/Cmd+Shift+Z`); the history is persisted locally as well.
 - The process steps in the UI are **Bilder**, **Raster**, **Zuordnung** and
-  **Markieren**; they are freely switchable and repeatable. The Bilder step is
-  implemented. Raster currently supports setting and moving the four grid
-  corners, rows/columns (marked with row and column icons and orientation
-  tooltips) and continuously movable thick 10-step grid lines per
-  chart image (including adding and removing vertical or horizontal thick lines
-  as needed) in two color-coded layers: placing local blue wave handles on a
-  clicked thick line or on the outer grid border (multiple per line or edge are
-  possible; on the border each handle bends only the 10-step block containing
-  it, between adjacent thick lines or grid corners, and double-click removes
-  one) or moving shared intersections of
-  perpendicular thick lines and their free endpoint nodes at the grid border
-  with green node handles. Thin grid lines are redistributed proportionally
-  between the outer border and manually moved thick lines, so each block keeps
-  its nominal cell count without manual thin-line correction. Each inner thick
-  line shows its nominal whole-number cell count outside the grid: above for
-  vertical lines and on the left for horizontal lines. The layer switcher shows
-  only one layer at a time and remembers the last used layer locally. Existing
-  3×3 mesh and curve data from older projects is still loaded and rendered; all
-  of it is cleared together with the wave points and intersections by the reset
-  action. Raster also offers a toggleable overlay
-  (corners and grid) and a magnification loupe while placing corners or
-  aligning grid lines; straightening follows later. Zuordnung and Markieren
-  show the chart with the toggleable grid overlay but their editing features
+  **Markieren**; they are freely switchable and repeatable.
+- **Raster** currently supports:
+  - Setting, moving, resetting and magnifying the four grid corners with a
+    toggleable overlay; grid lines, handles and labels are rendered as SVG and
+    interacted with via pointer/keyboard events.
+  - Grid dimensions with **Spalten** before **Zeilen**, each with a dedicated
+    column/row icon and orientation tooltip. Changing the size resets the
+    thick lines to the default 10-step positions.
+  - Continuously movable thick 10-step grid lines, including adding and
+    removing vertical/horizontal thick lines (toolbar order: **Horizontal**,
+    **Vertikal**).
+  - Inner thick line labels outside the grid showing whole-number cell
+    counts: above vertical lines, left of horizontal lines. Thin grid lines
+    redistribute proportionally between the outer border and manually moved
+    thick lines, keep their nominal 10-step blocks (used for the labels) and
+    are clipped to the deformed outer frame (including boundary offsets and
+    waves).
+  - Two color-coded editing layers, one visible at a time (last choice stored
+    locally): blue local wave handles on clicked thick lines or on the outer
+    border blocks (double-click removes one; border waves stay within their
+    10-step block) and green handles for shared thick-line intersections plus
+    free boundary endpoint nodes. Boundary movement bends connected thick
+    lines and the outer border.
+  - Non-destructive image straightening (**Begradigen**): the chart image is
+    rectified in-browser on a Canvas from the current grid geometry —
+    perspective corners, moved thick lines, local waves, curves, intersection
+    shifts, boundary offsets/waves and the warp mesh — while the original
+    image blob remains untouched. The straightened view uses a uniform grid
+    and is read-only in Raster; later steps also show the straightened chart.
+    A view toggle switches between the editable **Originalansicht** and the
+    cached **Begradigte Ansicht** without recalculating unchanged geometry.
+    The in-memory LRU cache survives step and project-overview navigation;
+    only changed geometry (or a full page reload) triggers a new calculation.
+  - Reset clears waves, curves, intersections, boundary offsets/waves and the
+    legacy 3×3 warp mesh. Older stored mesh/curve data is still loaded,
+    rendered and normalized for compatibility.
+  - Toggleable overlay and magnification loupe while placing corners or
+    aligning lines; keyboard and pointer editing remain available on the
+    original view.
+- **Zuordnung** and **Markieren** currently show the chart with the toggleable
+  grid overlay (and straightened view when enabled); their editing features
   are still placeholders.
 - Floss entries can already be added, edited and removed with a stitch type,
   brand and optional numeric number, shown in the sidebar.
@@ -46,8 +64,9 @@ cross-stitch charts.
   right-click drag or two-finger drag), switched between chart/key, reordered,
   and removed. Key images are reference-only. HEIC/HEIF files are converted
   losslessly to PNG at full resolution on import using a lazy-loaded decoder.
-- Not implemented yet: straightening, symbol assignment/recognition, marking
-  and cloud sync.
+- Not implemented yet: automatic initial column/row suggestion from image
+  recognition, cropped partial edge cells, symbol assignment/recognition,
+  marking/area mode, PWA/offline support and cloud sync.
 
 ## Installation
 

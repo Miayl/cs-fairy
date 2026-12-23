@@ -14,14 +14,14 @@
 | Build | Vite |
 | UI | Svelte 5 |
 | Styling | CSS mit Custom Properties (responsiv, touch-freundlich) |
-| Canvas/Interaktion | HTML Canvas 2D + Pointer Events |
-| Schwere Berechnung | Web Worker / OffscreenCanvas |
+| Canvas/Interaktion | SVG/DOM für Raster, Overlay und Pointer Events; Canvas 2D für nicht-destruktive Bildbegradigung |
+| Schwere Berechnung | Aktuell Canvas-2D-Pixelabbildung im Browser; Web Worker / OffscreenCanvas als Optimierung vorgesehen |
 | Bilderkennung | Komplett im Browser, hinter einer austauschbaren Schnittstelle |
 | Zustand & Undo/Redo | Eigene Domänenmodule + Command-/History-Pattern |
 | Lokale Persistenz | IndexedDB (Bilder als Blobs) |
 | Cloud-Sync | Supabase Free (Auth, Postgres, Storage) |
 | PWA | Manifest + Service Worker |
-| Tests | Vitest (Unit), Playwright mit Firefox (E2E) |
+| Tests | Vitest (Unit), Playwright mit Firefox (E2E), optionaler Waterfox-Smoke-Test |
 | Qualität | TypeScript strict, Lint/Format-Tool |
 
 ## Sync & Speicherung
@@ -45,9 +45,28 @@
   normierter Kästchen-Ausschnitte.
 - Threshold standardmäßig 80 %, einstellbar und gespeichert.
 
+## Rastergeometrie & Bildbegradigung
+
+- Die Rasterdomäne (`src/domain/gridding`) modelliert Ecken, Spalten/Zeilen,
+  dicke 10er-Linien mit nominalen Zellindizes, proportionale dünne Linien,
+  lokale Wellen/Kurven, Kreuzungsverschiebungen, Randknoten/-wellen und das
+  ältere 3×3-Warp-Mesh.
+- Die Begradigung (`src/lib/image/rectify.ts`) ist nicht-destruktiv: Das
+  Original-Bildblob bleibt unverändert. Für jeden Ausgabepixel wird über die
+  aktuelle Rastergeometrie (inklusive Wellen/Kurven/Kreuzungen/Rand und Mesh)
+  auf das Quellbild abgebildet und bilinear gesampelt.
+- Die begradigte Ansicht wird mit einem einheitlichen Raster dargestellt und
+  in Zuordnung/Markieren weiterverwendet. Ergebnisse werden in einem
+  speicherinternen LRU-Cache nach Bild-ID + kompletter Rastergeometrie
+  vorgehalten, sodass Ansichtswechsel und Navigation zwischen Raster,
+  Projektübersicht und späteren Schritten ohne Neuberechnung funktionieren.
+- Die Rasteransicht merkt sich lokal, ob Original- oder begradigte Ansicht
+  aktiv ist; die Begradigung selbst wird im Projektstand persistiert und ist
+  undo-/redo-fähig.
+
 ## Vorgesehene Modulstruktur
 
 - `src/domain` – reine Domänenmodelle und -logik (Projekte, Grid, Floss)
 - `src/features` – Fachmodule (Bilder, Raster, Zuordnung, Markieren)
-- `src/lib` – Infrastruktur (Persistenz, Sync, Bilderkennung, Geometrie)
+- `src/lib` – Infrastruktur (Persistenz, Sync, Bilderkennung, Geometrie/Bild)
 - `src/ui` – wiederverwendbare UI-Komponenten
