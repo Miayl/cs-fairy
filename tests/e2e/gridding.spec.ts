@@ -2028,7 +2028,12 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   await iconDialog.locator('.suggestion-card').first().click();
   await expect(iconDialog.locator('.suggestion-card.selected')).toHaveCount(1);
   await expect(iconDialog.locator('.icon-preview-vector')).toBeVisible();
+  await expect(iconDialog.locator('.overview-panel')).toContainText('Zahlen');
+  await expect(iconDialog.locator('.overview-panel')).toContainText('Buchstaben');
 
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Ziffer 4');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'u0034');
   await iconDialog.getByLabel('Suche', { exact: true }).fill('★');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
   await iconDialog.locator('.symbol-tile').click();

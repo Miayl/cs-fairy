@@ -62,8 +62,10 @@
   mit `overflow-y: auto`, `min-height: 0` und `overscroll-behavior: contain`
   unabhängig scrollt (auf schmalen Viewports statisch mit `max-height: 70vh`).
   Icon-Bearbeitung (`FlossIconEditorDialog.svelte`): Die mitgelieferte
-  Vektor-Symbolbibliothek `src/lib/symbols/stitch-symbols.ts` enthält 180 nach
-  Kategorien gruppierte Kreuzstich-Symbole mit stabilen IDs (`uXXXX`),
+  Vektor-Symbolbibliothek `src/lib/symbols/stitch-symbols.ts` enthält 216 nach
+  Kategorien gruppierte Kreuzstich-Symbole – darunter die Ziffern 0–9
+  (`Zahlen`) und Großbuchstaben A–Z (`Buchstaben`) als Chart-Symbole – mit
+  stabilen IDs (`uXXXX`),
   Legacy-Zeichen-Mapping, Namen und normalisierten SVG-Pfaden in einer
   64×64-viewBox. Die Pfade wurden aus Noto Sans Symbols 2, Noto Sans Symbols,
   Noto Sans Math und Noto Sans (SIL Open Font License 1.1, siehe

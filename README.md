@@ -142,8 +142,9 @@ cross-stitch charts.
   to it (hidden while the count is zero). The sidebar sticks inside the viewport
   and only its floss list scrolls independently when many flosses exist. Each
   floss entry has an **Icon bearbeiten** button: the dialog compares the
-  extracted icon with the built-in vector library of 180 curated common
-  cross-stitch symbols (SVG paths generated from Noto fonts under OFL 1.1, so
+  extracted icon with the built-in vector library of 216 curated common
+  cross-stitch symbols — including digits 0–9 and uppercase letters A–Z as
+  chart symbols — (SVG paths generated from Noto fonts under OFL 1.1, so
   rendering and matching no longer depend on installed system fonts) and shows
   the 5 most similar suggestions plus a searchable categorized symbol overview.
   A chosen symbol is stored as `symbolId` while the extracted `symbolIcon` stays
