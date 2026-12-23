@@ -1,6 +1,9 @@
 import {
   type CompleteGridCorners,
+  type GridAxis,
   getDefaultMajorPositions,
+  getGridBoundaryGridPoint,
+  getMajorLineGridPoint,
   type ImageGrid,
   isGridComplete,
   mapGridCellBoundaryToPosition,
@@ -44,6 +47,141 @@ export function computeRectifiedSize(
   return { width: outputWidth, height: outputHeight };
 }
 
+interface SegmentLocation {
+  segmentIndex: number;
+  localT: number;
+}
+
+function locateMajorSegment(stations: readonly number[], coordinate: number): SegmentLocation {
+  const count = Math.max(1, stations.length - 1);
+  if (coordinate <= 0) return { segmentIndex: 0, localT: 0 };
+  if (coordinate >= 1) return { segmentIndex: count - 1, localT: 1 };
+  for (let index = 0; index < count; index += 1) {
+    const start = stations[index] ?? 0;
+    const end = stations[index + 1] ?? 1;
+    if (coordinate <= end) {
+      const span = end - start;
+      return {
+        segmentIndex: index,
+        localT: span <= 1e-12 ? 0 : (coordinate - start) / span,
+      };
+    }
+  }
+  return { segmentIndex: count - 1, localT: 1 };
+}
+
+function interpolateAnchorOffset(
+  anchors: ReadonlyArray<{ position: number; offset: number }>,
+  coordinate: number,
+): number {
+  if (anchors.length === 0) return 0;
+  const clamped = Math.min(1, Math.max(0, coordinate));
+  for (let index = 1; index < anchors.length; index += 1) {
+    const start = anchors[index - 1];
+    const end = anchors[index];
+    if (!start || !end) continue;
+    if (clamped > end.position) continue;
+    const span = end.position - start.position;
+    const ratio = span <= 1e-12 ? 0 : (clamped - start.position) / span;
+    return start.offset + (end.offset - start.offset) * ratio;
+  }
+  return anchors.at(-1)?.offset ?? 0;
+}
+
+function getMajorLineDisplacement(
+  grid: ImageGrid,
+  axis: GridAxis,
+  lineIndex: number,
+  linkCoordinate: number,
+): number {
+  const positions =
+    axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
+  const position = positions[lineIndex];
+  if (position === undefined) return 0;
+  const stations =
+    axis === 'vertical'
+      ? [0, ...grid.horizontalMajorPositions, 1]
+      : [0, ...grid.verticalMajorPositions, 1];
+  const location = locateMajorSegment(stations, linkCoordinate);
+  const point = getMajorLineGridPoint(
+    axis,
+    lineIndex,
+    location.segmentIndex,
+    location.localT,
+    grid.verticalMajorPositions,
+    grid.horizontalMajorPositions,
+    grid.verticalMajorCurves,
+    grid.horizontalMajorCurves,
+    grid.verticalMajorWaves,
+    grid.horizontalMajorWaves,
+    grid.majorLineIntersectionOffsets,
+    grid.majorLineBoundaryOffsets,
+    grid.majorLineBoundaryWaves,
+  );
+  if (!point) return 0;
+  return axis === 'vertical' ? point.u - position : point.v - position;
+}
+
+function getBoundaryDisplacement(
+  grid: ImageGrid,
+  edge: 'top' | 'bottom' | 'left' | 'right',
+  coordinate: number,
+): number {
+  const point = getGridBoundaryGridPoint(
+    edge,
+    coordinate,
+    grid.verticalMajorPositions,
+    grid.horizontalMajorPositions,
+    grid.majorLineBoundaryOffsets,
+    grid.majorLineBoundaryWaves,
+  );
+  if (edge === 'left') return point.u;
+  if (edge === 'right') return point.u - 1;
+  if (edge === 'top') return point.v;
+  return point.v - 1;
+}
+
+function getWaveCurveGridPoint(
+  grid: ImageGrid,
+  corners: CompleteGridCorners,
+  uAnchor: number,
+  vAnchor: number,
+): NormalizedPoint {
+  // Horizontal displacement field: left boundary, vertical thick lines, right boundary.
+  const horizontalAnchors: Array<{ position: number; offset: number }> = [
+    { position: 0, offset: getBoundaryDisplacement(grid, 'left', vAnchor) },
+  ];
+  grid.verticalMajorPositions.forEach((position, lineIndex) => {
+    horizontalAnchors.push({
+      position,
+      offset: getMajorLineDisplacement(grid, 'vertical', lineIndex, vAnchor),
+    });
+  });
+  horizontalAnchors.push({
+    position: 1,
+    offset: getBoundaryDisplacement(grid, 'right', vAnchor),
+  });
+
+  // Vertical displacement field: top boundary, horizontal thick lines, bottom boundary.
+  const verticalAnchors: Array<{ position: number; offset: number }> = [
+    { position: 0, offset: getBoundaryDisplacement(grid, 'top', uAnchor) },
+  ];
+  grid.horizontalMajorPositions.forEach((position, lineIndex) => {
+    verticalAnchors.push({
+      position,
+      offset: getMajorLineDisplacement(grid, 'horizontal', lineIndex, uAnchor),
+    });
+  });
+  verticalAnchors.push({
+    position: 1,
+    offset: getBoundaryDisplacement(grid, 'bottom', uAnchor),
+  });
+
+  const u = uAnchor + interpolateAnchorOffset(horizontalAnchors, uAnchor);
+  const v = vAnchor + interpolateAnchorOffset(verticalAnchors, vAnchor);
+  return mapGridPoint(corners, u, v, grid.warpPoints);
+}
+
 export function mapRectifiedPointToSource(
   grid: ImageGrid,
   uNominal: number,
@@ -71,7 +209,7 @@ export function mapRectifiedPointToSource(
     horizontalPositions,
     grid.horizontalMajorIndexes,
   );
-  return mapGridPoint(corners, u, v, grid.warpPoints);
+  return getWaveCurveGridPoint(grid, corners, u, v);
 }
 
 export function getRectifiedSizeForGrid(
