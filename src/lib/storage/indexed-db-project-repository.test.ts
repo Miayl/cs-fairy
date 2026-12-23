@@ -717,4 +717,43 @@ describe('IndexedDbProjectRepository', () => {
     await repository.deleteImageBlob('image-1');
     expect(await repository.getImageBlob('image-1')).toBeUndefined();
   });
+
+  it('caches rectified images per image and cleans them up on deletion', async () => {
+    const repository = createRepository();
+    const project = createProject('Rectified', { id: 'rectified-project' });
+    const image: ProjectImage = {
+      id: 'rectified-image',
+      kind: 'chart',
+      fileName: 'chart.png',
+      mimeType: 'image/png',
+      size: 3,
+      width: 10,
+      height: 10,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    project.images = [image];
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+    await repository.putImageBlob(image.id, project.id, new Blob(['abc'], { type: 'image/png' }));
+
+    await repository.putRectifiedImage({
+      imageId: image.id,
+      gridKey: 'grid-key-1',
+      blob: new Blob(['rectified'], { type: 'image/png' }),
+    });
+    expect(await repository.getRectifiedImage(image.id)).toMatchObject({
+      imageId: image.id,
+      gridKey: 'grid-key-1',
+    });
+    expect(await (await repository.getRectifiedImage(image.id))?.blob.text()).toBe('rectified');
+
+    await repository.putRectifiedImage({
+      imageId: image.id,
+      gridKey: 'grid-key-2',
+      blob: new Blob(['new-rectified'], { type: 'image/png' }),
+    });
+    expect((await repository.getRectifiedImage(image.id))?.gridKey).toBe('grid-key-2');
+
+    await repository.deleteProject(project.id);
+    expect(await repository.getRectifiedImage(image.id)).toBeUndefined();
+  });
 });

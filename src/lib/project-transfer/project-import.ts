@@ -1,8 +1,14 @@
+import { isGridComplete } from '../../domain/gridding/model';
 import { createId } from '../../domain/id';
 import type { Project } from '../../domain/project/model';
 import { makeUniqueProjectName } from '../../domain/project/project-name';
 import { createEmptyHistory, limitHistory, type ProjectHistory } from '../history/project-history';
-import type { ImportProjectPayload, ProjectRepository } from '../storage/project-repository';
+import { getRectificationKey } from '../image/rectify';
+import type {
+  ImportProjectPayload,
+  ProjectRepository,
+  RectifiedImageBlobInput,
+} from '../storage/project-repository';
 import { decodeProjectArchive, type ProjectArchiveData } from './project-archive';
 
 export type ProjectImportMode = 'new' | 'replace' | 'copy';
@@ -10,6 +16,7 @@ export type ProjectImportMode = 'new' | 'replace' | 'copy';
 export interface CreateProjectCopyOptions {
   now?: Date;
   createId?: () => string;
+  rectifiedImages?: ReadonlyArray<RectifiedImageBlobInput>;
 }
 
 function remapStrings<T>(value: T, remap: (entry: string) => string): T {
@@ -92,7 +99,28 @@ export function createProjectCopy(
     return { imageId, blob: image.blob };
   });
 
-  return { project: copied, history: copiedHistory, images: copiedImages };
+  const copiedRectifiedImages = (options.rectifiedImages ?? [])
+    .map((rectified) => {
+      const imageId = imageIdMap.get(rectified.imageId);
+      if (!imageId) {
+        throw new Error(`Unbekannte Bild-ID im Projektarchiv: ${rectified.imageId}`);
+      }
+      const grid = copied.grids.find((candidate) => candidate.imageId === imageId);
+      if (!grid || !isGridComplete(grid.corners)) return null;
+      return {
+        imageId,
+        gridKey: getRectificationKey(grid),
+        blob: rectified.blob,
+      };
+    })
+    .filter((entry): entry is RectifiedImageBlobInput => entry !== null);
+
+  return {
+    project: copied,
+    history: copiedHistory,
+    images: copiedImages,
+    rectifiedImages: copiedRectifiedImages,
+  };
 }
 
 export async function decodeProjectArchiveFile(file: Blob): Promise<ProjectArchiveData> {
@@ -106,11 +134,14 @@ export async function importProjectArchive(
 ): Promise<Project> {
   const payload =
     mode === 'copy'
-      ? createProjectCopy(archive.project, archive.history, archive.images)
+      ? createProjectCopy(archive.project, archive.history, archive.images, {
+          rectifiedImages: archive.rectifiedImages,
+        })
       : {
           project: archive.project,
           history: limitHistory(archive.history),
           images: archive.images,
+          rectifiedImages: archive.rectifiedImages,
         };
   const existingProjects = await repository.listProjects();
   const existingNames = existingProjects

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createImageGrid } from '../../domain/gridding/model';
 import { createProject, type Project } from '../../domain/project/model';
 import { createEmptyHistory, createHistoryEntry } from '../history/project-history';
+import { getRectificationKey } from '../image/rectify';
 import type {
   ImportProjectOptions,
   ImportProjectPayload,
@@ -37,7 +38,14 @@ function createFixture(): Project {
       createdAt: '2026-01-01T00:00:00.000Z',
     },
   ];
-  project.grids = [createImageGrid('image-chart')];
+  const grid = createImageGrid('image-chart');
+  grid.corners = {
+    topLeft: { x: 0.1, y: 0.1 },
+    topRight: { x: 0.9, y: 0.1 },
+    bottomRight: { x: 0.9, y: 0.9 },
+    bottomLeft: { x: 0.1, y: 0.9 },
+  };
+  project.grids = [grid];
   project.assignments = [
     {
       imageId: 'image-chart',
@@ -68,7 +76,7 @@ function createFixture(): Project {
 }
 
 describe('project copy', () => {
-  it('remaps project, image, reference and history ids', () => {
+  it('remaps project, image, reference and history ids', async () => {
     const project = createFixture();
     const history = createEmptyHistory(project.id);
     history.past.push(
@@ -106,6 +114,13 @@ describe('project copy', () => {
           if (!id) throw new Error('Unexpected createId call');
           return id;
         },
+        rectifiedImages: [
+          {
+            imageId: 'image-chart',
+            gridKey: 'old-grid-key',
+            blob: new Blob(['rectified'], { type: 'image/png' }),
+          },
+        ],
       },
     );
 
@@ -135,6 +150,14 @@ describe('project copy', () => {
     expect(copied.history.past[0]?.patches[0]?.value).toBe('image-key-copy:legend-row:0');
     expect(copied.history.past[0]?.inversePatches[0]?.value).toBe('image-key-copy:legend-row:0');
     expect(copied.history.future[0]?.patches[0]?.value).toBe('image-chart-copy');
+    expect(copied.rectifiedImages).toHaveLength(1);
+    expect(copied.rectifiedImages?.[0]?.imageId).toBe('image-chart-copy');
+    const copiedGrid = copied.project.grids[0];
+    expect(copiedGrid).toBeDefined();
+    if (copiedGrid) {
+      expect(copied.rectifiedImages?.[0]?.gridKey).toBe(getRectificationKey(copiedGrid));
+    }
+    expect(await copied.rectifiedImages?.[0]?.blob.text()).toBe('rectified');
     expect(ids).toHaveLength(0);
 
     expect(project.id).toBe('project-original');
@@ -174,11 +197,13 @@ describe('importProjectArchive', () => {
           project: 'project.json',
           history: 'history.json',
           images: [],
+          rectifiedImages: [],
         },
       },
       project,
       history: createEmptyHistory(project.id),
       images: [],
+      rectifiedImages: [],
     };
   }
 

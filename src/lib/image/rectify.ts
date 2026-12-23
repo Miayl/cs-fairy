@@ -252,10 +252,15 @@ function loadImage(blob: Blob): Promise<HTMLImageElement> {
   return loadImageFromBlob(blob, 'Chart image could not be loaded for straightening.');
 }
 
+export interface CachedRectifiedImage {
+  url: string;
+  blob: Blob;
+}
+
 interface RectifiedCacheEntry {
   blob: Blob | null;
   url: string | null;
-  promise: Promise<string>;
+  promise: Promise<CachedRectifiedImage>;
 }
 
 const RECTIFIED_CACHE_LIMIT = 12;
@@ -264,6 +269,16 @@ const rectifiedCache = new Map<string, RectifiedCacheEntry>();
 function touchRectifiedCache(key: string, entry: RectifiedCacheEntry): void {
   rectifiedCache.delete(key);
   rectifiedCache.set(key, entry);
+}
+
+function evictRectifiedCache(): void {
+  while (rectifiedCache.size > RECTIFIED_CACHE_LIMIT) {
+    const oldestKey = rectifiedCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldest = rectifiedCache.get(oldestKey);
+    if (oldest?.url) URL.revokeObjectURL(oldest.url);
+    rectifiedCache.delete(oldestKey);
+  }
 }
 
 export function getCachedRectifiedImageUrl(grid: ImageGrid): string | null {
@@ -275,7 +290,29 @@ export function getCachedRectifiedImageUrl(grid: ImageGrid): string | null {
   return entry.url;
 }
 
-export function renderRectifiedImageCached(source: Blob, grid: ImageGrid): Promise<string> {
+export function primeRectifiedImageCache(grid: ImageGrid, blob: Blob): string | null {
+  if (!isGridComplete(grid.corners)) return null;
+  const key = getRectificationKey(grid);
+  const existing = rectifiedCache.get(key);
+  if (existing) {
+    touchRectifiedCache(key, existing);
+    return existing.url;
+  }
+  const url = URL.createObjectURL(blob);
+  const entry: RectifiedCacheEntry = {
+    blob,
+    url,
+    promise: Promise.resolve({ url, blob }),
+  };
+  touchRectifiedCache(key, entry);
+  evictRectifiedCache();
+  return url;
+}
+
+export function renderRectifiedImageCached(
+  source: Blob,
+  grid: ImageGrid,
+): Promise<CachedRectifiedImage> {
   const key = getRectificationKey(grid);
   const existing = rectifiedCache.get(key);
   if (existing) {
@@ -289,20 +326,14 @@ export function renderRectifiedImageCached(source: Blob, grid: ImageGrid): Promi
       const url = URL.createObjectURL(blob);
       entry.blob = blob;
       entry.url = url;
-      return url;
+      return { url, blob };
     })
     .catch((error) => {
       if (rectifiedCache.get(key) === entry) rectifiedCache.delete(key);
       throw error;
     });
-  rectifiedCache.set(key, entry);
-  while (rectifiedCache.size > RECTIFIED_CACHE_LIMIT) {
-    const oldestKey = rectifiedCache.keys().next().value;
-    if (oldestKey === undefined) break;
-    const oldest = rectifiedCache.get(oldestKey);
-    if (oldest?.url) URL.revokeObjectURL(oldest.url);
-    rectifiedCache.delete(oldestKey);
-  }
+  touchRectifiedCache(key, entry);
+  evictRectifiedCache();
   return entry.promise;
 }
 

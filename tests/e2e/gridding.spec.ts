@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { unzipSync } from 'fflate';
 
 const chartFixture = fileURLToPath(new URL('./fixtures/chart.svg', import.meta.url));
 const gridChartFixture = fileURLToPath(new URL('./fixtures/chart-grid.svg', import.meta.url));
@@ -32,6 +33,107 @@ async function createProjectWithImage(
 
 async function createProjectWithChart(page: Page, name: string): Promise<void> {
   await createProjectWithImage(page, name, chartFixture);
+}
+
+interface StoredRectifiedSummary {
+  imageId: string;
+  gridKey: string;
+  size: number;
+  type: string;
+}
+
+async function getStoredRectifiedSummaries(page: Page): Promise<StoredRectifiedSummary[]> {
+  return page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('cs-fairy');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error('Database open failed'));
+    });
+    try {
+      const records = await new Promise<Array<{ imageId: string; gridKey: string; blob: Blob }>>(
+        (resolve, reject) => {
+          const transaction = database.transaction('rectifiedImages', 'readonly');
+          const request = transaction.objectStore('rectifiedImages').getAll();
+          request.onsuccess = () =>
+            resolve(request.result as Array<{ imageId: string; gridKey: string; blob: Blob }>);
+          request.onerror = () => reject(request.error ?? new Error('Record read failed'));
+        },
+      );
+      return records.map((record) => ({
+        imageId: record.imageId,
+        gridKey: record.gridKey,
+        size: record.blob.size,
+        type: record.blob.type,
+      }));
+    } finally {
+      database.close();
+    }
+  });
+}
+
+async function replaceStoredRectifiedBlob(
+  page: Page,
+  width: number,
+  height: number,
+): Promise<void> {
+  await page.evaluate(
+    async ({ targetWidth, targetHeight }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Canvas unavailable');
+      context.fillStyle = '#cc0000';
+      context.fillRect(0, 0, targetWidth, targetHeight);
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((value) => {
+          if (value) resolve(value);
+          else reject(new Error('Blob creation failed'));
+        }, 'image/png');
+      });
+
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('cs-fairy');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error ?? new Error('Database open failed'));
+      });
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const transaction = database.transaction('rectifiedImages', 'readwrite');
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error ?? new Error('Transaction failed'));
+          transaction.onabort = () => reject(transaction.error ?? new Error('Transaction aborted'));
+          const store = transaction.objectStore('rectifiedImages');
+          const request = store.getAll();
+          request.onsuccess = () => {
+            const records = request.result as Array<{
+              imageId: string;
+              gridKey: string;
+              blob: Blob;
+              createdAt: string;
+            }>;
+            const record = records[0];
+            if (!record) {
+              reject(new Error('No rectified image record found'));
+              return;
+            }
+            store.put({ ...record, blob });
+          };
+          request.onerror = () => reject(request.error ?? new Error('Record read failed'));
+        });
+      } finally {
+        database.close();
+      }
+    },
+    { targetWidth: width, targetHeight: height },
+  );
+}
+
+async function readStageImageInfo(page: Page) {
+  return page.locator('.image-stage img').evaluate((element) => {
+    const image = element as HTMLImageElement;
+    return { src: image.src, width: image.naturalWidth, height: image.naturalHeight };
+  });
 }
 
 async function placeFourCorners(page: Page): Promise<void> {
@@ -198,6 +300,8 @@ test('keeps project names unique on creation and rename', async ({ page }) => {
   await page.goto('/');
   const nameInput = page.getByLabel('Projektname');
   const createButton = page.getByRole('button', { name: 'Projekt anlegen', exact: true });
+  await expect(createButton.locator('svg[data-icon="plus"]')).toBeVisible();
+  await expect(createButton).toHaveText('');
 
   await nameInput.fill('E2E-Eindeutig');
   await createButton.click();
@@ -1345,6 +1449,134 @@ test('straightens chart image non-destructively and keeps it in later steps', as
       return `${info.width}x${info.height}`;
     })
     .toBe('320x240');
+});
+
+test('persists rectified images and reuses them in Raster, Zuordnung and Markieren', async ({
+  page,
+}) => {
+  await createProjectWithChart(page, 'E2E-RectifiedCache');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeFourCorners(page);
+  const original = await readStageImageInfo(page);
+  await page.getByRole('button', { name: 'Begradigen', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Begradigt', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.waitForFunction((previousSource) => {
+    const image = document.querySelector('.image-stage img');
+    return (
+      image instanceof HTMLImageElement &&
+      image.src !== previousSource &&
+      image.complete &&
+      image.naturalWidth > 0
+    );
+  }, original.src);
+  const rectified = await readStageImageInfo(page);
+  expect(`${rectified.width}x${rectified.height}`).not.toBe('37x23');
+  await expect.poll(async () => (await getStoredRectifiedSummaries(page)).length).toBe(1);
+  const stored = await getStoredRectifiedSummaries(page);
+  expect(stored[0]).toMatchObject({ type: 'image/png' });
+  expect(stored[0]?.size ?? 0).toBeGreaterThan(0);
+
+  await replaceStoredRectifiedBlob(page, 37, 23);
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+  await expect
+    .poll(async () => {
+      const info = await readStageImageInfo(page);
+      return `${info.width}x${info.height}`;
+    })
+    .toBe('37x23');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect
+    .poll(async () => {
+      const info = await readStageImageInfo(page);
+      return `${info.width}x${info.height}`;
+    })
+    .toBe('37x23');
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expect
+    .poll(async () => {
+      const info = await readStageImageInfo(page);
+      return `${info.width}x${info.height}`;
+    })
+    .toBe('37x23');
+});
+
+test('exports and imports cached rectified images in .csfairy archives', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-RectifiedArchive');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeFourCorners(page);
+  const original = await readStageImageInfo(page);
+  await page.getByRole('button', { name: 'Begradigen', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Begradigt', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.waitForFunction((previousSource) => {
+    const image = document.querySelector('.image-stage img');
+    return (
+      image instanceof HTMLImageElement &&
+      image.src !== previousSource &&
+      image.complete &&
+      image.naturalWidth > 0
+    );
+  }, original.src);
+  const rectified = await readStageImageInfo(page);
+  await expect.poll(async () => (await getStoredRectifiedSummaries(page)).length).toBe(1);
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page
+    .locator('.project-card')
+    .first()
+    .getByRole('button', { name: 'Exportieren', exact: true })
+    .click();
+  const download = await downloadPromise;
+  const downloadPath = await download.path();
+  expect(downloadPath).toBeTruthy();
+  if (!downloadPath) return;
+
+  const entries = unzipSync(new Uint8Array(readFileSync(downloadPath)));
+  const rectifiedPaths = Object.keys(entries).filter((path) => path.startsWith('rectified/'));
+  expect(rectifiedPaths).toHaveLength(1);
+  const manifestEntry = entries['manifest.json'];
+  expect(manifestEntry).toBeTruthy();
+  if (!manifestEntry) return;
+  const manifest = JSON.parse(new TextDecoder().decode(manifestEntry)) as {
+    entries?: { rectifiedImages?: Array<{ path?: string }> };
+  };
+  expect(manifest.entries?.rectifiedImages).toHaveLength(1);
+  expect(manifest.entries?.rectifiedImages?.[0]?.path).toBe(rectifiedPaths[0]);
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page
+    .getByRole('button', { name: 'Projekt E2E-RectifiedArchive löschen', exact: true })
+    .click();
+  await expect(page.locator('.project-card')).toHaveCount(0);
+  await expect.poll(async () => (await getStoredRectifiedSummaries(page)).length).toBe(0);
+
+  await page.getByLabel('Projektdatei auswählen').setInputFiles(downloadPath);
+  await expect(page.locator('.project-card')).toHaveCount(1);
+  await expect.poll(async () => (await getStoredRectifiedSummaries(page)).length).toBe(1);
+
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Begradigt', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect
+    .poll(async () => {
+      const info = await readStageImageInfo(page);
+      return `${info.width}x${info.height}`;
+    })
+    .toBe(`${rectified.width}x${rectified.height}`);
 });
 
 async function placeGridChartCorners(page: Page): Promise<void> {

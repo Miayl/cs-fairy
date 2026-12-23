@@ -30,26 +30,132 @@
 
 - **Local-first:** IndexedDB ist die lokale Quelle. Jede Eingabe wird sofort
   lokal gespeichert.
-- **Synchronisation:** Hintergrund-Sync mit Supabase Free; Zugriff über einen
-  austauschbaren `SyncAdapter`, damit der Anbieter später wechselbar bleibt.
-- **Auth:** Supabase Auth; jeder Nutzer sieht nur seine eigenen Projekte.
-- **Datenaufteilung:** Projektmetadaten in Postgres, Bilder im Supabase
-  Storage. Bilder werden zur Speicherersparnis sinnvoll komprimiert.
-- **Konfliktbehandlung:** Einzelnutzer-Szenario mit einfacher
-  Revisions-/Last-Write-Wins-Logik; bei Bedarf später durch CRDTs ersetzbar.
-- **Grenzen des Free-Tarifs:** 1 GB Dateispeicher, max. 50 MB pro Datei,
-  Pause nach 1 Woche Inaktivität (im Dashboard fortsetzbar).
+- **Synchronisation:** Optionaler Hintergrund-Sync mit Supabase Cloud (Free);
+  der Client `@supabase/supabase-js` wird nur bei gespeicherter Konfiguration
+  dynamisch nachgeladen (eigener Chunk). Ohne Konfiguration bleibt die App rein
+  lokal.
+- **Auth:** Supabase Auth mit E-Mail/Passwort (Anmeldung und Registrierung);
+  spätere OAuth-Provider sind über dieselbe Supabase-Client-Session
+  erweiterbar. Jeder Nutzer sieht über RLS nur seine eigenen Projekte.
+- **Datenaufteilung:** Projektzustand/Verlauf in Postgres (`public.projects`),
+  Bilder im privaten Storage-Bucket `project-images` plus Metadaten in
+  `public.project_images`.
+- **Payload-Leitlinien:** Große oder abgeleitete Daten gehören in Blob-/
+  Storage-Speicher statt ins Projekt-JSON; Listenabfragen laden nur Metadaten,
+  große JSONB-Payloads werden komprimiert übertragen und pro Projekt
+  nachgeladen. Die verbindlichen Prüfpunkte stehen in `AGENTS.md` unter
+  „Datenmengen & Sync-Performance“.
+- **Konfliktbehandlung:** Einzelnutzer-Szenario mit
+  Last-Write-Wins anhand `updatedAt`, Tombstones für Löschungen und lokal
+  eindeutigen Namen; bei Bedarf später durch Konfliktkopien/CRDTs ersetzbar.
+- **Grenzen des Free-Tarifs:** 1 GB Dateispeicher, 500 MB Datenbank,
+  max. 50 MB pro Datei; Pause nach ca. 7 Tagen geringer Aktivität mit
+  Wiederherstellung im Dashboard (aktuell 1 Jahr Fenster). `.csfairy` bleibt
+  unabhängiges Backup. Details unter „Supabase-Cloud-Sync“.
+
+## Supabase-Cloud-Sync (optional)
+
+- **Schema (`supabase/schema.sql`):**
+  - `public.projects`: `user_id`, `project_id`, `name`, `revision`,
+    `updated_at`, `deleted_at` (Tombstone), `project_json` (JSONB),
+    `history_json` (JSONB, max. 30 Aktionen); Unique `(user_id, project_id)`,
+    RLS `auth.uid() = user_id`.
+  - `public.project_images`: `user_id`, `project_id`, `image_id`, `mime_type`,
+    `size`, `sha256`, `storage_path`; Unique `(user_id, image_id)`, RLS wie
+    oben.
+  - Privater Bucket `project-images` mit Storage-Policies auf
+    `storage.foldername(name)[1] = auth.uid()`; Ablage unter
+    `<userId>/<imageId>.<ext>`.
+- **Konfiguration (`src/lib/sync/supabase-config.ts`):** URL + Anon-Key in
+  `localStorage` (`cs-fairy.supabase-sync`) oder optional per
+  `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`; Validierung von URL/Key,
+  Ablehnung von `sb_secret_`- und Service-Role-JWTs; `null`-Marker für
+  explizites Entfernen.
+- **Outbox (`syncOutbox` in `database.ts`, Version 3):** Persistente
+  Datensätze `project:<id>`, `image:<imageId>`, `delete:<projectId>` mit
+  `token`, `attempts`, `lastError`, Index `by-projectId`. Speichern desselben
+  Projekts/Bilds wird zusammengefasst; `enqueueDelete` entfernt offene
+  Projekt-/Bildarbeit und legt einen Tombstone-Auftrag an; `removeIfCurrent`/
+  `markAttempt` prüfen das Token, damit während eines laufenden Syncs neu
+  gespeicherte Änderungen nicht verloren gehen; `clearProject` entfernt
+  Aufträge nach Remote-Löschung.
+- **Repository-Decorator (`synced-project-repository.ts`):** Umschließt das
+  lokale IndexedDB-Repository; Schreiboperationen (`saveEditorState`,
+  `importProject`, `putImageBlob`, `deleteProject`) speichern zuerst lokal und
+  reihen danach Outbox-Einträge ein. Der Sync-Manager selbst schreibt per
+  Roh-Repository zurück, damit Pulls keine neuen Aufträge erzeugen.
+- **Sync-Service (`supabase-sync-service.svelte.ts`):**
+  - **Speichermodus:** `mode: 'local' | 'supabase'` wird in
+    `localStorage` (`cs-fairy.sync-mode`) persistiert; Standard ist Supabase,
+    sobald eine Konfiguration vorhanden ist, sonst lokal. `setMode('local')`
+    beendet Retries/Poll-Sync (Status `local-only`), behält Session und Outbox
+    und sammelt weiter lokale Änderungen; `setMode('supabase')` stößt sofort
+    einen Sync an. `saveConfig` aktiviert Supabase, `clearConfig` schaltet auf
+    lokal. `requestSync`/`queueChanged`/`runSync`/`syncNow` respektieren den
+    Modus.
+  - Reaktiver Status (`local-only`, `connecting`, `signed-out`, `syncing`,
+    `synced`, `pending`, `offline`, `error`), `pendingCount`, `lastSyncAt`,
+    `lastError`, `dataVersion`.
+  - Lazy-Import von `@supabase/supabase-js`; Auth-Session überwacht;
+    E-Mail/Passwort-Login, Registrierung, Logout.
+  - Zeitlimits (15 s für Abfragen, 60 s für Projekt-/Bildtransfers),
+    Retry-Backoff (2 s → 30 s), Events `online`/`visibilitychange`, 30-s-Poll
+    und manuelles `syncNow`; Offline-Fehler setzen `offline` und lassen die App
+    lokal weiterarbeiten.
+  - `sync-json.ts` komprimiert `project_json` und `history_json` vor dem
+    Upsert per gzip+Base64 zu `{ \"__csFairyGzip\": \"…\" }` (weiterhin JSONB);
+    beim Lesen werden komprimierte Wrapper und unkomprimierte Altzeilen
+    gleichermaßen dekodiert. Das verkleinert große Data-URL-Payloads und
+    doppelte Verlaufs-Patches deutlich und verhindert Postgres-Statement-
+    Timeouts (`57014`) beim Projekt-Upsert.
+  - `performSync`: Outbox leeren (Delete-Tombstone, Bild-Upload in Storage +
+    `project_images`-Upsert, Projekt-Upsert mit Konfliktprüfung gegen remote
+    `updated_at`), Remote-Zustand paginiert laden (500er-Seiten), lokale
+    Projekte/Bilder abgleichen (fehlende/neuere einreihen), Remote-Zustand
+    pullen: Zuerst wird nur die leichte Projekt-Metadatenliste
+    (`project_id`, `name`, `revision`, `updated_at`, `deleted_at`) geladen;
+    `project_json`/`history_json` werden erst pro Projekt einzeln nachgeladen,
+    wenn es lokal fehlt oder remote neuer ist (verhindert Statement-Timeouts
+    durch große JSONB-Spalten in Listenabfragen). Tombstones löschen lokale
+    Projekte (älter als Tombstone) und räumen die Outbox auf; aktivere
+    Remote-Projekte gewinnen per `updatedAt`; Namenskollisionen werden über
+    `makeUniqueProjectName` aufgelöst; fehlende Bilder werden heruntergeladen
+    und mit dem Projekt-MIME-Typ normalisiert. Bilder, die noch nicht in den
+    Projektmetadaten stehen (Race zwischen `putImageBlob` und `addImage`),
+    bleiben in der Outbox (`pushImage` gibt `false` zurück) und werden beim
+    nächsten Lauf hochgeladen.
+  - `dataVersion` löst in `ProjectsView` ein Neuladen der Projektliste aus.
+- **UI (`src/features/sync/SyncControl.svelte`):** Status-Button in
+  Projektübersicht und Editor-Header; modaler Dialog mit
+  Umschalter **Lokal / Supabase** (persistiert, Supabase ohne Konfiguration
+  deaktiviert), Status, ausstehenden Änderungen, letztem Sync,
+  Supabase-Konfiguration, E-Mail/Passwort-Anmeldung, Registrierung, Abmelden,
+  „Jetzt synchronisieren“ und „Konfiguration entfernen“. Fehlermeldungen und
+  Erfolgsstatus werden direkt im Dialog angezeigt; bei lokalem Modus erklärt
+  ein Hinweis, dass ausstehende Änderungen beim Wechsel zu Supabase übertragen
+  werden.
+- **Tests:** Unit-Tests für Outbox, Konfigurationsprüfung und Repository-
+  Decorator; Playwright-E2E mit gemockter Supabase-API (Auth, PostgREST,
+  Storage) für Konfiguration/Login, Offline-Warteschlange mit Backoff-Fallback,
+  Pull/Push von Projekten und Bildern.
+- **Grenzen:** Konflikte sind Last-Write-Wins; ein gerade geöffneter Editor
+  übernimmt Remote-Änderungen am selben Projekt nicht live in den lokalen
+  Speicher, sondern beim nächsten Laden. Pausierte Free-Projekte erfordern
+  „Resume project“ im Dashboard; die App arbeitet bis dahin lokal weiter.
 
 ## Projekt-Export & -Import (`.csfairy`)
 
 - **Format (`src/lib/project-transfer/project-archive.ts`):** ZIP-Container mit
-  `manifest.json`, `project.json`, `history.json` und `images/<nummer>-<imageId>.<ext>`.
-  Das Manifest trägt `format: "cs-fairy-project"`, `formatVersion: 1`,
-  `exportedAt`, `appVersion`, eine Projekthülle (`id`, `name`, `schemaVersion`,
-  `revision`) sowie `entries` mit den Pfaden zu Projekt, Verlauf und Bildern
-  (inkl. MIME-Typ, Größe und optionaler SHA-256-Prüfsumme über WebCrypto).
+  `manifest.json`, `project.json`, `history.json`, `images/<nummer>-<imageId>.<ext>`
+  und optional `rectified/<nummer>-<imageId>.<ext>` für zwischengespeicherte
+  begradigte PNGs. Das Manifest trägt `format: "cs-fairy-project"`,
+  `formatVersion: 1`, `exportedAt`, `appVersion`, eine Projekthülle (`id`,
+  `name`, `schemaVersion`, `revision`) sowie `entries` mit den Pfaden zu
+  Projekt, Verlauf, Bildern und optional `rectifiedImages` (Bild-ID,
+  `gridKey`, MIME-Typ, Größe, optionale SHA-256-Prüfsumme über WebCrypto).
   Bilder werden mit Kompressionsstufe 0 als Rohbytes abgelegt; JSON-Dateien
-  werden normal komprimiert.
+  werden normal komprimiert. Archive ohne `rectifiedImages` bleiben lesbar;
+  ältere Reader ignorieren die optionalen Zusatzdateien.
 - **Versionierung & Erweiterbarkeit:** `formatVersion` versioniert den
   Container, `Project.schemaVersion` den Projektzustand. Der Decoder prüft den
   Container zuerst, lehnt neuere Formatversionen ab und wendet danach die
@@ -310,10 +416,19 @@
   `chart-image-view.svelte.ts` für Auswahl, Laden und Begradigungs-Cache.
   `src/lib/image/image-loading.ts` bündelt das Laden von Bild-URLs und -Blobs.
 - Die begradigte Ansicht wird mit einem einheitlichen Raster dargestellt und
-  in Zuordnung/Markieren weiterverwendet. Ergebnisse werden in einem
+  in Raster, Zuordnung und Markieren weiterverwendet. Ergebnisse werden über
+  `primeRectifiedImageCache`/`renderRectifiedImageCached` in einem
   speicherinternen LRU-Cache nach Bild-ID + kompletter Rastergeometrie
-  vorgehalten, sodass Ansichtswechsel und Navigation zwischen Raster,
-  Projektübersicht und späteren Schritten ohne Neuberechnung funktionieren.
+  vorgehalten und zusätzlich im IndexedDB-Store `rectifiedImages` (Key
+  `imageId`, Felder `gridKey`, `blob`, `createdAt`) persistiert.
+  `chart-image-view.svelte.ts` prüft beim Bedarf zuerst den Speicher-Cache,
+  lädt dann einen passenden persistenten Eintrag (`gridKey` == aktueller
+  `getRectificationKey`) und berechnet erst bei fehlendem/veraltetem Eintrag
+  neu; das Ergebnis wird asynchron gespeichert. `importProject` schreibt
+  mitgelieferte `rectifiedImages` in derselben Transaktion, `deleteProject`/
+  `deleteImageBlob` entfernen sie; der Projekt-Export nimmt nur passende
+  Einträge (aktueller `gridKey`, vollständige Ecken) mit ins `.csfairy`-Archiv
+  auf. Supabase synchronisiert diese abgeleiteten Bilder bewusst nicht.
 - Die Rasteransicht merkt sich lokal, ob Original- oder begradigte Ansicht
   aktiv ist; die Begradigung selbst wird im Projektstand persistiert und ist
   undo-/redo-fähig.

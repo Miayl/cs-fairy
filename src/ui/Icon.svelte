@@ -16,6 +16,7 @@
       | 'reset-waves'
       | 'rotate-ccw'
       | 'rows'
+      | 'save'
       | 'scan'
       | 'shapes'
       | 'download'
@@ -133,6 +134,10 @@
     <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
     <circle cx="11" cy="11" r="3" />
     <path d="m13.5 13.5 3.5 3.5" />
+  {:else if name === 'save'}
+    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z" />
+    <path d="M17 21v-8H7v8" />
+    <path d="M7 3v5h8" />
   {:else if name === 'straighten'}
     <path d="M5 4h14l2 16H3L5 4Z" />
     <path d="M12 4v16" />
