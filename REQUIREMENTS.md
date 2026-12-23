@@ -134,7 +134,10 @@ Schritt 2).
   einen Kandidaten zum Verwerfen, ein allgemeiner Akzeptieren-Button übernimmt
   alle nicht markierten und verwirft die markierten. Übernehmen/Verwerfen ist
   ausschließlich im Kandidatenfenster möglich; die Hauptansicht bietet nur
-  „Kandidaten ansehen“ und den Entfernen-Modus. Manuelles Hinzufügen
+  „Kandidaten ansehen“ und den Entfernen-Modus. Alle zugeordneten Kästchen
+  anderer Fäden bleiben sichtbar (blau), während der aktive Faden grün und
+  Kandidaten gestrichelt orange markiert werden; eine Farblegende erklärt die
+  Farben. Manuelles Hinzufügen
   weiterer Kästchen. Modus **Entfernen** entfernt zugeordnete Kästchen per
   Klick wieder vom aktiven Faden (inklusive Erkennungsreferenz; verbleibende
   Kästchen können erneut als Kandidaten erscheinen). Faden-Auswahl und

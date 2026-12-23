@@ -122,6 +122,11 @@
       : undefined,
   );
   const activeCells = $derived(activeAssignment?.cells ?? []);
+  const otherAssignedCells = $derived(
+    imageAssignments
+      .filter((assignment) => assignment.flossId !== activeFloss?.id)
+      .flatMap((assignment) => assignment.cells),
+  );
   const recognitionReferences = $derived.by<GridCellRef[]>(() => {
     if (!activeAssignment) return [];
     if (activeAssignment.referenceCells.length > 0) return activeAssignment.referenceCells;
@@ -479,6 +484,21 @@
       {/if}
     </div>
 
+    <div class="assignment-legend" aria-label="Farblegende">
+      <span class="legend-item">
+        <span class="legend-swatch legend-active" aria-hidden="true"></span>
+        Aktiver Faden
+      </span>
+      <span class="legend-item">
+        <span class="legend-swatch legend-other" aria-hidden="true"></span>
+        Andere Fäden
+      </span>
+      <span class="legend-item">
+        <span class="legend-swatch legend-candidate" aria-hidden="true"></span>
+        Kandidaten
+      </span>
+    </div>
+
     {#if imageLoading}
       <p class="status-text">Bild wird geladen …</p>
     {:else if imageError}
@@ -502,6 +522,7 @@
             assignmentRows={grid.rows}
             assignmentColumns={grid.columns}
             assignedCells={activeAssignment?.cells ?? []}
+            {otherAssignedCells}
             {candidateCells}
             onCellClick={handleCellClick}
           />
@@ -708,6 +729,43 @@
     margin: 0;
     color: var(--color-text-muted);
     font-size: 0.9rem;
+  }
+
+  .assignment-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.9rem;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .legend-swatch {
+    display: inline-block;
+    width: 0.95rem;
+    height: 0.95rem;
+    border-radius: 0.2rem;
+  }
+
+  .legend-active {
+    border: 1px solid rgb(22 163 74 / 75%);
+    background: rgb(22 163 74 / 38%);
+  }
+
+  .legend-other {
+    border: 1px solid rgb(37 99 235 / 60%);
+    background: rgb(37 99 235 / 28%);
+  }
+
+  .legend-candidate {
+    border: 1px dashed #ea580c;
+    background: rgb(234 88 12 / 20%);
   }
 
   .candidate-actions {

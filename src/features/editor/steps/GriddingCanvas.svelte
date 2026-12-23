@@ -79,6 +79,7 @@
     assignmentRows?: number;
     assignmentColumns?: number;
     assignedCells?: GridCellRef[];
+    otherAssignedCells?: GridCellRef[];
     candidateCells?: GridCellRef[];
     onCellClick?: (cell: GridCellRef, event: MouseEvent | PointerEvent) => void;
     readOnly?: boolean;
@@ -104,6 +105,7 @@
     assignmentRows,
     assignmentColumns,
     assignedCells = [],
+    otherAssignedCells = [],
     candidateCells = [],
     onCellClick,
     readOnly = false,
@@ -2264,13 +2266,22 @@
     <div bind:this={overlayElement} class="grid-overlay" aria-hidden="true">
       {@render gridArtwork()}
     </div>
-    {#if assignmentRows && assignmentColumns && (assignedCells.length > 0 || candidateCells.length > 0)}
+    {#if assignmentRows && assignmentColumns && (assignedCells.length > 0 || otherAssignedCells.length > 0 || candidateCells.length > 0)}
       <svg
         class="cell-assignment-layer"
         viewBox={`0 0 ${assignmentColumns} ${assignmentRows}`}
         preserveAspectRatio="none"
         aria-hidden="true"
       >
+        {#each otherAssignedCells as cell (`${cell.row}:${cell.column}`)}
+          <rect
+            class="cell-assigned-other"
+            x={cell.column}
+            y={cell.row}
+            width="1"
+            height="1"
+          />
+        {/each}
         {#each assignedCells as cell (`${cell.row}:${cell.column}`)}
           <rect
             class="cell-assigned"
@@ -2827,7 +2838,11 @@
   }
 
   .cell-assigned {
-    fill: rgb(21 128 61 / 24%);
+    fill: rgb(22 163 74 / 34%);
+  }
+
+  .cell-assigned-other {
+    fill: rgb(37 99 235 / 24%);
   }
 
   .cell-candidate {

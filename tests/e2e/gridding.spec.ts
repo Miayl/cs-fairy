@@ -1456,6 +1456,60 @@ test('shows symbol candidates in a grid window, marks tiles for dismissal and re
   await expect(page.locator('.candidate-count')).toHaveCount(0);
 });
 
+test('keeps cells of other flosses visible in another color and shows a color legend', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-OtherFlossColors', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('20');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const clickCell = async (row: number, column: number) => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+
+  const legend = page.locator('.assignment-legend');
+  await expect(legend).toContainText('Aktiver Faden');
+  await expect(legend).toContainText('Andere Fäden');
+  await expect(legend).toContainText('Kandidaten');
+  await expect(legend.locator('.legend-active')).toHaveCount(1);
+  await expect(legend.locator('.legend-other')).toHaveCount(1);
+  await expect(legend.locator('.legend-candidate')).toHaveCount(1);
+
+  await clickCell(0, 0);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Faden hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  await expect(page.locator('.cell-assigned')).toHaveCount(0);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+
+  await clickCell(0, 2);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+
+  await page.locator('.floss-select').first().click();
+  await expect(page.locator('.cell-assigned')).toHaveAttribute('x', '0');
+  await expect(page.locator('.cell-assigned-other')).toHaveAttribute('x', '2');
+  const activeFill = await page
+    .locator('.cell-assigned')
+    .evaluate((element) => getComputedStyle(element).fill);
+  const otherFill = await page
+    .locator('.cell-assigned-other')
+    .evaluate((element) => getComputedStyle(element).fill);
+  expect(activeFill).not.toBe(otherFill);
+});
+
 test('supports right-drag panning only while the right button is held', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Pan');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();

@@ -59,7 +59,10 @@
   Übernehmen/Verwerfen in einer einzelnen Undo-fähigen `resolveSymbolCandidates`-
   Aktion auf. Übernehmen/Verwerfen ist nur im Kandidatenfenster verfügbar. Der Modus **Entfernen** nutzt die Undo-fähige Aktion
   `unassignGridCells`, die Kästchen aus `cells` und `referenceCells` entfernt
-  und leere Zuordnungen ohne Verwurfs-Historie bereinigt.
+  und leere Zuordnungen ohne Verwurfs-Historie bereinigt. In der Ansicht werden
+  alle Zuordnungen des Bildes gerendert: aktiver Faden grün (`cell-assigned`),
+  andere Fäden blau (`cell-assigned-other`), Kandidaten gestrichelt orange
+  (`cell-candidate`); die Farblegende im Zuordnungsschritt erklärt sie.
 - Rastervorschlag (`src/lib/image/grid-detection.ts`): Der anhand der vier
   Grid-Ecken bilinear entzerrte Grid-Ausschnitt wird in Graustufen analysiert.
   Schmale dunkle Linien werden über Ridge-Profile (Kontrast zu den
