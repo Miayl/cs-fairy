@@ -368,8 +368,7 @@
         {#if removeMode && activeFloss}
           Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Garn zu entfernen.
         {:else}
-          Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Gestrichelte Kandidaten
-          prüfst, übernimmst oder verwirfst du im Kandidatenfenster.
+          Kästchen anklicken, um es dem aktiven Garn zuzuordnen.
         {/if}
       </p>
       {#if activeFloss && (candidateList.length > 0 || activeCells.length > 0)}
@@ -484,8 +483,7 @@
     </div>
 
     <p class="candidate-dialog-hint">
-      Kandidaten antippen, um sie zum Verwerfen zu markieren. <strong>Akzeptieren</strong>
-      übernimmt alle nicht markierten Kandidaten und verwirft die markierten.
+      Kandidaten antippen, um sie zum Verwerfen zu markieren.
     </p>
 
     {#if candidateList.length === 0}
@@ -524,13 +522,11 @@
     {/if}
 
     <div class="candidate-dialog-footer">
-      <span class="candidate-selection-info">
-        {#if markedCandidates.size > 0}
+      {#if markedCandidates.size > 0}
+        <span class="candidate-selection-info">
           {markedCandidates.size} zum Verwerfen markiert
-        {:else}
-          Kandidaten zum Verwerfen markieren
-        {/if}
-      </span>
+        </span>
+      {/if}
       <button class="button button-small" type="button" onclick={closeCandidateWindow}>
         Abbrechen
       </button>

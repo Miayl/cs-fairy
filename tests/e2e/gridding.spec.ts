@@ -1636,6 +1636,9 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   const assignmentImage = page.locator('.assignment-viewer .image-stage img');
   await expect(assignmentImage).toBeVisible();
   await expect(page.locator('.assignment-viewer')).toBeVisible();
+  await expect(page.locator('.assignment-hint')).toHaveText(
+    'Kästchen anklicken, um es dem aktiven Garn zuzuordnen.',
+  );
   await expect(page.locator('.floss-item')).toHaveCount(0);
 
   const clickCell = async (row: number, column: number) => {
@@ -1845,6 +1848,10 @@ test('shows symbol candidates in a grid window, marks tiles for dismissal and re
 
   const dialog = page.locator('dialog.candidate-dialog');
   await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.candidate-dialog-hint')).toHaveText(
+    'Kandidaten antippen, um sie zum Verwerfen zu markieren.',
+  );
+  await expect(dialog.locator('.candidate-selection-info')).toHaveCount(0);
   const tiles = dialog.locator('.candidate-tile');
   await expect(tiles).toHaveCount(79);
   await expect(dialog.locator('.candidate-thumb').first()).toHaveAttribute(
