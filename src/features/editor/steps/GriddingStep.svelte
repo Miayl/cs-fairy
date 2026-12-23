@@ -327,22 +327,6 @@
 
       <label
         class="field-label size-field"
-        title="Zeilen: Anzahl der waagerechten Reihen"
-      >
-        <span class="size-label"><Icon name="rows" /> Zeilen</span>
-        <input
-          class="input"
-          type="number"
-          min={MIN_GRID_SIZE}
-          max={MAX_GRID_SIZE}
-          step="1"
-          value={grid?.rows ?? DEFAULT_GRID_ROWS}
-          onchange={(event) => updateGridSize('rows', event)}
-        />
-      </label>
-
-      <label
-        class="field-label size-field"
         title="Spalten: Anzahl der senkrechten Reihen"
       >
         <span class="size-label"><Icon name="columns" /> Spalten</span>
@@ -354,6 +338,22 @@
           step="1"
           value={grid?.columns ?? DEFAULT_GRID_COLUMNS}
           onchange={(event) => updateGridSize('columns', event)}
+        />
+      </label>
+
+      <label
+        class="field-label size-field"
+        title="Zeilen: Anzahl der waagerechten Reihen"
+      >
+        <span class="size-label"><Icon name="rows" /> Zeilen</span>
+        <input
+          class="input"
+          type="number"
+          min={MIN_GRID_SIZE}
+          max={MAX_GRID_SIZE}
+          step="1"
+          value={grid?.rows ?? DEFAULT_GRID_ROWS}
+          onchange={(event) => updateGridSize('rows', event)}
         />
       </label>
 
