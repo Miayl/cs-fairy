@@ -16,6 +16,9 @@
       | 'reset-waves'
       | 'rotate-ccw'
       | 'rows'
+      | 'scan'
+      | 'shapes'
+      | 'download'
       | 'columns'
       | 'straighten'
       | 'trash'
@@ -115,6 +118,21 @@
     <rect x="5" y="3" width="14" height="18" rx="2" />
     <path d="M9.7 3v18" />
     <path d="M14.3 3v18" />
+  {:else if name === 'download'}
+    <path d="M12 3v12" />
+    <path d="m7 10 5 5 5-5" />
+    <path d="M5 21h14" />
+  {:else if name === 'shapes'}
+    <rect x="3" y="3" width="10" height="10" rx="1.5" />
+    <circle cx="16" cy="16" r="4.5" />
+    <path d="M3 21l4-7 4 7Z" />
+  {:else if name === 'scan'}
+    <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+    <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+    <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+    <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+    <circle cx="11" cy="11" r="3" />
+    <path d="m13.5 13.5 3.5 3.5" />
   {:else if name === 'straighten'}
     <path d="M5 4h14l2 16H3L5 4Z" />
     <path d="M12 4v16" />

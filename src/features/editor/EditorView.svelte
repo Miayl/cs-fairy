@@ -7,12 +7,16 @@
     GridCornerId,
     NormalizedPoint,
   } from '../../domain/gridding/model';
-  import type { FlossChanges } from '../../domain/project/actions';
+  import type { FlossChanges, KeyFlossCandidateChanges } from '../../domain/project/actions';
   import {
     PROJECT_STEPS,
     PROJECT_STEP_LABELS,
+    type Floss,
     type FlossInput,
+    type GridCellRef,
     type ImageKind,
+    type KeyFlossCandidate,
+    type KeyFlossDiscard,
     type ProjectStep,
     createFloss,
   } from '../../domain/project/model';
@@ -20,6 +24,8 @@
   import Icon from '../../ui/Icon.svelte';
   import { ProjectEditorController } from './ProjectEditorController.svelte.ts';
   import FlossSidebar from './FlossSidebar.svelte';
+  import KeyFlossExtractionDialog from './KeyFlossExtractionDialog.svelte';
+  import LegendImagesPanel from './LegendImagesPanel.svelte';
   import SaveStatus from './SaveStatus.svelte';
   import GriddingStep from './steps/GriddingStep.svelte';
   import ImagesStep from './steps/ImagesStep.svelte';
@@ -40,9 +46,60 @@
   const showFlossSidebar = $derived(
     project?.activeStep === 'tracing' || project?.activeStep === 'marking',
   );
+  let activeFlossId = $state<string | null>(null);
+  const selectedFlossId = $derived.by(() => {
+    const flosses = project?.flosses ?? [];
+    if (activeFlossId && flosses.some((floss) => floss.id === activeFlossId)) {
+      return activeFlossId;
+    }
+    return flosses[0]?.id ?? null;
+  });
 
   let renaming = $state(false);
   let renameValue = $state('');
+  let showKeyExtraction = $state(false);
+  const LEGEND_VISIBILITY_STORAGE_KEY = 'cs-fairy.show-legend-images';
+
+  function readLegendVisibility(): boolean {
+    try {
+      return localStorage.getItem(LEGEND_VISIBILITY_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  let showLegendImages = $state(readLegendVisibility());
+
+  const keyImages = $derived((project?.images ?? []).filter((image) => image.kind === 'key'));
+  const canShowLegendImages = $derived(
+    project?.activeStep === 'tracing' || project?.activeStep === 'marking',
+  );
+  const legendImagesOpen = $derived(
+    canShowLegendImages && showLegendImages && keyImages.length > 0,
+  );
+  const pendingKeyFlossCount = $derived(
+    (project?.keyFlossCandidates ?? []).filter((candidate) => !candidate.dismissed).length,
+  );
+  const assignedCellCounts = $derived.by<Record<string, number>>(() => {
+    const counts: Record<string, number> = {};
+    for (const assignment of project?.assignments ?? []) {
+      counts[assignment.flossId] = (counts[assignment.flossId] ?? 0) + assignment.cells.length;
+    }
+    return counts;
+  });
+
+  $effect(() => {
+    try {
+      localStorage.setItem(LEGEND_VISIBILITY_STORAGE_KEY, String(showLegendImages));
+    } catch {
+      // Storage may be unavailable in restricted browser modes.
+    }
+  });
+
+  function toggleLegendImages(): void {
+    if (keyImages.length === 0) return;
+    showLegendImages = !showLegendImages;
+  }
 
   onMount(() => {
     void editor.load(projectId);
@@ -67,7 +124,10 @@
   }
 
   function addFloss(input: FlossInput): void {
-    editor.dispatch({ type: 'addFloss', floss: createFloss(input) }, 'Add floss');
+    const floss = createFloss(input);
+    if (editor.dispatch({ type: 'addFloss', floss }, 'Add floss')) {
+      activeFlossId = floss.id;
+    }
   }
 
   function updateFloss(flossId: string, changes: FlossChanges): void {
@@ -76,6 +136,104 @@
 
   function removeFloss(flossId: string): void {
     editor.dispatch({ type: 'removeFloss', flossId }, 'Remove floss');
+    if (activeFlossId === flossId) activeFlossId = null;
+  }
+
+  function selectFloss(flossId: string): void {
+    activeFlossId = flossId;
+  }
+
+  function assignGridCells(input: {
+    imageId: string;
+    flossId: string;
+    cells: GridCellRef[];
+    symbolIcon?: string;
+    newFloss?: Floss;
+  }): void {
+    const label = input.newFloss ? 'Create floss from cell' : 'Assign cells to floss';
+    if (editor.dispatch({ type: 'assignGridCells', ...input }, label) && input.newFloss) {
+      activeFlossId = input.newFloss.id;
+    }
+  }
+
+  function removeGridCells(
+    imageId: string,
+    flossId: string,
+    cells: GridCellRef[],
+  ): void {
+    editor.dispatch(
+      { type: 'unassignGridCells', imageId, flossId, cells },
+      'Remove cells from floss',
+    );
+  }
+
+  function resolveSymbolCandidates(
+    imageId: string,
+    flossId: string,
+    acceptedCells: GridCellRef[],
+    dismissedCells: GridCellRef[],
+  ): void {
+    editor.dispatch(
+      { type: 'resolveSymbolCandidates', imageId, flossId, acceptedCells, dismissedCells },
+      'Resolve symbol candidates',
+    );
+  }
+
+  function setSymbolThreshold(threshold: number): void {
+    editor.dispatch({ type: 'setSymbolThreshold', threshold }, 'Set symbol threshold');
+  }
+
+  function setKeyFlossCandidates(
+    keyImageId: string,
+    candidates: KeyFlossCandidate[],
+    discards: KeyFlossDiscard[],
+  ): void {
+    editor.dispatch(
+      { type: 'setKeyFlossCandidates', keyImageId, candidates, discards },
+      'Store key legend candidates',
+    );
+  }
+
+  function updateKeyFlossCandidate(
+    candidateId: string,
+    changes: KeyFlossCandidateChanges,
+  ): void {
+    editor.dispatch(
+      { type: 'updateKeyFlossCandidate', candidateId, changes },
+      'Update key legend candidate',
+    );
+  }
+
+  function dismissKeyFlossCandidates(candidateIds: string[]): void {
+    editor.dispatch(
+      { type: 'dismissKeyFlossCandidates', candidateIds },
+      'Dismiss key legend candidates',
+    );
+  }
+
+  function removeDismissedKeyFlossCandidates(candidateIds: string[]): void {
+    editor.dispatch(
+      { type: 'removeDismissedKeyFlossCandidates', candidateIds },
+      'Remove dismissed key legend candidates',
+    );
+  }
+
+  function acceptKeyFlossCandidates(candidateIds: string[]): void {
+    editor.dispatch(
+      { type: 'acceptKeyFlossCandidates', candidateIds },
+      'Accept key legend candidates',
+    );
+  }
+
+  function mergeKeyFlossCandidate(
+    candidateId: string,
+    flossId: string,
+    includeSymbolIcon: boolean,
+  ): void {
+    editor.dispatch(
+      { type: 'mergeKeyFlossCandidate', candidateId, flossId, includeSymbolIcon },
+      'Merge key legend candidate',
+    );
   }
 
   function importImages(files: File[], kind: ImageKind) {
@@ -365,6 +523,24 @@
           {/if}
         </div>
 
+        {#if canShowLegendImages}
+          <button
+            class="button legend-toggle"
+            type="button"
+            aria-pressed={legendImagesOpen}
+            disabled={keyImages.length === 0}
+            onclick={toggleLegendImages}
+            title={keyImages.length === 0
+              ? 'Keine Legendenbilder vorhanden'
+              : legendImagesOpen
+                ? 'Legendenbilder ausblenden'
+                : 'Legendenbilder einblenden'}
+          >
+            <Icon name={legendImagesOpen ? 'eye-off' : 'eye'} />
+            {legendImagesOpen ? 'Legendenbilder ausblenden' : 'Legendenbilder einblenden'}
+          </button>
+        {/if}
+
         <div class="history-controls">
           <button
             class="button"
@@ -406,7 +582,9 @@
 
     <div class={showFlossSidebar ? 'editor-body' : 'editor-body single-column'}>
       <main class="step-content">
-        {#if project.activeStep === 'images'}
+        <div class={legendImagesOpen ? 'step-workspace legend-open' : 'step-workspace'}>
+          <div class="step-workspace-main">
+            {#if project.activeStep === 'images'}
           <ImagesStep
             images={project.images}
             {repository}
@@ -439,21 +617,64 @@
             onOpenImages={() => selectStep('images')}
           />
         {:else if project.activeStep === 'tracing'}
-          <TracingStep images={project.images} grids={project.grids ?? []} {repository} />
-        {:else}
-          <MarkingStep images={project.images} grids={project.grids ?? []} {repository} />
-        {/if}
+          <TracingStep
+            images={project.images}
+            grids={project.grids ?? []}
+            flosses={project.flosses}
+            assignments={project.assignments}
+            activeFlossId={selectedFlossId}
+            symbolThreshold={project.symbolThreshold}
+            {repository}
+            onAssignCells={assignGridCells}
+            onRemoveCells={removeGridCells}
+            onResolveCandidates={resolveSymbolCandidates}
+            onSetSymbolThreshold={setSymbolThreshold}
+          />
+            {:else}
+              <MarkingStep images={project.images} grids={project.grids ?? []} {repository} />
+            {/if}
+          </div>
+          {#if legendImagesOpen}
+            <LegendImagesPanel
+              images={keyImages}
+              {repository}
+              onClose={() => (showLegendImages = false)}
+            />
+          {/if}
+        </div>
       </main>
 
       {#if showFlossSidebar}
         <FlossSidebar
           flosses={project.flosses}
+          assignedCellCounts={assignedCellCounts}
+          activeFlossId={selectedFlossId}
+          onSelect={selectFloss}
           onAdd={addFloss}
           onUpdate={updateFloss}
           onRemove={removeFloss}
+          keyExtractionCount={pendingKeyFlossCount}
+          onOpenKeyExtraction={() => (showKeyExtraction = true)}
         />
       {/if}
     </div>
+
+    {#if showKeyExtraction}
+      <KeyFlossExtractionDialog
+        keyImages={keyImages}
+        flosses={project.flosses}
+        candidates={project.keyFlossCandidates ?? []}
+        discards={project.keyFlossDiscards ?? []}
+        {repository}
+        onSetCandidates={setKeyFlossCandidates}
+        onUpdateCandidate={updateKeyFlossCandidate}
+        onDismissCandidates={dismissKeyFlossCandidates}
+        onRemoveDismissedCandidates={removeDismissedKeyFlossCandidates}
+        onAcceptCandidates={acceptKeyFlossCandidates}
+        onMergeCandidate={mergeKeyFlossCandidate}
+        onClose={() => (showKeyExtraction = false)}
+      />
+    {/if}
   </div>
 {:else}
   <div class="editor-state">
@@ -569,6 +790,32 @@
 
   .step-content {
     min-width: 0;
+  }
+
+  .step-workspace {
+    display: grid;
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .step-workspace-main {
+    min-width: 0;
+  }
+
+  .step-workspace.legend-open {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+  }
+
+  .legend-toggle[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
+
+  @media (max-width: 1100px) {
+    .step-workspace.legend-open {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   @media (max-width: 900px) {

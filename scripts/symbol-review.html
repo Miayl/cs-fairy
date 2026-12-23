@@ -1,0 +1,1172 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vektor-Symbol Review</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f2ee;
+        --surface: #ffffff;
+        --muted: #eae7e0;
+        --border: #d6d1c7;
+        --text: #24211c;
+        --text-muted: #6f685d;
+        --accent: #6b4fa3;
+        --accent-contrast: #ffffff;
+        --ok: #2e7d32;
+        --danger: #b3261e;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #191817;
+          --surface: #242220;
+          --muted: #2e2b28;
+          --border: #3d3934;
+          --text: #f1ede6;
+          --text-muted: #b3aa9d;
+          --accent: #b59cf5;
+          --accent-contrast: #1b1626;
+          --ok: #81c995;
+          --danger: #f28b82;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.5;
+      }
+      .page {
+        width: min(100% - 2rem, 80rem);
+        margin: 0 auto;
+        padding: 1.25rem 0 3rem;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem 1rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--border);
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.35rem;
+      }
+      .subtitle {
+        margin: 0.2rem 0 0;
+        color: var(--text-muted);
+        font-size: 0.9rem;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.25rem 0.55rem;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--surface);
+        color: var(--text-muted);
+        font-size: 0.82rem;
+        font-weight: 600;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.2rem;
+        padding: 0.35rem 0.7rem;
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+        background: var(--surface);
+        color: var(--text);
+        font-size: 0.88rem;
+      }
+      .btn:hover:not(:disabled) {
+        background: var(--muted);
+      }
+      .btn-primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--accent-contrast);
+        font-weight: 600;
+      }
+      .btn-primary:hover:not(:disabled) {
+        filter: brightness(1.08);
+        background: var(--accent);
+      }
+      .btn-accept[aria-pressed='true'] {
+        border-color: var(--ok);
+        box-shadow: 0 0 0 1px var(--ok);
+        color: var(--ok);
+      }
+      .btn-reject[aria-pressed='true'] {
+        border-color: var(--danger);
+        box-shadow: 0 0 0 1px var(--danger);
+        color: var(--danger);
+      }
+      .status-line {
+        min-height: 1.4rem;
+        margin: 0.8rem 0 0;
+        color: var(--text-muted);
+        font-size: 0.88rem;
+      }
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0.8rem 0 1rem;
+        padding: 0;
+        border: 0;
+      }
+      .filter[aria-pressed='true'] {
+        border-color: var(--accent);
+        background: var(--muted);
+        color: var(--text);
+        font-weight: 600;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+        gap: 0.8rem;
+      }
+      .card {
+        display: grid;
+        gap: 0.55rem;
+        padding: 0.7rem;
+        border: 1px solid var(--border);
+        border-radius: 0.65rem;
+        background: var(--surface);
+      }
+      .card.status-accepted {
+        border-color: var(--ok);
+        box-shadow: 0 0 0 1px var(--ok);
+      }
+      .card.status-rejected {
+        border-color: var(--danger);
+        opacity: 0.78;
+      }
+      .preview {
+        display: grid;
+        place-items: center;
+        height: 8.5rem;
+        border: 1px solid var(--border);
+        border-radius: 0.45rem;
+        background: #ffffff;
+        color: #111111;
+      }
+      .preview svg {
+        width: 6.5rem;
+        height: 6.5rem;
+      }
+      .card-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem;
+        color: var(--text-muted);
+        font-size: 0.78rem;
+      }
+      .status-label {
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+      .status-accepted .status-label {
+        color: var(--ok);
+      }
+      .status-rejected .status-label {
+        color: var(--danger);
+      }
+      .field {
+        display: grid;
+        gap: 0.15rem;
+        color: var(--text-muted);
+        font-size: 0.78rem;
+      }
+      .field input,
+      .field select {
+        width: 100%;
+        min-height: 2rem;
+        padding: 0.3rem 0.45rem;
+        border: 1px solid var(--border);
+        border-radius: 0.4rem;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .new-category-row {
+        display: flex;
+        gap: 0.35rem;
+      }
+      .new-category-row[hidden] {
+        display: none;
+      }
+      .name-suggestion {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem;
+        margin-top: -0.25rem;
+        color: var(--text-muted);
+        font-size: 0.78rem;
+      }
+      .name-suggestion .btn[type='button'] {
+        min-height: 1.7rem;
+        padding: 0.15rem 0.45rem;
+        font-size: 0.76rem;
+      }
+      .new-category-row input {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 2rem;
+        padding: 0.3rem 0.45rem;
+        border: 1px solid var(--border);
+        border-radius: 0.4rem;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .source {
+        overflow: hidden;
+        color: var(--text-muted);
+        font-size: 0.72rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+      }
+      .empty {
+        padding: 2rem;
+        border: 1px dashed var(--border);
+        border-radius: 0.65rem;
+        color: var(--text-muted);
+        text-align: center;
+      }
+      .editor-dialog {
+        width: min(96vw, 48rem);
+        max-height: 94vh;
+        padding: 0;
+        border: 1px solid var(--border);
+        border-radius: 0.75rem;
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: 0 22px 60px rgb(0 0 0 / 45%);
+      }
+      .editor-dialog::backdrop {
+        background: rgb(0 0 0 / 55%);
+      }
+      .editor-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.9rem 1rem 0.75rem;
+        border-bottom: 1px solid var(--border);
+      }
+      .editor-header h2 {
+        margin: 0;
+        font-size: 1.1rem;
+      }
+      .editor-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(13rem, 0.8fr);
+        gap: 1rem;
+        padding: 1rem;
+      }
+      .editor-stage {
+        display: grid;
+        place-items: start;
+      }
+      #editor-canvas {
+        width: 100%;
+        max-width: 24rem;
+        aspect-ratio: 1;
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+        background: #ffffff;
+        cursor: crosshair;
+        touch-action: none;
+      }
+      .editor-controls {
+        display: grid;
+        align-content: start;
+        gap: 0.7rem;
+      }
+      .tool-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      .tool-group legend {
+        width: 100%;
+        margin-bottom: 0.25rem;
+        color: var(--text-muted);
+        font-size: 0.78rem;
+      }
+      .tool[aria-pressed='true'] {
+        border-color: var(--accent);
+        background: var(--muted);
+        font-weight: 600;
+      }
+      .editor-hint {
+        margin: 0;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        line-height: 1.35;
+      }
+      .editor-controls input[type='range'] {
+        width: 100%;
+      }
+      @media (max-width: 640px) {
+        .editor-body {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <div>
+          <h1>Vektor-Symbol Review</h1>
+          <p class="subtitle">
+            Extrahierte Icons als Vektoren prüfen und in die Symbolbibliothek übernehmen.
+          </p>
+        </div>
+        <div class="toolbar">
+          <span class="badge" id="counts">0 Kandidaten</span>
+          <button class="btn btn-primary" id="apply-button" type="button" disabled>
+            Akzeptierte übernehmen (0)
+          </button>
+        </div>
+      </header>
+      <p class="status-line" id="status-line" role="status"></p>
+      <fieldset class="filters" aria-label="Status filtern">
+        <button class="btn filter" data-filter="all" type="button" aria-pressed="true">
+          Alle
+        </button>
+        <button class="btn filter" data-filter="pending" type="button" aria-pressed="false">
+          Offen
+        </button>
+        <button class="btn filter" data-filter="accepted" type="button" aria-pressed="false">
+          Akzeptiert
+        </button>
+        <button class="btn filter" data-filter="rejected" type="button" aria-pressed="false">
+          Verworfen
+        </button>
+      </fieldset>
+      <div class="grid" id="candidate-grid"></div>
+    </div>
+
+    <dialog class="editor-dialog" id="editor-dialog" aria-labelledby="editor-heading">
+      <div class="editor-header">
+        <div>
+          <h2 id="editor-heading">Symbol bearbeiten</h2>
+          <p class="subtitle" id="editor-subtitle"></p>
+        </div>
+        <button class="btn" id="editor-close" type="button" aria-label="Editor schließen">
+          Schließen
+        </button>
+      </div>
+      <div class="editor-body">
+        <div class="editor-stage">
+          <canvas
+            id="editor-canvas"
+            width="384"
+            height="384"
+            aria-label="Vektor-Symbol bearbeiten"
+          ></canvas>
+        </div>
+        <div class="editor-controls">
+          <fieldset class="tool-group">
+            <legend>Werkzeug</legend>
+            <button
+              class="btn tool"
+              id="tool-erase"
+              type="button"
+              aria-pressed="true"
+            >
+              Entfernen
+            </button>
+            <button class="btn tool" id="tool-draw" type="button" aria-pressed="false">
+              Zeichnen
+            </button>
+            <button class="btn tool" id="tool-line" type="button" aria-pressed="false">
+              Linie
+            </button>
+          </fieldset>
+          <label class="field" for="brush-size">
+            Pinselgröße <span id="brush-size-value">3</span>
+            <input id="brush-size" type="range" min="1" max="8" step="0.5" value="3" />
+          </label>
+          <p class="editor-hint">
+            Mit Maus oder Stift auf der Zeichenfläche ziehen. „Entfernen“ malt weiß,
+            „Zeichnen“ malt schwarz, „Linie“ zieht eine gerade Linie.
+          </p>
+          <div class="actions">
+            <button class="btn" id="editor-undo" type="button" disabled>Rückgängig</button>
+            <button class="btn" id="editor-reset" type="button">Original</button>
+            <button class="btn btn-primary" id="editor-apply" type="button">
+              Anwenden &amp; neu vektorisieren
+            </button>
+            <button class="btn" id="editor-cancel" type="button">Abbrechen</button>
+          </div>
+          <p class="status-line" id="editor-status" role="status"></p>
+        </div>
+      </div>
+    </dialog>
+
+    <script>
+      const state = {
+        candidates: [],
+        categories: [],
+        librarySymbols: [],
+        filter: 'all',
+      };
+      const grid = document.getElementById('candidate-grid');
+      const counts = document.getElementById('counts');
+      const statusLine = document.getElementById('status-line');
+      const applyButton = document.getElementById('apply-button');
+      const filters = [...document.querySelectorAll('.filter')];
+      const editorDialog = document.getElementById('editor-dialog');
+      const editorCanvas = document.getElementById('editor-canvas');
+      const editorCtx = editorCanvas.getContext('2d');
+      const editorSubtitle = document.getElementById('editor-subtitle');
+      const editorUndo = document.getElementById('editor-undo');
+      const editorReset = document.getElementById('editor-reset');
+      const editorApply = document.getElementById('editor-apply');
+      const editorStatus = document.getElementById('editor-status');
+      const editorBrushSize = document.getElementById('brush-size');
+      const editorBrushSizeValue = document.getElementById('brush-size-value');
+      const editorToolButtons = {
+        erase: document.getElementById('tool-erase'),
+        draw: document.getElementById('tool-draw'),
+        line: document.getElementById('tool-line'),
+      };
+      const editorState = {
+        candidateId: null,
+        tool: 'erase',
+        brushSize: 3,
+        drawing: false,
+        lastPoint: null,
+        startPoint: null,
+        snapshot: null,
+        undoStack: [],
+      };
+
+      function setEditorStatus(message, isError = false) {
+        editorStatus.textContent = message;
+        editorStatus.style.color = isError ? 'var(--danger)' : 'var(--text-muted)';
+      }
+
+      function setEditorTool(tool) {
+        editorState.tool = tool;
+        updateEditorControls();
+      }
+
+      function updateEditorControls() {
+        for (const [tool, button] of Object.entries(editorToolButtons)) {
+          button.setAttribute('aria-pressed', String(editorState.tool === tool));
+        }
+        editorUndo.disabled = editorState.undoStack.length === 0;
+        editorBrushSize.value = String(editorState.brushSize);
+        editorBrushSizeValue.textContent = String(editorState.brushSize);
+      }
+
+      function drawPathIntoCanvas(path) {
+        editorCtx.setTransform(1, 0, 0, 1, 0, 0);
+        editorCtx.fillStyle = '#ffffff';
+        editorCtx.fillRect(0, 0, editorCanvas.width, editorCanvas.height);
+        editorCtx.save();
+        editorCtx.scale(editorCanvas.width / 64, editorCanvas.height / 64);
+        editorCtx.fillStyle = '#111111';
+        editorCtx.fill(new Path2D(path), 'evenodd');
+        editorCtx.restore();
+      }
+
+      function getCanvasPoint(event) {
+        const rect = editorCanvas.getBoundingClientRect();
+        return {
+          x: (event.clientX - rect.left) * (editorCanvas.width / rect.width),
+          y: (event.clientY - rect.top) * (editorCanvas.height / rect.height),
+        };
+      }
+
+      function drawEditorStroke(from, to) {
+        const color = editorState.tool === 'erase' ? '#ffffff' : '#111111';
+        const lineWidth = editorState.brushSize * (editorCanvas.width / 64);
+        editorCtx.save();
+        editorCtx.strokeStyle = color;
+        editorCtx.fillStyle = color;
+        editorCtx.lineWidth = lineWidth;
+        editorCtx.lineCap = 'round';
+        editorCtx.lineJoin = 'round';
+        if (Math.hypot(to.x - from.x, to.y - from.y) < 0.2) {
+          editorCtx.beginPath();
+          editorCtx.arc(to.x, to.y, lineWidth / 2, 0, Math.PI * 2);
+          editorCtx.fill();
+        } else {
+          editorCtx.beginPath();
+          editorCtx.moveTo(from.x, from.y);
+          editorCtx.lineTo(to.x, to.y);
+          editorCtx.stroke();
+        }
+        editorCtx.restore();
+      }
+
+      function openEditor(candidate) {
+        editorState.candidateId = candidate.id;
+        editorState.tool = 'erase';
+        editorState.brushSize = 3;
+        editorState.drawing = false;
+        editorState.lastPoint = null;
+        editorState.startPoint = null;
+        editorState.snapshot = null;
+        editorState.undoStack = [];
+        editorSubtitle.textContent = `${candidate.id} · ${candidate.name}`;
+        setEditorStatus('');
+        drawPathIntoCanvas(candidate.path);
+        updateEditorControls();
+        editorDialog.showModal();
+      }
+
+      function closeEditor() {
+        if (editorDialog.open) editorDialog.close();
+      }
+
+      async function restoreOriginal(candidateId) {
+        try {
+          const updated = await api(`/api/candidates/${encodeURIComponent(candidateId)}/restore-original`, {
+            method: 'POST',
+            body: '{}',
+          });
+          const index = state.candidates.findIndex((candidate) => candidate.id === candidateId);
+          if (index >= 0) state.candidates[index] = updated;
+          render();
+          setStatus(`Original-Vektorisierung für ${updated.name} wiederhergestellt.`);
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+      }
+
+      editorToolButtons.erase.addEventListener('click', () => setEditorTool('erase'));
+      editorToolButtons.draw.addEventListener('click', () => setEditorTool('draw'));
+      editorToolButtons.line.addEventListener('click', () => setEditorTool('line'));
+      editorBrushSize.addEventListener('input', () => {
+        editorState.brushSize = Number(editorBrushSize.value);
+        editorBrushSizeValue.textContent = String(editorState.brushSize);
+      });
+      editorUndo.addEventListener('click', () => {
+        const snapshot = editorState.undoStack.pop();
+        if (!snapshot) return;
+        editorCtx.putImageData(snapshot, 0, 0);
+        updateEditorControls();
+      });
+      editorReset.addEventListener('click', () => {
+        const candidate = state.candidates.find((entry) => entry.id === editorState.candidateId);
+        if (!candidate) return;
+        drawPathIntoCanvas(candidate.originalPath ?? candidate.path);
+        editorState.undoStack = [];
+        updateEditorControls();
+        setEditorStatus('Ausgangsvektor wiederhergestellt – noch nicht angewendet.');
+      });
+      editorApply.addEventListener('click', async () => {
+        if (!editorState.candidateId) return;
+        editorApply.disabled = true;
+        setEditorStatus('Vektorisierung läuft …');
+        try {
+          const updated = await api(
+            `/api/candidates/${encodeURIComponent(editorState.candidateId)}/retrace`,
+            {
+              method: 'POST',
+              body: JSON.stringify({ imageDataUrl: editorCanvas.toDataURL('image/png') }),
+            },
+          );
+          const index = state.candidates.findIndex((candidate) => candidate.id === updated.id);
+          if (index >= 0) state.candidates[index] = updated;
+          closeEditor();
+          render();
+          setStatus(`Vektorisierung für ${updated.name} aktualisiert.`);
+        } catch (error) {
+          setEditorStatus(error.message, true);
+        } finally {
+          editorApply.disabled = false;
+        }
+      });
+      document.getElementById('editor-close').addEventListener('click', closeEditor);
+      document.getElementById('editor-cancel').addEventListener('click', closeEditor);
+      editorDialog.addEventListener('close', () => {
+        editorState.candidateId = null;
+        editorState.drawing = false;
+        editorState.snapshot = null;
+        editorState.undoStack = [];
+      });
+      editorCanvas.addEventListener('pointerdown', (event) => {
+        if (!editorState.candidateId) return;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        event.preventDefault();
+        editorCanvas.setPointerCapture(event.pointerId);
+        const point = getCanvasPoint(event);
+        editorState.drawing = true;
+        editorState.startPoint = point;
+        editorState.lastPoint = point;
+        editorState.snapshot = editorCtx.getImageData(
+          0,
+          0,
+          editorCanvas.width,
+          editorCanvas.height,
+        );
+        if (editorState.tool !== 'line') {
+          drawEditorStroke(point, point);
+        }
+      });
+      editorCanvas.addEventListener('pointermove', (event) => {
+        if (!editorState.drawing || !editorState.startPoint) return;
+        const point = getCanvasPoint(event);
+        if (editorState.tool === 'line') {
+          if (editorState.snapshot) editorCtx.putImageData(editorState.snapshot, 0, 0);
+          drawEditorStroke(editorState.startPoint, point);
+          editorState.lastPoint = point;
+          return;
+        }
+        drawEditorStroke(editorState.lastPoint ?? editorState.startPoint, point);
+        editorState.lastPoint = point;
+      });
+      const finishEditorStroke = (event) => {
+        if (!editorState.drawing) return;
+        if (editorCanvas.hasPointerCapture(event.pointerId)) {
+          editorCanvas.releasePointerCapture(event.pointerId);
+        }
+        if (editorState.tool === 'line' && editorState.snapshot && editorState.startPoint) {
+          const point = event.type === 'pointercancel'
+            ? editorState.lastPoint ?? editorState.startPoint
+            : getCanvasPoint(event);
+          editorCtx.putImageData(editorState.snapshot, 0, 0);
+          drawEditorStroke(editorState.startPoint, point);
+        }
+        if (editorState.snapshot) editorState.undoStack.push(editorState.snapshot);
+        editorState.snapshot = null;
+        editorState.drawing = false;
+        editorState.startPoint = null;
+        editorState.lastPoint = null;
+        updateEditorControls();
+      };
+      editorCanvas.addEventListener('pointerup', finishEditorStroke);
+      editorCanvas.addEventListener('pointercancel', finishEditorStroke);
+
+      function setStatus(message, isError = false) {
+        statusLine.textContent = message;
+        statusLine.style.color = isError ? 'var(--danger)' : 'var(--text-muted)';
+      }
+
+      function statusLabel(status) {
+        if (status === 'accepted') return 'Akzeptiert';
+        if (status === 'rejected') return 'Verworfen';
+        return 'Offen';
+      }
+
+      async function api(path, options = {}) {
+        const response = await fetch(path, {
+          headers: { 'Content-Type': 'application/json' },
+          ...options,
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(body.error || `Anfrage fehlgeschlagen (${response.status})`);
+        }
+        return body;
+      }
+
+      const FEATURE_SIZE = 16;
+      const FEATURE_WORK_SIZE = 64;
+
+      function sampleDarkness(darkness, width, height, x, y) {
+        const clampedX = Math.min(width - 1, Math.max(0, x));
+        const clampedY = Math.min(height - 1, Math.max(0, y));
+        const x0 = Math.floor(clampedX);
+        const y0 = Math.floor(clampedY);
+        const x1 = Math.min(width - 1, x0 + 1);
+        const y1 = Math.min(height - 1, y0 + 1);
+        const fx = clampedX - x0;
+        const fy = clampedY - y0;
+        return (
+          (darkness[y0 * width + x0] ?? 0) * (1 - fx) * (1 - fy) +
+          (darkness[y0 * width + x1] ?? 0) * fx * (1 - fy) +
+          (darkness[y1 * width + x0] ?? 0) * (1 - fx) * fy +
+          (darkness[y1 * width + x1] ?? 0) * fx * fy
+        );
+      }
+
+      function featureFromDarkness(darkness, width, height, size = FEATURE_SIZE) {
+        const feature = new Float32Array(size * size);
+        const findBounds = (values, threshold) => {
+          let minX = width;
+          let minY = height;
+          let maxX = -1;
+          let maxY = -1;
+          for (let y = 0; y < height; y += 1) {
+            for (let x = 0; x < width; x += 1) {
+              if ((values[y * width + x] ?? 0) <= threshold) continue;
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+          return maxX < minX || maxY < minY ? null : { minX, minY, maxX, maxY };
+        };
+        const peakValue = (values) => {
+          let max = 0;
+          for (let index = 0; index < width * height; index += 1) {
+            const value = values[index] ?? 0;
+            if (value > max) max = value;
+          }
+          return max;
+        };
+        const rawThreshold = Math.max(0.25, peakValue(darkness) * 0.5);
+        const roughBounds = findBounds(darkness, rawThreshold);
+        const borderSamples = [];
+        if (roughBounds) {
+          const roughWidth = roughBounds.maxX - roughBounds.minX + 1;
+          const roughHeight = roughBounds.maxY - roughBounds.minY + 1;
+          const ring = Math.max(2, Math.round(Math.max(roughWidth, roughHeight) * 0.08));
+          const x0 = Math.max(0, roughBounds.minX - ring);
+          const y0 = Math.max(0, roughBounds.minY - ring);
+          const x1 = Math.min(width - 1, roughBounds.maxX + ring);
+          const y1 = Math.min(height - 1, roughBounds.maxY + ring);
+          for (let y = y0; y <= y1; y += 1) {
+            for (let x = x0; x <= x1; x += 1) {
+              if (
+                x >= roughBounds.minX &&
+                x <= roughBounds.maxX &&
+                y >= roughBounds.minY &&
+                y <= roughBounds.maxY
+              ) {
+                continue;
+              }
+              borderSamples.push(darkness[y * width + x] ?? 0);
+            }
+          }
+        }
+        borderSamples.sort((left, right) => left - right);
+        const background =
+          borderSamples.length > 0
+            ? (borderSamples[Math.floor(borderSamples.length / 2)] ?? 0)
+            : 0;
+        const normalizedDarkness = new Float32Array(width * height);
+        for (let index = 0; index < width * height; index += 1) {
+          normalizedDarkness[index] = Math.max(0, (darkness[index] ?? 0) - background);
+        }
+        const threshold = Math.max(0.25, peakValue(normalizedDarkness) * 0.5);
+        const bounds = findBounds(normalizedDarkness, threshold) ?? {
+          minX: 0,
+          minY: 0,
+          maxX: width - 1,
+          maxY: height - 1,
+        };
+        const contentWidth = bounds.maxX - bounds.minX + 1;
+        const contentHeight = bounds.maxY - bounds.minY + 1;
+        const padding = Math.max(1, Math.round(Math.max(contentWidth, contentHeight) * 0.08));
+        const sourceX = Math.max(0, bounds.minX - padding);
+        const sourceY = Math.max(0, bounds.minY - padding);
+        const sourceX1 = Math.min(width, bounds.maxX + 1 + padding);
+        const sourceY1 = Math.min(height, bounds.maxY + 1 + padding);
+        const sourceWidth = Math.max(1, sourceX1 - sourceX);
+        const sourceHeight = Math.max(1, sourceY1 - sourceY);
+        const scale = Math.min(size / sourceWidth, size / sourceHeight);
+        const drawWidth = sourceWidth * scale;
+        const drawHeight = sourceHeight * scale;
+        const offsetX = (size - drawWidth) / 2;
+        const offsetY = (size - drawHeight) / 2;
+        let mean = 0;
+        for (let targetY = 0; targetY < size; targetY += 1) {
+          for (let targetX = 0; targetX < size; targetX += 1) {
+            const localX = targetX + 0.5 - offsetX;
+            const localY = targetY + 0.5 - offsetY;
+            if (localX < 0 || localX > drawWidth || localY < 0 || localY > drawHeight) {
+              continue;
+            }
+            const value = sampleDarkness(
+              normalizedDarkness,
+              width,
+              height,
+              sourceX + localX / scale - 0.5,
+              sourceY + localY / scale - 0.5,
+            );
+            feature[targetY * size + targetX] = value;
+            mean += value;
+          }
+        }
+        mean /= feature.length;
+        let normSquared = 0;
+        for (let index = 0; index < feature.length; index += 1) {
+          const centered = (feature[index] ?? 0) - mean;
+          feature[index] = centered;
+          normSquared += centered * centered;
+        }
+        const norm = Math.sqrt(normSquared);
+        if (norm > 1e-9) {
+          for (let index = 0; index < feature.length; index += 1) {
+            feature[index] = (feature[index] ?? 0) / norm;
+          }
+        }
+        return feature;
+      }
+
+      function featureFromPath(path) {
+        const canvas = document.createElement('canvas');
+        canvas.width = FEATURE_WORK_SIZE;
+        canvas.height = FEATURE_WORK_SIZE;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        if (!context) return new Float32Array(FEATURE_SIZE * FEATURE_SIZE);
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, FEATURE_WORK_SIZE, FEATURE_WORK_SIZE);
+        context.fillStyle = '#111111';
+        context.fill(new Path2D(path), 'evenodd');
+        const pixels = context.getImageData(0, 0, FEATURE_WORK_SIZE, FEATURE_WORK_SIZE).data;
+        const darkness = new Float32Array(FEATURE_WORK_SIZE * FEATURE_WORK_SIZE);
+        for (let index = 0; index < darkness.length; index += 1) {
+          const offset = index * 4;
+          const alpha = (pixels[offset + 3] ?? 0) / 255;
+          const red = ((pixels[offset] ?? 0) * alpha + 255 * (1 - alpha)) / 255;
+          const green = ((pixels[offset + 1] ?? 0) * alpha + 255 * (1 - alpha)) / 255;
+          const blue = ((pixels[offset + 2] ?? 0) * alpha + 255 * (1 - alpha)) / 255;
+          darkness[index] = 1 - (0.299 * red + 0.587 * green + 0.114 * blue);
+        }
+        return featureFromDarkness(darkness, FEATURE_WORK_SIZE, FEATURE_WORK_SIZE);
+      }
+
+      function featureCosine(left, right) {
+        let sum = 0;
+        for (let index = 0; index < left.length; index += 1) {
+          sum += (left[index] ?? 0) * (right[index] ?? 0);
+        }
+        return Math.max(-1, Math.min(1, sum));
+      }
+
+      function findNameSuggestion(path) {
+        if (state.librarySymbols.length === 0) return null;
+        const feature = featureFromPath(path);
+        let best = null;
+        for (const symbol of state.librarySymbols) {
+          const similarity = featureCosine(feature, symbol.feature);
+          if (!best || similarity > best.similarity) {
+            best = { name: symbol.name, similarity };
+          }
+        }
+        return best && best.similarity >= 0.45 ? best : null;
+      }
+
+      function updateCounts() {
+        const accepted = state.candidates.filter(
+          (candidate) => candidate.status === 'accepted',
+        ).length;
+        const pending = state.candidates.filter(
+          (candidate) => candidate.status === 'pending',
+        ).length;
+        const rejected = state.candidates.filter(
+          (candidate) => candidate.status === 'rejected',
+        ).length;
+        counts.textContent = `${state.candidates.length} Kandidaten · ${pending} offen · ${accepted} akzeptiert · ${rejected} verworfen`;
+        applyButton.disabled = accepted === 0;
+        applyButton.textContent = `Akzeptierte übernehmen (${accepted})`;
+      }
+
+      function isVisible(candidate) {
+        return state.filter === 'all' || candidate.status === state.filter;
+      }
+
+      async function updateCandidate(id, changes) {
+        const updated = await api(`/api/candidates/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify(changes),
+        });
+        const index = state.candidates.findIndex((candidate) => candidate.id === id);
+        if (index >= 0) state.candidates[index] = updated;
+        if (updated.category && !state.categories.includes(updated.category)) {
+          state.categories.push(updated.category);
+        }
+        render();
+        return updated;
+      }
+
+      function createCard(candidate) {
+        const card = document.createElement('article');
+        card.className = `card status-${candidate.status}`;
+        card.dataset.id = candidate.id;
+
+        const preview = document.createElement('div');
+        preview.className = 'preview';
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 64 64');
+        svg.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', candidate.path);
+        path.setAttribute('fill', 'currentColor');
+        path.setAttribute('fill-rule', 'evenodd');
+        svg.append(path);
+        preview.append(svg);
+
+        const meta = document.createElement('div');
+        meta.className = 'card-meta';
+        const idLabel = document.createElement('span');
+        idLabel.textContent = candidate.id;
+        const status = document.createElement('span');
+        status.className = 'status-label';
+        status.textContent = statusLabel(candidate.status);
+        meta.append(idLabel, status);
+
+        const nameField = document.createElement('label');
+        nameField.className = 'field';
+        nameField.textContent = 'Name';
+        const nameInput = document.createElement('input');
+        nameInput.value = candidate.name;
+        nameInput.addEventListener('change', () => {
+          updateCandidate(candidate.id, { name: nameInput.value }).catch((error) =>
+            setStatus(error.message, true),
+          );
+        });
+        nameField.append(nameInput);
+
+        const suggestion = findNameSuggestion(candidate.path);
+        let suggestionRow = null;
+        if (suggestion) {
+          suggestionRow = document.createElement('div');
+          suggestionRow.className = 'name-suggestion';
+          const suggestionText = document.createElement('span');
+          suggestionText.textContent = `Vorschlag: ${suggestion.name} · ${Math.round(suggestion.similarity * 100)} %`;
+          const useSuggestion = document.createElement('button');
+          useSuggestion.type = 'button';
+          useSuggestion.className = 'btn';
+          useSuggestion.textContent =
+            candidate.name === suggestion.name ? 'Übernommen' : 'Übernehmen';
+          useSuggestion.disabled = candidate.name === suggestion.name;
+          useSuggestion.addEventListener('click', () => {
+            updateCandidate(candidate.id, { name: suggestion.name }).catch((error) =>
+              setStatus(error.message, true),
+            );
+          });
+          suggestionRow.append(suggestionText, useSuggestion);
+        }
+
+        const categoryField = document.createElement('label');
+        categoryField.className = 'field';
+        categoryField.textContent = 'Kategorie';
+        const categorySelect = document.createElement('select');
+        categorySelect.className = 'category-select';
+        const categoryOptions = [...state.categories];
+        if (
+          candidate.category &&
+          !categoryOptions.includes(candidate.category)
+        ) {
+          categoryOptions.push(candidate.category);
+        }
+        for (const category of categoryOptions) {
+          const option = document.createElement('option');
+          option.value = category;
+          option.textContent = category;
+          categorySelect.append(option);
+        }
+        const newCategoryOption = document.createElement('option');
+        newCategoryOption.value = '__new__';
+        newCategoryOption.textContent = 'Neue Kategorie …';
+        categorySelect.append(newCategoryOption);
+        categorySelect.value = candidate.category || '__new__';
+        categoryField.append(categorySelect);
+
+        const newCategoryRow = document.createElement('div');
+        newCategoryRow.className = 'new-category-row';
+        newCategoryRow.hidden = candidate.category !== '';
+        const newCategoryInput = document.createElement('input');
+        newCategoryInput.type = 'text';
+        newCategoryInput.placeholder = 'Neue Kategorie';
+        newCategoryInput.setAttribute('aria-label', 'Neue Kategorie');
+        const addCategoryButton = document.createElement('button');
+        addCategoryButton.type = 'button';
+        addCategoryButton.className = 'btn';
+        addCategoryButton.textContent = 'Hinzufügen';
+        const applyNewCategory = () => {
+          const category = newCategoryInput.value.trim();
+          if (!category) {
+            newCategoryInput.focus();
+            return;
+          }
+          updateCandidate(candidate.id, { category })
+            .then(() => {
+              newCategoryRow.hidden = true;
+              newCategoryInput.value = '';
+            })
+            .catch((error) => setStatus(error.message, true));
+        };
+        addCategoryButton.addEventListener('click', applyNewCategory);
+        newCategoryInput.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            applyNewCategory();
+          }
+        });
+        newCategoryRow.append(newCategoryInput, addCategoryButton);
+        categorySelect.addEventListener('change', () => {
+          if (categorySelect.value === '__new__') {
+            newCategoryRow.hidden = false;
+            newCategoryInput.focus();
+            return;
+          }
+          newCategoryRow.hidden = true;
+          updateCandidate(candidate.id, { category: categorySelect.value }).catch((error) =>
+            setStatus(error.message, true),
+          );
+        });
+
+        const source = document.createElement('div');
+        source.className = 'source';
+        source.title = candidate.sourceFile;
+        source.textContent = candidate.sourceFile;
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'btn';
+        edit.textContent = 'Bearbeiten';
+        edit.addEventListener('click', () => openEditor(candidate));
+        const accept = document.createElement('button');
+        accept.type = 'button';
+        accept.className = 'btn btn-accept';
+        accept.textContent = 'Akzeptieren';
+        accept.setAttribute('aria-pressed', String(candidate.status === 'accepted'));
+        accept.addEventListener('click', () => {
+          updateCandidate(candidate.id, { status: 'accepted' }).catch((error) =>
+            setStatus(error.message, true),
+          );
+        });
+        const reject = document.createElement('button');
+        reject.type = 'button';
+        reject.className = 'btn btn-reject';
+        reject.textContent = 'Verwerfen';
+        reject.setAttribute('aria-pressed', String(candidate.status === 'rejected'));
+        reject.addEventListener('click', () => {
+          updateCandidate(candidate.id, { status: 'rejected' }).catch((error) =>
+            setStatus(error.message, true),
+          );
+        });
+        const reset = document.createElement('button');
+        reset.type = 'button';
+        reset.className = 'btn';
+        reset.textContent = 'Zurücksetzen';
+        reset.disabled = candidate.status === 'pending';
+        reset.addEventListener('click', () => {
+          updateCandidate(candidate.id, { status: 'pending' }).catch((error) =>
+            setStatus(error.message, true),
+          );
+        });
+        actions.append(edit, accept, reject, reset);
+        if (candidate.originalPath) {
+          const restore = document.createElement('button');
+          restore.type = 'button';
+          restore.className = 'btn';
+          restore.textContent = 'Original wiederherstellen';
+          restore.addEventListener('click', () => {
+            restoreOriginal(candidate.id).catch((error) => setStatus(error.message, true));
+          });
+          actions.append(restore);
+        }
+
+        card.append(
+          preview,
+          meta,
+          nameField,
+          ...(suggestionRow ? [suggestionRow] : []),
+          categoryField,
+          newCategoryRow,
+          source,
+          actions,
+        );
+        return card;
+      }
+
+      function render() {
+        updateCounts();
+        grid.replaceChildren();
+        const visible = state.candidates.filter(isVisible);
+        if (visible.length === 0) {
+          const empty = document.createElement('p');
+          empty.className = 'empty';
+          empty.textContent = state.candidates.length
+            ? 'Keine Kandidaten in diesem Filter.'
+            : 'Noch keine Kandidaten. Zuerst yarn symbols:vectorize mit Icon-Dateien ausführen.';
+          grid.append(empty);
+          return;
+        }
+        for (const candidate of visible) grid.append(createCard(candidate));
+      }
+
+      filters.forEach((button) => {
+        button.addEventListener('click', () => {
+          state.filter = button.dataset.filter;
+          for (const entry of filters) {
+            entry.setAttribute('aria-pressed', String(entry === button));
+          }
+          render();
+        });
+      });
+
+      applyButton.addEventListener('click', async () => {
+        applyButton.disabled = true;
+        try {
+          const result = await api('/api/apply', { method: 'POST', body: '{}' });
+          setStatus(
+            `${result.applied} akzeptierte Symbole wurden in ${result.target} übernommen.`,
+          );
+        } catch (error) {
+          setStatus(error.message, true);
+        } finally {
+          updateCounts();
+        }
+      });
+
+      Promise.all([
+        api('/api/candidates'),
+        api('/api/categories'),
+        api('/api/library-symbols'),
+      ])
+        .then(([candidates, categories, librarySymbols]) => {
+          state.categories = categories;
+          state.candidates = candidates;
+          state.librarySymbols = librarySymbols.map((symbol) => ({
+            ...symbol,
+            feature: featureFromPath(symbol.path),
+          }));
+          render();
+        })
+        .catch((error) => setStatus(error.message, true));
+    </script>
+  </body>
+</html>

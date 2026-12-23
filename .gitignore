@@ -24,6 +24,11 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# Generated dev symbol review workspace
+.symbol-review/
+__pycache__/
+*.pyc
+
 # Editor & Betriebssystem
 .vscode/*
 !.vscode/extensions.json

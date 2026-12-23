@@ -17,6 +17,7 @@
 | Canvas/Interaktion | SVG/DOM für Raster, Overlay und Pointer Events; Canvas 2D für nicht-destruktive Bildbegradigung |
 | Schwere Berechnung | Aktuell Canvas-2D-Pixelabbildung im Browser; Web Worker / OffscreenCanvas als Optimierung vorgesehen |
 | Bilderkennung | Komplett im Browser, hinter einer austauschbaren Schnittstelle |
+| OCR Legendenbild | Tesseract.js lazy im Web Worker, Vorverarbeitung per Canvas 2D |
 | Zustand & Undo/Redo | Eigene Domänenmodule + Command-/History-Pattern |
 | Lokale Persistenz | IndexedDB (Bilder als Blobs) |
 | Cloud-Sync | Supabase Free (Auth, Postgres, Storage) |
@@ -44,8 +45,187 @@
 - Austauschbare Erkennungs-Schnittstelle; initial Ähnlichkeitsvergleich
   normierter Kästchen-Ausschnitte.
 - Threshold standardmäßig 80 %, einstellbar und gespeichert.
+- Symbolzuordnung (`src/lib/image/symbol-recognition.ts`): Das begradigte Bild
+  wird in einheitliche Kästchen zerlegt, der Innenbereich jedes Kästchens auf
+  ein 12×12-Graustufenmerkmal normiert (Mittelwertabzug, L2-Normalisierung) und
+  per Kosinus-Ähnlichkeit mit den Referenzkästchen des aktiven Flosses
+  verglichen. Jedes manuell angeklickte Kästchen wird in `referenceCells` als
+  eigene Referenz gespeichert; die Kandidaten werden über alle Referenzen
+  vereinigt (höchste Ähnlichkeit je Kästchen). Kandidaten oberhalb der
+  gespeicherten Schwelle werden ausgeschlossen, sobald sie zugeordnet oder
+  verworfen wurden; das Icon eines Flosses ist ein PNG-Ausschnitt des zuerst
+  zugeordneten Kästchens. `EditorView` summiert die `cells` je Floss über alle
+  `assignments` und reicht die Zuordnungszahlen an `FlossSidebar` weiter, die
+  bei Werten > 0 „N Kästchen zugeordnet“ im Floss-Eintrag anzeigt.
+  `FlossSidebar` ist sticky (`top: 1rem`) auf `calc(100vh - 2rem)` begrenzt;
+  Kopf, Extraktions-Button und Formular bleiben stehen, während `.floss-list`
+  mit `overflow-y: auto`, `min-height: 0` und `overscroll-behavior: contain`
+  unabhängig scrollt (auf schmalen Viewports statisch mit `max-height: 70vh`).
+  Die Filter-/Sortierlogik liegt in `src/domain/project/floss-list.ts`:
+  `filterAndSortFlosses` filtert nach Stichart und Anzahl Fäden, bei
+  `unassignedOnly` zusätzlich auf Garne ohne zugeordnete Kästchen (anhand der
+  von `EditorView` durchgereichten `assignedCellCounts`), durchsucht Stichart,
+  Marke, Nummer und Blend-Nummer (groß-/kleinschreibungsunabhängig, alle
+  Suchbegriffe müssen passen) und sortiert stabil nach Stichart
+  (Reihenfolge aus `STITCH_TYPES`), Nummer (numerisch, Blend-Nummer als
+  Tie-Breaker, Einträge ohne Nummer zuletzt) oder beidem. Die Seitenleiste hält
+  Suche, Filter und Sortierung als lokalen Zustand; „Zurücksetzen“ stellt den
+  Standard wieder her; das Anlegeformular ist zweispaltig (`Blend-Nummer` und
+  Button über die volle Breite), damit die Liste trotz Filterwerkzeugen
+  ausreichend Höhe behält; Anlegen und Bearbeiten teilen sich die Feldgruppe
+  `FlossFormFields.svelte`. Die Kopfzahl zeigt bei aktiven Optionen
+  `sichtbar / gesamt`.
+  Icon-Bearbeitung (`FlossIconEditorDialog.svelte`): Die mitgelieferte
+  Vektor-Symbolbibliothek `src/lib/symbols/stitch-symbols.ts` enthält 216 nach
+  Kategorien gruppierte Kreuzstich-Symbole – darunter die Ziffern 0–9
+  (`Zahlen`) und Großbuchstaben A–Z (`Buchstaben`) als Chart-Symbole – mit
+  stabilen IDs (`uXXXX`),
+  Legacy-Zeichen-Mapping, Namen und normalisierten SVG-Pfaden in einer
+  64×64-viewBox. Die Pfade wurden aus Noto Sans Symbols 2, Noto Sans Symbols,
+  Noto Sans Math und Noto Sans (SIL Open Font License 1.1, siehe
+  `src/lib/symbols/OFL.txt`) erzeugt; eine einheitliche Skalierung erhält
+  relative Größenunterschiede. `StitchSymbolSvg.svelte` rendert sie als Inline-
+  SVG. `stitch-symbol-matching.ts` zeichnet Pfade per `Path2D` auf ein
+  64er-Canvas und vergleicht die mit `icon-matching.ts` inhaltsnormierten
+  Merkmale – unabhängig von Systemschriften; die 5 ähnlichsten Vorschläge
+  erscheinen neben der durchsuchbaren Übersicht. Auswahl/Aufheben laufen über
+  `updateFloss` (`symbolId`), das ausschließlich das Anzeigefeld
+  `Floss.symbolId` setzt oder löscht; `Floss.symbolIcon` bleibt als extrahiertes
+  Icon für den Legendenabgleich unverändert erhalten. Die Repository-
+  Normalisierung migriert ältere `unicodeSymbol`-Werte über das Zeichen-Mapping
+  zu `symbolId` und entfernt das Legacy-Feld. Sidebar und aktives Garn
+  bevorzugen `symbolId` nur bei der Darstellung.
+  Entwicklungs-Workflow für eigene Vektorsymbole: Die Garnseitenleiste bietet
+  „Extrahierte Icons exportieren“ (`src/lib/images/extracted-icons-export.ts`)
+  und lädt alle Flosses mit `symbolIcon` als JSON (`cs-fairy-extracted-icons.json`,
+  inkl. `flossId`, Name, Stichart, Marke, Nummern und Data-URL; auch wenn die
+  Anzeige bereits `symbolId` nutzt). Potrace-Aufruf, SVG-Pfad-/Transform-Extraktion
+  und ViewBox-Transformation bündelt `scripts/symbol_trace_common.py`.
+  `scripts/vectorize-symbol-icons.py` nimmt dieses JSON oder Bildordner, schätzt den Papierhintergrund aus den
+  Nicht-Tinten-Pixeln, glättet per Gauß-Blur (1.6 px), filtert kleine
+  Störkomponenten relativ zur größten Symbolkomponente (Papierflecken
+  verschwinden, gewollte Punkte bleiben), glättet die Binärmaske zusätzlich mit
+  Median- und morphologischem Schließen/Öffnen (5er-Kernel), vektorisiert mit
+  `potrace` (`--turdsize 24`, `--alphamax 1.34`, `--opttolerance 1.5`), normiert die Pfade in die
+  64×64-ViewBox und schreibt Kandidaten nach `.symbol-review/review.json`.
+  `scripts/symbol-review-server.mjs` serviert die lokale Review-Seite
+  `scripts/symbol-review.html` (Akzeptieren/Verwerfen, Name bearbeiten,
+  Kategorie-Auswahl aus den vorhandenen Bibliothekskategorien per
+  `/api/categories` oder Anlage einer neuen Kategorie), liefert über
+  `/api/library-symbols` die Pfade/Namen der bestehenden Bibliothek und zeigt
+  je Kandidat einen per Vektorähnlichkeit berechneten Namensvorschlag
+  (16×16-Merkmale wie im Icon-Matching, Schwellwert 45 %, ein Klick übernimmt
+  den Namen), und einen manuellen Vektor-Editor: Der Kandidat wird auf ein 384er-Canvas (64-ViewBox × 6)
+  gerendert; Werkzeuge „Entfernen“ (weißer Pinsel), „Zeichnen“ (schwarzer
+  Freihandpinsel) und „Linie“ (gerade schwarze Linie) mit Pinselgröße,
+  Rückgängig und Original-Reset bearbeiten die Rasterdarstellung. POST
+  `/api/candidates/:id/retrace` schickt das Canvas als PNG an
+  `scripts/retrace-symbol-icon.py`, das mit `potrace` ohne erneute
+  Bounding-Box-Normierung im 64er-Koordinatensystem neu vektorisiert; der erste
+  Pfad bleibt als `originalPath` erhalten (`/restore-original` stellt ihn
+  wieder her). „Akzeptierte übernehmen“ schreibt die Auswahl in
+  `src/lib/symbols/custom-symbols.ts`. Deren `CUSTOM_STITCH_SYMBOLS` werden in
+  `STITCH_SYMBOLS` eingemischt und stehen damit Vorschlägen, Übersicht und
+  Anzeige zur Verfügung. Der Review-Ordner ist gitignored.
+  Das
+  Kandidatenfenster zeigt die Kandidaten als Raster aus Symbolvorschauen;
+  Antippen markiert zum Verwerfen, der allgemeine Akzeptieren-Button löst
+  Übernehmen/Verwerfen in einer einzelnen Undo-fähigen `resolveSymbolCandidates`-
+  Aktion auf. Übernehmen/Verwerfen ist nur im Kandidatenfenster verfügbar.
+  Nach einem Referenz-Klick setzt `AssignmentViewer` ein Auto-Open-Flag; ein
+  Effect öffnet das Dialog-Element per `showModal()`, sobald die Auswertung
+  bereit ist und `candidateList.length > 0`. Bei leerer Kandidatenliste bleibt
+  das Fenster geschlossen und die Hauptansicht zeigt „Keine Kandidaten
+  gefunden.“ (`candidateEvaluationReady`). Der Modus **Entfernen** nutzt die Undo-fähige Aktion
+  `unassignGridCells`, die Kästchen aus `cells` und `referenceCells` entfernt
+  und leere Zuordnungen ohne Verwurfs-Historie bereinigt. In der Ansicht werden
+  alle Zuordnungen des Bildes gerendert: aktives Garn blau
+  (`cell-assigned`, #0072B2), andere Garne rotviolett (`cell-assigned-other`,
+  #CC79A7) und Kandidaten gestrichelt zinnoberrot (`cell-candidate`, #D55E00)
+  in einer farbenblindfreundlichen Okabe-Ito-basierten Palette; die
+  Farblegende im Zuordnungsschritt erklärt sie. Kandidaten sind zusätzlich
+  über den gestrichelten Rand von den durchgezogen umrandeten Zuordnungen
+  unterscheidbar.
+- Legendenbild-Referenz in Zuordnung/Markieren (`LegendImagesPanel.svelte`):
+  EditorView schaltet im Header beider Arbeitsstufen eine optionale
+  Seitenleiste mit den Key-Bildern frei (`cs-fairy.show-legend-images` in
+  `localStorage`). Das Panel nutzt `ImageViewport`/`ZoomControls` für Zoom und
+  Verschieben, lädt die Key-Bilder über die Repository-Blobs und bietet bei
+  mehreren Legendenbildern eine Auswahl.
+- Legendenbild-Extraktion (`src/lib/image/key-legend-recognition.ts`):
+  Der vom Nutzer markierte Legendenbild-Ausschnitt wird auf ganze Quellpixel
+  gerundet und (außer bei sehr großen Ausschnitten > 2200 px) ohne
+  Herunterskalierung verwendet, per Otsu-Schwelle binarisiert, über eine
+  Projektionsvarianz leicht entzerrt (ca. ±8°), Tabellenlinien werden über
+  lange dunkle Zeilen-/Spaltenläufe entfernt und die OCR läuft über dynamisch
+  geladenes Tesseract.js im Web Worker. Die Vorschau nutzt
+  `ImageViewport`/`ZoomControls` mit Zoom und Verschieben; die
+  Rechteck-Auswahl liegt als Overlay über der Bildbühne.
+- Kastenbasierte Legenden: `detectSymbolBoxes` schließt kleine Lücken in der
+  Binärmaske, extrahiert horizontale/vertikale Liniensegmente, clustert sie
+  und findet rechteckige Symbolkästen über passende Seitenlinien. Kandidaten
+  werden nach Seitenverhältnis gefiltert und nach ähnlicher Größe gruppiert;
+  gewählt wird die Gruppe mit der größten Gesamtfläche, damit Text-/Ziffern-
+  schleifen die echten (größeren) Symbolkästen nicht verdrängen. Die Kästen
+  werden zeilenweise von links nach rechts sortiert (Lesereihenfolge), damit
+  auch rechte Spalten/Seiten korrekt erfasst werden. Für jeden Kasten wird der
+  Nummernbereich bis zum nächsten Kasten derselben Zeile (bzw. begrenzt)
+  ausgeschnitten, kleine Rauschkomponenten werden entfernt, die Ziffern werden
+  eng zugeschnitten und auf einem Nummern-Sheet gesammelt. Zwei OCR-Durchläufe
+  (PSM 6 und 11, Whitelist `0-9+`) werden je Kasten abgeglichen (führende Null
+  bzw. längere Ziffernfolge werden bevorzugt). Zusätzlich liest ein
+  Einzelkasten-Durchlauf (PSM 13) jeden Ausschnitt separat; eine 0->6-
+  Korrektur mit höherer Konfidenz fängt die typische 6/0-Verwechslung ab.
+  Das Symbol-Icon wird aus dem
+  Inneren des gefundenen Kastens geclippt. Kästen ohne lesbare Nummer werden
+  mit Grund (`number-area-too-small`, `number-unreadable`,
+  `no-number-recognized`), Symbol-Ausschnitt und einem breiteren
+  Zeilen-Ausschnitt (`previewImage`, Symbol plus Nummernfeld) in `discarded`
+  zurückgegeben und im Dialog unter „Automatisch verworfen“ als Karten mit
+  Detailansicht (großes Bild, Grund, Angaben) gezeigt. Manuell verworfene
+  Kandidaten erscheinen ebenfalls als Karten mit vergrößerbarer Vorschau und
+  Metadaten; „Entfernen“ löscht den verworfenen Kandidaten (Aktion
+  `removeDismissedKeyFlossCandidates`), sodass die Zeile bei einem erneuten
+  Scan nicht mehr über die verworfene ID unterdrückt wird und wieder als
+  Kandidat vorgeschlagen werden kann. Für Legenden ohne
+  Symbolkästen bleibt der bisherige OCR-Zeilenparser als Fallback erhalten;
+  jeder Modus nutzt einen eigenen OCR-Worker, damit Parameter sich nicht
+  vermischen.
+- Garnabgleich (`src/domain/project/floss-matching.ts`): Abgleich über
+  Marke + normalisierte Nummernmenge sowie Symbol-Icon-Ähnlichkeit
+  (`src/lib/image/icon-matching.ts`). Die Icon-Merkmale werden im 64er-
+  Arbeitsbild auf den dunklen Tintenbereich zugeschnitten, auf 16×16
+  resampelt und mean-centered normiert, sodass Versatz, Skalierung und
+  Papier-/Zellhintergrund zwischen Stickvorlagen- und Legenden-Ausschnitt
+  ausgeglichen werden. Zusätzlich wird ein Hintergrundwert als Median eines
+  Rings um die grobe Tinten-Bounding-Box geschätzt und vor der Merkmalsbildung
+  abgezogen; Papiertextur und leichte Schatten verfälschen die Symbolform
+  dadurch deutlich weniger. Treffer
+  werden im Dialog getrennt als „Bereits vorhanden“ angezeigt; fehlende
+  Nummern/Marke werden per Merge-Plan ergänzt, ein fehlendes/abweichendes
+  Symbol-Icon nur mit bestätigter Checkbox (`includeSymbolIcon`). Projektmodell:
+  `Floss.number2`, `Project.keyFlossCandidates` (inkl. `dismissed`,
+  Normalisierung/Migration) und `Project.keyFlossDiscards` (automatisch
+  verworfene Kästen mit Grund, Symbol-Ausschnitt und Zeilen-Vorschau,
+  Migration auf `[]`);
+  Undo-fähige Aktionen `setKeyFlossCandidates` (setzt optional auch die
+  Discards je Key-Bild), `updateKeyFlossCandidate`, `dismissKeyFlossCandidates`,
+  `removeDismissedKeyFlossCandidates` (löscht verworfene Einträge, damit sie
+  beim nächsten Scan wieder vorgeschlagen werden), `acceptKeyFlossCandidates`,
+  `mergeKeyFlossCandidate`.
+- Garnmodell: `Floss.count` ist eine positive ganze Zahl (Standard 2, 0 ist
+  ungültig); `normalizeFlossCount` setzt fehlende/ungültige Werte beim Laden
+  und in der Key-Extraktion auf 2, während `updateFloss`/`updateKeyFlossCandidate`
+  ungültige Werte (0, negativ, nicht ganzzahlig) folgenlos ignorieren.
+  Kandidaten zeigen und bearbeiten die Anzahl Fäden vor der Übernahme; akzeptierte
+  Kandidaten übernehmen sie in das neue Garn. In Übersichtszeilen (Seitenleiste,
+  bestehendes Garn, verworfener Kandidat) wird die Kurzform
+  `formatFlossStrandCount` verwendet („1 Faden“ / „2 Fäden“), während die
+  Formularfelder weiterhin „Anzahl Fäden“ heißen. In der Oberfläche heißen die
+  Einträge durchgängig „Garn/Garne“; `Floss`/`flosses` bleiben interne
+  Code-Bezeichner.
 - Rastervorschlag (`src/lib/image/grid-detection.ts`): Der anhand der vier
-  Grid-Ecken bilinear entzerrte Grid-Ausschnitt wird in Graustufen analysiert.
+  Raster-Ecken bilinear entzerrte Raster-Ausschnitt wird in Graustufen analysiert.
   Schmale dunkle Linien werden über Ridge-Profile (Kontrast zu den
   Quernachbarn) von breiten Symbolen/Füllflächen getrennt; nach
   Quadrat-Detrending liefert eine DFT mit harmonischer Summenbildung die
@@ -65,7 +245,12 @@
 - Die Begradigung (`src/lib/image/rectify.ts`) ist nicht-destruktiv: Das
   Original-Bildblob bleibt unverändert. Für jeden Ausgabepixel wird über die
   aktuelle Rastergeometrie (inklusive Wellen/Kurven/Kreuzungen/Rand und Mesh)
-  auf das Quellbild abgebildet und bilinear gesampelt.
+  auf das Quellbild abgebildet und bilinear gesampelt. Bildblobs werden in den
+  Ansichten über die gemeinsame Ressource `image-blob-resource.svelte.ts`
+  geladen (Object-URL, Lade-/Fehlerzustand, Cleanup); Raster-, Overlay- und
+  Zuordnungsansicht nutzen den gemeinsamen Controller
+  `chart-image-view.svelte.ts` für Auswahl, Laden und Begradigungs-Cache.
+  `src/lib/image/image-loading.ts` bündelt das Laden von Bild-URLs und -Blobs.
 - Die begradigte Ansicht wird mit einem einheitlichen Raster dargestellt und
   in Zuordnung/Markieren weiterverwendet. Ergebnisse werden in einem
   speicherinternen LRU-Cache nach Bild-ID + kompletter Rastergeometrie
@@ -75,9 +260,21 @@
   aktiv ist; die Begradigung selbst wird im Projektstand persistiert und ist
   undo-/redo-fähig.
 
+## Farbkodierung & Barrierefreiheit
+
+- UI-Markierungen verwenden eine farbenblindfreundliche Okabe-Ito-basierte
+  Palette und unterscheiden sich zusätzlich über Form/Randstil.
+- Raster: lokale Wellenpunkte blau (`#0072B2`, beim Ziehen `#005A8E`),
+  Kreuzungen/Randknoten zinnoberrot (`#D55E00`, beim Ziehen `#B34700`) mit
+  weißem Ring/Punkt; die Ebenen-Schalter zeigen dieselben Farben.
+- Zuordnung: aktives Garn blau (`#0072B2`), andere Garne rotviolett
+  (`#CC79A7`) mit durchgezogenem Rand, Kandidaten zinnoberrot (`#D55E00`) mit
+  gestricheltem Rand; die Farblegende zeigt die Symbole.
+- Die verbindlichen Regeln für neue/geänderte Farben stehen in `AGENTS.md`.
+
 ## Vorgesehene Modulstruktur
 
-- `src/domain` – reine Domänenmodelle und -logik (Projekte, Grid, Floss)
+- `src/domain` – reine Domänenmodelle und -logik (Projekte, Raster, Garne/`Floss`)
 - `src/features` – Fachmodule (Bilder, Raster, Zuordnung, Markieren)
 - `src/lib` – Infrastruktur (Persistenz, Sync, Bilderkennung, Geometrie/Bild)
 - `src/ui` – wiederverwendbare UI-Komponenten

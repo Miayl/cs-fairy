@@ -1,3 +1,4 @@
+import { normalizeStitchSymbolId } from '../../lib/symbols/stitch-symbols';
 import type { ImageGrid } from '../gridding/model';
 import { createId } from '../id';
 
@@ -79,12 +80,92 @@ export interface ProjectImage {
   createdAt: string;
 }
 
+export const DEFAULT_SYMBOL_THRESHOLD = 0.8;
+
+export interface GridCellRef {
+  row: number;
+  column: number;
+}
+
+export interface FlossAssignment {
+  imageId: string;
+  flossId: string;
+  cells: GridCellRef[];
+  // Cells the user clicked manually; each one seeds its own recognition pass.
+  referenceCells: GridCellRef[];
+  dismissedCandidates: GridCellRef[];
+}
+
+export function gridCellKey(cell: GridCellRef): string {
+  return `${cell.row}:${cell.column}`;
+}
+
+export const DEFAULT_FLOSS_COUNT = 2;
+
 export interface Floss {
   id: string;
   stitchType: StitchTypeId;
+  count: number;
   brand?: FlossBrandId;
   number?: string;
+  number2?: string;
+  symbolIcon?: string;
+  symbolId?: string;
   createdAt: string;
+}
+
+export interface KeyFlossCandidate {
+  id: string;
+  keyImageId: string;
+  brand: FlossBrandId;
+  stitchType: StitchTypeId;
+  count: number;
+  number?: string;
+  number2?: string;
+  symbolIcon?: string;
+  ocrConfidence?: number;
+  dismissed?: boolean;
+}
+
+export function keyFlossCandidateId(keyImageId: string, rowIndex: number): string {
+  return `${keyImageId}:legend-row:${rowIndex}`;
+}
+
+export type KeyFlossDiscardReason =
+  'number-area-too-small' | 'number-unreadable' | 'no-number-recognized';
+
+export interface KeyFlossDiscard {
+  id: string;
+  keyImageId: string;
+  reason: KeyFlossDiscardReason;
+  symbolIcon?: string;
+  previewImage?: string;
+}
+
+export function keyFlossDiscardId(keyImageId: string, index: number): string {
+  return `${keyImageId}:legend-discard:${index}`;
+}
+
+export function normalizeKeyFlossDiscardReason(reason: unknown): KeyFlossDiscardReason {
+  if (reason === 'number-unreadable' || reason === 'number-area-too-small') return reason;
+  return 'no-number-recognized';
+}
+
+export function getFlossIconText(floss: Floss): string {
+  const number = floss.number ?? floss.number2;
+  if (number) return number.slice(0, 4);
+  return getStitchTypeLabel(floss.stitchType).slice(0, 2);
+}
+
+export function getFlossNumberLabel(floss: { number?: string; number2?: string }): string {
+  const numbers = [floss.number, floss.number2].filter(
+    (value): value is string => value !== undefined && value.length > 0,
+  );
+  return numbers.join(' + ');
+}
+
+export function formatFlossStrandCount(count: number): string {
+  return `${count} ${count === 1 ? 'Faden' : 'Fäden'}`;
 }
 
 export interface Project {
@@ -98,6 +179,10 @@ export interface Project {
   images: ProjectImage[];
   grids: ImageGrid[];
   flosses: Floss[];
+  assignments: FlossAssignment[];
+  keyFlossCandidates: KeyFlossCandidate[];
+  keyFlossDiscards: KeyFlossDiscard[];
+  symbolThreshold: number;
 }
 
 export function normalizeProjectName(name: string): string {
@@ -109,6 +194,19 @@ export function normalizeFlossNumber(number: string | undefined): string | undef
   // Floss numbers are numeric codes; keep leading zeros and drop non-digits.
   const digits = number.replace(/\D/g, '');
   return digits.length > 0 ? digits : undefined;
+}
+
+// Whole numbers only; 0 and negative values are not allowed.
+export function normalizeFlossCount(count: unknown): number {
+  return typeof count === 'number' && Number.isInteger(count) && count >= 1
+    ? count
+    : DEFAULT_FLOSS_COUNT;
+}
+
+// Optional display symbol from the bundled vector library; the extracted
+// symbolIcon is kept separately for matching flosses during key extraction.
+export function normalizeSymbolId(value: unknown): string | undefined {
+  return normalizeStitchSymbolId(value);
 }
 
 export interface CreateProjectOptions {
@@ -135,13 +233,21 @@ export function createProject(name: string, options: CreateProjectOptions = {}):
     images: [],
     grids: [],
     flosses: [],
+    assignments: [],
+    keyFlossCandidates: [],
+    keyFlossDiscards: [],
+    symbolThreshold: DEFAULT_SYMBOL_THRESHOLD,
   };
 }
 
 export interface FlossInput {
   stitchType?: StitchTypeId;
+  count?: number;
   brand?: FlossBrandId;
   number?: string;
+  number2?: string;
+  symbolIcon?: string;
+  symbolId?: string;
 }
 
 export interface CreateFlossOptions {
@@ -153,6 +259,7 @@ export function createFloss(input: FlossInput = {}, options: CreateFlossOptions 
   const floss: Floss = {
     id: options.id ?? createId(),
     stitchType: input.stitchType ?? DEFAULT_STITCH_TYPE,
+    count: normalizeFlossCount(input.count),
     brand: input.brand ?? DEFAULT_FLOSS_BRAND,
     createdAt: (options.now ?? new Date()).toISOString(),
   };
@@ -160,6 +267,17 @@ export function createFloss(input: FlossInput = {}, options: CreateFlossOptions 
   const number = normalizeFlossNumber(input.number);
   if (number !== undefined) {
     floss.number = number;
+  }
+  const number2 = normalizeFlossNumber(input.number2);
+  if (number2 !== undefined) {
+    floss.number2 = number2;
+  }
+  if (input.symbolIcon) {
+    floss.symbolIcon = input.symbolIcon;
+  }
+  const symbolId = normalizeSymbolId(input.symbolId);
+  if (symbolId !== undefined) {
+    floss.symbolId = symbolId;
   }
 
   return floss;

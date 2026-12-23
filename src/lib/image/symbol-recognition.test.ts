@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import {
+  cosineSimilarity,
+  extractCellFeatures,
+  findSymbolCandidates,
+  findSymbolCandidatesForReferences,
+  SYMBOL_FEATURE_SIZE,
+} from './symbol-recognition';
+
+function createSymbolChart(): { width: number; height: number; data: Uint8ClampedArray } {
+  const cellSize = 24;
+  const columns = 5;
+  const rows = 3;
+  const width = columns * cellSize;
+  const height = rows * cellSize;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let index = 0; index < width * height; index += 1) {
+    data[index * 4] = 244;
+    data[index * 4 + 1] = 240;
+    data[index * 4 + 2] = 228;
+    data[index * 4 + 3] = 255;
+  }
+  const setDark = (x: number, y: number): void => {
+    if (x < 0 || y < 0 || x >= width || y >= height) return;
+    const offset = (Math.round(y) * width + Math.round(x)) * 4;
+    data[offset] = 25;
+    data[offset + 1] = 25;
+    data[offset + 2] = 25;
+  };
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const cx = column * cellSize + cellSize / 2;
+      const cy = row * cellSize + cellSize / 2;
+      const kind = (row * columns + column) % 4;
+      if (kind === 0) {
+        for (let delta = -5; delta <= 5; delta += 1) {
+          setDark(cx + delta, cy + delta);
+          setDark(cx + delta, cy - delta);
+        }
+      } else if (kind === 1) {
+        for (let angle = 0; angle < Math.PI * 2; angle += 0.15) {
+          setDark(cx + Math.cos(angle) * 5, cy + Math.sin(angle) * 5);
+        }
+      } else if (kind === 2) {
+        for (let delta = -5; delta <= 5; delta += 1) setDark(cx + delta, cy);
+      } else {
+        for (let delta = 0; delta <= 6; delta += 1) {
+          setDark(cx - 4, cy + delta);
+          setDark(cx + 4, cy + delta);
+        }
+        for (let delta = -4; delta <= 4; delta += 1) setDark(cx + delta, cy - 4);
+      }
+    }
+  }
+  return { width, height, data };
+}
+
+describe('symbol recognition', () => {
+  it('extracts normalized cell features and finds similar symbols', () => {
+    const chart = createSymbolChart();
+    const featureSet = extractCellFeatures(chart.data, chart.width, chart.height, 3, 5);
+    expect(featureSet.features).toHaveLength(15);
+    expect(featureSet.features[0]).toHaveLength(SYMBOL_FEATURE_SIZE * SYMBOL_FEATURE_SIZE);
+    expect(
+      cosineSimilarity(
+        featureSet.features[0] ?? new Float32Array(),
+        featureSet.features[0] ?? new Float32Array(),
+      ),
+    ).toBeCloseTo(1);
+
+    const candidates = findSymbolCandidates(
+      featureSet,
+      { row: 0, column: 0 },
+      0.8,
+      new Set(['0:0']),
+    );
+    expect(candidates.map(({ row, column }) => `${row}:${column}`)).toEqual(['0:4', '1:3', '2:2']);
+    for (const candidate of candidates) expect(candidate.similarity).toBeGreaterThan(0.8);
+
+    const dismissed = new Set(['0:0', '0:4', '1:3']);
+    const filtered = findSymbolCandidates(featureSet, { row: 0, column: 0 }, 0.8, dismissed);
+    expect(filtered.map(({ row, column }) => `${row}:${column}`)).toEqual(['2:2']);
+  });
+
+  it('unions candidates from every reference cell and excludes the references', () => {
+    const chart = createSymbolChart();
+    const featureSet = extractCellFeatures(chart.data, chart.width, chart.height, 3, 5);
+    const candidates = findSymbolCandidatesForReferences(
+      featureSet,
+      [
+        { row: 0, column: 0 },
+        { row: 0, column: 1 },
+      ],
+      0.99,
+      new Set(),
+    );
+    expect(candidates.map(({ row, column }) => `${row}:${column}`).sort()).toEqual(
+      ['0:4', '1:0', '1:3', '1:4', '2:2', '2:3'].sort(),
+    );
+    for (const candidate of candidates) expect(candidate.similarity).toBeGreaterThan(0.99);
+  });
+
+  it('honors the similarity threshold', () => {
+    const chart = createSymbolChart();
+    const featureSet = extractCellFeatures(chart.data, chart.width, chart.height, 3, 5);
+    const strict = findSymbolCandidates(featureSet, { row: 0, column: 0 }, 1.01, new Set(['0:0']));
+    expect(strict).toHaveLength(0);
+  });
+});

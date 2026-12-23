@@ -107,8 +107,8 @@
   <div class="section-title">
     <h2 id="import-heading">Bilder importieren</h2>
     <p class="hint">
-      Chart-Bilder dienen als Grundlage für Raster, Zuordnung und Markieren. Key-Bilder dienen
-      nur als Referenz.
+      Stickvorlagen dienen als Grundlage für Raster, Zuordnung und Markieren. Legendenbilder
+      dienen als Referenz und zur Extraktion von Garnen aus der Legende.
     </p>
   </div>
 
@@ -125,8 +125,8 @@
       <label class="field-label inline-field">
         Bildtyp
         <select class="input" bind:value={importKind} disabled={importing}>
-          <option value="chart">Chart</option>
-          <option value="key">Key</option>
+          <option value="chart">Stickvorlage</option>
+          <option value="key">Legendenbild</option>
         </select>
       </label>
       <button
@@ -169,14 +169,14 @@
   <section class="image-section" aria-labelledby="chart-images-heading">
     <div class="section-title row">
       <div>
-        <h2 id="chart-images-heading">Chart-Bilder</h2>
+        <h2 id="chart-images-heading">Stickvorlagen</h2>
         <p class="hint">Werden für Raster, Zuordnung und Markieren verwendet.</p>
       </div>
       <span class="count-badge">{chartImages.length}</span>
     </div>
 
     {#if chartImages.length === 0}
-      <p class="empty-section">Keine Chart-Bilder vorhanden.</p>
+      <p class="empty-section">Keine Stickvorlagen vorhanden.</p>
     {:else}
       <ul class="image-list">
         {#each chartImages as image, index (image.id)}
@@ -200,14 +200,16 @@
   <section class="image-section" aria-labelledby="key-images-heading">
     <div class="section-title row">
       <div>
-        <h2 id="key-images-heading">Key-Bilder</h2>
-        <p class="hint">Nur als Referenz (z. B. Originallegende) – werden weder markiert noch bearbeitet.</p>
+        <h2 id="key-images-heading">Legendenbilder</h2>
+        <p class="hint">
+          Als Referenz und für die Legenden-Extraktion – werden weder markiert noch bearbeitet.
+        </p>
       </div>
       <span class="count-badge">{keyImages.length}</span>
     </div>
 
     {#if keyImages.length === 0}
-      <p class="empty-section">Keine Key-Bilder vorhanden.</p>
+      <p class="empty-section">Keine Legendenbilder vorhanden.</p>
     {:else}
       <ul class="image-list">
         {#each keyImages as image, index (image.id)}
