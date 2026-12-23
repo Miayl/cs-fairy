@@ -16,6 +16,7 @@
     type FlossInput,
     type StitchTypeId,
   } from '../../domain/project/model';
+  import { downloadExtractedIconsExport } from '../../lib/images/extracted-icons-export';
   import Icon from '../../ui/Icon.svelte';
   import StitchSymbolSvg from '../../ui/StitchSymbolSvg.svelte';
   import FlossIconEditorDialog from './FlossIconEditorDialog.svelte';
@@ -54,6 +55,7 @@
   const editingIconFloss = $derived(
     flosses.find((floss) => floss.id === editingIconId) ?? null,
   );
+  const extractedIconCount = $derived(flosses.filter((floss) => floss.symbolIcon).length);
   let editStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
   let editCount = $state(String(DEFAULT_FLOSS_COUNT));
   let editBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
@@ -125,6 +127,10 @@
     editingIconId = null;
   }
 
+  function exportExtractedIcons(): void {
+    downloadExtractedIconsExport(flosses);
+  }
+
   function readNumberInput(event: Event): string {
     const input = event.currentTarget as HTMLInputElement;
     const digits = input.value.replace(/\D/g, '');
@@ -160,7 +166,21 @@
 <aside class="floss-sidebar" aria-labelledby="floss-heading">
   <div class="sidebar-header">
     <h2 id="floss-heading">Fäden</h2>
-    <span class="floss-count">{flosses.length}</span>
+    <div class="sidebar-header-actions">
+      <button
+        class="button button-ghost button-small icon-button"
+        type="button"
+        onclick={exportExtractedIcons}
+        disabled={extractedIconCount === 0}
+        aria-label="Extrahierte Icons exportieren"
+        title={extractedIconCount === 0
+          ? 'Keine extrahierten Icons vorhanden'
+          : 'Extrahierte Icons als JSON für den Vektor-Workflow exportieren'}
+      >
+        <Icon name="download" />
+      </button>
+      <span class="floss-count">{flosses.length}</span>
+    </div>
   </div>
 
   {#if onOpenKeyExtraction}
@@ -436,6 +456,12 @@
   .sidebar-header h2 {
     margin: 0;
     font-size: 1.1rem;
+  }
+
+  .sidebar-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
   }
 
   .floss-count {

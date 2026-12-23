@@ -18,6 +18,7 @@
       | 'rows'
       | 'scan'
       | 'shapes'
+      | 'download'
       | 'columns'
       | 'straighten'
       | 'trash'
@@ -117,6 +118,10 @@
     <rect x="5" y="3" width="14" height="18" rx="2" />
     <path d="M9.7 3v18" />
     <path d="M14.3 3v18" />
+  {:else if name === 'download'}
+    <path d="M12 3v12" />
+    <path d="m7 10 5 5 5-5" />
+    <path d="M5 21h14" />
   {:else if name === 'shapes'}
     <rect x="3" y="3" width="10" height="10" rx="1.5" />
     <circle cx="16" cy="16" r="4.5" />

@@ -5,16 +5,19 @@ Usage:
   python3 scripts/vectorize-symbol-icons.py ICON_OR_DIR [MORE_INPUTS...] \
       [--output .symbol-review] [--category "Eigene Symbole"]
 
-The script expects PNG/JPG/BMP/WEBP icon crops, cleans the paper background,
-traces them with potrace, normalizes each outline into the 64x64 symbol viewBox
-and writes a local review state (review.json plus SVG previews). Review and
-accept/reject the candidates with `yarn symbols:review`.
+The script accepts PNG/JPG/BMP/WEBP icon crops or the JSON export produced by
+the floss sidebar ("Extrahierte Icons exportieren"). It cleans the paper
+background, traces each outline with potrace, normalizes it into the 64x64
+symbol viewBox and writes a local review state (review.json plus SVG previews).
+Review and accept/reject the candidates with `yarn symbols:review`.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
+import io
 import json
 import re
 import shutil
@@ -39,8 +42,8 @@ def fmt(value: float) -> str:
     return f'{rounded:.2f}'.rstrip('0').rstrip('.')
 
 
-def load_grayscale(path: Path) -> Image.Image:
-    image = Image.open(path)
+def load_grayscale(source: Path | bytes) -> Image.Image:
+    image = Image.open(io.BytesIO(source)) if isinstance(source, bytes) else Image.open(source)
     if image.mode in ('RGBA', 'LA') or 'transparency' in image.info:
         rgba = image.convert('RGBA')
         background = Image.new('RGBA', rgba.size, (255, 255, 255, 255))
@@ -110,8 +113,8 @@ def remove_small_components(mask: np.ndarray) -> np.ndarray:
     return cleaned
 
 
-def trace_icon(path: Path, max_extent: float) -> tuple[str, str]:
-    gray = load_grayscale(path)
+def trace_icon(source_data: bytes, max_extent: float) -> tuple[str, str]:
+    gray = load_grayscale(source_data)
     source = np.asarray(gray, dtype=float) / 255.0
     threshold = estimate_threshold(1.0 - source)
 
@@ -186,8 +189,15 @@ def trace_icon(path: Path, max_extent: float) -> tuple[str, str]:
     return normalized_path, svg
 
 
-def collect_inputs(inputs: list[str], output_dir: Path) -> list[Path]:
-    files: list[Path] = []
+def decode_data_url(data_url: str) -> bytes:
+    match = re.match(r'^data:image/[a-zA-Z0-9.+-]+;base64,(.+)$', data_url, re.S)
+    if not match:
+        raise ValueError('Ungültige Bild-Data-URL.')
+    return base64.b64decode(match.group(1))
+
+
+def collect_sources(inputs: list[str], output_dir: Path) -> list[dict]:
+    sources: list[dict] = []
     resolved_output = output_dir.resolve()
     for raw in inputs:
         path = Path(raw)
@@ -197,13 +207,66 @@ def collect_inputs(inputs: list[str], output_dir: Path) -> list[Path]:
                     continue
                 if resolved_output in candidate.resolve().parents:
                     continue
-                files.append(candidate)
+                try:
+                    data = candidate.read_bytes()
+                except OSError as error:
+                    print(f'Warnung: {candidate} konnte nicht gelesen werden: {error}')
+                    continue
+                sources.append(
+                    {
+                        'name': re.sub(r'[-_]+', ' ', candidate.stem).strip() or candidate.name,
+                        'sourceFile': str(candidate),
+                        'data': data,
+                    }
+                )
         elif path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS:
-            files.append(path)
+            try:
+                data = path.read_bytes()
+            except OSError as error:
+                print(f'Warnung: {path} konnte nicht gelesen werden: {error}')
+                continue
+            sources.append(
+                {
+                    'name': re.sub(r'[-_]+', ' ', path.stem).strip() or path.name,
+                    'sourceFile': str(path),
+                    'data': data,
+                }
+            )
+        elif path.is_file() and path.suffix.lower() == '.json':
+            try:
+                payload = json.loads(path.read_text())
+            except (json.JSONDecodeError, OSError) as error:
+                print(f'Warnung: {path} konnte nicht als JSON gelesen werden: {error}')
+                continue
+            icons = payload.get('icons') if isinstance(payload, dict) else payload
+            if not isinstance(icons, list):
+                print(f'Warnung: {path} enthält keine Icon-Liste.')
+                continue
+            for index, icon in enumerate(icons):
+                if not isinstance(icon, dict):
+                    continue
+                data_url = icon.get('dataUrl')
+                if not isinstance(data_url, str):
+                    continue
+                try:
+                    data = decode_data_url(data_url)
+                except (ValueError, base64.binascii.Error) as error:
+                    print(f'Warnung: Icon {index} in {path}: {error}')
+                    continue
+                floss_id = icon.get('flossId')
+                label = icon.get('name')
+                if not isinstance(label, str) or not label.strip():
+                    label = str(floss_id or f'Icon {index + 1}')
+                sources.append(
+                    {
+                        'name': label.strip(),
+                        'sourceFile': f'floss:{floss_id}' if floss_id else f'{path.name}#{index + 1}',
+                        'data': data,
+                    }
+                )
         else:
-            print(f'Warnung: {raw} ist keine Bilddatei oder kein Ordner.')
-    return files
-
+            print(f'Warnung: {raw} ist keine unterstützte Eingabe.')
+    return sources
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -229,20 +292,23 @@ def main() -> int:
         except (json.JSONDecodeError, OSError):
             existing = {}
 
-    inputs = collect_inputs(args.inputs, output_dir)
-    if not inputs:
-        raise SystemExit('Keine passenden Bilddateien gefunden.')
+    sources = collect_sources(args.inputs, output_dir)
+    if not sources:
+        raise SystemExit('Keine passenden Icon-Quellen gefunden.')
 
     created = 0
+    skipped = 0
     failed = 0
-    for input_path in inputs:
+    seen_ids: set[str] = set()
+    for source in sources:
+        data = source['data']
+        candidate_id = f'x-{hashlib.sha256(data).hexdigest()[:8]}'
+        if candidate_id in seen_ids:
+            skipped += 1
+            continue
+        seen_ids.add(candidate_id)
         try:
-            digest = hashlib.sha256()
-            digest.update(input_path.name.encode('utf-8'))
-            digest.update(b'\0')
-            digest.update(input_path.read_bytes())
-            candidate_id = f'x-{digest.hexdigest()[:8]}'
-            normalized_path, raw_svg = trace_icon(input_path, args.max_extent)
+            normalized_path, raw_svg = trace_icon(data, args.max_extent)
             preview_svg = (
                 '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
                 '<rect width="64" height="64" fill="#ffffff"/>'
@@ -250,19 +316,28 @@ def main() -> int:
                 '</svg>\n'
             )
             (svg_dir / f'{candidate_id}.svg').write_text(preview_svg)
-            existing[candidate_id] = {
-                'id': candidate_id,
-                'name': re.sub(r'[-_]+', ' ', input_path.stem).strip() or input_path.name,
-                'category': args.category,
-                'path': normalized_path,
-                'sourceFile': str(input_path),
-                'status': 'pending',
-                'rawSvg': raw_svg,
-            }
+            previous = existing.get(candidate_id)
+            if previous is not None:
+                existing[candidate_id] = {
+                    **previous,
+                    'path': normalized_path,
+                    'sourceFile': source['sourceFile'],
+                    'rawSvg': raw_svg,
+                }
+            else:
+                existing[candidate_id] = {
+                    'id': candidate_id,
+                    'name': source['name'],
+                    'category': args.category,
+                    'path': normalized_path,
+                    'sourceFile': source['sourceFile'],
+                    'status': 'pending',
+                    'rawSvg': raw_svg,
+                }
             created += 1
         except Exception as error:  # noqa: BLE001 - report and continue with other icons
             failed += 1
-            print(f'Fehler bei {input_path}: {error}')
+            print(f'Fehler bei {source["sourceFile"]}: {error}')
 
     # Keep the review file compact; rawSvg is only written separately for inspection.
     review_entries = []
@@ -273,7 +348,7 @@ def main() -> int:
         if isinstance(raw_svg, str):
             (svg_dir / f"{entry['id']}-potrace.svg").write_text(raw_svg)
     review_path.write_text(json.dumps(review_entries, indent=2, ensure_ascii=False) + '\n')
-    print(f'{created} Vektor-Kandidaten erzeugt, {failed} fehlgeschlagen.')
+    print(f'{created} Vektor-Kandidaten erzeugt, {failed} fehlgeschlagen, {skipped} Duplikate übersprungen.')
     print(f'Review-Datei: {review_path}')
     print('Nächster Schritt: yarn symbols:review')
     return 0 if created > 0 else 1

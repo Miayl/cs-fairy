@@ -133,8 +133,11 @@ Schritt 2).
   Anzeige-Icon (`symbolId`) verwendet; das extrahierte Icon bleibt intern
   unverändert in `symbolIcon` gespeichert und wird weiterhin für den Abgleich
   bei der Fadenextraktion genutzt. „Extrahiertes Icon verwenden“ stellt die
-  ursprüngliche Anzeige wieder her. Ältere gespeicherte Unicode-Zeichen werden
-  beim Laden automatisch auf die passende Symbol-ID migriert.
+  ursprüngliche Anzeige wieder her. Über „Extrahierte Icons exportieren“ lassen
+  sich alle gespeicherten extrahierten Icons als JSON für den
+  Entwicklungs-Workflow zur Vektorisierung und Bibliothekspflege herunterladen.
+  Ältere gespeicherte Unicode-Zeichen werden beim Laden automatisch auf die
+  passende Symbol-ID migriert.
 
 ## 4. Markieren
 

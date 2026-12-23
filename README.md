@@ -180,20 +180,26 @@ Starts the dev server with hot reload (by default at
 Extracted raster symbol icons can be traced into vector candidates, reviewed
 locally and added to the custom vector symbol library:
 
+1. In the floss sidebar click the download button **Extrahierte Icons
+   exportieren** to download `cs-fairy-extracted-icons.json` (all flosses that
+   have an extracted `symbolIcon`, including flosses whose display already uses
+   a bundled symbol).
+2. Run the vectorizer on that export (or on a folder of PNG/JPG icon crops):
+
 ```bash
-yarn symbols:vectorize path/to/extracted-icons --category "Eigene Symbole"
+yarn symbols:vectorize ~/Downloads/cs-fairy-extracted-icons.json --category "Eigene Symbole"
 yarn symbols:review
 ```
 
-`symbols:vectorize` expects PNG/JPG/BMP/WEBP icon crops and requires Python 3
-with `numpy`, `Pillow` and `fontTools` plus `potrace` on `PATH`. It removes the
-paper background, traces each symbol, normalizes it into the 64×64 symbol
-viewBox and writes review data to `.symbol-review/` (ignored by git). Open the
-printed local URL (`http://127.0.0.1:4318/`), edit names/categories if needed,
-mark candidates as accepted or rejected, and click **Akzeptierte übernehmen**
-to write them to `src/lib/symbols/custom-symbols.ts`. The app automatically
-loads these custom symbols together with the built-in library. The extracted
-`symbolIcon` matching data remains untouched.
+`symbols:vectorize` requires Python 3 with `numpy`, `Pillow` and `fontTools`
+plus `potrace` on `PATH`. It removes the paper background, traces each symbol,
+normalizes it into the 64×64 symbol viewBox and writes review data to
+`.symbol-review/` (ignored by git). Open the printed local URL
+(`http://127.0.0.1:4318/`), edit names/categories if needed, mark candidates as
+accepted or rejected, and click **Akzeptierte übernehmen** to write them to
+`src/lib/symbols/custom-symbols.ts`. The app automatically loads these custom
+symbols together with the built-in library. The extracted `symbolIcon` matching
+data remains untouched.
 
 ## Build & Preview
 

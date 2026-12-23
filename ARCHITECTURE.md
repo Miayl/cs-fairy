@@ -81,11 +81,15 @@
   Normalisierung migriert ältere `unicodeSymbol`-Werte über das Zeichen-Mapping
   zu `symbolId` und entfernt das Legacy-Feld. Sidebar und aktiver Faden
   bevorzugen `symbolId` nur bei der Darstellung.
-  Entwicklungs-Workflow für eigene Vektorsymbole: `scripts/vectorize-symbol-icons.py`
-  bereinigt extrahierte Raster-Icons (Hintergrundschätzung, Schwellwert,
-  Komponentenfilter, LANCZOS-Upscale), vektorisiert sie mit `potrace`, normiert
-  die Pfade in die 64×64-ViewBox und schreibt Kandidaten nach
-  `.symbol-review/review.json`. `scripts/symbol-review-server.mjs` serviert die
+  Entwicklungs-Workflow für eigene Vektorsymbole: Die Fadenseitenleiste bietet
+  „Extrahierte Icons exportieren“ (`src/lib/images/extracted-icons-export.ts`)
+  und lädt alle Flosses mit `symbolIcon` als JSON (`cs-fairy-extracted-icons.json`,
+  inkl. `flossId`, Name, Stichart, Marke, Nummern und Data-URL; auch wenn die
+  Anzeige bereits `symbolId` nutzt). `scripts/vectorize-symbol-icons.py` nimmt
+  dieses JSON oder Bildordner, bereinigt die Raster-Icons
+  (Hintergrundschätzung, Schwellwert, Komponentenfilter, LANCZOS-Upscale),
+  vektorisiert sie mit `potrace`, normiert die Pfade in die 64×64-ViewBox und
+  schreibt Kandidaten nach `.symbol-review/review.json`. `scripts/symbol-review-server.mjs` serviert die
   lokale Review-Seite `scripts/symbol-review.html` (Akzeptieren/Verwerfen,
   Name/Kategorie bearbeiten); „Akzeptierte übernehmen“ schreibt die Auswahl in
   `src/lib/symbols/custom-symbols.ts`. Deren `CUSTOM_STITCH_SYMBOLS` werden in

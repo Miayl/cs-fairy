@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
@@ -1596,6 +1597,38 @@ test('keeps cells of other flosses visible in another color and shows a color le
     .locator('.cell-assigned-other')
     .evaluate((element) => getComputedStyle(element).fill);
   expect(activeFill).not.toBe(otherFill);
+});
+
+test('exports extracted floss icons for the vectorization workflow', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-IconExport', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const box = await assignmentImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.click(box.x + box.width * 0.025, box.y + box.height * 0.034);
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await page.getByRole('button', { name: 'Faden hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Extrahierte Icons exportieren', exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('cs-fairy-extracted-icons.json');
+  const downloadPath = await download.path();
+  expect(downloadPath).toBeTruthy();
+  if (!downloadPath) return;
+  const payload = JSON.parse(readFileSync(downloadPath, 'utf8'));
+  expect(payload.format).toBe('cs-fairy-extracted-icons');
+  expect(payload.icons).toHaveLength(1);
+  expect(payload.icons[0].flossId).toBeTruthy();
+  expect(payload.icons[0].name).toContain('Cross Anchor');
+  expect(payload.icons[0].dataUrl).toMatch(/^data:image\/png;base64,/);
 });
 
 test('adds and edits floss count with whole positive numbers only', async ({ page }) => {
