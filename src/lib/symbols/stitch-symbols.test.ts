@@ -132,6 +132,21 @@ describe('bundled stitch symbol library', () => {
     expect(outline?.path.match(/M/g)).toHaveLength(2);
   });
 
+  it('offers filled and outlined ring-with-stem symbols', () => {
+    const filled = getStitchSymbolById('ue024');
+    const outline = getStitchSymbolById('ue025');
+    expect(filled).toMatchObject({
+      name: 'Ring mit schrägem Stiel gefüllt',
+      category: 'Geometrie & Formen',
+    });
+    expect(outline).toMatchObject({
+      name: 'Ring mit schrägem Stiel leer',
+      category: 'Geometrie & Formen',
+    });
+    expect(filled?.path).not.toBe(outline?.path);
+    expect(outline?.path.match(/M/g)).toHaveLength(2);
+  });
+
   it('resolves symbols by id and legacy unicode character', () => {
     const star = getStitchSymbolById('u2605');
     expect(star).toMatchObject({ character: '★', name: 'Gefüllter Stern' });
