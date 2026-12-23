@@ -564,7 +564,7 @@
         {#if markedCandidates.size > 0}
           {markedCandidates.size} zum Verwerfen markiert
         {:else}
-          Kandidat antippen zum Markieren
+          Kandidaten zum Verwerfen markieren
         {/if}
       </span>
       <button class="button button-small" type="button" onclick={closeCandidateWindow}>
