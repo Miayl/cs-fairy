@@ -321,6 +321,12 @@ my-project.csfairy
   suffix) and the anon/publishable key, never the service-role/secret key.
   For confirmed-email projects either confirm the user, disable confirmation,
   or let the admin auto-confirm the user.
+- **`Zeitüberschreitung` / „konnte nicht zu Supabase übertragen werden“:** the
+  request took longer than the configured timeout (60 s for project/image
+  transfers). Check the browser Network tab, whether the Supabase project is
+  paused, and how large the project is (many key-legend preview data URLs can
+  make the JSON payload large). A minimal project can help distinguish a
+  network/configuration problem from a payload size problem.
 - The Sync dialog shows the last Supabase error message (including details and
   hints); browser devtools → Network and Supabase → Logs show the failing
   request.

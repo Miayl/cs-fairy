@@ -17,6 +17,7 @@ import type { IndexedDbSyncOutbox } from './sync-outbox';
 
 const STORAGE_BUCKET = 'project-images';
 const REQUEST_TIMEOUT_MS = 15000;
+const TRANSFER_TIMEOUT_MS = 60000;
 const MAX_RETRY_DELAY_MS = 30000;
 const POLL_INTERVAL_MS = 30000;
 const PAGE_SIZE = 500;
@@ -126,9 +127,17 @@ function mapAuthError(message: string): string {
   return `Supabase-Anmeldung fehlgeschlagen: ${message}`;
 }
 
-function withTimeout<T>(promise: PromiseLike<T>, message: string): Promise<T> {
+function withTimeout<T>(
+  promise: PromiseLike<T>,
+  message: string,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(message)), REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(
+      () =>
+        reject(new Error(`${message} (Zeitüberschreitung nach ${Math.round(timeoutMs / 1000)} s)`)),
+      timeoutMs,
+    );
     Promise.resolve(promise).then(
       (value) => {
         clearTimeout(timer);
@@ -603,6 +612,7 @@ export class SupabaseSyncService {
         contentType: mimeType,
       }),
       'Bild-Upload zu Supabase dauert zu lange.',
+      TRANSFER_TIMEOUT_MS,
     );
     if (upload.error) throw upload.error;
 
@@ -620,6 +630,7 @@ export class SupabaseSyncService {
         { onConflict: 'user_id,image_id' },
       ),
       'Bild-Metadaten konnten nicht zu Supabase übertragen werden.',
+      TRANSFER_TIMEOUT_MS,
     );
     if (error) throw error;
     return true;
@@ -662,6 +673,7 @@ export class SupabaseSyncService {
         { onConflict: 'user_id,project_id' },
       ),
       'Projekt konnte nicht zu Supabase übertragen werden.',
+      TRANSFER_TIMEOUT_MS,
     );
     if (error) throw error;
   }
@@ -767,6 +779,7 @@ export class SupabaseSyncService {
       const result = await withTimeout(
         client.storage.from(STORAGE_BUCKET).download(remote.storage_path),
         'Bild-Download von Supabase dauert zu lange.',
+        TRANSFER_TIMEOUT_MS,
       );
       if (result.error) throw result.error;
       if (!result.data) {
