@@ -147,6 +147,16 @@ describe('bundled stitch symbol library', () => {
     expect(outline?.path.match(/M/g)).toHaveLength(2);
   });
 
+  it('offers a slanted bold H', () => {
+    const symbol = getStitchSymbolById('ue026');
+    expect(symbol).toMatchObject({
+      name: 'Schräges H (fett)',
+      category: 'Buchstaben',
+    });
+    expect(symbol?.path.startsWith('M')).toBe(true);
+    expect(symbol?.path.endsWith('Z')).toBe(true);
+  });
+
   it('resolves symbols by id and legacy unicode character', () => {
     const star = getStitchSymbolById('u2605');
     expect(star).toMatchObject({ character: '★', name: 'Gefüllter Stern' });

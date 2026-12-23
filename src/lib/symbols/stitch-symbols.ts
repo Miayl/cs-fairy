@@ -1651,6 +1651,12 @@ const BASE_STITCH_SYMBOLS: readonly StitchSymbol[] = [
     category: 'Buchstaben',
     path: 'M45.81 50.56H18.19V45.47L35.98 19.94H18.66V13.44H45.34V18.53L27.55 44.06H45.81Z',
   },
+  {
+    id: 'ue026',
+    name: 'Schräges H (fett)',
+    category: 'Buchstaben',
+    path: 'M36.77 11.67L39.74 14.64L31.61 22.77L41.23 32.39L49.36 24.26L52.33 27.23L27.23 52.33L24.26 49.36L32.39 41.23L22.77 31.61L14.64 39.74L11.67 36.77Z',
+  },
 ];
 
 export const STITCH_SYMBOLS: readonly StitchSymbol[] = [
