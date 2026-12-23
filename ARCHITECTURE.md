@@ -29,7 +29,13 @@
 ## Sync & Speicherung
 
 - **Local-first:** IndexedDB ist die lokale Quelle. Jede Eingabe wird sofort
-  lokal gespeichert.
+  lokal gespeichert. Reines Wechseln der Prozessschritte ist davon ausgenommen:
+  `EditorView` hält den aktiven Schritt als lokalen UI-Zustand
+  (`cs-fairy.active-step:<projectId>` in `localStorage`) und dispatcht keine
+  `setActiveStep`-Aktion; dadurch bleiben `updatedAt`/`revision`, Undo-Verlauf,
+  Outbox und Supabase-Sync unberührt. Das historische Feld
+  `Project.activeStep` bleibt für alte Projekte/Archive erhalten, wird in der
+  Oberfläche aber nicht mehr fortgeschrieben.
 - **Synchronisation:** Optionaler Hintergrund-Sync mit Supabase Cloud (Free);
   der Client `@supabase/supabase-js` wird nur bei gespeicherter Konfiguration
   dynamisch nachgeladen (eigener Chunk). Ohne Konfiguration bleibt die App rein

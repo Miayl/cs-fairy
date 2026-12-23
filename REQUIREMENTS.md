@@ -11,7 +11,11 @@ zunächst auf Firefox.
 - Nutzer können **Projekte** anlegen.
 - Ein Projekt durchläuft die Schritte **Bilder → Raster → Zuordnung → Markieren**.
 - Jeder Prozessschritt ist wiederholbar (Schritte können erneut ausgeführt
-  bzw. wieder betreten werden).
+  bzw. wieder betreten werden). Das Wechseln zwischen den Schritten ist reine
+  lokale Navigation: Es erzeugt keine Undo-Aktion, ändert weder `updatedAt`
+  noch `revision`, wird nicht in die Sync-Outbox eingereiht und löst keinen
+  Supabase-Sync aus; der zuletzt gewählte Schritt wird lokal unter
+  `cs-fairy.active-step:<projectId>` gemerkt.
 - Papiercharts können aus **mehreren Bildern** bestehen.
 
 ## Speicherung & Bearbeitung

@@ -28,7 +28,8 @@ cross-stitch charts.
   between **Lokal** and **Supabase** mode; `.csfairy` remains the independent
   backup.
 - **Workflow:** freely switchable, repeatable **Bilder**, **Raster**,
-  **Zuordnung** and **Markieren** steps.
+  **Zuordnung** and **Markieren** steps; switching steps is local UI-only
+  navigation (no undo entry, project update or sync triggered).
 - **Images:** import charts and legends via file picker or drag & drop
   (HEIC/HEIF converts to PNG); fullscreen zoom/pan, type switch, reorder and
   remove.

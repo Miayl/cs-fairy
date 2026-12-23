@@ -35,6 +35,7 @@ class MockSupabase {
   readonly projects = new Map<string, MockProjectRow>();
   readonly images = new Map<string, MockImageRow>();
   readonly storage = new Map<string, Uint8Array>();
+  projectUpserts = 0;
 
   async handle(route: Route): Promise<void> {
     if (this.offline) {
@@ -96,6 +97,7 @@ class MockSupabase {
           });
           return;
         }
+        this.projectUpserts += 1;
         const projectId = String(row.project_id);
         this.projects.set(projectId, {
           project_id: projectId,
@@ -747,4 +749,44 @@ test('extracts inline image assets into Storage and restores them on another dev
   expect(restored.flossIcon).toBe(icon);
   expect(restored.previewImage).toBe(preview);
   expect(restored.historyPastLength).toBe(0);
+});
+
+test('does not sync when only switching between workflow steps', async ({ page }) => {
+  const backend = new MockSupabase();
+  await prepareSyncStorage(page, 'https://mock-supabase.test');
+  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+
+  await page.goto('/');
+  const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
+  await expect(syncButton).toContainText('Sync: Aktuell');
+  await page.getByLabel('Projektname').fill('E2E-StepNav');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'E2E-StepNav' })).toBeVisible();
+  await expect.poll(() => backend.projects.size).toBe(1);
+  await expect(syncButton).toContainText('Sync: Aktuell');
+
+  const initialRow = [...backend.projects.values()][0];
+  const initialUpserts = backend.projectUpserts;
+  expect(initialRow).toBeDefined();
+
+  for (const step of [
+    'Raster',
+    'Zuordnung',
+    'Markieren',
+    'Bilder',
+    'Zuordnung',
+    'Raster',
+    'Markieren',
+  ]) {
+    await page.getByRole('button', { name: step, exact: true }).click();
+  }
+  await page.waitForTimeout(1300);
+
+  expect(backend.projectUpserts).toBe(initialUpserts);
+  expect(backend.projects.size).toBe(1);
+  expect([...backend.projects.values()][0]).toMatchObject({
+    revision: initialRow?.revision,
+    updated_at: initialRow?.updated_at,
+  });
+  await expect(syncButton).toContainText('Sync: Aktuell');
 });
