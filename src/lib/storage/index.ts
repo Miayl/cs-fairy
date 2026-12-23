@@ -5,4 +5,10 @@ export function createProjectRepository(): ProjectRepository {
   return new IndexedDbProjectRepository();
 }
 
-export type { ProjectRepository } from './project-repository';
+export type {
+  ImportProjectOptions,
+  ImportProjectPayload,
+  ProjectImageBlobInput,
+  ProjectRepository,
+} from './project-repository';
+export { ProjectAlreadyExistsError } from './project-repository';

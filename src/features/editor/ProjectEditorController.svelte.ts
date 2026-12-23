@@ -4,6 +4,7 @@ import type { ImageKind, Project, ProjectImage } from '../../domain/project/mode
 import {
   createEmptyHistory,
   createHistoryEntry,
+  limitHistory,
   type ProjectHistory,
   recordHistoryEntry,
   redoProject,
@@ -58,7 +59,7 @@ export class ProjectEditorController {
       }
 
       this.project = project;
-      this.history = history ?? createEmptyHistory(projectId);
+      this.history = limitHistory(history ?? createEmptyHistory(projectId));
       this.saveStatus = 'saved';
       this.loadStatus = 'ready';
     } catch (error) {

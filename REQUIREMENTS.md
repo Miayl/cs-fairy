@@ -17,9 +17,39 @@ zunächst auf Firefox.
 ## Speicherung & Bearbeitung
 
 - **Jede Eingabe wird gespeichert.**
+- **Eindeutige Projektnamen:** Projektnamen werden getrimmt und
+  groß-/kleinschreibungsunabhängig verglichen. Anlegen oder Umbenennen auf
+  einen bereits vergebenen Namen wird mit einer Fehlermeldung abgelehnt.
+  Kollidiert der Name eines importierten Projekts mit einem bestehenden Namen,
+  wird er automatisch mit einem Zusatz `(2)`, `(3)` usw. versehen – abhängig
+  von den bereits vorhandenen Kopien (auch bei „Als Kopie importieren“).
 - **Undo und Redo:** Für jede Eingabe gibt es Undo- und Redo-Buttons.
+  Der Verlauf ist auf die **letzten 30 Aktionen** je Projekt begrenzt
+  (Undo- und Redo-Stapel); ältere Einträge werden verworfen bzw. beim Laden
+  bestehender Projekte abgeschnitten.
+- **Projekt-Export/Import:** Projekte können in der Projektübersicht als
+  einzelne `.csfairy`-Datei exportiert und auf einem anderen Gerät ohne Sync
+  wieder importiert werden.
+  - **Format:** ZIP-Container mit `manifest.json` (`format: "cs-fairy-project"`,
+    `formatVersion`, Exportzeitpunkt, App-Version, Projektübersicht,
+    Eintragsverzeichnis mit Bildpfaden, MIME-Typ, Größe und optionaler
+    SHA-256-Prüfsumme), `project.json` (vollständiger Projektzustand mit
+    bestehendem `schemaVersion`), `history.json` (Undo-/Redo-Verlauf, standardmäßig
+    mitexportiert, maximal 30 Aktionen) und `images/` (Original-Bildblobs ohne
+    Base64-Umweg). Neue optionale Felder/Einträge sind ohne Versionserhöhung
+    ergänzbar; inkompatible Änderungen erhöhen `formatVersion`. Archive mit
+    neuerer Format- oder Projektversion werden mit klarer Meldung abgelehnt.
+  - **Import:** prüft Format, Version, sichere Pfade, Größenlimits,
+    Prüfsummen, Bildbezüge und Verlauf und schreibt Projekt, Verlauf und Bilder
+    atomar in IndexedDB. Fehlt der Verlauf im Archiv, startet das Projekt mit
+    leerem Verlauf.
+  - **ID-Konflikt:** Existiert die Projekt-ID bereits, erscheint ein Dialog mit
+    **Als Kopie importieren** (neue Projekt- und Bild-IDs inklusive umgeschriebener
+    Referenzen und Verlauf; Verlauf bleibt erhalten) und **Ersetzen**.
+    **Ersetzen** erfordert eine zweite ausdrückliche Bestätigung mit Hinweis,
+    dass das lokale Projekt samt Bildern und Verlauf dauerhaft gelöscht wird.
 - **Synchronisation:** Projekte sollen über mehrere Geräte synchronisiert
-  werden können.
+  werden können (später; Einzeldatei-Transfer siehe Projekt-Export/Import).
 
 ## 1. Bilder
 
@@ -167,9 +197,17 @@ Schritt 2).
 
 ### Umgesetzt
 
-- **Projekte & Speicherung:** Anlegen, Öffnen, Umbenennen, Löschen; lokale
+- **Projekte & Speicherung:** Anlegen, Öffnen, Umbenennen, Löschen mit
+  eindeutigen, getrimmten und groß-/kleinschreibungsunabhängig verglichenen
+  Projektnamen (Duplikate beim Anlegen/Umbenennen werden abgelehnt); lokale
   Speicherung in IndexedDB inklusive Historie; Undo/Redo per Button und
-  Tastatur (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`).
+  Tastatur (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`), begrenzt auf die letzten 30
+  Aktionen. Export als `.csfairy`-Datei (versioniertes Manifest, Projektzustand,
+  Originalbilder, Verlauf standardmäßig enthalten) und Import mit Prüfungen,
+  atomarem Schreiben sowie Konfliktdialog (**Als Kopie importieren** mit neu
+  vergebenen IDs oder **Ersetzen** mit zweiter Sicherheitsabfrage); Kopien
+  übernehmen den Verlauf mit umgeschriebenen IDs. Kollidierende Importnamen
+  erhalten automatisch `(2)`, `(3)` usw.
 - **Bilder:** Import per Dateiauswahl oder Drag & Drop, Stickvorlagen-/Legendenbild-Typ,
   Sortieren, Entfernen, Vollbildansicht mit Zoom und Pan, Overlay,
   HEIC/HEIF-Konvertierung zu PNG, Legendenbilder als Referenz und Legendenquelle.
@@ -273,3 +311,4 @@ Schritt 2).
 
 - Ausschnitt aus der Anforderungsliste „Offene Punkte“ oben sowie die noch
   nicht implementierten Schritte Markieren, PWA/Offline und Synchronisation.
+  Der Offline-Transfer per `.csfairy`-Datei ist umgesetzt.

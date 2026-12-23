@@ -4,6 +4,10 @@ import type { Project } from '../../domain/project/model';
 
 enablePatches();
 
+// Keep the undo/redo history bounded so local storage and project archives
+// stay small even after long editing sessions.
+export const MAX_HISTORY_ENTRIES = 30;
+
 export interface HistoryEntry {
   id: string;
   label: string;
@@ -51,10 +55,21 @@ export function createHistoryEntry(
   };
 }
 
+export function limitHistory(history: ProjectHistory): ProjectHistory {
+  if (history.past.length <= MAX_HISTORY_ENTRIES && history.future.length <= MAX_HISTORY_ENTRIES) {
+    return history;
+  }
+  return {
+    ...history,
+    past: history.past.slice(-MAX_HISTORY_ENTRIES),
+    future: history.future.slice(-MAX_HISTORY_ENTRIES),
+  };
+}
+
 export function recordHistoryEntry(history: ProjectHistory, entry: HistoryEntry): ProjectHistory {
   return {
     ...history,
-    past: [...history.past, entry],
+    past: [...history.past, entry].slice(-MAX_HISTORY_ENTRIES),
     future: [],
   };
 }
@@ -71,7 +86,7 @@ export function undoProject(
     history: {
       ...history,
       past: history.past.slice(0, -1),
-      future: [...history.future, entry],
+      future: [...history.future, entry].slice(-MAX_HISTORY_ENTRIES),
     },
   };
 }
@@ -87,7 +102,7 @@ export function redoProject(
     project: applyPatches(project, entry.patches),
     history: {
       ...history,
-      past: [...history.past, entry],
+      past: [...history.past, entry].slice(-MAX_HISTORY_ENTRIES),
       future: history.future.slice(0, -1),
     },
   };

@@ -38,8 +38,14 @@ import {
   normalizeStitchSymbolId,
 } from '../../lib/symbols/stitch-symbols';
 import type { ProjectHistory } from '../history/project-history';
+import { limitHistory } from '../history/project-history';
 import { APP_DATABASE_NAME, type CsFairyDatabase, openAppDatabase } from './database';
-import type { ProjectRepository } from './project-repository';
+import {
+  type ImportProjectOptions,
+  type ImportProjectPayload,
+  ProjectAlreadyExistsError,
+  type ProjectRepository,
+} from './project-repository';
 
 type StoredProject = Project & {
   threads?: Floss[];
@@ -503,14 +509,63 @@ export class IndexedDbProjectRepository implements ProjectRepository {
 
   async getHistory(projectId: string): Promise<ProjectHistory | undefined> {
     const database = await this.getDatabase();
-    return database.get('projectHistory', projectId);
+    const history = await database.get('projectHistory', projectId);
+    return history ? limitHistory(history) : undefined;
   }
 
   async saveEditorState(project: Project, history: ProjectHistory): Promise<void> {
     const database = await this.getDatabase();
     const transaction = database.transaction(['projects', 'projectHistory'], 'readwrite');
     transaction.objectStore('projects').put(project);
-    transaction.objectStore('projectHistory').put(history);
+    transaction.objectStore('projectHistory').put(limitHistory(history));
+    await transaction.done;
+  }
+
+  async importProject(
+    payload: ImportProjectPayload,
+    options: ImportProjectOptions = {},
+  ): Promise<void> {
+    const database = await this.getDatabase();
+    const { project, history, images } = payload;
+    const transaction = database.transaction(
+      ['projects', 'projectHistory', 'imageBlobs'],
+      'readwrite',
+    );
+    const projects = transaction.objectStore('projects');
+    const histories = transaction.objectStore('projectHistory');
+    const blobs = transaction.objectStore('imageBlobs');
+
+    const existingProject = await projects.get(project.id);
+    if (existingProject && !options.replaceExisting) {
+      throw new ProjectAlreadyExistsError(project.id);
+    }
+    for (const image of images) {
+      const existingBlob = await blobs.get(image.imageId);
+      if (existingBlob && existingBlob.projectId !== project.id) {
+        throw new Error(`Image id ${image.imageId} already belongs to another project.`);
+      }
+    }
+
+    if (existingProject) {
+      const oldImageIds = (await blobs.index('by-projectId').getAllKeys(project.id)) as string[];
+      for (const imageId of oldImageIds) {
+        await blobs.delete(imageId);
+      }
+      await histories.delete(project.id);
+      await projects.delete(project.id);
+    }
+
+    await projects.put(project);
+    await histories.put(limitHistory(history));
+    const createdAt = new Date().toISOString();
+    for (const image of images) {
+      await blobs.put({
+        imageId: image.imageId,
+        projectId: project.id,
+        blob: image.blob,
+        createdAt,
+      });
+    }
     await transaction.done;
   }
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { isProjectNameTaken } from '../../domain/project/project-name';
   import type {
     GridAxis,
     GridBoundaryEdge,
@@ -57,6 +58,7 @@
 
   let renaming = $state(false);
   let renameValue = $state('');
+  let renameError = $state<string | null>(null);
   let showKeyExtraction = $state(false);
   const LEGEND_VISIBILITY_STORAGE_KEY = 'cs-fairy.show-legend-images';
 
@@ -107,15 +109,37 @@
 
   function startRename(): void {
     renameValue = editor.project?.name ?? '';
+    renameError = null;
     renaming = true;
   }
 
-  function submitRename(event: SubmitEvent): void {
+  function cancelRename(): void {
+    renaming = false;
+    renameError = null;
+  }
+
+  async function submitRename(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     const name = renameValue.trim();
-    if (!name) return;
+    const current = editor.project;
+    if (!name || !current) return;
+    if (name === current.name) {
+      cancelRename();
+      return;
+    }
+    try {
+      const projects = await repository.listProjects();
+      if (isProjectNameTaken(projects, name, current.id)) {
+        renameError = `Ein Projekt mit dem Namen „${name}“ existiert bereits.`;
+        return;
+      }
+    } catch (error) {
+      console.error('Failed to check project name', error);
+      renameError = 'Der Projektname konnte nicht geprüft werden.';
+      return;
+    }
     editor.dispatch({ type: 'renameProject', name }, 'Rename project');
-    renaming = false;
+    cancelRename();
   }
 
   function selectStep(step: ProjectStep): void {
@@ -505,9 +529,12 @@
               >
                 Speichern
               </button>
-              <button class="button" type="button" onclick={() => (renaming = false)}>
+              <button class="button" type="button" onclick={cancelRename}>
                 Abbrechen
               </button>
+              {#if renameError}
+                <p class="error rename-error" role="alert">{renameError}</p>
+              {/if}
             </form>
           {:else}
             <h1>{project.name}</h1>
@@ -737,6 +764,12 @@
 
   .rename-form .input {
     flex: 1 1 12rem;
+  }
+
+  .rename-error {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.85rem;
   }
 
   .history-controls {
