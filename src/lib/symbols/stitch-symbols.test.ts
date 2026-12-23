@@ -11,11 +11,16 @@ describe('bundled stitch symbol library', () => {
     expect(STITCH_SYMBOLS.length).toBeGreaterThanOrEqual(200);
     expect(STITCH_SYMBOLS.length).toBeLessThanOrEqual(300);
     const ids = STITCH_SYMBOLS.map((symbol) => symbol.id);
-    const characters = STITCH_SYMBOLS.map((symbol) => symbol.character);
+    const characters = STITCH_SYMBOLS.map((symbol) => symbol.character).filter(
+      (character): character is string => typeof character === 'string',
+    );
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(characters).size).toBe(characters.length);
     for (const symbol of STITCH_SYMBOLS) {
-      expect(symbol.id).toMatch(/^u[0-9a-f]{4}$/);
+      expect(symbol.id).toMatch(/^(u[0-9a-f]{4}|x-[0-9a-f]{8})$/);
+      if (symbol.character !== undefined) {
+        expect(Array.from(symbol.character)).toHaveLength(1);
+      }
       expect(symbol.name.length).toBeGreaterThan(0);
       expect(symbol.category.length).toBeGreaterThan(0);
       expect(symbol.path.startsWith('M')).toBe(true);

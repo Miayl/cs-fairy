@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vektor-Symbol Review</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f2ee;
+        --surface: #ffffff;
+        --muted: #eae7e0;
+        --border: #d6d1c7;
+        --text: #24211c;
+        --text-muted: #6f685d;
+        --accent: #6b4fa3;
+        --accent-contrast: #ffffff;
+        --ok: #2e7d32;
+        --danger: #b3261e;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #191817;
+          --surface: #242220;
+          --muted: #2e2b28;
+          --border: #3d3934;
+          --text: #f1ede6;
+          --text-muted: #b3aa9d;
+          --accent: #b59cf5;
+          --accent-contrast: #1b1626;
+          --ok: #81c995;
+          --danger: #f28b82;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.5;
+      }
+      .page {
+        width: min(100% - 2rem, 80rem);
+        margin: 0 auto;
+        padding: 1.25rem 0 3rem;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem 1rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--border);
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.35rem;
+      }
+      .subtitle {
+        margin: 0.2rem 0 0;
+        color: var(--text-muted);
+        font-size: 0.9rem;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.25rem 0.55rem;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--surface);
+        color: var(--text-muted);
+        font-size: 0.82rem;
+        font-weight: 600;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.2rem;
+        padding: 0.35rem 0.7rem;
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+        background: var(--surface);
+        color: var(--text);
+        font-size: 0.88rem;
+      }
+      .btn:hover:not(:disabled) {
+        background: var(--muted);
+      }
+      .btn-primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--accent-contrast);
+        font-weight: 600;
+      }
+      .btn-primary:hover:not(:disabled) {
+        filter: brightness(1.08);
+        background: var(--accent);
+      }
+      .btn-accept[aria-pressed='true'] {
+        border-color: var(--ok);
+        box-shadow: 0 0 0 1px var(--ok);
+        color: var(--ok);
+      }
+      .btn-reject[aria-pressed='true'] {
+        border-color: var(--danger);
+        box-shadow: 0 0 0 1px var(--danger);
+        color: var(--danger);
+      }
+      .status-line {
+        min-height: 1.4rem;
+        margin: 0.8rem 0 0;
+        color: var(--text-muted);
+        font-size: 0.88rem;
+      }
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0.8rem 0 1rem;
+        padding: 0;
+        border: 0;
+      }
+      .filter[aria-pressed='true'] {
+        border-color: var(--accent);
+        background: var(--muted);
+        color: var(--text);
+        font-weight: 600;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+        gap: 0.8rem;
+      }
+      .card {
+        display: grid;
+        gap: 0.55rem;
+        padding: 0.7rem;
+        border: 1px solid var(--border);
+        border-radius: 0.65rem;
+        background: var(--surface);
+      }
+      .card.status-accepted {
+        border-color: var(--ok);
+        box-shadow: 0 0 0 1px var(--ok);
+      }
+      .card.status-rejected {
+        border-color: var(--danger);
+        opacity: 0.78;
+      }
+      .preview {
+        display: grid;
+        place-items: center;
+        height: 8.5rem;
+        border: 1px solid var(--border);
+        border-radius: 0.45rem;
+        background: #ffffff;
+        color: #111111;
+      }
+      .preview svg {
+        width: 6.5rem;
+        height: 6.5rem;
+      }
+      .card-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem;
+        color: var(--text-muted);
+        font-size: 0.78rem;
+      }
+      .status-label {
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+      .status-accepted .status-label {
+        color: var(--ok);
+      }
+      .status-rejected .status-label {
+        color: var(--danger);
+      }
+      .field {
+        display: grid;
+        gap: 0.15rem;
+        color: var(--text-muted);
+        font-size: 0.78rem;
+      }
+      .field input {
+        width: 100%;
+        min-height: 2rem;
+        padding: 0.3rem 0.45rem;
+        border: 1px solid var(--border);
+        border-radius: 0.4rem;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .source {
+        overflow: hidden;
+        color: var(--text-muted);
+        font-size: 0.72rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+      }
+      .empty {
+        padding: 2rem;
+        border: 1px dashed var(--border);
+        border-radius: 0.65rem;
+        color: var(--text-muted);
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <div>
+          <h1>Vektor-Symbol Review</h1>
+          <p class="subtitle">
+            Extrahierte Icons als Vektoren prüfen und in die Symbolbibliothek übernehmen.
+          </p>
+        </div>
+        <div class="toolbar">
+          <span class="badge" id="counts">0 Kandidaten</span>
+          <button class="btn btn-primary" id="apply-button" type="button" disabled>
+            Akzeptierte übernehmen (0)
+          </button>
+        </div>
+      </header>
+      <p class="status-line" id="status-line" role="status"></p>
+      <fieldset class="filters" aria-label="Status filtern">
+        <button class="btn filter" data-filter="all" type="button" aria-pressed="true">
+          Alle
+        </button>
+        <button class="btn filter" data-filter="pending" type="button" aria-pressed="false">
+          Offen
+        </button>
+        <button class="btn filter" data-filter="accepted" type="button" aria-pressed="false">
+          Akzeptiert
+        </button>
+        <button class="btn filter" data-filter="rejected" type="button" aria-pressed="false">
+          Verworfen
+        </button>
+      </fieldset>
+      <div class="grid" id="candidate-grid"></div>
+    </div>
+
+    <script>
+      const state = {
+        candidates: [],
+        filter: 'all',
+      };
+      const grid = document.getElementById('candidate-grid');
+      const counts = document.getElementById('counts');
+      const statusLine = document.getElementById('status-line');
+      const applyButton = document.getElementById('apply-button');
+      const filters = [...document.querySelectorAll('.filter')];
+
+      function setStatus(message, isError = false) {
+        statusLine.textContent = message;
+        statusLine.style.color = isError ? 'var(--danger)' : 'var(--text-muted)';
+      }
+
+      function statusLabel(status) {
+        if (status === 'accepted') return 'Akzeptiert';
+        if (status === 'rejected') return 'Verworfen';
+        return 'Offen';
+      }
+
+      async function api(path, options = {}) {
+        const response = await fetch(path, {
+          headers: { 'Content-Type': 'application/json' },
+          ...options,
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(body.error || `Anfrage fehlgeschlagen (${response.status})`);
+        }
+        return body;
+      }
+
+      function updateCounts() {
+        const accepted = state.candidates.filter(
+          (candidate) => candidate.status === 'accepted',
+        ).length;
+        const pending = state.candidates.filter(
+          (candidate) => candidate.status === 'pending',
+        ).length;
+        const rejected = state.candidates.filter(
+          (candidate) => candidate.status === 'rejected',
+        ).length;
+        counts.textContent = `${state.candidates.length} Kandidaten · ${pending} offen · ${accepted} akzeptiert · ${rejected} verworfen`;
+        applyButton.disabled = accepted === 0;
+        applyButton.textContent = `Akzeptierte übernehmen (${accepted})`;
+      }
+
+      function isVisible(candidate) {
+        return state.filter === 'all' || candidate.status === state.filter;
+      }
+
+      async function updateCandidate(id, changes) {
+        const updated = await api(`/api/candidates/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify(changes),
+        });
+        const index = state.candidates.findIndex((candidate) => candidate.id === id);
+        if (index >= 0) state.candidates[index] = updated;
+        render();
+        return updated;
+      }
+
+      function createCard(candidate) {
+        const card = document.createElement('article');
+        card.className = `card status-${candidate.status}`;
+        card.dataset.id = candidate.id;
+
+        const preview = document.createElement('div');
+        preview.className = 'preview';
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 64 64');
+        svg.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', candidate.path);
+        path.setAttribute('fill', 'currentColor');
+        path.setAttribute('fill-rule', 'evenodd');
+        svg.append(path);
+        preview.append(svg);
+
+        const meta = document.createElement('div');
+        meta.className = 'card-meta';
+        const idLabel = document.createElement('span');
+        idLabel.textContent = candidate.id;
+        const status = document.createElement('span');
+        status.className = 'status-label';
+        status.textContent = statusLabel(candidate.status);
+        meta.append(idLabel, status);
+
+        const nameField = document.createElement('label');
+        nameField.className = 'field';
+        nameField.textContent = 'Name';
+        const nameInput = document.createElement('input');
+        nameInput.value = candidate.name;
+        nameInput.addEventListener('change', () => {
+          updateCandidate(candidate.id, { name: nameInput.value }).catch((error) =>
+            setStatus(error.message, true),
+          );
+        });
+        nameField.append(nameInput);
+
+        const categoryField = document.createElement('label');
+        categoryField.className = 'field';
+        categoryField.textContent = 'Kategorie';
+        const categoryInput = document.createElement('input');
+        categoryInput.value = candidate.category;
+        categoryInput.addEventListener('change', () => {
+          updateCandidate(candidate.id, { category: categoryInput.value }).catch((error) =>
+            setStatus(error.message, true),
+          );
+        });
+        categoryField.append(categoryInput);
+
+        const source = document.createElement('div');
+        source.className = 'source';
+        source.title = candidate.sourceFile;
+        source.textContent = candidate.sourceFile;
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        const accept = document.createElement('button');
+        accept.type = 'button';
+        accept.className = 'btn btn-accept';
+        accept.textContent = 'Akzeptieren';
+        accept.setAttribute('aria-pressed', String(candidate.status === 'accepted'));
+        accept.addEventListener('click', () => {
+          updateCandidate(candidate.id, { status: 'accepted' }).catch((error) =>
+            setStatus(error.message, true),
+          );
+        });
+        const reject = document.createElement('button');
+        reject.type = 'button';
+        reject.className = 'btn btn-reject';
+        reject.textContent = 'Verwerfen';
+        reject.setAttribute('aria-pressed', String(candidate.status === 'rejected'));
+        reject.addEventListener('click', () => {
+          updateCandidate(candidate.id, { status: 'rejected' }).catch((error) =>
+            setStatus(error.message, true),
+          );
+        });
+        const reset = document.createElement('button');
+        reset.type = 'button';
+        reset.className = 'btn';
+        reset.textContent = 'Zurücksetzen';
+        reset.disabled = candidate.status === 'pending';
+        reset.addEventListener('click', () => {
+          updateCandidate(candidate.id, { status: 'pending' }).catch((error) =>
+            setStatus(error.message, true),
+          );
+        });
+        actions.append(accept, reject, reset);
+
+        card.append(preview, meta, nameField, categoryField, source, actions);
+        return card;
+      }
+
+      function render() {
+        updateCounts();
+        grid.replaceChildren();
+        const visible = state.candidates.filter(isVisible);
+        if (visible.length === 0) {
+          const empty = document.createElement('p');
+          empty.className = 'empty';
+          empty.textContent = state.candidates.length
+            ? 'Keine Kandidaten in diesem Filter.'
+            : 'Noch keine Kandidaten. Zuerst yarn symbols:vectorize mit Icon-Dateien ausführen.';
+          grid.append(empty);
+          return;
+        }
+        for (const candidate of visible) grid.append(createCard(candidate));
+      }
+
+      filters.forEach((button) => {
+        button.addEventListener('click', () => {
+          state.filter = button.dataset.filter;
+          for (const entry of filters) {
+            entry.setAttribute('aria-pressed', String(entry === button));
+          }
+          render();
+        });
+      });
+
+      applyButton.addEventListener('click', async () => {
+        applyButton.disabled = true;
+        try {
+          const result = await api('/api/apply', { method: 'POST', body: '{}' });
+          setStatus(
+            `${result.applied} akzeptierte Symbole wurden in ${result.target} übernommen.`,
+          );
+        } catch (error) {
+          setStatus(error.message, true);
+        } finally {
+          updateCounts();
+        }
+      });
+
+      api('/api/candidates')
+        .then((candidates) => {
+          state.candidates = candidates;
+          render();
+        })
+        .catch((error) => setStatus(error.message, true));
+    </script>
+  </body>
+</html>

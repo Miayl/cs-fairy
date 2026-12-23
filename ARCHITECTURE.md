@@ -81,6 +81,16 @@
   Normalisierung migriert ältere `unicodeSymbol`-Werte über das Zeichen-Mapping
   zu `symbolId` und entfernt das Legacy-Feld. Sidebar und aktiver Faden
   bevorzugen `symbolId` nur bei der Darstellung.
+  Entwicklungs-Workflow für eigene Vektorsymbole: `scripts/vectorize-symbol-icons.py`
+  bereinigt extrahierte Raster-Icons (Hintergrundschätzung, Schwellwert,
+  Komponentenfilter, LANCZOS-Upscale), vektorisiert sie mit `potrace`, normiert
+  die Pfade in die 64×64-ViewBox und schreibt Kandidaten nach
+  `.symbol-review/review.json`. `scripts/symbol-review-server.mjs` serviert die
+  lokale Review-Seite `scripts/symbol-review.html` (Akzeptieren/Verwerfen,
+  Name/Kategorie bearbeiten); „Akzeptierte übernehmen“ schreibt die Auswahl in
+  `src/lib/symbols/custom-symbols.ts`. Deren `CUSTOM_STITCH_SYMBOLS` werden in
+  `STITCH_SYMBOLS` eingemischt und stehen damit Vorschlägen, Übersicht und
+  Anzeige zur Verfügung. Der Review-Ordner ist gitignored.
   Das
   Kandidatenfenster zeigt die Kandidaten als Raster aus Symbolvorschauen;
   Antippen markiert zum Verwerfen, der allgemeine Akzeptieren-Button löst

@@ -105,6 +105,10 @@
     };
   });
 
+  function symbolAriaLabel(symbol: StitchSymbol): string {
+    return symbol.character ? `${symbol.name} (${symbol.character})` : symbol.name;
+  }
+
   function selectSymbol(symbolId: string): void {
     selectedSymbolId = symbolId;
   }
@@ -165,7 +169,9 @@
         {#if selectedSymbol}
           <p class="preview-selection">
             Symbol <strong>{selectedSymbol.name}</strong>
-            <span class="preview-symbol-ref">{selectedSymbol.character}</span>
+            {#if selectedSymbol.character}
+              <span class="preview-symbol-ref">{selectedSymbol.character}</span>
+            {/if}
           </p>
         {:else if floss.symbolIcon}
           <p class="preview-selection">Extrahiertes Icon</p>
@@ -278,8 +284,8 @@
                     class={selectedSymbolId === symbol.id ? 'symbol-tile selected' : 'symbol-tile'}
                     type="button"
                     aria-pressed={selectedSymbolId === symbol.id}
-                    aria-label={`${symbol.name} (${symbol.character})`}
-                    title={`${symbol.name} – ${symbol.character}`}
+                    aria-label={symbolAriaLabel(symbol)}
+                    title={`${symbol.name}${symbol.character ? ` – ${symbol.character}` : ''}`}
                     onclick={() => selectSymbol(symbol.id)}
                   >
                     <StitchSymbolSvg symbolId={symbol.id} class="symbol-glyph" />

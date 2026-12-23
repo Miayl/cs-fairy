@@ -1,16 +1,20 @@
-// Generated from the curated cross-stitch symbol catalog using Noto Sans
-// Symbols 2, Noto Sans Symbols, Noto Sans Math and Noto Sans glyph outlines
-// (SIL Open Font License 1.1). Each path is normalized to a 64x64 viewBox.
+// Almost all glyph outlines below are generated from the curated cross-stitch
+// symbol catalog using Noto Sans Symbols 2, Noto Sans Symbols, Noto Sans Math
+// and Noto Sans glyph outlines (SIL Open Font License 1.1). Each path is
+// normalized to a 64x64 viewBox. Additionally, custom vector symbols may be
+// added via the local development review workflow (custom-symbols.ts).
+
+import { CUSTOM_STITCH_SYMBOLS } from './custom-symbols';
 
 export interface StitchSymbol {
   id: string;
-  character: string;
+  character?: string;
   name: string;
   category: string;
   path: string;
 }
 
-export const STITCH_SYMBOLS: readonly StitchSymbol[] = [
+const BASE_STITCH_SYMBOLS: readonly StitchSymbol[] = [
   {
     id: 'u25a0',
     character: '■',
@@ -1525,8 +1529,16 @@ export const STITCH_SYMBOLS: readonly StitchSymbol[] = [
   },
 ];
 
+export const STITCH_SYMBOLS: readonly StitchSymbol[] = [
+  ...BASE_STITCH_SYMBOLS,
+  ...CUSTOM_STITCH_SYMBOLS,
+];
+
 const symbolsById = new Map(STITCH_SYMBOLS.map((symbol) => [symbol.id, symbol]));
-const symbolsByCharacter = new Map(STITCH_SYMBOLS.map((symbol) => [symbol.character, symbol]));
+const symbolsByCharacter = new Map<string, StitchSymbol>();
+for (const symbol of STITCH_SYMBOLS) {
+  if (symbol.character) symbolsByCharacter.set(symbol.character, symbol);
+}
 
 export function getStitchSymbolById(id: string | undefined): StitchSymbol | undefined {
   return id ? symbolsById.get(id) : undefined;

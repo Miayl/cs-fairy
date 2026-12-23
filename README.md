@@ -175,6 +175,26 @@ yarn dev
 Starts the dev server with hot reload (by default at
 `http://localhost:5173`).
 
+## Vector symbol curation (development)
+
+Extracted raster symbol icons can be traced into vector candidates, reviewed
+locally and added to the custom vector symbol library:
+
+```bash
+yarn symbols:vectorize path/to/extracted-icons --category "Eigene Symbole"
+yarn symbols:review
+```
+
+`symbols:vectorize` expects PNG/JPG/BMP/WEBP icon crops and requires Python 3
+with `numpy`, `Pillow` and `fontTools` plus `potrace` on `PATH`. It removes the
+paper background, traces each symbol, normalizes it into the 64×64 symbol
+viewBox and writes review data to `.symbol-review/` (ignored by git). Open the
+printed local URL (`http://127.0.0.1:4318/`), edit names/categories if needed,
+mark candidates as accepted or rejected, and click **Akzeptierte übernehmen**
+to write them to `src/lib/symbols/custom-symbols.ts`. The app automatically
+loads these custom symbols together with the built-in library. The extracted
+`symbolIcon` matching data remains untouched.
+
 ## Build & Preview
 
 ```bash

@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""Vectorize extracted raster symbol icons into review candidates.
+
+Usage:
+  python3 scripts/vectorize-symbol-icons.py ICON_OR_DIR [MORE_INPUTS...] \
+      [--output .symbol-review] [--category "Eigene Symbole"]
+
+The script expects PNG/JPG/BMP/WEBP icon crops, cleans the paper background,
+traces them with potrace, normalizes each outline into the 64x64 symbol viewBox
+and writes a local review state (review.json plus SVG previews). Review and
+accept/reject the candidates with `yarn symbols:review`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageFilter
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.transformPen import TransformPen
+from fontTools.svgLib.path import parse_path
+
+IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.bmp', '.webp'}
+VIEW_SIZE = 64.0
+
+
+def fmt(value: float) -> str:
+    rounded = round(value, 2)
+    if abs(rounded) < 0.005:
+        return '0'
+    return f'{rounded:.2f}'.rstrip('0').rstrip('.')
+
+
+def load_grayscale(path: Path) -> Image.Image:
+    image = Image.open(path)
+    if image.mode in ('RGBA', 'LA') or 'transparency' in image.info:
+        rgba = image.convert('RGBA')
+        background = Image.new('RGBA', rgba.size, (255, 255, 255, 255))
+        background.alpha_composite(rgba)
+        return background.convert('L')
+    return image.convert('L')
+
+
+def estimate_threshold(darkness: np.ndarray) -> float:
+    peak = float(darkness.max())
+    if peak <= 0:
+        return 1.0
+    rough_threshold = max(0.45, peak * 0.55)
+    ys, xs = np.where(darkness > rough_threshold)
+    background = 0.0
+    if len(xs) > 0:
+        min_x, max_x = int(xs.min()), int(xs.max())
+        min_y, max_y = int(ys.min()), int(ys.max())
+        width = max_x - min_x + 1
+        height = max_y - min_y + 1
+        ring = max(2, round(max(width, height) * 0.08))
+        x0 = max(0, min_x - ring)
+        y0 = max(0, min_y - ring)
+        x1 = min(darkness.shape[1] - 1, max_x + ring)
+        y1 = min(darkness.shape[0] - 1, max_y + ring)
+        ring_mask = np.zeros(darkness.shape, dtype=bool)
+        ring_mask[y0 : y1 + 1, x0 : x1 + 1] = True
+        ring_mask[min_y : max_y + 1, min_x : max_x + 1] = False
+        if ring_mask.any():
+            background = float(np.median(darkness[ring_mask]))
+    return background + max(0.18, (peak - background) * 0.45)
+
+
+def remove_small_components(mask: np.ndarray) -> np.ndarray:
+    height, width = mask.shape
+    foreground_count = int(mask.sum())
+    if foreground_count == 0:
+        return mask
+    min_area = max(4, int(foreground_count * 0.003))
+    visited = np.zeros(mask.shape, dtype=bool)
+    cleaned = np.zeros(mask.shape, dtype=bool)
+    for y in range(height):
+        for x in range(width):
+            if not mask[y, x] or visited[y, x]:
+                continue
+            stack = [(y, x)]
+            visited[y, x] = True
+            component: list[tuple[int, int]] = []
+            while stack:
+                current_y, current_x = stack.pop()
+                component.append((current_y, current_x))
+                for delta_y in (-1, 0, 1):
+                    for delta_x in (-1, 0, 1):
+                        next_y = current_y + delta_y
+                        next_x = current_x + delta_x
+                        if (
+                            0 <= next_y < height
+                            and 0 <= next_x < width
+                            and mask[next_y, next_x]
+                            and not visited[next_y, next_x]
+                        ):
+                            visited[next_y, next_x] = True
+                            stack.append((next_y, next_x))
+            if len(component) >= min_area:
+                for pixel_y, pixel_x in component:
+                    cleaned[pixel_y, pixel_x] = True
+    return cleaned
+
+
+def trace_icon(path: Path, max_extent: float) -> tuple[str, str]:
+    gray = load_grayscale(path)
+    source = np.asarray(gray, dtype=float) / 255.0
+    threshold = estimate_threshold(1.0 - source)
+
+    long_side = max(gray.size)
+    upscale = 256.0 / long_side
+    width = max(1, round(gray.size[0] * upscale))
+    height = max(1, round(gray.size[1] * upscale))
+    enlarged = gray.resize((width, height), Image.Resampling.LANCZOS)
+    enlarged = enlarged.filter(ImageFilter.GaussianBlur(radius=0.8))
+    darkness = 1.0 - np.asarray(enlarged, dtype=float) / 255.0
+    mask = remove_small_components(darkness > threshold)
+    if not mask.any():
+        raise ValueError('Keine dunkle Symbolform erkannt.')
+
+    ys, xs = np.where(mask)
+    min_x, max_x = int(xs.min()), int(xs.max())
+    min_y, max_y = int(ys.min()), int(ys.max())
+
+    bitmap = np.where(mask, 0, 255).astype(np.uint8)
+    with tempfile.TemporaryDirectory() as temp_dir:
+        temp_path = Path(temp_dir)
+        bitmap_path = temp_path / 'icon.bmp'
+        svg_path = temp_path / 'icon.svg'
+        Image.fromarray(bitmap, mode='L').convert('1').save(bitmap_path)
+        subprocess.run(
+            [
+                'potrace',
+                str(bitmap_path),
+                '-s',
+                '--flat',
+                '-o',
+                str(svg_path),
+                '-t',
+                '4',
+                '-a',
+                '1.0',
+                '-O',
+                '0.5',
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        svg = svg_path.read_text()
+
+    path_match = re.search(r'<path[^>]*\sd="([^"]+)"', svg, re.S)
+    transform_match = re.search(
+        r'transform="translate\(([-0-9.]+),([-0-9.]+)\)\s*scale\(([-0-9.]+),([-0-9.]+)\)"',
+        svg,
+    )
+    if not path_match or not transform_match:
+        raise ValueError('potrace-Ausgabe konnte nicht gelesen werden.')
+    raw_path = path_match.group(1)
+    translate_x, translate_y, scale_x, scale_y = (float(value) for value in transform_match.groups())
+
+    glyph_width = max_x - min_x + 1
+    glyph_height = max_y - min_y + 1
+    center_x = (min_x + max_x + 1) / 2.0
+    center_y = (min_y + max_y + 1) / 2.0
+    target_scale = max_extent / max(glyph_width, glyph_height)
+    # potrace path coordinates are transformed into image pixels by
+    # translate(tx, ty) scale(sx, sy), then normalized into the 64 viewBox.
+    final_x = scale_x * target_scale
+    final_y = scale_y * target_scale
+    offset_x = VIEW_SIZE / 2.0 + (translate_x - center_x) * target_scale
+    offset_y = VIEW_SIZE / 2.0 + (translate_y - center_y) * target_scale
+    pen = SVGPathPen(None, ntos=fmt, precision=2)
+    parse_path(raw_path, TransformPen(pen, (final_x, 0, 0, final_y, offset_x, offset_y)))
+    normalized_path = pen.getCommands()
+    if not normalized_path:
+        raise ValueError('Leerer Vektorpfad.')
+    return normalized_path, svg
+
+
+def collect_inputs(inputs: list[str], output_dir: Path) -> list[Path]:
+    files: list[Path] = []
+    resolved_output = output_dir.resolve()
+    for raw in inputs:
+        path = Path(raw)
+        if path.is_dir():
+            for candidate in sorted(path.rglob('*')):
+                if not candidate.is_file() or candidate.suffix.lower() not in IMAGE_EXTENSIONS:
+                    continue
+                if resolved_output in candidate.resolve().parents:
+                    continue
+                files.append(candidate)
+        elif path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS:
+            files.append(path)
+        else:
+            print(f'Warnung: {raw} ist keine Bilddatei oder kein Ordner.')
+    return files
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('inputs', nargs='+', help='Icon-Dateien oder Ordner mit Icon-Ausschnitten')
+    parser.add_argument('--output', default='.symbol-review', help='Review-Ordner')
+    parser.add_argument('--category', default='Eigene Symbole', help='Kategorie für neue Vorschläge')
+    parser.add_argument('--max-extent', type=float, default=46.0, help='Maximale Symbolgröße in der 64er-ViewBox')
+    args = parser.parse_args()
+
+    if shutil.which('potrace') is None:
+        raise SystemExit('potrace wurde nicht gefunden. Bitte installieren und erneut ausführen.')
+
+    output_dir = Path(args.output)
+    svg_dir = output_dir / 'svg'
+    svg_dir.mkdir(parents=True, exist_ok=True)
+    review_path = output_dir / 'review.json'
+    existing: dict[str, dict] = {}
+    if review_path.exists():
+        try:
+            for entry in json.loads(review_path.read_text()):
+                if isinstance(entry, dict) and isinstance(entry.get('id'), str):
+                    existing[entry['id']] = entry
+        except (json.JSONDecodeError, OSError):
+            existing = {}
+
+    inputs = collect_inputs(args.inputs, output_dir)
+    if not inputs:
+        raise SystemExit('Keine passenden Bilddateien gefunden.')
+
+    created = 0
+    failed = 0
+    for input_path in inputs:
+        try:
+            digest = hashlib.sha256()
+            digest.update(input_path.name.encode('utf-8'))
+            digest.update(b'\0')
+            digest.update(input_path.read_bytes())
+            candidate_id = f'x-{digest.hexdigest()[:8]}'
+            normalized_path, raw_svg = trace_icon(input_path, args.max_extent)
+            preview_svg = (
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+                '<rect width="64" height="64" fill="#ffffff"/>'
+                f'<path d="{normalized_path}" fill="#111111" fill-rule="evenodd"/>'
+                '</svg>\n'
+            )
+            (svg_dir / f'{candidate_id}.svg').write_text(preview_svg)
+            existing[candidate_id] = {
+                'id': candidate_id,
+                'name': re.sub(r'[-_]+', ' ', input_path.stem).strip() or input_path.name,
+                'category': args.category,
+                'path': normalized_path,
+                'sourceFile': str(input_path),
+                'status': 'pending',
+                'rawSvg': raw_svg,
+            }
+            created += 1
+        except Exception as error:  # noqa: BLE001 - report and continue with other icons
+            failed += 1
+            print(f'Fehler bei {input_path}: {error}')
+
+    # Keep the review file compact; rawSvg is only written separately for inspection.
+    review_entries = []
+    for entry in existing.values():
+        compact = {key: value for key, value in entry.items() if key != 'rawSvg'}
+        review_entries.append(compact)
+        raw_svg = entry.get('rawSvg')
+        if isinstance(raw_svg, str):
+            (svg_dir / f"{entry['id']}-potrace.svg").write_text(raw_svg)
+    review_path.write_text(json.dumps(review_entries, indent=2, ensure_ascii=False) + '\n')
+    print(f'{created} Vektor-Kandidaten erzeugt, {failed} fehlgeschlagen.')
+    print(f'Review-Datei: {review_path}')
+    print('Nächster Schritt: yarn symbols:review')
+    return 0 if created > 0 else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
