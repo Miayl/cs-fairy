@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, type Route, test } from '@playwright/test';
-import { decodeSyncJson, encodeSyncJson } from '../../src/lib/sync/sync-json';
+import {
+  decodeSyncAssets,
+  decodeSyncJson,
+  encodeSyncJson,
+  getSyncJsonAssetRef,
+} from '../../src/lib/sync/sync-json';
 
 const chartFixture = fileURLToPath(new URL('./fixtures/chart.svg', import.meta.url));
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -536,4 +541,204 @@ test('reads compressed project JSON pushed by another device', async ({ page }) 
   await expect(page.locator('.project-card h3')).toHaveText('Komprimiertes Remote-Projekt');
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Komprimiertes Remote-Projekt' })).toBeVisible();
+});
+
+test('extracts inline image assets into Storage and restores them on another device', async ({
+  page,
+}) => {
+  const backend = new MockSupabase();
+  const icon =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3G1QAAAABJRU5ErkJggg==';
+  const preview = `data:image/png;base64,${'A'.repeat(12000)}`;
+  await prepareSyncStorage(page, 'https://mock-supabase.test');
+  await page.addInitScript(() => {
+    if (localStorage.getItem('e2e-asset-seeded')) return;
+    localStorage.setItem('cs-fairy.sync-mode', 'local');
+    localStorage.setItem('e2e-asset-seeded', '1');
+  });
+  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+
+  await page.goto('/');
+  const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
+  await expect(syncButton).toBeVisible();
+  await page.getByLabel('Projektname').fill('E2E-AssetSync');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'E2E-AssetSync' })).toBeVisible();
+
+  const seeded = await page.evaluate(
+    async ({ iconDataUrl, previewDataUrl }) => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('cs-fairy');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error ?? new Error('Database open failed'));
+      });
+      try {
+        return await new Promise<{ projectId: string; timestamp: string }>((resolve, reject) => {
+          const transaction = database.transaction(
+            ['projects', 'projectHistory', 'syncOutbox'],
+            'readwrite',
+          );
+          const projects = transaction.objectStore('projects');
+          const histories = transaction.objectStore('projectHistory');
+          const outbox = transaction.objectStore('syncOutbox');
+          const request = projects.getAll();
+          request.onsuccess = () => {
+            const project = request.result[0] as Record<string, unknown> | undefined;
+            if (!project || typeof project.id !== 'string') {
+              reject(new Error('Project missing'));
+              return;
+            }
+            const timestamp = new Date(Date.now() + 60_000).toISOString();
+            project.updatedAt = timestamp;
+            project.revision = Number(project.revision ?? 1) + 1;
+            project.flosses = [
+              {
+                id: 'floss-icon',
+                stitchType: 'cross',
+                count: 2,
+                brand: 'anchor',
+                number: '310',
+                symbolIcon: iconDataUrl,
+                createdAt: timestamp,
+              },
+            ];
+            project.keyFlossDiscards = [
+              {
+                id: 'discard-1',
+                keyImageId: 'key-image-1',
+                reason: 'number-unreadable',
+                previewImage: previewDataUrl,
+              },
+            ];
+            projects.put(project);
+            histories.put({
+              projectId: project.id,
+              past: [
+                {
+                  id: 'history-1',
+                  label: 'Symbol',
+                  patches: [
+                    { op: 'replace', path: ['flosses', 0, 'symbolIcon'], value: iconDataUrl },
+                  ],
+                  inversePatches: [],
+                  createdAt: timestamp,
+                },
+              ],
+              future: [],
+            });
+            outbox.put({
+              id: `project:${project.id}`,
+              kind: 'project',
+              projectId: project.id,
+              token: 'seed-token',
+              enqueuedAt: timestamp,
+              attempts: 0,
+            });
+            transaction.oncomplete = () => resolve({ projectId: project.id, timestamp });
+          };
+          transaction.onerror = () => reject(transaction.error ?? new Error('Transaction failed'));
+          transaction.onabort = () => reject(transaction.error ?? new Error('Transaction aborted'));
+        });
+      } finally {
+        database.close();
+      }
+    },
+    { iconDataUrl: icon, previewDataUrl: preview },
+  );
+
+  await page.evaluate(() => localStorage.setItem('cs-fairy.sync-mode', 'supabase'));
+  await page.reload();
+  await expect.poll(() => backend.projects.size).toBe(1);
+  await expect(syncButton).toContainText('Sync: Aktuell');
+
+  const row = backend.projects.get(seeded.projectId);
+  expect(row).toBeDefined();
+  if (!row) return;
+  expect(row.name).toBe('E2E-AssetSync');
+  const assetRef = getSyncJsonAssetRef(row.project_json);
+  expect(assetRef).toMatch(/^[0-9a-f]{64}$/);
+  expect(getSyncJsonAssetRef(row.history_json)).toBe(assetRef);
+  expect(JSON.stringify(row.project_json)).not.toContain('data:image');
+  expect(JSON.stringify(row.history_json)).not.toContain('data:image');
+
+  const storedAssets = backend.storage.get(
+    `${USER_ID}/project-assets/${seeded.projectId}/${assetRef}.json.gz`,
+  );
+  expect(storedAssets).toBeDefined();
+  if (!storedAssets) return;
+  const assets = decodeSyncAssets(storedAssets);
+  expect(Object.values(assets)).toEqual(expect.arrayContaining([icon, preview]));
+  const remoteProject = decodeSyncJson(row.project_json) as {
+    flosses: Array<{ symbolIcon?: string }>;
+    keyFlossDiscards: Array<{ previewImage?: string }>;
+  };
+  expect(remoteProject.flosses[0]?.symbolIcon).toMatch(/^__csFairyAsset:[0-9a-f]{64}$/);
+  expect(remoteProject.keyFlossDiscards[0]?.previewImage).toMatch(/^__csFairyAsset:[0-9a-f]{64}$/);
+
+  // Simulate a fresh device: drop all local data, reload and pull from Supabase.
+  await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('cs-fairy');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error('Database open failed'));
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const transaction = database.transaction(
+          ['projects', 'projectHistory', 'syncOutbox'],
+          'readwrite',
+        );
+        transaction.objectStore('projects').clear();
+        transaction.objectStore('projectHistory').clear();
+        transaction.objectStore('syncOutbox').clear();
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error ?? new Error('Transaction failed'));
+      });
+    } finally {
+      database.close();
+    }
+  });
+  await page.reload();
+  await expect(page.locator('.project-card')).toHaveCount(1);
+  await expect(page.locator('.project-card h3')).toHaveText('E2E-AssetSync');
+  await expect(syncButton).toContainText('Sync: Aktuell');
+
+  const restored = await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('cs-fairy');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error('Database open failed'));
+    });
+    try {
+      return await new Promise<{
+        flossIcon?: string;
+        previewImage?: string;
+        historyIcon?: string;
+      }>((resolve, reject) => {
+        const transaction = database.transaction(['projects', 'projectHistory'], 'readonly');
+        const projectsRequest = transaction.objectStore('projects').getAll();
+        const historiesRequest = transaction.objectStore('projectHistory').getAll();
+        transaction.oncomplete = () => {
+          const projects = projectsRequest.result as Array<{
+            flosses?: Array<{ symbolIcon?: string }>;
+            keyFlossDiscards?: Array<{ previewImage?: string }>;
+          }>;
+          const histories = historiesRequest.result as Array<{
+            past?: Array<{ patches?: Array<{ value?: string }> }>;
+          }>;
+          resolve({
+            flossIcon: projects[0]?.flosses?.[0]?.symbolIcon,
+            previewImage: projects[0]?.keyFlossDiscards?.[0]?.previewImage,
+            historyIcon: histories[0]?.past?.[0]?.patches?.[0]?.value,
+          });
+        };
+        transaction.onerror = () => reject(transaction.error ?? new Error('Transaction failed'));
+      });
+    } finally {
+      database.close();
+    }
+  });
+  expect(restored.flossIcon).toBe(icon);
+  expect(restored.previewImage).toBe(preview);
+  expect(restored.historyIcon).toBe(icon);
 });

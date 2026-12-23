@@ -65,7 +65,12 @@
     oben.
   - Privater Bucket `project-images` mit Storage-Policies auf
     `storage.foldername(name)[1] = auth.uid()`; Ablage unter
-    `<userId>/<imageId>.<ext>`.
+    `<userId>/<imageId>.<ext>` sowie komprimierten, inhaltsadressierten
+    Symbol-/Vorschau-Assets unter
+    `<userId>/project-assets/<projectId>/<sha256>.json.gz`.
+  - `schema.sql` erhöht zusätzlich `statement_timeout` der Rolle
+    `authenticated` auf 60 s (Supabase-Standard 8 s) und lädt die
+    PostgREST-Konfiguration neu.
 - **Konfiguration (`src/lib/sync/supabase-config.ts`):** URL + Anon-Key in
   `localStorage` (`cs-fairy.supabase-sync`) oder optional per
   `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`; Validierung von URL/Key,
@@ -102,12 +107,17 @@
     Retry-Backoff (2 s → 30 s), Events `online`/`visibilitychange`, 30-s-Poll
     und manuelles `syncNow`; Offline-Fehler setzen `offline` und lassen die App
     lokal weiterarbeiten.
-  - `sync-json.ts` komprimiert `project_json` und `history_json` vor dem
-    Upsert per gzip+Base64 zu `{ \"__csFairyGzip\": \"…\" }` (weiterhin JSONB);
-    beim Lesen werden komprimierte Wrapper und unkomprimierte Altzeilen
-    gleichermaßen dekodiert. Das verkleinert große Data-URL-Payloads und
-    doppelte Verlaufs-Patches deutlich und verhindert Postgres-Statement-
-    Timeouts (`57014`) beim Projekt-Upsert.
+  - `sync-json.ts` extrahiert eingebettete `data:image/...`-Data-URLs
+    (extrahierte Symbol-Icons, Legenden-Vorschauen) rekursiv aus Projekt und
+    Verlauf, ersetzt sie durch `__csFairyAsset:<sha256>`-Sentinels und legt
+    die eindeutigen Assets gzip-komprimiert als eigenen Storage-Blob unter
+    `<userId>/project-assets/<projectId>/<assetSha256>.json.gz` ab.
+    `project_json` und `history_json` werden anschließend per gzip+Base64 zu
+    `{ \"__csFairyGzip\": \"…\", \"__csFairyAssets\": \"<sha256>\" }`
+    komprimiert (weiterhin JSONB); beim Lesen werden die Assets aus Storage
+    geladen und die Sentinels wieder durch die Data-URLs ersetzt.
+    Unkomprimierte Altzeilen bleiben lesbar. Das verhindert große JSONB-
+    Payloads und Postgres-Statement-Timeouts (`57014`) beim Projekt-Upsert.
   - `performSync`: Outbox leeren (Delete-Tombstone, Bild-Upload in Storage +
     `project_images`-Upsert, Projekt-Upsert mit Konfliktprüfung gegen remote
     `updated_at`), Remote-Zustand paginiert laden (500er-Seiten), lokale
@@ -118,8 +128,9 @@
     wenn es lokal fehlt oder remote neuer ist (verhindert Statement-Timeouts
     durch große JSONB-Spalten in Listenabfragen). Tombstones löschen lokale
     Projekte (älter als Tombstone) und räumen die Outbox auf; aktivere
-    Remote-Projekte gewinnen per `updatedAt`; Namenskollisionen werden über
-    `makeUniqueProjectName` aufgelöst; fehlende Bilder werden heruntergeladen
+    Remote-Projekte gewinnen per `updatedAt`; referenzierte Symbol-Assets
+    werden vor dem Speichern aus Storage geladen und rehydriert;
+    Namenskollisionen werden über `makeUniqueProjectName` aufgelöst; fehlende Bilder werden heruntergeladen
     und mit dem Projekt-MIME-Typ normalisiert. Bilder, die noch nicht in den
     Projektmetadaten stehen (Race zwischen `putImageBlob` und `addImage`),
     bleiben in der Outbox (`pushImage` gibt `false` zurück) und werden beim

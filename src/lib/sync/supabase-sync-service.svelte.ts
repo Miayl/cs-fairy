@@ -13,7 +13,16 @@ import {
   saveSupabaseSyncConfig,
   saveSupabaseSyncMode,
 } from './supabase-config';
-import { decodeSyncJson, encodeSyncJson } from './sync-json';
+import {
+  collectSyncAssetHashes,
+  decodeSyncAssets,
+  decodeSyncJson,
+  encodeSyncAssets,
+  encodeSyncJson,
+  extractSyncAssets,
+  getSyncJsonAssetRef,
+  restoreSyncAssets,
+} from './sync-json';
 import type { IndexedDbSyncOutbox } from './sync-outbox';
 
 const STORAGE_BUCKET = 'project-images';
@@ -192,11 +201,35 @@ function toRemoteImageRow(raw: unknown): RemoteImageRow {
   };
 }
 
-function parseRemoteProject(row: RemoteProjectRow): {
+async function parseRemoteProject(
+  row: RemoteProjectRow,
+  loadAssets: (assetRef: string) => Promise<Record<string, string>>,
+): Promise<{
   project: Project;
   history: ProjectHistory;
-} {
-  const rawProject = decodeSyncJson(row.project_json);
+}> {
+  const decodedProject = decodeSyncJson(row.project_json);
+  const decodedHistory = decodeSyncJson(row.history_json);
+  const assetRef = getSyncJsonAssetRef(row.project_json) ?? getSyncJsonAssetRef(row.history_json);
+  const assetHashes = new Set([
+    ...collectSyncAssetHashes(decodedProject),
+    ...collectSyncAssetHashes(decodedHistory),
+  ]);
+  let rawProject = decodedProject;
+  let rawHistory = decodedHistory;
+  if (assetHashes.size > 0) {
+    if (!assetRef) {
+      throw new Error('Verknüpfte Symbol-Assets von Supabase fehlen (Asset-Referenz fehlt).');
+    }
+    const assets = await loadAssets(assetRef);
+    for (const hash of assetHashes) {
+      if (typeof assets[hash] !== 'string') {
+        throw new Error('Symbol-Assets von Supabase sind unvollständig.');
+      }
+    }
+    rawProject = restoreSyncAssets(decodedProject, assets);
+    rawHistory = restoreSyncAssets(decodedHistory, assets);
+  }
   if (
     !isRecord(rawProject) ||
     rawProject.id !== row.project_id ||
@@ -211,7 +244,6 @@ function parseRemoteProject(row: RemoteProjectRow): {
     throw new Error('Ungültiger Projektzustand von Supabase erhalten.');
   }
   const project = structuredClone(rawProject) as unknown as Project;
-  const rawHistory = decodeSyncJson(row.history_json);
   if (
     !isRecord(rawHistory) ||
     rawHistory.projectId !== row.project_id ||
@@ -222,6 +254,10 @@ function parseRemoteProject(row: RemoteProjectRow): {
   }
   const history = limitHistory(rawHistory as unknown as ProjectHistory);
   return { project, history };
+}
+
+function projectAssetsStoragePath(userId: string, projectId: string, assetRef: string): string {
+  return `${userId}/project-assets/${projectId}/${assetRef}.json.gz`;
 }
 
 function extensionForMimeType(mimeType: string): string {
@@ -670,6 +706,28 @@ export class SupabaseSyncService {
       return;
     }
 
+    const limitedHistory = limitHistory(history);
+    const prepared = await extractSyncAssets({ project, history: limitedHistory });
+    let assetRef: string | undefined;
+    if (Object.keys(prepared.assets).length > 0) {
+      const assetBytes = encodeSyncAssets(prepared.assets);
+      const assetHash = await sha256Hex(assetBytes);
+      if (!assetHash) {
+        throw new Error('Symbol-Assets konnten nicht vorbereitet werden.');
+      }
+      assetRef = assetHash;
+      const assetPath = projectAssetsStoragePath(userId, project.id, assetHash);
+      const upload = await withTimeout(
+        client.storage.from(STORAGE_BUCKET).upload(assetPath, assetBytes, {
+          upsert: true,
+          contentType: 'application/gzip',
+        }),
+        'Symbol-Assets-Upload zu Supabase dauert zu lange.',
+        TRANSFER_TIMEOUT_MS,
+      );
+      if (upload.error) throw upload.error;
+    }
+
     const { error } = await withTimeout(
       client.from('projects').upsert(
         {
@@ -679,8 +737,8 @@ export class SupabaseSyncService {
           revision: project.revision,
           updated_at: project.updatedAt,
           deleted_at: null,
-          project_json: encodeSyncJson(project),
-          history_json: encodeSyncJson(limitHistory(history)),
+          project_json: encodeSyncJson(prepared.value.project, assetRef),
+          history_json: encodeSyncJson(prepared.value.history, assetRef),
         },
         { onConflict: 'user_id,project_id' },
       ),
@@ -688,6 +746,26 @@ export class SupabaseSyncService {
       TRANSFER_TIMEOUT_MS,
     );
     if (error) throw error;
+  }
+
+  private async downloadProjectAssets(
+    projectId: string,
+    assetRef: string,
+  ): Promise<Record<string, string>> {
+    const client = this.requireClient();
+    const userId = this.userId;
+    if (!userId) throw new Error('Nicht bei Supabase angemeldet.');
+    const assetPath = projectAssetsStoragePath(userId, projectId, assetRef);
+    const result = await withTimeout(
+      client.storage.from(STORAGE_BUCKET).download(assetPath),
+      'Symbol-Assets von Supabase konnten nicht geladen werden.',
+      TRANSFER_TIMEOUT_MS,
+    );
+    if (result.error) throw result.error;
+    if (!result.data) {
+      throw new Error('Symbol-Assets konnten nicht von Supabase geladen werden.');
+    }
+    return decodeSyncAssets(new Uint8Array(await result.data.arrayBuffer()));
   }
 
   private async fetchRemoteState(): Promise<RemoteState> {
@@ -857,7 +935,9 @@ export class SupabaseSyncService {
 
       const fullRow = await this.fetchRemoteProjectContent(remote.project_id);
       if (!fullRow || fullRow.deleted_at !== null) continue;
-      const remoteProject = parseRemoteProject(fullRow);
+      const remoteProject = await parseRemoteProject(fullRow, (assetRef) =>
+        this.downloadProjectAssets(remote.project_id, assetRef),
+      );
 
       const otherNames = [...localById.values()]
         .filter((project) => project.id !== remoteProject.project.id)
