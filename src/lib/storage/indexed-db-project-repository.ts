@@ -42,6 +42,7 @@ type StoredGrid = {
   majorLineBoundaryOffsets?: MajorLineBoundaryOffsets;
   majorLineBoundaryWaves?: MajorLineBoundaryWaves;
   warpPoints?: GridWarpPoints;
+  straighteningEnabled?: boolean;
 };
 
 // Older versions stored integer cell indices; current versions store normalized
@@ -117,6 +118,7 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     horizontalMajorPositions.length,
   );
   const majorLineBoundaryWaves = normalizeMajorLineBoundaryWaves(grid.majorLineBoundaryWaves);
+  const straighteningEnabled = grid.straighteningEnabled === true;
 
   return {
     imageId: grid.imageId,
@@ -135,6 +137,7 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     majorLineBoundaryOffsets,
     majorLineBoundaryWaves,
     warpPoints,
+    straighteningEnabled,
   };
 }
 
@@ -165,7 +168,8 @@ function normalizeProject(project: Project): Project {
       !Array.isArray((grids[index] as StoredGrid).majorLineIntersectionOffsets) ||
       !(grids[index] as StoredGrid).majorLineBoundaryOffsets ||
       !(grids[index] as StoredGrid).majorLineBoundaryWaves ||
-      !Array.isArray((grids[index] as StoredGrid).warpPoints),
+      !Array.isArray((grids[index] as StoredGrid).warpPoints) ||
+      typeof (grids[index] as StoredGrid).straighteningEnabled !== 'boolean',
   );
 
   if (stored.flosses === flosses && !gridsChanged && !('threads' in stored)) {

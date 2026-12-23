@@ -1040,6 +1040,87 @@ test('keeps hint above buttons and image position stable when toggling wave mode
   if (afterImage) expect(Math.abs(afterImage.y - initialImage.y)).toBeLessThan(0.5);
 });
 
+test('straightens chart image non-destructively and keeps it in later steps', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-Straighten');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+
+  const straightenButton = page.getByRole('button', { name: 'Begradigen', exact: true });
+  await expect(straightenButton).toBeDisabled();
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('25');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('25');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+  await expect(straightenButton).toBeEnabled();
+
+  const readImageInfo = () =>
+    page.locator('.image-stage img').evaluate((element) => {
+      const image = element as HTMLImageElement;
+      return { src: image.src, width: image.naturalWidth, height: image.naturalHeight };
+    });
+  const original = await readImageInfo();
+  expect(original).toMatchObject({ width: 320, height: 240 });
+
+  await straightenButton.click();
+  const activeButton = page.getByRole('button', { name: 'Begradigt', exact: true });
+  await expect(activeButton).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForFunction((previousSource) => {
+    const image = document.querySelector('.image-stage img');
+    return (
+      image instanceof HTMLImageElement &&
+      image.src !== previousSource &&
+      image.complete &&
+      image.naturalWidth > 0
+    );
+  }, original.src);
+  const rectified = await readImageInfo();
+  expect(rectified.width).toBeLessThan(original.width);
+  expect(rectified.height).toBeLessThan(original.height);
+  await expect(page.locator('.major-line-handle')).toHaveCount(0);
+  await expect(page.locator('.grid-line')).toHaveCount(48);
+
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Begradigt', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect
+    .poll(async () => {
+      const info = await readImageInfo();
+      return `${info.width}x${info.height}`;
+    })
+    .toBe(`${rectified.width}x${rectified.height}`);
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect
+    .poll(async () => {
+      const info = await readImageInfo();
+      return `${info.width}x${info.height}`;
+    })
+    .toBe(`${rectified.width}x${rectified.height}`);
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await page.getByRole('button', { name: 'Begradigt', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Begradigen', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect
+    .poll(async () => {
+      const info = await readImageInfo();
+      return `${info.width}x${info.height}`;
+    })
+    .toBe('320x240');
+});
+
 test('supports right-drag panning only while the right button is held', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Pan');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();

@@ -267,6 +267,13 @@
     editor.dispatch({ type: 'resetGridWarp', imageId }, 'Reset grid warp');
   }
 
+  function setGridStraightening(imageId: string, enabled: boolean): void {
+    editor.dispatch(
+      { type: 'setGridStraightening', imageId, enabled },
+      enabled ? 'Straighten grid image' : 'Disable grid straightening',
+    );
+  }
+
   function isEditableTarget(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) return false;
     return (
@@ -428,6 +435,7 @@
             onSetGridMajorLineWavePoint={setGridMajorLineWavePoint}
             onRemoveGridMajorLineWavePoint={removeGridMajorLineWavePoint}
             onResetGridWarp={resetGridWarp}
+            onSetGridStraightening={setGridStraightening}
             onOpenImages={() => selectStep('images')}
           />
         {:else if project.activeStep === 'tracing'}
