@@ -22,7 +22,7 @@
   import {
     analyzeRectifiedImage,
     createCellIconDataUrl,
-    findSymbolCandidates,
+    findSymbolCandidatesForReferences,
     type CellFeatureSet,
     type SymbolCandidate,
   } from '../../../lib/image/symbol-recognition';
@@ -117,9 +117,14 @@
       ? imageAssignments.find((assignment) => assignment.flossId === activeFloss.id)
       : undefined,
   );
-  const referenceCell = $derived(activeAssignment?.cells[0] ?? null);
+  const recognitionReferences = $derived.by<GridCellRef[]>(() => {
+    if (!activeAssignment) return [];
+    if (activeAssignment.referenceCells.length > 0) return activeAssignment.referenceCells;
+    const firstCell = activeAssignment.cells[0];
+    return firstCell ? [{ row: firstCell.row, column: firstCell.column }] : [];
+  });
   const candidateList = $derived.by<SymbolCandidate[]>(() => {
-    if (!cellFeatures || !referenceCell || !activeFloss) return [];
+    if (!cellFeatures || recognitionReferences.length === 0 || !activeFloss) return [];
     const excluded = new Set<string>();
     for (const assignment of imageAssignments) {
       for (const cell of assignment.cells) excluded.add(gridCellKey(cell));
@@ -127,7 +132,12 @@
         for (const cell of assignment.dismissedCandidates) excluded.add(gridCellKey(cell));
       }
     }
-    return findSymbolCandidates(cellFeatures, referenceCell, symbolThreshold, excluded);
+    return findSymbolCandidatesForReferences(
+      cellFeatures,
+      recognitionReferences,
+      symbolThreshold,
+      excluded,
+    );
   });
   const candidateCells = $derived(
     candidateList.map((candidate) => ({ row: candidate.row, column: candidate.column })),
@@ -326,11 +336,7 @@
 
   function handleAcceptAll(): void {
     if (!selectedImage || !activeFloss || candidateCells.length === 0) return;
-    onAssignCells({
-      imageId: selectedImage.id,
-      flossId: activeFloss.id,
-      cells: candidateCells,
-    });
+    onResolveCandidates(selectedImage.id, activeFloss.id, candidateCells, []);
   }
 
   function openCandidateWindow(): void {

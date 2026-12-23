@@ -129,6 +129,31 @@ export function findSymbolCandidates(
   return candidates;
 }
 
+export function findSymbolCandidatesForReferences(
+  featureSet: CellFeatureSet,
+  references: readonly GridCellRef[],
+  threshold: number,
+  excludedKeys: ReadonlySet<string>,
+): SymbolCandidate[] {
+  const excluded = new Set(excludedKeys);
+  for (const reference of references) excluded.add(gridCellKey(reference));
+  const bestByCell = new Map<string, SymbolCandidate>();
+  for (const reference of references) {
+    const candidates = findSymbolCandidates(featureSet, reference, threshold, excluded);
+    for (const candidate of candidates) {
+      const key = gridCellKey(candidate);
+      const existing = bestByCell.get(key);
+      if (!existing || candidate.similarity > existing.similarity) {
+        bestByCell.set(key, candidate);
+      }
+    }
+  }
+  return [...bestByCell.values()].sort(
+    (left, right) =>
+      right.similarity - left.similarity || left.row - right.row || left.column - right.column,
+  );
+}
+
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();

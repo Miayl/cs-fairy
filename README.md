@@ -66,10 +66,13 @@ cross-stitch charts.
   - **Zuordnung** works on the rectified chart with a uniform cell grid:
     clicking a cell assigns it to the active floss (selecting/bolding flosses in
     the sidebar); clicking without an existing floss creates one automatically.
-    The first assigned cell's symbol crop is saved as the floss icon. Similar
-    cells are found in-browser by normalized cell-patch comparison and shown as
-    dashed candidates; the adjustable similarity threshold (default 80 %, saved
-    in the project) controls matching. Candidates can be accepted individually
+    The first assigned cell's symbol crop is saved as the floss icon. Every
+    manually clicked cell becomes a recognition reference of its own, so
+    additional manual clicks run recognition for their symbols too and the
+    candidate list is the union of matches across all manual references.
+    Similar cells are found in-browser by normalized cell-patch comparison and
+    shown as dashed candidates; the adjustable similarity threshold (default
+    80 %, saved in the project) controls matching. Candidates can be accepted individually
     or all at once, dismissed via the **Verwerfen** mode (or Shift-click), and
     inspected in a separate dialog as a grid of symbol tiles: tapping a tile
     marks it for dismissal, and one general accept button accepts all

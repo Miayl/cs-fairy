@@ -412,6 +412,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           imageId: action.imageId,
           flossId: action.flossId,
           cells: [],
+          referenceCells: [],
           dismissedCandidates: [],
         });
         assignment = draft.assignments[draft.assignments.length - 1];
@@ -428,12 +429,18 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         if (!target.cells.some((candidate) => gridCellKey(candidate) === key)) {
           target.cells.push({ row: cell.row, column: cell.column });
         }
+        if (!target.referenceCells.some((candidate) => gridCellKey(candidate) === key)) {
+          target.referenceCells.push({ row: cell.row, column: cell.column });
+        }
         target.dismissedCandidates = target.dismissedCandidates.filter(
           (candidate) => gridCellKey(candidate) !== key,
         );
         for (const other of draft.assignments) {
           if (other.imageId !== action.imageId || other.flossId === action.flossId) continue;
           other.cells = other.cells.filter((candidate) => gridCellKey(candidate) !== key);
+          other.referenceCells = other.referenceCells.filter(
+            (candidate) => gridCellKey(candidate) !== key,
+          );
         }
       }
       break;
@@ -461,6 +468,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           imageId: action.imageId,
           flossId: action.flossId,
           cells: [],
+          referenceCells: [],
           dismissedCandidates: [],
         });
         assignment = draft.assignments[draft.assignments.length - 1];
@@ -499,6 +507,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           imageId: action.imageId,
           flossId: action.flossId,
           cells: [],
+          referenceCells: [],
           dismissedCandidates: [],
         });
         assignment = draft.assignments[draft.assignments.length - 1];
@@ -517,6 +526,9 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         for (const other of draft.assignments) {
           if (other.imageId !== action.imageId || other.flossId === action.flossId) continue;
           other.cells = other.cells.filter((candidate) => gridCellKey(candidate) !== key);
+          other.referenceCells = other.referenceCells.filter(
+            (candidate) => gridCellKey(candidate) !== key,
+          );
         }
       }
       for (const cell of dismissedCells) {
@@ -612,6 +624,9 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         for (const assignment of draft.assignments) {
           if (assignment.imageId !== action.imageId) continue;
           assignment.cells = assignment.cells.filter(
+            (cell) => cell.row < grid.rows && cell.column < grid.columns,
+          );
+          assignment.referenceCells = assignment.referenceCells.filter(
             (cell) => cell.row < grid.rows && cell.column < grid.columns,
           );
           assignment.dismissedCandidates = assignment.dismissedCandidates.filter(

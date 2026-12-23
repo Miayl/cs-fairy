@@ -122,7 +122,10 @@ Schritt 2).
 - **Zuordnung:** Chart-Ansicht mit begradigtem, einheitlichem Kästchenraster;
   Klick auf ein Kästchen ordnet es dem aktiven Faden zu (ohne Faden wird
   automatisch ein neuer Faden angelegt); Symbol-Ausschnitt des ersten
-  Kästchens wird als Floss-Icon gespeichert. Symbolerkennung im Browser über
+  Kästchens wird als Floss-Icon gespeichert. Jedes manuell angeklickte
+  Kästchen löst die Symbolerkennung als eigene Referenz aus; die Kandidaten
+  sind die Vereinigung der Treffer aller manuell angeklickten Referenzen.
+  Symbolerkennung im Browser über
   normierte Zellbild-Vergleiche, einstellbare gespeicherte Schwelle
   (Standard 80 %), gestrichelte Kandidaten, einzelnes/gesamtes Übernehmen,
   Verwerfen per Modus oder Shift-Klick sowie separates Kandidatenfenster mit

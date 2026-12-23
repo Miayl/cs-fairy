@@ -1138,6 +1138,10 @@ describe('transitionProject', () => {
           { row: 0, column: 0 },
           { row: 1, column: 1 },
         ],
+        referenceCells: [
+          { row: 0, column: 0 },
+          { row: 1, column: 1 },
+        ],
         dismissedCandidates: [],
       },
     ]);
@@ -1173,12 +1177,14 @@ describe('transitionProject', () => {
         imageId: chartImage.id,
         flossId: 'floss-1',
         cells: [{ row: 1, column: 1 }],
+        referenceCells: [{ row: 1, column: 1 }],
         dismissedCandidates: [{ row: 2, column: 2 }],
       },
       {
         imageId: chartImage.id,
         flossId: 'floss-2',
         cells: [{ row: 0, column: 0 }],
+        referenceCells: [{ row: 0, column: 0 }],
         dismissedCandidates: [],
       },
     ]);
@@ -1285,12 +1291,14 @@ describe('transitionProject', () => {
           { row: 1, column: 1 },
           { row: 3, column: 4 },
         ],
+        referenceCells: [{ row: 0, column: 0 }],
         dismissedCandidates: [{ row: 2, column: 2 }],
       },
       {
         imageId: chartImage.id,
         flossId: 'floss-2',
         cells: [],
+        referenceCells: [],
         dismissedCandidates: [],
       },
     ]);

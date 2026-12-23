@@ -149,7 +149,14 @@ describe('IndexedDbProjectRepository', () => {
       {
         imageId: 'image-1',
         flossId: 'floss-1',
-        cells: [{ row: 2, column: 3 }],
+        cells: [
+          { row: 2, column: 3 },
+          { row: 5, column: 6 },
+        ],
+        referenceCells: [
+          { row: 2, column: 3 },
+          { row: 5, column: 6 },
+        ],
         dismissedCandidates: [{ row: 4, column: 5 }],
       },
     ];
@@ -161,6 +168,46 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded?.flosses[0]?.symbolIcon).toBe('data:image/png;base64,AAA');
     expect(loaded?.assignments).toEqual(project.assignments);
     expect(loaded?.symbolThreshold).toBe(0.72);
+  });
+
+  it('migrates assignments without reference cells using the first assigned cell', async () => {
+    const repository = createRepository();
+    const project = createProject('Legacy assignments', { id: 'legacy-assignments' });
+    project.flosses = [
+      {
+        id: 'floss-1',
+        stitchType: 'cross',
+        brand: 'anchor',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    project.assignments = [
+      {
+        imageId: 'image-1',
+        flossId: 'floss-1',
+        cells: [
+          { row: 2, column: 3 },
+          { row: 5, column: 6 },
+        ],
+        dismissedCandidates: [{ row: 4, column: 5 }],
+      } as unknown as (typeof project.assignments)[number],
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.assignments).toEqual([
+      {
+        imageId: 'image-1',
+        flossId: 'floss-1',
+        cells: [
+          { row: 2, column: 3 },
+          { row: 5, column: 6 },
+        ],
+        referenceCells: [{ row: 2, column: 3 }],
+        dismissedCandidates: [{ row: 4, column: 5 }],
+      },
+    ]);
   });
 
   it('normalizes legacy grids with integer major line indices', async () => {

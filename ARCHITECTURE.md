@@ -47,10 +47,13 @@
 - Symbolzuordnung (`src/lib/image/symbol-recognition.ts`): Das begradigte Bild
   wird in einheitliche Kästchen zerlegt, der Innenbereich jedes Kästchens auf
   ein 12×12-Graustufenmerkmal normiert (Mittelwertabzug, L2-Normalisierung) und
-  per Kosinus-Ähnlichkeit mit dem Referenzkästchen des aktiven Flosses
-  verglichen. Kandidaten oberhalb der gespeicherten Schwelle werden
-  ausgeschlossen, sobald sie zugeordnet oder verworfen wurden; das Icon eines
-  Flosses ist ein PNG-Ausschnitt des zuerst zugeordneten Kästchens. Das
+  per Kosinus-Ähnlichkeit mit den Referenzkästchen des aktiven Flosses
+  verglichen. Jedes manuell angeklickte Kästchen wird in `referenceCells` als
+  eigene Referenz gespeichert; die Kandidaten werden über alle Referenzen
+  vereinigt (höchste Ähnlichkeit je Kästchen). Kandidaten oberhalb der
+  gespeicherten Schwelle werden ausgeschlossen, sobald sie zugeordnet oder
+  verworfen wurden; das Icon eines Flosses ist ein PNG-Ausschnitt des zuerst
+  zugeordneten Kästchens. Das
   Kandidatenfenster zeigt die Kandidaten als Raster aus Symbolvorschauen;
   Antippen markiert zum Verwerfen, der allgemeine Akzeptieren-Button löst
   Übernehmen/Verwerfen in einer einzelnen Undo-fähigen `resolveSymbolCandidates`-

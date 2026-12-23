@@ -3,6 +3,7 @@ import {
   cosineSimilarity,
   extractCellFeatures,
   findSymbolCandidates,
+  findSymbolCandidatesForReferences,
   SYMBOL_FEATURE_SIZE,
 } from './symbol-recognition';
 
@@ -79,6 +80,24 @@ describe('symbol recognition', () => {
     const dismissed = new Set(['0:0', '0:4', '1:3']);
     const filtered = findSymbolCandidates(featureSet, { row: 0, column: 0 }, 0.8, dismissed);
     expect(filtered.map(({ row, column }) => `${row}:${column}`)).toEqual(['2:2']);
+  });
+
+  it('unions candidates from every reference cell and excludes the references', () => {
+    const chart = createSymbolChart();
+    const featureSet = extractCellFeatures(chart.data, chart.width, chart.height, 3, 5);
+    const candidates = findSymbolCandidatesForReferences(
+      featureSet,
+      [
+        { row: 0, column: 0 },
+        { row: 0, column: 1 },
+      ],
+      0.99,
+      new Set(),
+    );
+    expect(candidates.map(({ row, column }) => `${row}:${column}`).sort()).toEqual(
+      ['0:4', '1:0', '1:3', '1:4', '2:2', '2:3'].sort(),
+    );
+    for (const candidate of candidates) expect(candidate.similarity).toBeGreaterThan(0.99);
   });
 
   it('honors the similarity threshold', () => {

@@ -90,6 +90,8 @@ export interface FlossAssignment {
   imageId: string;
   flossId: string;
   cells: GridCellRef[];
+  // Cells the user clicked manually; each one seeds its own recognition pass.
+  referenceCells: GridCellRef[];
   dismissedCandidates: GridCellRef[];
 }
 

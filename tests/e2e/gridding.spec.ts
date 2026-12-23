@@ -1282,12 +1282,12 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await dismissButton.click();
   await expect(dismissButton).toHaveAttribute('aria-pressed', 'false');
 
-  await clickCell(0, 1);
+  await clickCell(0, 6);
   await expect(page.locator('.cell-assigned')).toHaveCount(3);
-  await expect(page.locator('.cell-candidate')).toHaveCount(77);
+  await expect(page.locator('.cell-candidate')).toHaveCount(76);
 
   await page.getByRole('button', { name: 'Alle übernehmen', exact: true }).click();
-  await expect(page.locator('.cell-assigned')).toHaveCount(80);
+  await expect(page.locator('.cell-assigned')).toHaveCount(79);
   await expect(page.locator('.cell-candidate')).toHaveCount(0);
 
   const thresholdSlider = page.locator('.assignment-viewer input[type="range"]');
@@ -1306,9 +1306,50 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await expect(page.locator('.assignment-viewer .image-stage img')).toBeVisible();
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
-  await expect(page.locator('.cell-assigned')).toHaveCount(80);
+  await expect(page.locator('.cell-assigned')).toHaveCount(79);
   await expect(page.locator('.cell-candidate')).toHaveCount(0);
   await expect(page.locator('.threshold-value')).toHaveText('90 %');
+});
+
+test('runs symbol recognition for every manually clicked reference cell', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-MultiReference', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('20');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const clickCell = async (row: number, column: number) => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+
+  await clickCell(0, 0);
+  await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+
+  // A different symbol cell clicked manually becomes another recognition
+  // reference, so its matching cells are added to the candidate set.
+  await clickCell(0, 1);
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  const multiReferenceCount = Number.parseInt(
+    await page.locator('.candidate-count').innerText(),
+    10,
+  );
+  expect(multiReferenceCount).toBeGreaterThan(79);
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.candidate-count')).toContainText(`${multiReferenceCount} Kandidaten`);
 });
 
 test('shows symbol candidates in a grid window, marks tiles for dismissal and resolves them together', async ({

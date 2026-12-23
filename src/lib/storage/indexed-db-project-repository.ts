@@ -190,6 +190,8 @@ function normalizeAssignments(value: unknown): FlossAssignment[] {
       assignment.flossId.length > 0 &&
       Array.isArray(assignment.cells) &&
       assignment.cells.every(isValidGridCell) &&
+      Array.isArray(assignment.referenceCells) &&
+      assignment.referenceCells.every(isValidGridCell) &&
       Array.isArray(assignment.dismissedCandidates) &&
       assignment.dismissedCandidates.every(isValidGridCell)
     );
@@ -207,10 +209,20 @@ function normalizeAssignments(value: unknown): FlossAssignment[] {
     ) {
       continue;
     }
+    const cells = normalizeCellList(assignment.cells);
+    const firstCell = cells[0];
+    // Projects from before per-cell recognition have no referenceCells; the
+    // first assigned cell was their recognition reference.
+    const referenceCells = Array.isArray(assignment.referenceCells)
+      ? normalizeCellList(assignment.referenceCells)
+      : firstCell
+        ? [{ row: firstCell.row, column: firstCell.column }]
+        : [];
     result.push({
       imageId: assignment.imageId,
       flossId: assignment.flossId,
-      cells: normalizeCellList(assignment.cells),
+      cells,
+      referenceCells,
       dismissedCandidates: normalizeCellList(assignment.dismissedCandidates),
     });
   }
