@@ -20,38 +20,38 @@ cross-stitch charts.
 - **Project archives (`.csfairy`):** export/import project state, original
   images and cached rectified images as a versioned ZIP (undo history stays
   local and is not exported). Import
-  conflicts offer **Als Kopie importieren** (new IDs) or **Ersetzen** (with a
+  conflicts offer **Import as copy** (new IDs) or **Replace** (with a
   second confirmation).
 - **Optional Supabase sync:** email/password auth, masked URL and anon key
   inputs with one eye toggle, local-first outbox with offline fallback and
   backoff, last-write-wins sync with tombstones, and a persisted switch
-  between **Lokal** and **Supabase** mode; `.csfairy` remains the independent
+  between **Local** and **Supabase** mode; `.csfairy` remains the independent
   backup.
-- **Workflow:** freely switchable, repeatable **Bilder**, **Raster**,
-  **Zuordnung** and **Markieren** steps; switching steps is local UI-only
+- **Workflow:** freely switchable, repeatable **Images**, **Grid**,
+  **Assignment** and **Marking** steps; switching steps is local UI-only
   navigation (no undo entry, project update or sync triggered).
-- **Languages:** English (default) and German UI with a language selector in
-  the header; the choice is stored locally (`cs-fairy.language`).
+- **Languages:** English (default) and German UI with flag buttons in the
+  header; the choice is stored locally (`cs-fairy.language`).
 - **Images:** import charts and legends via file picker or drag & drop
   (HEIC/HEIF converts to PNG); fullscreen zoom/pan, type switch, reorder and
   remove.
-- **Raster:** place, move and reset grid corners with overlay and loupe; edit
+- **Grid:** place, move and reset grid corners with overlay and loupe; edit
   columns/rows with automatic initial suggestion; move/add thick 10-step lines
   with derived thin lines and labels; colorblind-friendly wave, intersection
   and boundary editing; reset and legacy-grid compatibility.
-- **Straightening:** non-destructive in-browser **Begradigen** from the grid
+- **Straightening:** non-destructive in-browser **Straighten** from the grid
   geometry (perspective, waves, intersections, boundary offsets, warp mesh);
   switchable original/straightened views; rectified PNGs are cached in
-  IndexedDB and reused across reloads and in Raster, Zuordnung and Markieren.
-- **Zuordnung:** assign cells to the active floss (auto-creating flosses),
+  IndexedDB and reused across reloads and in Grid, Assignment and Marking.
+- **Assignment:** assign cells to the active floss (auto-creating flosses),
   reference-based in-browser symbol matching with adjustable threshold,
-  candidate review tiles (accept/dismiss, **Alle verwerfen** with trash icon,
-  Enter key accepts), a **3/4-Stich** mode for diagonally
+  candidate review tiles (accept/dismiss, **Dismiss all** with trash icon,
+  Enter key accepts), a **3/4 stitch** mode for diagonally
   split cells (selectable diagonal, per-triangle assignment, triangle-cropped
-  candidates and removal), **Entfernen** mode, right-click removal of any
+  candidates and removal), **Remove** mode, right-click removal of any
   assigned cell/triangle (right-drag still pans) and a colorblind-friendly cell
   legend.
-- **Floss list (Garne):** add/edit/remove with stitch type, count, brand,
+- **Floss list:** add/edit/remove with stitch type, count, brand,
   numbers and blend number; duplicate entries with identical stitch type,
   count, brand, number and blend number are rejected; deleting a floss asks for
   confirmation (including assigned cell count); newly added flosses become
@@ -62,20 +62,20 @@ cross-stitch charts.
   symbol column; in-browser OCR (lazy Tesseract worker) recognizes numbers and
   symbol crops; review new/existing flosses, merge or dismiss candidates,
   inspect recoverable discards, and undo/redo everything.
-- **Markieren:** chart view with toggleable grid/straightened overlay; click
+- **Marking:** chart view with toggleable grid/straightened overlay; click
   cells to toggle finished marks, right-click a cell on desktop to remove its
-  mark (right-drag still pans), use **Flächenmodus** to drag-paint an area or
-  **Entfernen** to clear marks by click/drag, click a floss in the sidebar to
+  mark (right-drag still pans), use **Area mode** to drag-paint an area or
+  **Remove** to clear marks by click/drag, click a floss in the sidebar to
   highlight its assigned cells (click it again to deselect; no active floss
   allowed in this step), with colorblind-friendly patterned legend (blue hatch
   for finished marks, vermillion dashed outline for the active floss),
   undo/redo, persistence, archive and sync support.
-- **Legend reference panel:** show/hide legends in Zuordnung and Markieren
+- **Legend reference panel:** show/hide legends in Assignment and Marking
   in a sticky, zoomable and pannable side panel.
 
 ## Future features
 
-- **Raster:** handling cropped partial edge cells and partial cells.
+- **Grid:** handling cropped partial edge cells and partial cells.
 - **PWA/offline app shell:** manifest and service worker.
 - **Sync:** optional conflict copies instead of last-write-wins.
 
@@ -180,15 +180,15 @@ my-project.csfairy
   without breaking older readers, while breaking changes bump `formatVersion`.
 - `images/…` stores the original image bytes unmodified (no Base64 overhead).
   `rectified/…` stores cached straightened PNGs for the current grid geometry;
-  importing restores them so subsequent Raster/Zuordnung/Markieren views reuse
+  importing restores them so subsequent Grid/Assignment/Marking views reuse
   them without recomputation. Older archives without this optional entry remain
   readable, and older readers ignore the extra files.
 - On import, archive paths, sizes and checksums are validated; images, project
   state and rectified cache entries are written atomically, starting with an
   empty local undo history. Legacy archives containing `history.json` remain
   readable (the history is ignored). Importing an existing project ID
-  never overwrites silently: the user chooses **Als Kopie importieren** or
-  **Ersetzen**, and replacing asks for a second confirmation.
+  never overwrites silently: the user chooses **Import as copy** or
+  **Replace**, and replacing asks for a second confirmation.
 - Undo/redo history is bounded to the latest 30 actions and stored locally
   only; it is not included in `.csfairy` archives or Supabase sync.
 
@@ -197,14 +197,14 @@ my-project.csfairy
 Extracted raster symbol icons can be traced into vector candidates, reviewed
 locally and added to the custom vector symbol library:
 
-1. In the floss sidebar click the download button **Extrahierte Icons
-   exportieren** to download `cs-fairy-extracted-icons.json` (all flosses that
+1. In the floss sidebar click the download button **Export extracted
+   icons** to download `cs-fairy-extracted-icons.json` (all flosses that
    have an extracted `symbolIcon`, including flosses whose display already uses
    a bundled symbol).
 2. Run the vectorizer on that export (or on a folder of PNG/JPG icon crops):
 
 ```bash
-yarn symbols:vectorize ~/Downloads/cs-fairy-extracted-icons.json --category "Eigene Symbole"
+yarn symbols:vectorize ~/Downloads/cs-fairy-extracted-icons.json --category "Custom symbols"
 yarn symbols:review
 ```
 
@@ -215,16 +215,16 @@ outline with blur, median and morphological closing/opening, traces each symbol
 with smoothed Potrace curves, normalizes it into the 64×64 symbol viewBox and
 writes review data to `.symbol-review/` (ignored by git). Open the printed local URL
 (`http://127.0.0.1:4318/`), edit names, choose an existing or new category,
-mark candidates as accepted or rejected, and click **Akzeptierte übernehmen**
+mark candidates as accepted or rejected, and click **Accept selected**
 to write them to `src/lib/symbols/custom-symbols.ts`. Each candidate shows a
 vector-similarity-based **name suggestion** from the existing symbol library
 (e.g. „Pfeil unten links“, „Ungleich“, „Buchstabe N“) that can be applied with
-one click. With **Bearbeiten** each
-candidate can be refined manually on a 64-scaled canvas: **Entfernen** paints
-white to remove bulges, **Zeichnen** paints black freehand and **Linie** draws
+one click. With **Edit** each
+candidate can be refined manually on a 64-scaled canvas: **Remove** paints
+white to remove bulges, **Draw** paints black freehand and **Line** draws
 straight black lines (adjustable brush size, undo, reset to original).
-**Anwenden & neu vektorisieren** re-traces the edited canvas with `potrace`
-while preserving the 64 viewBox coordinates; **Original wiederherstellen**
+**Apply & re-vectorize** re-traces the edited canvas with `potrace`
+while preserving the 64 viewBox coordinates; **Restore original**
 restores the first traced path. The app automatically loads these custom
 symbols together with the built-in library. The extracted `symbolIcon` matching
 data remains untouched.
@@ -277,6 +277,6 @@ server automatically when it is not already running.
 
 ## Documentation
 
-- [`REQUIREMENTS.md`](./REQUIREMENTS.md) – functional requirements (German)
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md) – stack and architecture decisions (German)
-- [`AGENTS.md`](./AGENTS.md) – working rules (German)
+- [`REQUIREMENTS.md`](./REQUIREMENTS.md) – functional requirements
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md) – stack and architecture decisions
+- [`AGENTS.md`](./AGENTS.md) – working rules
