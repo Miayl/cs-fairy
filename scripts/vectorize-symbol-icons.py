@@ -107,6 +107,20 @@ def remove_small_components(mask: np.ndarray) -> np.ndarray:
     return cleaned
 
 
+def smooth_mask(mask: np.ndarray) -> np.ndarray:
+    image = Image.fromarray(np.where(mask, 255, 0).astype(np.uint8), 'L')
+    # Median removes single-pixel waviness; closing/opening rounds notches and
+    # small bumps while preserving intentional dots and stroke thickness.
+    image = image.filter(ImageFilter.MedianFilter(5))
+    image = (
+        image.filter(ImageFilter.MaxFilter(5))
+        .filter(ImageFilter.MinFilter(5))
+        .filter(ImageFilter.MinFilter(5))
+        .filter(ImageFilter.MaxFilter(5))
+    )
+    return np.asarray(image) > 127
+
+
 def trace_icon(source_data: bytes, max_extent: float) -> tuple[str, str]:
     gray = load_grayscale(source_data)
     source = np.asarray(gray, dtype=float) / 255.0
@@ -117,9 +131,12 @@ def trace_icon(source_data: bytes, max_extent: float) -> tuple[str, str]:
     width = max(1, round(gray.size[0] * upscale))
     height = max(1, round(gray.size[1] * upscale))
     enlarged = gray.resize((width, height), Image.Resampling.LANCZOS)
-    enlarged = enlarged.filter(ImageFilter.GaussianBlur(radius=1.2))
+    enlarged = enlarged.filter(ImageFilter.GaussianBlur(radius=1.6))
     darkness = 1.0 - np.asarray(enlarged, dtype=float) / 255.0
     mask = remove_small_components(darkness > threshold)
+    if not mask.any():
+        raise ValueError('Keine dunkle Symbolform erkannt.')
+    mask = remove_small_components(smooth_mask(mask))
     if not mask.any():
         raise ValueError('Keine dunkle Symbolform erkannt.')
 
@@ -142,11 +159,11 @@ def trace_icon(source_data: bytes, max_extent: float) -> tuple[str, str]:
                 '-o',
                 str(svg_path),
                 '-t',
-                '16',
+                '24',
                 '-a',
-                '1.0',
+                '1.34',
                 '-O',
-                '0.5',
+                '1.5',
             ],
             check=True,
             capture_output=True,

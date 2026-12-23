@@ -87,9 +87,11 @@
   inkl. `flossId`, Name, Stichart, Marke, Nummern und Data-URL; auch wenn die
   Anzeige bereits `symbolId` nutzt). `scripts/vectorize-symbol-icons.py` nimmt
   dieses JSON oder Bildordner, schätzt den Papierhintergrund aus den
-  Nicht-Tinten-Pixeln, glättet per Gauß-Blur, filtert kleine Störkomponenten
-  relativ zur größten Symbolkomponente (Papierflecken verschwinden, gewollte
-  Punkte bleiben), vektorisiert mit `potrace`, normiert die Pfade in die
+  Nicht-Tinten-Pixeln, glättet per Gauß-Blur (1.6 px), filtert kleine
+  Störkomponenten relativ zur größten Symbolkomponente (Papierflecken
+  verschwinden, gewollte Punkte bleiben), glättet die Binärmaske zusätzlich mit
+  Median- und morphologischem Schließen/Öffnen (5er-Kernel), vektorisiert mit
+  `potrace` (`--turdsize 24`, `--alphamax 1.34`, `--opttolerance 1.5`), normiert die Pfade in die
   64×64-ViewBox und schreibt Kandidaten nach `.symbol-review/review.json`.
   `scripts/symbol-review-server.mjs` serviert die lokale Review-Seite
   `scripts/symbol-review.html` (Akzeptieren/Verwerfen, Name bearbeiten,

@@ -193,9 +193,10 @@ yarn symbols:review
 
 `symbols:vectorize` requires Python 3 with `numpy`, `Pillow` and `fontTools`
 plus `potrace` on `PATH`. It estimates the paper background from non-ink
-pixels, cleans noise/speckles with a relative component filter and blur, traces
-each symbol, normalizes it into the 64×64 symbol viewBox and writes review data
-to `.symbol-review/` (ignored by git). Open the printed local URL
+pixels, cleans noise/speckles with a relative component filter, smooths the
+outline with blur, median and morphological closing/opening, traces each symbol
+with smoothed Potrace curves, normalizes it into the 64×64 symbol viewBox and
+writes review data to `.symbol-review/` (ignored by git). Open the printed local URL
 (`http://127.0.0.1:4318/`), edit names, choose an existing or new category,
 mark candidates as accepted or rejected, and click **Akzeptierte übernehmen**
 to write them to `src/lib/symbols/custom-symbols.ts`. The app automatically
