@@ -86,14 +86,31 @@ cross-stitch charts.
     The **Entfernen** mode removes clicked assigned cells from the active
     floss again (including their recognition reference); removed cells can
     reappear as candidates for the remaining references.
+- **Key legend extraction:** The floss sidebar opens a dialog for extracting
+  flosses from a key image. Drag a rectangle around the legend table, choose
+  one brand per scan, a default stitch type (Cross, editable per candidate
+  before accepting) and whether the symbol column is left or right. The
+  selected photo region is deskewed, table lines are removed, and OCR runs
+  locally in a Web Worker (Tesseract.js is lazy-loaded on the first scan).
+  Each row yields a number, an optional second blend number and a cropped
+  symbol icon. Candidates are reviewed in two separate sections: **Neue
+  Fäden** can be accepted/dismissed, with numbers, blend number and stitch
+  type editable first; **Bereits vorhanden** matches existing flosses by
+  brand + number set and/or symbol icon similarity. Merging fills missing
+  numbers/brand; adding or replacing a symbol icon requires explicit
+  checkbox confirmation. Dismissed candidates stay suppressed on rescan;
+  candidates, edits, acceptances, merges and dismissals are undoable and
+  persisted.
 - **Markieren** currently shows the chart with the toggleable grid/straightened
   overlay; its marking features are still a placeholder.
 - Floss entries can already be added, edited and removed with a stitch type,
-  brand and optional numeric number, shown in the sidebar.
+  brand, optional numeric number and optional second blend number, shown in
+  the sidebar.
 - Chart and key images can be imported (file picker or drag & drop), viewed
   fullscreen with zoom (buttons, mouse wheel or double-click; pan by
   right-click drag or two-finger drag), switched between chart/key, reordered,
-  and removed. Key images are reference-only. HEIC/HEIF files are converted
+  and removed. Key images serve as reference and as legend source for floss
+  extraction. HEIC/HEIF files are converted
   losslessly to PNG at full resolution on import using a lazy-loaded decoder.
 - Not implemented yet: cropped partial edge cells, stitching/marking/area mode,
   PWA/offline support and cloud sync.

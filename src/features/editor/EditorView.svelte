@@ -7,7 +7,7 @@
     GridCornerId,
     NormalizedPoint,
   } from '../../domain/gridding/model';
-  import type { FlossChanges } from '../../domain/project/actions';
+  import type { FlossChanges, KeyFlossCandidateChanges } from '../../domain/project/actions';
   import {
     PROJECT_STEPS,
     PROJECT_STEP_LABELS,
@@ -15,6 +15,7 @@
     type FlossInput,
     type GridCellRef,
     type ImageKind,
+    type KeyFlossCandidate,
     type ProjectStep,
     createFloss,
   } from '../../domain/project/model';
@@ -22,6 +23,7 @@
   import Icon from '../../ui/Icon.svelte';
   import { ProjectEditorController } from './ProjectEditorController.svelte.ts';
   import FlossSidebar from './FlossSidebar.svelte';
+  import KeyFlossExtractionDialog from './KeyFlossExtractionDialog.svelte';
   import SaveStatus from './SaveStatus.svelte';
   import GriddingStep from './steps/GriddingStep.svelte';
   import ImagesStep from './steps/ImagesStep.svelte';
@@ -53,6 +55,12 @@
 
   let renaming = $state(false);
   let renameValue = $state('');
+  let showKeyExtraction = $state(false);
+
+  const keyImages = $derived((project?.images ?? []).filter((image) => image.kind === 'key'));
+  const pendingKeyFlossCount = $derived(
+    (project?.keyFlossCandidates ?? []).filter((candidate) => !candidate.dismissed).length,
+  );
 
   onMount(() => {
     void editor.load(projectId);
@@ -134,6 +142,51 @@
 
   function setSymbolThreshold(threshold: number): void {
     editor.dispatch({ type: 'setSymbolThreshold', threshold }, 'Set symbol threshold');
+  }
+
+  function setKeyFlossCandidates(
+    keyImageId: string,
+    candidates: KeyFlossCandidate[],
+  ): void {
+    editor.dispatch(
+      { type: 'setKeyFlossCandidates', keyImageId, candidates },
+      'Store key legend candidates',
+    );
+  }
+
+  function updateKeyFlossCandidate(
+    candidateId: string,
+    changes: KeyFlossCandidateChanges,
+  ): void {
+    editor.dispatch(
+      { type: 'updateKeyFlossCandidate', candidateId, changes },
+      'Update key legend candidate',
+    );
+  }
+
+  function dismissKeyFlossCandidates(candidateIds: string[]): void {
+    editor.dispatch(
+      { type: 'dismissKeyFlossCandidates', candidateIds },
+      'Dismiss key legend candidates',
+    );
+  }
+
+  function acceptKeyFlossCandidates(candidateIds: string[]): void {
+    editor.dispatch(
+      { type: 'acceptKeyFlossCandidates', candidateIds },
+      'Accept key legend candidates',
+    );
+  }
+
+  function mergeKeyFlossCandidate(
+    candidateId: string,
+    flossId: string,
+    includeSymbolIcon: boolean,
+  ): void {
+    editor.dispatch(
+      { type: 'mergeKeyFlossCandidate', candidateId, flossId, includeSymbolIcon },
+      'Merge key legend candidate',
+    );
   }
 
   function importImages(files: File[], kind: ImageKind) {
@@ -523,9 +576,26 @@
           onAdd={addFloss}
           onUpdate={updateFloss}
           onRemove={removeFloss}
+          keyExtractionCount={pendingKeyFlossCount}
+          onOpenKeyExtraction={() => (showKeyExtraction = true)}
         />
       {/if}
     </div>
+
+    {#if showKeyExtraction}
+      <KeyFlossExtractionDialog
+        keyImages={keyImages}
+        flosses={project.flosses}
+        candidates={project.keyFlossCandidates ?? []}
+        {repository}
+        onSetCandidates={setKeyFlossCandidates}
+        onUpdateCandidate={updateKeyFlossCandidate}
+        onDismissCandidates={dismissKeyFlossCandidates}
+        onAcceptCandidates={acceptKeyFlossCandidates}
+        onMergeCandidate={mergeKeyFlossCandidate}
+        onClose={() => (showKeyExtraction = false)}
+      />
+    {/if}
   </div>
 {:else}
   <div class="editor-state">

@@ -40,17 +40,23 @@ import {
   normalizeMajorLineIntersections,
   normalizeMajorWaves,
 } from '../gridding/model';
+import { getFlossMergePlan } from './floss-matching';
 import {
+  createFloss,
+  DEFAULT_STITCH_TYPE,
   type Floss,
   type FlossBrandId,
   type GridCellRef,
   gridCellKey,
   type ImageKind,
+  isStitchTypeId,
+  type KeyFlossCandidate,
   normalizeFlossNumber,
   normalizeProjectName,
   type Project,
   type ProjectImage,
   type ProjectStep,
+  resolveFlossBrand,
   type StitchTypeId,
 } from './model';
 
@@ -209,6 +215,14 @@ export interface FlossChanges {
   stitchType?: StitchTypeId;
   brand?: FlossBrandId;
   number?: string;
+  number2?: string;
+}
+
+export interface KeyFlossCandidateChanges {
+  brand?: FlossBrandId;
+  stitchType?: StitchTypeId;
+  number?: string;
+  number2?: string;
 }
 
 export type ProjectAction =
@@ -245,6 +259,24 @@ export type ProjectAction =
       dismissedCells: GridCellRef[];
     }
   | { type: 'setSymbolThreshold'; threshold: number }
+  | {
+      type: 'setKeyFlossCandidates';
+      keyImageId: string;
+      candidates: KeyFlossCandidate[];
+    }
+  | {
+      type: 'updateKeyFlossCandidate';
+      candidateId: string;
+      changes: KeyFlossCandidateChanges;
+    }
+  | { type: 'dismissKeyFlossCandidates'; candidateIds: string[] }
+  | { type: 'acceptKeyFlossCandidates'; candidateIds: string[] }
+  | {
+      type: 'mergeKeyFlossCandidate';
+      candidateId: string;
+      flossId: string;
+      includeSymbolIcon?: boolean;
+    }
   | { type: 'addImage'; image: ProjectImage }
   | { type: 'removeImage'; imageId: string }
   | { type: 'setImageKind'; imageId: string; kind: ImageKind }
@@ -377,6 +409,15 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           delete floss.number;
         } else {
           floss.number = number;
+        }
+      }
+
+      if ('number2' in action.changes) {
+        const number2 = normalizeFlossNumber(action.changes.number2);
+        if (number2 === undefined) {
+          delete floss.number2;
+        } else {
+          floss.number2 = number2;
         }
       }
       break;
@@ -600,6 +641,137 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       draft.symbolThreshold = threshold;
       break;
     }
+    case 'setKeyFlossCandidates': {
+      const image = draft.images.find((candidate) => candidate.id === action.keyImageId);
+      if (image?.kind !== 'key') return;
+      const dismissed = draft.keyFlossCandidates.filter(
+        (candidate) => candidate.keyImageId === action.keyImageId && candidate.dismissed,
+      );
+      const dismissedIds = new Set(dismissed.map((candidate) => candidate.id));
+      const incoming = new Map<string, KeyFlossCandidate>();
+      for (const candidate of action.candidates) {
+        if (!candidate.id || dismissedIds.has(candidate.id)) continue;
+        const normalized: KeyFlossCandidate = {
+          id: candidate.id,
+          keyImageId: action.keyImageId,
+          brand: resolveFlossBrand(candidate.brand),
+          stitchType: isStitchTypeId(candidate.stitchType)
+            ? candidate.stitchType
+            : DEFAULT_STITCH_TYPE,
+          dismissed: false,
+        };
+        const number = normalizeFlossNumber(candidate.number);
+        if (number !== undefined) normalized.number = number;
+        const number2 = normalizeFlossNumber(candidate.number2);
+        if (number2 !== undefined) normalized.number2 = number2;
+        if (candidate.symbolIcon) normalized.symbolIcon = candidate.symbolIcon;
+        if (
+          typeof candidate.ocrConfidence === 'number' &&
+          Number.isFinite(candidate.ocrConfidence)
+        ) {
+          normalized.ocrConfidence = Math.min(1, Math.max(0, candidate.ocrConfidence));
+        }
+        incoming.set(candidate.id, normalized);
+      }
+      const nextCandidates = [...dismissed, ...incoming.values()];
+      draft.keyFlossCandidates = draft.keyFlossCandidates.filter(
+        (candidate) => candidate.keyImageId !== action.keyImageId,
+      );
+      draft.keyFlossCandidates.push(...nextCandidates);
+      break;
+    }
+    case 'updateKeyFlossCandidate': {
+      const candidate = draft.keyFlossCandidates.find(
+        (entry) => entry.id === action.candidateId && !entry.dismissed,
+      );
+      if (!candidate) return;
+      if (action.changes.brand !== undefined) {
+        candidate.brand = resolveFlossBrand(action.changes.brand);
+      }
+      if (action.changes.stitchType !== undefined && isStitchTypeId(action.changes.stitchType)) {
+        candidate.stitchType = action.changes.stitchType;
+      }
+      if ('number' in action.changes) {
+        const number = normalizeFlossNumber(action.changes.number);
+        if (number === undefined) {
+          delete candidate.number;
+        } else {
+          candidate.number = number;
+        }
+      }
+      if ('number2' in action.changes) {
+        const number2 = normalizeFlossNumber(action.changes.number2);
+        if (number2 === undefined) {
+          delete candidate.number2;
+        } else {
+          candidate.number2 = number2;
+        }
+      }
+      break;
+    }
+    case 'dismissKeyFlossCandidates': {
+      const ids = new Set(action.candidateIds);
+      for (const candidate of draft.keyFlossCandidates) {
+        if (ids.has(candidate.id) && !candidate.dismissed) candidate.dismissed = true;
+      }
+      break;
+    }
+    case 'acceptKeyFlossCandidates': {
+      const ids = new Set(action.candidateIds);
+      if (ids.size === 0) return;
+      const accepted = draft.keyFlossCandidates.filter(
+        (candidate) => !candidate.dismissed && ids.has(candidate.id),
+      );
+      if (accepted.length === 0) return;
+      for (const candidate of accepted) {
+        const floss = createFloss({
+          stitchType: candidate.stitchType,
+          brand: candidate.brand,
+          number: candidate.number,
+          number2: candidate.number2,
+          symbolIcon: candidate.symbolIcon,
+        });
+        draft.flosses.push(floss);
+      }
+      draft.keyFlossCandidates = draft.keyFlossCandidates.filter(
+        (candidate) => !(ids.has(candidate.id) && !candidate.dismissed),
+      );
+      break;
+    }
+    case 'mergeKeyFlossCandidate': {
+      const index = draft.keyFlossCandidates.findIndex(
+        (candidate) => candidate.id === action.candidateId && !candidate.dismissed,
+      );
+      if (index < 0) return;
+      const candidate = draft.keyFlossCandidates[index];
+      const floss = draft.flosses.find((entry) => entry.id === action.flossId);
+      if (!candidate || !floss) return;
+      const plan = getFlossMergePlan(floss, candidate);
+      let changed = false;
+      if (plan.number !== undefined && !floss.number) {
+        floss.number = plan.number;
+        changed = true;
+      }
+      if (plan.number2 !== undefined && !floss.number2) {
+        floss.number2 = plan.number2;
+        changed = true;
+      }
+      if (plan.brand !== undefined && resolveFlossBrand(floss.brand) !== plan.brand) {
+        floss.brand = plan.brand;
+        changed = true;
+      }
+      if (
+        action.includeSymbolIcon &&
+        candidate.symbolIcon &&
+        floss.symbolIcon !== candidate.symbolIcon
+      ) {
+        floss.symbolIcon = candidate.symbolIcon;
+        changed = true;
+      }
+      if (!changed) return;
+      draft.keyFlossCandidates.splice(index, 1);
+      break;
+    }
     case 'addImage': {
       if (draft.images.some((image) => image.id === action.image.id)) return;
       draft.images.push(action.image);
@@ -618,12 +790,20 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       draft.assignments = draft.assignments.filter(
         (assignment) => assignment.imageId !== action.imageId,
       );
+      draft.keyFlossCandidates = draft.keyFlossCandidates.filter(
+        (candidate) => candidate.keyImageId !== action.imageId,
+      );
       break;
     }
     case 'setImageKind': {
       const image = draft.images.find((candidate) => candidate.id === action.imageId);
       if (!image || image.kind === action.kind) return;
       image.kind = action.kind;
+      if (action.kind !== 'key') {
+        draft.keyFlossCandidates = draft.keyFlossCandidates.filter(
+          (candidate) => candidate.keyImageId !== action.imageId,
+        );
+      }
       break;
     }
     case 'moveImage': {

@@ -26,8 +26,9 @@ zunächst auf Firefox.
 - Lokale Bilddateien auswählen und dem Projekt hinzufügen.
 - Bilder werden in zwei Typen unterschieden:
   - **Chart-Bilder:** Dienen als Grundlage für Raster, Zuordnung und Markieren.
-  - **Key-Bilder:** Dienen ausschließlich als Referenz (z. B. die
-    Originallegende) zum Nachschauen. Sie werden weder markiert noch bearbeitet.
+  - **Key-Bilder:** Dienen als Referenz (z. B. die Originallegende) und zur
+    Extraktion von Fäden aus der Legende. Sie werden weder markiert noch
+    bearbeitet.
 
 ## 2. Raster
 
@@ -53,7 +54,7 @@ Schritt 2).
 - **Floss-Angaben:**
   - Stichart: Cross (Standard), Half, 3/4 sowie weitere existierende
     Sticharten (erweiterbar).
-  - Optional: Nummer.
+  - Optional: Nummer und optionale zweite Nummer für Blends (z. B. 310 + 379).
 - **Symbolerkennung:** Automatisch laufende Bilderkennung markiert ähnliche
   Symbole und zeigt sie als Kandidaten an.
   - Der Threshold ist einstellbar und liegt standardmäßig bei **80 %**.
@@ -63,6 +64,25 @@ Schritt 2).
 - **Manuelle Zuordnung:** Kästchen können auch manuell hinzugefügt werden.
 - **Entfernen-Modus:** Es gibt einen Modus, um zugeordnete Kästchen per Klick
   wieder vom aktiven Faden zu entfernen.
+- **Fäden aus Key-Bild extrahieren:** In der Faden-Seitenleiste öffnet ein
+  Button ein Dialogfenster für Key-Bilder.
+  - Legendenbereich im Key-Bild als Rechteck aufziehen (auch für abfotografierte,
+    leicht schräge Legenden; automatische Schräglagenkorrektur und
+    Tabellenlinien-Entfernung vor der Erkennung).
+  - Pro Scan eine Marke; Stichart standardmäßig Cross und vor der Übernahme
+    pro Kandidat editierbar. Symbolspalte links oder rechts wählbar.
+  - OCR läuft lokal im Browser in einem Web Worker; die Bibliothek wird lazy
+    geladen, das Erkennungsmodell beim ersten Scan.
+  - Pro erkannter Zeile werden Nummer, optionale Blend-Nummer und ein
+    Symbol-Ausschnitt als Kandidat vorgeschlagen.
+  - Kandidaten können übernommen oder verworfen werden (verworfene bleiben bei
+    erneutem Scan ausgeblendet).
+  - Abgleich mit bestehenden Fäden über Marke + Nummern und/oder Symbolbild;
+    bestehende Treffer erscheinen separat. Beim Zusammenführen werden fehlende
+    Nummern/Marke ergänzt; ein fehlendes oder abweichendes Symbol-Icon wird nur
+    nach ausdrücklicher Bestätigung übernommen bzw. ersetzt.
+  - Kandidaten, Bearbeitungen, Übernahmen, Zusammenführungen und Verwürfe sind
+    undo-/redo-fähig und werden lokal gespeichert.
 - **Seitenleiste:** Zeigt die bisher benutzten Floss-Einträge. Das Icon eines
   Floss ist das zuerst angeklickte Kästchen. Stichart und optionale Nummer
   sind dort auf einen Blick sichtbar.
@@ -142,10 +162,18 @@ Schritt 2).
   Klick wieder vom aktiven Faden (inklusive Erkennungsreferenz; verbleibende
   Kästchen können erneut als Kandidaten erscheinen). Faden-Auswahl und
   Symbol-Icon in der Seitenleiste; Einträge
-  anlegen, bearbeiten, löschen mit Stichart, Marke und optionaler Nummer.
+  anlegen, bearbeiten, löschen mit Stichart, Marke sowie optionaler Nummer und
+  optionaler Blend-Nummer.
+  **Key-Legenden-Extraktion:** Dialog aus der Seitenleiste mit Key-Bild-Auswahl,
+  Rechteck-Auswahl der Legende, einer Marke pro Scan, Standard-Stichart
+  (editierbar pro Kandidat) und Symbolspalten-Option; Vorverarbeitung mit
+  Schräglagenkorrektur und Tabellenlinien-Entfernung, lazy geladene
+  Tesseract.js-OCR im Web Worker, Zeilenparser für Nummern/Blend-Nummern und
+  Symbol-Ausschnitte; Kandidaten mit Bearbeiten, Übernehmen, Verwerfen,
+  separatem Abgleich (Marke + Nummern und/oder Symbolähnlichkeit) und
+  Zusammenführen mit bestätigter Icon-Übernahme.
 
 ### Noch offen
 
 - Ausschnitt aus der Anforderungsliste „Offene Punkte“ oben sowie die noch
-  nicht implementierten Schritte Zuordnung/Markieren, Bilderkennung,
-  PWA/Offline und Synchronisation.
+  nicht implementierten Schritte Markieren, PWA/Offline und Synchronisation.

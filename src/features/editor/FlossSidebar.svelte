@@ -7,6 +7,7 @@
     STITCH_TYPES,
     getFlossBrandLabel,
     getFlossIconText,
+    getFlossNumberLabel,
     getStitchTypeLabel,
     resolveFlossBrand,
     type Floss,
@@ -23,6 +24,8 @@
     onAdd: (input: FlossInput) => void;
     onUpdate: (flossId: string, changes: FlossChanges) => void;
     onRemove: (flossId: string) => void;
+    keyExtractionCount?: number;
+    onOpenKeyExtraction?: () => void;
   }
 
   let {
@@ -32,20 +35,30 @@
     onAdd,
     onUpdate,
     onRemove,
+    keyExtractionCount = 0,
+    onOpenKeyExtraction,
   }: Props = $props();
 
   let newStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
   let newBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
   let newNumber = $state('');
+  let newNumber2 = $state('');
   let editingId = $state<string | null>(null);
   let editStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
   let editBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
   let editNumber = $state('');
+  let editNumber2 = $state('');
 
   function handleAdd(event: SubmitEvent): void {
     event.preventDefault();
-    onAdd({ stitchType: newStitchType, brand: newBrand, number: newNumber });
+    onAdd({
+      stitchType: newStitchType,
+      brand: newBrand,
+      number: newNumber,
+      number2: newNumber2,
+    });
     newNumber = '';
+    newNumber2 = '';
   }
 
   function startEdit(floss: Floss): void {
@@ -53,6 +66,7 @@
     editStitchType = floss.stitchType;
     editBrand = resolveFlossBrand(floss.brand);
     editNumber = floss.number ?? '';
+    editNumber2 = floss.number2 ?? '';
   }
 
   function cancelEdit(): void {
@@ -65,6 +79,7 @@
       stitchType: editStitchType,
       brand: editBrand,
       number: editNumber,
+      number2: editNumber2,
     });
     editingId = null;
   }
@@ -80,8 +95,16 @@
     newNumber = readNumberInput(event);
   }
 
+  function handleNewNumber2Input(event: Event): void {
+    newNumber2 = readNumberInput(event);
+  }
+
   function handleEditNumberInput(event: Event): void {
     editNumber = readNumberInput(event);
+  }
+
+  function handleEditNumber2Input(event: Event): void {
+    editNumber2 = readNumberInput(event);
   }
 </script>
 
@@ -90,6 +113,21 @@
     <h2 id="floss-heading">Fäden</h2>
     <span class="floss-count">{flosses.length}</span>
   </div>
+
+  {#if onOpenKeyExtraction}
+    <button
+      class="button button-small key-extract-button"
+      type="button"
+      onclick={onOpenKeyExtraction}
+      title="Fäden aus einem Key-Bild extrahieren"
+    >
+      <Icon name="scan" />
+      Fäden aus Key-Bild
+      {#if keyExtractionCount > 0}
+        <span class="key-candidate-badge">{keyExtractionCount}</span>
+      {/if}
+    </button>
+  {/if}
 
   <form class="add-form" onsubmit={handleAdd}>
     <label class="field-label">
@@ -122,6 +160,21 @@
         autocomplete="off"
         value={newNumber}
         oninput={handleNewNumberInput}
+      />
+    </label>
+
+    <label class="field-label">
+      Blend-Nummer (optional)
+      <input
+        class="input"
+        type="text"
+        inputmode="numeric"
+        pattern="[0-9]*"
+        placeholder="z. B. 379"
+        maxlength="10"
+        autocomplete="off"
+        value={newNumber2}
+        oninput={handleNewNumber2Input}
       />
     </label>
 
@@ -171,6 +224,20 @@
                 />
               </label>
 
+              <label class="field-label">
+                Blend-Nummer (optional)
+                <input
+                  class="input"
+                  type="text"
+                  inputmode="numeric"
+                  pattern="[0-9]*"
+                  maxlength="10"
+                  autocomplete="off"
+                  value={editNumber2}
+                  oninput={handleEditNumber2Input}
+                />
+              </label>
+
               <div class="edit-actions">
                 <button class="button button-primary button-small" type="submit">Speichern</button>
                 <button class="button button-small" type="button" onclick={cancelEdit}>
@@ -196,7 +263,9 @@
               <span class="floss-info">
                 <span class="floss-stitch">{getStitchTypeLabel(floss.stitchType)}</span>
                 <span class="floss-number">
-                  {getFlossBrandLabel(floss.brand)}{floss.number ? ` · ${floss.number}` : ''}
+                  {getFlossBrandLabel(floss.brand)}{getFlossNumberLabel(floss)
+                    ? ` · ${getFlossNumberLabel(floss)}`
+                    : ''}
                 </span>
               </span>
             </button>
@@ -262,6 +331,25 @@
     background: var(--color-surface-muted);
     color: var(--color-text-muted);
     font-size: 0.85rem;
+  }
+
+  .key-extract-button {
+    justify-content: center;
+    width: 100%;
+    gap: 0.4rem;
+  }
+
+  .key-candidate-badge {
+    display: inline-grid;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    place-content: center;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+    font-size: 0.75rem;
+    font-weight: 700;
   }
 
   .add-form,

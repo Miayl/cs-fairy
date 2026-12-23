@@ -4,6 +4,7 @@ import {
   createProject,
   FLOSS_BRANDS,
   getFlossBrandLabel,
+  getFlossNumberLabel,
   normalizeFlossNumber,
   resolveFlossBrand,
 } from './model';
@@ -26,6 +27,7 @@ describe('createProject', () => {
       grids: [],
       flosses: [],
       assignments: [],
+      keyFlossCandidates: [],
       symbolThreshold: 0.8,
     });
   });
@@ -67,6 +69,21 @@ describe('createFloss', () => {
   it('omits blank or non-numeric floss numbers', () => {
     expect(createFloss({ number: '   ' }).number).toBeUndefined();
     expect(createFloss({ number: 'ABC' }).number).toBeUndefined();
+  });
+
+  it('stores a second blend number and displays both numbers', () => {
+    const floss = createFloss(
+      { number: ' 310 ', number2: ' 379 ', symbolIcon: 'data:image/png;base64,AAA' },
+      { id: 'floss-3', now: fixedDate },
+    );
+
+    expect(floss.number).toBe('310');
+    expect(floss.number2).toBe('379');
+    expect(floss.symbolIcon).toBe('data:image/png;base64,AAA');
+    expect(getFlossNumberLabel(floss)).toBe('310 + 379');
+    expect(getFlossNumberLabel({ number: '310' })).toBe('310');
+    expect(getFlossNumberLabel({ number2: '379' })).toBe('379');
+    expect(getFlossNumberLabel({})).toBe('');
   });
 });
 

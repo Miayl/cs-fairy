@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import {
+  estimateSkewAngleDegrees,
+  extractNumbersFromOcrText,
+  type KeyLegendOcrWord,
+  parseKeyLegendRows,
+} from './key-legend-recognition';
+
+function word(text: string, x0: number, y0: number, x1: number, y1: number): KeyLegendOcrWord {
+  return { text, confidence: 90, bbox: { x0, y0, x1, y1 } };
+}
+
+describe('key legend OCR parsing', () => {
+  it('extracts numbers from OCR tokens and common confusable glyphs', () => {
+    expect(extractNumbersFromOcrText('310')).toEqual(['310']);
+    expect(extractNumbersFromOcrText('31O')).toEqual(['310']);
+    expect(extractNumbersFromOcrText('310+379')).toEqual(['310', '379']);
+    expect(extractNumbersFromOcrText('DMC 5200')).toEqual(['5200']);
+    expect(extractNumbersFromOcrText('abc')).toEqual([]);
+  });
+
+  it('parses single and blend number rows from OCR words', () => {
+    const rows = parseKeyLegendRows(
+      [
+        word('310', 300, 85, 370, 110),
+        word('379', 300, 145, 370, 170),
+        word('310', 260, 205, 330, 230),
+        word('379', 340, 206, 410, 231),
+        word('12', 50, 80, 80, 105),
+      ],
+      800,
+      480,
+      'left',
+    );
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => [row.number, row.number2])).toEqual([
+      ['310', undefined],
+      ['379', undefined],
+      ['310', '379'],
+    ]);
+    expect(rows[0]?.confidence).toBeCloseTo(0.9);
+    expect(rows[0]?.bandTop).toBeLessThan(85);
+    expect(rows[0]?.bandBottom).toBeGreaterThan(110);
+  });
+
+  it('ignores digit-like OCR tokens on the symbol side', () => {
+    const rows = parseKeyLegendRows(
+      [word('22', 500, 80, 540, 105), word('310', 110, 84, 190, 109)],
+      800,
+      300,
+      'right',
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.number).toBe('310');
+  });
+
+  it('estimates a slight rotation of long horizontal lines', () => {
+    const width = 400;
+    const height = 200;
+    const mask = new Uint8Array(width * height);
+    const radians = (3 * Math.PI) / 180;
+    const slope = Math.tan(radians);
+    for (const baseY of [40, 100, 160]) {
+      for (let x = 20; x < width - 20; x += 1) {
+        const y = Math.round(baseY + (x - width / 2) * slope);
+        for (let thickness = -1; thickness <= 1; thickness += 1) {
+          const targetY = y + thickness;
+          if (targetY >= 0 && targetY < height) mask[targetY * width + x] = 1;
+        }
+      }
+    }
+    const angle = estimateSkewAngleDegrees(mask, width, height, 8, 0.2);
+    expect(Math.abs(angle - 3)).toBeLessThanOrEqual(0.3);
+  });
+});

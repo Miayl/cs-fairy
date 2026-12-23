@@ -128,6 +128,7 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded?.grids).toEqual([]);
     expect(loaded?.flosses).toEqual([legacyFloss]);
     expect(loaded?.assignments).toEqual([]);
+    expect(loaded?.keyFlossCandidates).toEqual([]);
     expect(loaded?.symbolThreshold).toBe(0.8);
     expect(loaded && 'threads' in loaded).toBe(false);
   });
@@ -167,7 +168,70 @@ describe('IndexedDbProjectRepository', () => {
     const loaded = await repository.getProject(project.id);
     expect(loaded?.flosses[0]?.symbolIcon).toBe('data:image/png;base64,AAA');
     expect(loaded?.assignments).toEqual(project.assignments);
+    expect(loaded?.keyFlossCandidates).toEqual([]);
     expect(loaded?.symbolThreshold).toBe(0.72);
+  });
+
+  it('normalizes and preserves key legend candidates and blend numbers', async () => {
+    const repository = createRepository();
+    const project = createProject('Key legend candidates', { id: 'key-candidates' });
+    project.flosses = [
+      {
+        id: 'floss-blend',
+        stitchType: 'cross',
+        brand: 'dmc',
+        number: '310',
+        number2: '379',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    project.keyFlossCandidates = [
+      {
+        id: 'candidate-1',
+        keyImageId: 'key-image-1',
+        brand: 'dmc',
+        stitchType: 'half',
+        number: '0310',
+        number2: '379',
+        symbolIcon: 'data:image/png;base64,KEY',
+        ocrConfidence: 0.92,
+        dismissed: true,
+      },
+      {
+        id: 'candidate-2',
+        keyImageId: 'key-image-1',
+        brand: 'unknown-brand' as 'dmc',
+        stitchType: 'invalid' as 'cross',
+        number: 'DMC 5200',
+        ocrConfidence: 3,
+      },
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.flosses[0]).toMatchObject({ number: '310', number2: '379' });
+    expect(loaded?.keyFlossCandidates).toEqual([
+      {
+        id: 'candidate-1',
+        keyImageId: 'key-image-1',
+        brand: 'dmc',
+        stitchType: 'half',
+        number: '0310',
+        number2: '379',
+        symbolIcon: 'data:image/png;base64,KEY',
+        ocrConfidence: 0.92,
+        dismissed: true,
+      },
+      {
+        id: 'candidate-2',
+        keyImageId: 'key-image-1',
+        brand: 'other',
+        stitchType: 'cross',
+        number: '5200',
+        ocrConfidence: 1,
+      },
+    ]);
   });
 
   it('migrates assignments without reference cells using the first assigned cell', async () => {

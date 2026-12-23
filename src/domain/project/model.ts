@@ -104,13 +104,38 @@ export interface Floss {
   stitchType: StitchTypeId;
   brand?: FlossBrandId;
   number?: string;
+  number2?: string;
   symbolIcon?: string;
   createdAt: string;
 }
 
+export interface KeyFlossCandidate {
+  id: string;
+  keyImageId: string;
+  brand: FlossBrandId;
+  stitchType: StitchTypeId;
+  number?: string;
+  number2?: string;
+  symbolIcon?: string;
+  ocrConfidence?: number;
+  dismissed?: boolean;
+}
+
+export function keyFlossCandidateId(keyImageId: string, rowIndex: number): string {
+  return `${keyImageId}:legend-row:${rowIndex}`;
+}
+
 export function getFlossIconText(floss: Floss): string {
-  if (floss.number) return floss.number.slice(0, 4);
+  const number = floss.number ?? floss.number2;
+  if (number) return number.slice(0, 4);
   return getStitchTypeLabel(floss.stitchType).slice(0, 2);
+}
+
+export function getFlossNumberLabel(floss: { number?: string; number2?: string }): string {
+  const numbers = [floss.number, floss.number2].filter(
+    (value): value is string => value !== undefined && value.length > 0,
+  );
+  return numbers.join(' + ');
 }
 
 export interface Project {
@@ -125,6 +150,7 @@ export interface Project {
   grids: ImageGrid[];
   flosses: Floss[];
   assignments: FlossAssignment[];
+  keyFlossCandidates: KeyFlossCandidate[];
   symbolThreshold: number;
 }
 
@@ -164,6 +190,7 @@ export function createProject(name: string, options: CreateProjectOptions = {}):
     grids: [],
     flosses: [],
     assignments: [],
+    keyFlossCandidates: [],
     symbolThreshold: DEFAULT_SYMBOL_THRESHOLD,
   };
 }
@@ -172,6 +199,8 @@ export interface FlossInput {
   stitchType?: StitchTypeId;
   brand?: FlossBrandId;
   number?: string;
+  number2?: string;
+  symbolIcon?: string;
 }
 
 export interface CreateFlossOptions {
@@ -190,6 +219,13 @@ export function createFloss(input: FlossInput = {}, options: CreateFlossOptions 
   const number = normalizeFlossNumber(input.number);
   if (number !== undefined) {
     floss.number = number;
+  }
+  const number2 = normalizeFlossNumber(input.number2);
+  if (number2 !== undefined) {
+    floss.number2 = number2;
+  }
+  if (input.symbolIcon) {
+    floss.symbolIcon = input.symbolIcon;
   }
 
   return floss;

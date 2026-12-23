@@ -108,7 +108,7 @@
     <h2 id="import-heading">Bilder importieren</h2>
     <p class="hint">
       Chart-Bilder dienen als Grundlage für Raster, Zuordnung und Markieren. Key-Bilder dienen
-      nur als Referenz.
+      als Referenz und zur Extraktion von Fäden aus der Legende.
     </p>
   </div>
 
@@ -201,7 +201,9 @@
     <div class="section-title row">
       <div>
         <h2 id="key-images-heading">Key-Bilder</h2>
-        <p class="hint">Nur als Referenz (z. B. Originallegende) – werden weder markiert noch bearbeitet.</p>
+        <p class="hint">
+          Als Referenz und für die Legenden-Extraktion – werden weder markiert noch bearbeitet.
+        </p>
       </div>
       <span class="count-badge">{keyImages.length}</span>
     </div>

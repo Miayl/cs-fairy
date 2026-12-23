@@ -91,10 +91,31 @@ describe('transitionProject', () => {
     const updated = transitionProject(withFloss, {
       type: 'updateFloss',
       flossId: 'floss-1',
-      changes: { number: '' },
+      changes: { number: '', number2: '' },
     });
 
     expect(updated.project.flosses[0].number).toBeUndefined();
+    expect(updated.project.flosses[0].number2).toBeUndefined();
+  });
+
+  it('updates a second blend number on a floss', () => {
+    const withFloss = transitionProject(baseProject, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'cross',
+        brand: 'dmc',
+        number: '310',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+
+    const updated = transitionProject(withFloss, {
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { number2: ' 379 ' },
+    });
+    expect(updated.project.flosses[0]).toMatchObject({ number: '310', number2: '379' });
   });
 
   it('ignores duplicate floss and unknown floss IDs', () => {
@@ -1442,5 +1463,250 @@ describe('transitionProject', () => {
     });
 
     expect(removed.project.grids).toEqual([]);
+  });
+
+  it('stores, edits, dismisses and accepts key legend floss candidates', () => {
+    const keyImage: ProjectImage = {
+      ...chartImage,
+      id: 'key-image-1',
+      kind: 'key',
+      fileName: 'key.png',
+    };
+    const withKeyImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: keyImage,
+    }).project;
+
+    const stored = transitionProject(withKeyImage, {
+      type: 'setKeyFlossCandidates',
+      keyImageId: keyImage.id,
+      candidates: [
+        {
+          id: 'candidate-1',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '310',
+          symbolIcon: 'data:image/png;base64,ONE',
+          ocrConfidence: 0.93,
+        },
+        {
+          id: 'candidate-2',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '379',
+          number2: '5200',
+          symbolIcon: 'data:image/png;base64,TWO',
+        },
+        {
+          id: 'candidate-3',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'half',
+          number: ' 999 ',
+          number2: '',
+          ocrConfidence: 2,
+        },
+      ],
+    });
+    expect(stored.project.keyFlossCandidates).toHaveLength(3);
+    expect(stored.project.keyFlossCandidates[0]).toMatchObject({
+      id: 'candidate-1',
+      number: '310',
+      ocrConfidence: 0.93,
+      dismissed: false,
+    });
+    expect(stored.project.keyFlossCandidates[1]).toMatchObject({
+      number: '379',
+      number2: '5200',
+    });
+    expect(stored.project.keyFlossCandidates[2]).toMatchObject({
+      number: '999',
+      ocrConfidence: 1,
+    });
+    expect(stored.project.keyFlossCandidates[2]?.number2).toBeUndefined();
+
+    const dismissed = transitionProject(stored.project, {
+      type: 'dismissKeyFlossCandidates',
+      candidateIds: ['candidate-1'],
+    });
+    expect(dismissed.project.keyFlossCandidates[0]?.dismissed).toBe(true);
+
+    const rescanned = transitionProject(dismissed.project, {
+      type: 'setKeyFlossCandidates',
+      keyImageId: keyImage.id,
+      candidates: [
+        {
+          id: 'candidate-1',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '310',
+        },
+        {
+          id: 'candidate-4',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '310',
+          number2: '379',
+          symbolIcon: 'data:image/png;base64,FOUR',
+        },
+      ],
+    });
+    expect(rescanned.project.keyFlossCandidates.map((candidate) => candidate.id)).toEqual([
+      'candidate-1',
+      'candidate-4',
+    ]);
+    expect(rescanned.project.keyFlossCandidates[0]?.dismissed).toBe(true);
+    expect(rescanned.project.keyFlossCandidates[1]?.number2).toBe('379');
+
+    const edited = transitionProject(rescanned.project, {
+      type: 'updateKeyFlossCandidate',
+      candidateId: 'candidate-4',
+      changes: {
+        brand: 'anchor',
+        stitchType: 'backstitch',
+        number: ' 111 ',
+        number2: '',
+      },
+    });
+    expect(edited.project.keyFlossCandidates[1]).toMatchObject({
+      brand: 'anchor',
+      stitchType: 'backstitch',
+      number: '111',
+    });
+    expect(edited.project.keyFlossCandidates[1]?.number2).toBeUndefined();
+
+    const accepted = transitionProject(edited.project, {
+      type: 'acceptKeyFlossCandidates',
+      candidateIds: ['candidate-4'],
+    });
+    expect(accepted.project.keyFlossCandidates.map((candidate) => candidate.id)).toEqual([
+      'candidate-1',
+    ]);
+    expect(accepted.project.flosses[0]).toMatchObject({
+      brand: 'anchor',
+      stitchType: 'backstitch',
+      number: '111',
+      symbolIcon: 'data:image/png;base64,FOUR',
+    });
+
+    const withMergeFloss = transitionProject(accepted.project, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-merge',
+        stitchType: 'cross',
+        brand: 'dmc',
+        number: '310',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+    const withMergeCandidate = transitionProject(withMergeFloss, {
+      type: 'setKeyFlossCandidates',
+      keyImageId: keyImage.id,
+      candidates: [
+        {
+          id: 'candidate-5',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '310',
+          number2: '379',
+          symbolIcon: 'data:image/png;base64,FIVE',
+        },
+      ],
+    }).project;
+
+    const mergedFields = transitionProject(withMergeCandidate, {
+      type: 'mergeKeyFlossCandidate',
+      candidateId: 'candidate-5',
+      flossId: 'floss-merge',
+      includeSymbolIcon: false,
+    });
+    expect(mergedFields.project.flosses.find((floss) => floss.id === 'floss-1')).toBeUndefined();
+    expect(mergedFields.project.flosses.find((floss) => floss.id === 'floss-merge')).toMatchObject({
+      number: '310',
+      number2: '379',
+    });
+    expect(
+      mergedFields.project.flosses.find((floss) => floss.id === 'floss-merge')?.symbolIcon,
+    ).toBeUndefined();
+    expect(mergedFields.project.keyFlossCandidates.some((c) => c.id === 'candidate-5')).toBe(false);
+
+    const withIconCandidate = transitionProject(mergedFields.project, {
+      type: 'setKeyFlossCandidates',
+      keyImageId: keyImage.id,
+      candidates: [
+        {
+          id: 'candidate-6',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '310',
+          number2: '379',
+          symbolIcon: 'data:image/png;base64,SIX',
+        },
+      ],
+    }).project;
+    const noUnconfirmedIcon = transitionProject(withIconCandidate, {
+      type: 'mergeKeyFlossCandidate',
+      candidateId: 'candidate-6',
+      flossId: 'floss-merge',
+      includeSymbolIcon: false,
+    });
+    expect(noUnconfirmedIcon.patches).toHaveLength(0);
+    expect(noUnconfirmedIcon.project.keyFlossCandidates.some((c) => c.id === 'candidate-6')).toBe(
+      true,
+    );
+
+    const mergedIcon = transitionProject(withIconCandidate, {
+      type: 'mergeKeyFlossCandidate',
+      candidateId: 'candidate-6',
+      flossId: 'floss-merge',
+      includeSymbolIcon: true,
+    });
+    expect(mergedIcon.project.flosses.find((floss) => floss.id === 'floss-merge')?.symbolIcon).toBe(
+      'data:image/png;base64,SIX',
+    );
+    expect(mergedIcon.project.keyFlossCandidates.some((c) => c.id === 'candidate-6')).toBe(false);
+  });
+
+  it('cleans key candidates when the key image is removed or changed to a chart', () => {
+    const keyImage: ProjectImage = {
+      ...chartImage,
+      id: 'key-cleanup',
+      kind: 'key',
+    };
+    const withKeyCandidates = transitionProject(
+      transitionProject(baseProject, { type: 'addImage', image: keyImage }).project,
+      {
+        type: 'setKeyFlossCandidates',
+        keyImageId: keyImage.id,
+        candidates: [
+          {
+            id: 'cleanup-candidate',
+            keyImageId: keyImage.id,
+            brand: 'anchor',
+            stitchType: 'cross',
+            number: '18',
+          },
+        ],
+      },
+    ).project;
+
+    const changedKind = transitionProject(withKeyCandidates, {
+      type: 'setImageKind',
+      imageId: keyImage.id,
+      kind: 'chart',
+    });
+    expect(changedKind.project.keyFlossCandidates).toEqual([]);
+
+    const removed = transitionProject(withKeyCandidates, {
+      type: 'removeImage',
+      imageId: keyImage.id,
+    });
+    expect(removed.project.keyFlossCandidates).toEqual([]);
   });
 });

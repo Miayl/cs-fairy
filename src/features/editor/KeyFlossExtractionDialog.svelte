@@ -1,0 +1,1336 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import type { KeyFlossCandidateChanges } from '../../domain/project/actions';
+  import {
+    findBestFlossMatch,
+    getFlossMergePlan,
+    type FlossMergePlan,
+    type FlossMatch,
+  } from '../../domain/project/floss-matching';
+  import {
+    DEFAULT_FLOSS_BRAND,
+    DEFAULT_STITCH_TYPE,
+    FLOSS_BRANDS,
+    STITCH_TYPES,
+    getFlossBrandLabel,
+    getFlossIconText,
+    getFlossNumberLabel,
+    getStitchTypeLabel,
+    isStitchTypeId,
+    keyFlossCandidateId,
+    resolveFlossBrand,
+    type Floss,
+    type FlossBrandId,
+    type KeyFlossCandidate,
+    type ProjectImage,
+    type StitchTypeId,
+  } from '../../domain/project/model';
+  import { compareIconDataUrls } from '../../lib/image/icon-matching';
+  import {
+    scanKeyLegend,
+    type KeyLegendSymbolSide,
+    type NormalizedRegion,
+  } from '../../lib/image/key-legend-recognition';
+  import type { ProjectRepository } from '../../lib/storage/project-repository';
+  import Icon from '../../ui/Icon.svelte';
+
+  interface Props {
+    keyImages: ProjectImage[];
+    flosses: Floss[];
+    candidates: KeyFlossCandidate[];
+    repository: ProjectRepository;
+    onSetCandidates: (keyImageId: string, candidates: KeyFlossCandidate[]) => void;
+    onUpdateCandidate: (candidateId: string, changes: KeyFlossCandidateChanges) => void;
+    onDismissCandidates: (candidateIds: string[]) => void;
+    onAcceptCandidates: (candidateIds: string[]) => void;
+    onMergeCandidate: (
+      candidateId: string,
+      flossId: string,
+      includeSymbolIcon: boolean,
+    ) => void;
+    onClose: () => void;
+  }
+
+  let {
+    keyImages,
+    flosses,
+    candidates,
+    repository,
+    onSetCandidates,
+    onUpdateCandidate,
+    onDismissCandidates,
+    onAcceptCandidates,
+    onMergeCandidate,
+    onClose,
+  }: Props = $props();
+
+  type CandidateReview =
+    | {
+        kind: 'new';
+        candidate: KeyFlossCandidate;
+        match: null;
+        mergePlan: FlossMergePlan;
+        iconAction: null;
+      }
+    | {
+        kind: 'existing';
+        candidate: KeyFlossCandidate;
+        match: FlossMatch<Floss>;
+        mergePlan: FlossMergePlan;
+        iconAction: 'add' | 'replace' | null;
+      };
+
+  type NewReview = Extract<CandidateReview, { kind: 'new' }>;
+  type ExistingReview = Extract<CandidateReview, { kind: 'existing' }>;
+
+  interface IconSimilarityEntry {
+    candidateIcon?: string;
+    flossIcon?: string;
+    similarity: number | null;
+  }
+
+  function pickInitialKeyImageId(): string {
+    const pending = candidates.find((candidate) => !candidate.dismissed);
+    if (pending && keyImages.some((image) => image.id === pending.keyImageId)) {
+      return pending.keyImageId;
+    }
+    return keyImages[0]?.id ?? '';
+  }
+
+  let dialog: HTMLDialogElement | undefined = $state();
+  let selectedKeyImageId = $state(pickInitialKeyImageId());
+  let scanBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
+  let scanStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
+  let symbolSide = $state<KeyLegendSymbolSide>('left');
+  let region = $state<NormalizedRegion>({ x: 0, y: 0, width: 1, height: 1 });
+  let draggingRegion = $state(false);
+  let dragStart: { x: number; y: number } | null = null;
+  let dragOrigin: NormalizedRegion | null = null;
+  let stageElement: HTMLDivElement | undefined = $state();
+
+  let keyImageUrl = $state<string | null>(null);
+  let keyImageLoading = $state(false);
+  let keyImageError = $state<string | null>(null);
+  let scanning = $state(false);
+  let scanProgress = $state<number | null>(null);
+  let scanStatus = $state('');
+  let scanError = $state<string | null>(null);
+  let iconSimilarities = $state<Record<string, IconSimilarityEntry>>({});
+  let includeIconByCandidate = $state<Record<string, boolean>>({});
+
+  const selectedKeyImage = $derived(
+    keyImages.find((image) => image.id === selectedKeyImageId) ?? keyImages[0] ?? null,
+  );
+  const pendingCandidates = $derived(
+    candidates.filter(
+      (candidate) => candidate.keyImageId === selectedKeyImageId && !candidate.dismissed,
+    ),
+  );
+  const dismissedCount = $derived(
+    candidates.filter(
+      (candidate) => candidate.keyImageId === selectedKeyImageId && candidate.dismissed,
+    ).length,
+  );
+
+  onMount(() => {
+    dialog?.showModal();
+  });
+
+  $effect(() => {
+    if (keyImages.length === 0) {
+      selectedKeyImageId = '';
+      return;
+    }
+    if (!keyImages.some((image) => image.id === selectedKeyImageId)) {
+      selectedKeyImageId = keyImages[0]?.id ?? '';
+      region = { x: 0, y: 0, width: 1, height: 1 };
+      scanError = null;
+    }
+  });
+
+  $effect(() => {
+    const image = selectedKeyImage;
+    if (!image) {
+      keyImageUrl = null;
+      keyImageLoading = false;
+      keyImageError = null;
+      return;
+    }
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    keyImageUrl = null;
+    keyImageLoading = true;
+    keyImageError = null;
+
+    repository
+      .getImageBlob(image.id)
+      .then((blob) => {
+        if (cancelled) return;
+        if (!blob) {
+          keyImageError = 'Key-Bilddatei wurde nicht gefunden.';
+          keyImageLoading = false;
+          return;
+        }
+        objectUrl = URL.createObjectURL(blob);
+        keyImageUrl = objectUrl;
+        keyImageLoading = false;
+      })
+      .catch((error) => {
+        console.error('Failed to load key image', image.id, error);
+        if (!cancelled) {
+          keyImageError = 'Key-Bild konnte nicht geladen werden.';
+          keyImageLoading = false;
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  });
+
+  function similarityKey(candidateId: string, flossId: string): string {
+    return `${candidateId}|${flossId}`;
+  }
+
+  $effect(() => {
+    const currentCandidates = pendingCandidates;
+    const flossList = flosses;
+    const cached = untrack(() => iconSimilarities);
+    const pairs: Array<{
+      key: string;
+      candidateId: string;
+      flossId: string;
+      candidateIcon: string;
+      flossIcon: string;
+    }> = [];
+    for (const candidate of currentCandidates) {
+      if (!candidate.symbolIcon) continue;
+      for (const floss of flossList) {
+        if (!floss.symbolIcon) continue;
+        const key = similarityKey(candidate.id, floss.id);
+        const existing = cached[key];
+        if (
+          existing &&
+          existing.candidateIcon === candidate.symbolIcon &&
+          existing.flossIcon === floss.symbolIcon
+        ) {
+          continue;
+        }
+        pairs.push({
+          key,
+          candidateId: candidate.id,
+          flossId: floss.id,
+          candidateIcon: candidate.symbolIcon,
+          flossIcon: floss.symbolIcon,
+        });
+      }
+    }
+    if (pairs.length === 0) return;
+
+    let cancelled = false;
+    Promise.all(
+      pairs.map(async (pair) => ({
+        ...pair,
+        similarity: await compareIconDataUrls(pair.candidateIcon, pair.flossIcon),
+      })),
+    ).then((results) => {
+      if (cancelled) return;
+      const next = { ...untrack(() => iconSimilarities) };
+      for (const result of results) {
+        next[result.key] = {
+          candidateIcon: result.candidateIcon,
+          flossIcon: result.flossIcon,
+          similarity: result.similarity,
+        };
+      }
+      iconSimilarities = next;
+    });
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  function getIconSimilarity(candidate: KeyFlossCandidate, floss: Floss): number | null {
+    const entry = iconSimilarities[similarityKey(candidate.id, floss.id)];
+    if (!entry) return null;
+    if (entry.candidateIcon !== candidate.symbolIcon || entry.flossIcon !== floss.symbolIcon) {
+      return null;
+    }
+    return entry.similarity;
+  }
+
+  const reviewItems = $derived.by<CandidateReview[]>(() =>
+    pendingCandidates.map((candidate) => {
+      const match = findBestFlossMatch(flosses, candidate, (floss) =>
+        getIconSimilarity(candidate, floss),
+      );
+      if (!match) {
+        return {
+          kind: 'new',
+          candidate,
+          match: null,
+          mergePlan: {},
+          iconAction: null,
+        };
+      }
+      const mergePlan = getFlossMergePlan(match.floss, candidate);
+      const iconAction =
+        candidate.symbolIcon && candidate.symbolIcon !== match.floss.symbolIcon
+          ? match.floss.symbolIcon
+            ? 'replace'
+            : 'add'
+          : null;
+      return {
+        kind: 'existing',
+        candidate,
+        match,
+        mergePlan,
+        iconAction,
+      };
+    }),
+  );
+  const newReviews = $derived(
+    reviewItems.filter((review): review is NewReview => review.kind === 'new'),
+  );
+  const existingReviews = $derived(
+    reviewItems.filter((review): review is ExistingReview => review.kind === 'existing'),
+  );
+
+  function resetRegion(): void {
+    region = { x: 0, y: 0, width: 1, height: 1 };
+    dragStart = null;
+    dragOrigin = null;
+    draggingRegion = false;
+  }
+
+  function pointerToNormalized(event: PointerEvent): { x: number; y: number } | null {
+    if (!stageElement) return null;
+    const rect = stageElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    return {
+      x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
+      y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)),
+    };
+  }
+
+  function handleRegionPointerDown(event: PointerEvent): void {
+    if (scanning) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (!event.isPrimary) return;
+    const point = pointerToNormalized(event);
+    if (!point || !stageElement) return;
+    event.preventDefault();
+    stageElement.setPointerCapture(event.pointerId);
+    dragStart = point;
+    dragOrigin = { ...region };
+    draggingRegion = true;
+    region = { x: point.x, y: point.y, width: 0, height: 0 };
+  }
+
+  function handleRegionPointerMove(event: PointerEvent): void {
+    if (!draggingRegion || !dragStart) return;
+    const point = pointerToNormalized(event);
+    if (!point) return;
+    region = {
+      x: Math.min(dragStart.x, point.x),
+      y: Math.min(dragStart.y, point.y),
+      width: Math.abs(point.x - dragStart.x),
+      height: Math.abs(point.y - dragStart.y),
+    };
+  }
+
+  function finishRegionDrag(event: PointerEvent): void {
+    if (!draggingRegion) return;
+    if (stageElement?.hasPointerCapture(event.pointerId)) {
+      stageElement.releasePointerCapture(event.pointerId);
+    }
+    if (region.width < 0.03 || region.height < 0.03) {
+      region = dragOrigin ?? { x: 0, y: 0, width: 1, height: 1 };
+    }
+    draggingRegion = false;
+    dragStart = null;
+    dragOrigin = null;
+    scanError = null;
+  }
+
+  function handleKeyImageSelect(event: Event): void {
+    selectedKeyImageId = (event.currentTarget as HTMLSelectElement).value;
+    resetRegion();
+    scanError = null;
+    scanStatus = '';
+    scanProgress = null;
+  }
+
+  function handleScanProgress(progress: number, status: string): void {
+    scanProgress = progress;
+    if (status.includes('recogn')) {
+      scanStatus = 'Nummern werden erkannt';
+    } else if (status.includes('load') || status.includes('init')) {
+      scanStatus = 'OCR wird vorbereitet';
+    } else {
+      scanStatus = 'OCR läuft';
+    }
+  }
+
+  async function handleScan(): Promise<void> {
+    if (!selectedKeyImageId || !keyImageUrl || scanning) return;
+    if (region.width < 0.03 || region.height < 0.03) {
+      scanError = 'Bitte zuerst den Legendenbereich im Key-Bild aufziehen.';
+      return;
+    }
+    scanning = true;
+    scanError = null;
+    scanProgress = 0;
+    scanStatus = 'OCR wird vorbereitet';
+
+    try {
+      const entries = await scanKeyLegend(keyImageUrl, region, {
+        symbolSide,
+        onProgress: handleScanProgress,
+      });
+      if (entries.length === 0) {
+        scanError =
+          'Keine Faden-Nummern erkannt. Bitte den Bereich enger um die Legende wählen, die Symbolspalte prüfen und erneut scannen.';
+        return;
+      }
+      const scannedCandidates: KeyFlossCandidate[] = entries.map((entry, index) => ({
+        id: keyFlossCandidateId(selectedKeyImageId, index),
+        keyImageId: selectedKeyImageId,
+        brand: scanBrand,
+        stitchType: scanStitchType,
+        number: entry.number,
+        number2: entry.number2,
+        symbolIcon: entry.symbolIcon,
+        ocrConfidence: entry.ocrConfidence,
+        dismissed: false,
+      }));
+      onSetCandidates(selectedKeyImageId, scannedCandidates);
+      scanStatus = '';
+    } catch (error) {
+      console.error('Failed to scan key legend', error);
+      scanError =
+        'Legende konnte nicht gelesen werden. Bitte Bereich prüfen und erneut versuchen.';
+    } finally {
+      scanning = false;
+      scanProgress = null;
+    }
+  }
+
+  function handleNumberChange(
+    candidateId: string,
+    field: 'number' | 'number2',
+    event: Event,
+  ): void {
+    const input = event.currentTarget as HTMLInputElement;
+    const digits = input.value.replace(/\D/g, '');
+    if (input.value !== digits) input.value = digits;
+    if (field === 'number') onUpdateCandidate(candidateId, { number: digits });
+    else onUpdateCandidate(candidateId, { number2: digits });
+  }
+
+  function handleStitchTypeChange(candidateId: string, event: Event): void {
+    const value = (event.currentTarget as HTMLSelectElement).value;
+    if (isStitchTypeId(value)) onUpdateCandidate(candidateId, { stitchType: value });
+  }
+
+  function handleIncludeIcon(candidateId: string, event: Event): void {
+    includeIconByCandidate = {
+      ...includeIconByCandidate,
+      [candidateId]: (event.currentTarget as HTMLInputElement).checked,
+    };
+  }
+
+  function isIconIncluded(candidateId: string): boolean {
+    return includeIconByCandidate[candidateId] === true;
+  }
+
+  function mergeChangeLabels(review: ExistingReview): string[] {
+    const plan = review.mergePlan;
+    const floss = review.match.floss;
+    const labels: string[] = [];
+    if (plan.number !== undefined && !floss.number) {
+      labels.push(`Nummer: ${plan.number}`);
+    }
+    if (plan.number2 !== undefined && !floss.number2) {
+      labels.push(`Blend-Nummer: ${plan.number2}`);
+    }
+    if (
+      plan.brand !== undefined &&
+      resolveFlossBrand(floss.brand) !== resolveFlossBrand(plan.brand)
+    ) {
+      labels.push(`Marke: ${getFlossBrandLabel(plan.brand)}`);
+    }
+    return labels;
+  }
+
+  function canMergeCandidate(review: ExistingReview): boolean {
+    const hasFieldChanges = mergeChangeLabels(review).length > 0;
+    const includeIcon = review.iconAction !== null && isIconIncluded(review.candidate.id);
+    return hasFieldChanges || includeIcon;
+  }
+
+  function handleMergeCandidate(review: ExistingReview): void {
+    if (!canMergeCandidate(review)) return;
+    const includeIcon = review.iconAction !== null && isIconIncluded(review.candidate.id);
+    onMergeCandidate(review.candidate.id, review.match.floss.id, includeIcon);
+    includeIconByCandidate = { ...includeIconByCandidate, [review.candidate.id]: false };
+  }
+
+  function handleAcceptNewCandidates(): void {
+    if (newReviews.length === 0) return;
+    onAcceptCandidates(newReviews.map((review) => review.candidate.id));
+  }
+
+  function candidateOcrLabel(candidate: KeyFlossCandidate): string | null {
+    if (candidate.ocrConfidence === undefined) return null;
+    const percent = Math.round(candidate.ocrConfidence * 100);
+    return candidate.ocrConfidence < 0.6 ? `OCR unsicher (${percent} %)` : `OCR ${percent} %`;
+  }
+
+  function closeDialog(): void {
+    dialog?.close();
+  }
+</script>
+
+<dialog
+  bind:this={dialog}
+  class="key-extraction-dialog"
+  aria-labelledby="key-extraction-heading"
+  onclose={onClose}
+>
+  <div class="dialog-header">
+    <div>
+      <h2 id="key-extraction-heading">Fäden aus Key-Bild extrahieren</h2>
+      <p class="dialog-subtitle">
+        Legendenbereich markieren, Nummern und Symbole im Browser erkennen und mit bestehenden
+        Fäden abgleichen.
+      </p>
+    </div>
+    <button
+      class="button button-ghost icon-button"
+      type="button"
+      onclick={closeDialog}
+      aria-label="Key-Bild-Extraktion schließen"
+      title="Schließen"
+    >
+      <Icon name="close" />
+    </button>
+  </div>
+
+  <div class="dialog-body">
+    {#if keyImages.length === 0}
+      <p class="empty-state">
+        Noch kein Key-Bild vorhanden. Importiere zuerst ein Key-Bild im Schritt „Bilder“.
+      </p>
+    {:else}
+      <section class="scan-panel" aria-labelledby="key-scan-heading">
+        <h3 id="key-scan-heading">Legende scannen</h3>
+        <div class="scan-controls">
+          <label class="field-label">
+            Key-Bild
+            <select
+              class="input"
+              value={selectedKeyImage?.id ?? ''}
+              onchange={handleKeyImageSelect}
+              disabled={scanning}
+            >
+              {#each keyImages as image (image.id)}
+                <option value={image.id}>{image.fileName}</option>
+              {/each}
+            </select>
+          </label>
+
+          <label class="field-label">
+            Marke
+            <select class="input" bind:value={scanBrand} disabled={scanning}>
+              {#each FLOSS_BRANDS as brand (brand.id)}
+                <option value={brand.id}>{brand.label}</option>
+              {/each}
+            </select>
+          </label>
+
+          <label class="field-label">
+            Stichart (Standard)
+            <select class="input" bind:value={scanStitchType} disabled={scanning}>
+              {#each STITCH_TYPES as stitchType (stitchType.id)}
+                <option value={stitchType.id}>{stitchType.label}</option>
+              {/each}
+            </select>
+          </label>
+
+          <label class="field-label">
+            Symbolspalte
+            <select class="input" bind:value={symbolSide} disabled={scanning}>
+              <option value="left">Links (Nummern rechts)</option>
+              <option value="right">Rechts (Nummern links)</option>
+            </select>
+          </label>
+        </div>
+
+        <p class="scan-hint">
+          Ziehe mit der Maus ein Rechteck um die Legendenzeilen. Die Marke gilt für den gesamten
+          Scan; Stichart, Nummern und Blend-Nummern lassen sich anschließend pro Kandidat vor der
+          Übernahme anpassen.
+        </p>
+
+        <div class="scan-layout">
+          <div class="key-image-viewport">
+            {#if keyImageLoading}
+              <p class="status-text">Key-Bild wird geladen …</p>
+            {:else if keyImageError}
+              <p class="error" role="alert">{keyImageError}</p>
+            {:else if keyImageUrl && selectedKeyImage}
+              <div
+                bind:this={stageElement}
+                class={draggingRegion ? 'key-image-stage dragging' : 'key-image-stage'}
+                role="application"
+                aria-label="Key-Bild mit auswählbarem Legendenbereich"
+                onpointerdown={handleRegionPointerDown}
+                onpointermove={handleRegionPointerMove}
+                onpointerup={finishRegionDrag}
+                onpointercancel={finishRegionDrag}
+              >
+                <img src={keyImageUrl} alt={selectedKeyImage.fileName} draggable="false" />
+                <div
+                  class="key-region-selection"
+                  style={`left: ${region.x * 100}%; top: ${region.y * 100}%; width: ${region.width * 100}%; height: ${region.height * 100}%;`}
+                  aria-hidden="true"
+                ></div>
+              </div>
+            {/if}
+          </div>
+
+          <div class="scan-actions">
+            <p class="region-readout">
+              Bereich: {Math.round(region.x * 100)} % / {Math.round(region.y * 100)} % ·
+              {Math.round(region.width * 100)} % × {Math.round(region.height * 100)} %
+            </p>
+            <button
+              class="button button-primary"
+              type="button"
+              onclick={handleScan}
+              disabled={scanning || !keyImageUrl}
+            >
+              <Icon name="scan" />
+              {scanning ? 'Legende wird gescannt …' : 'Legende scannen'}
+            </button>
+            {#if scanning}
+              <p class="status-text" role="status">
+                {scanStatus}
+                {#if scanProgress !== null} · {Math.round(scanProgress * 100)} %{/if}
+              </p>
+            {/if}
+            {#if scanError}
+              <p class="error" role="alert">{scanError}</p>
+            {/if}
+            <p class="scan-note">
+              Lokale OCR im Browser (Worker). Beim ersten Scan wird das Erkennungsmodell geladen.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="review-panel" aria-labelledby="key-review-heading">
+        <div class="review-heading-row">
+          <h3 id="key-review-heading">Erkannte Fäden</h3>
+          <span class="review-summary">
+            {pendingCandidates.length} offen{#if dismissedCount > 0}
+              · {dismissedCount} verworfen{/if}
+          </span>
+        </div>
+
+        {#if pendingCandidates.length === 0}
+          <p class="empty-state">
+            Noch keine Kandidaten für dieses Key-Bild. Markiere den Legendenbereich und starte
+            „Legende scannen“.
+          </p>
+        {:else}
+          {#if newReviews.length > 0}
+            <section class="review-section" aria-labelledby="new-key-floss-heading">
+              <div class="section-header">
+                <div>
+                  <h4 id="new-key-floss-heading">
+                    Neue Fäden
+                    <span class="section-count">{newReviews.length}</span>
+                  </h4>
+                  <p class="section-hint">
+                    Keinem bestehenden Faden zugeordnet. Nummern, Blend-Nummer und Stichart vor
+                    dem Übernehmen prüfen.
+                  </p>
+                </div>
+                {#if newReviews.length > 1}
+                  <button
+                    class="button button-primary button-small"
+                    type="button"
+                    onclick={handleAcceptNewCandidates}
+                  >
+                    <Icon name="check" />
+                    Alle neuen übernehmen
+                  </button>
+                {/if}
+              </div>
+
+              <div class="key-candidate-list">
+                {#each newReviews as review (review.candidate.id)}
+                  {@render candidateCard(review.candidate, null)}
+                {/each}
+              </div>
+            </section>
+          {/if}
+
+          {#if existingReviews.length > 0}
+            <section class="review-section" aria-labelledby="existing-key-floss-heading">
+              <div class="section-header">
+                <div>
+                  <h4 id="existing-key-floss-heading">
+                    Bereits vorhanden
+                    <span class="section-count">{existingReviews.length}</span>
+                  </h4>
+                  <p class="section-hint">
+                    Abgleich mit bestehenden Fäden über Marke + Nummern und/oder Symbolbild.
+                    Fehlende Angaben werden ergänzt; ein Icon wird nur nach Bestätigung
+                    übernommen.
+                  </p>
+                </div>
+              </div>
+
+              <div class="key-candidate-list">
+                {#each existingReviews as review (review.candidate.id)}
+                  {@render candidateCard(review.candidate, review)}
+                {/each}
+              </div>
+            </section>
+          {/if}
+        {/if}
+      </section>
+    {/if}
+  </div>
+
+  <div class="dialog-footer">
+    <span class="footer-info">
+      {pendingCandidates.length} Kandidaten offen
+    </span>
+    <button class="button" type="button" onclick={closeDialog}>Schließen</button>
+  </div>
+</dialog>
+
+{#snippet candidateSymbol(candidate: KeyFlossCandidate, altPrefix: string)}
+  <span class="key-symbol-frame">
+    {#if candidate.symbolIcon}
+      <img
+        class="key-symbol-icon"
+        src={candidate.symbolIcon}
+        alt={`${altPrefix}${candidate.number ? ` für Nummer ${candidate.number}` : ''}`}
+      />
+    {:else}
+      <span class="symbol-placeholder">Kein Symbol</span>
+    {/if}
+  </span>
+{/snippet}
+
+{#snippet candidateFields(candidate: KeyFlossCandidate, showStitch: boolean)}
+  <div class="candidate-fields">
+    <label class="field-label compact-field">
+      Nummer
+      <input
+        class="input compact-input"
+        type="text"
+        inputmode="numeric"
+        pattern="[0-9]*"
+        maxlength="10"
+        autocomplete="off"
+        placeholder="optional"
+        value={candidate.number ?? ''}
+        onchange={(event) => handleNumberChange(candidate.id, 'number', event)}
+      />
+    </label>
+    <label class="field-label compact-field">
+      Blend-Nummer
+      <input
+        class="input compact-input"
+        type="text"
+        inputmode="numeric"
+        pattern="[0-9]*"
+        maxlength="10"
+        autocomplete="off"
+        placeholder="optional"
+        value={candidate.number2 ?? ''}
+        onchange={(event) => handleNumberChange(candidate.id, 'number2', event)}
+      />
+    </label>
+    {#if showStitch}
+      <label class="field-label compact-field">
+        Stichart
+        <select
+          class="input compact-input"
+          value={candidate.stitchType}
+          onchange={(event) => handleStitchTypeChange(candidate.id, event)}
+        >
+          {#each STITCH_TYPES as stitchType (stitchType.id)}
+            <option value={stitchType.id}>{stitchType.label}</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet candidateCard(candidate: KeyFlossCandidate, review: ExistingReview | null)}
+  <article class={review ? 'key-candidate-card existing' : 'key-candidate-card new'}>
+    <div class="candidate-header">
+      {@render candidateSymbol(candidate, 'Erkanntes Symbol')}
+      <div class="candidate-summary">
+        <div class="candidate-meta">
+          <span class="meta-badge">{getFlossBrandLabel(candidate.brand)}</span>
+          {#if candidateOcrLabel(candidate)}
+            <span class="meta-badge">{candidateOcrLabel(candidate)}</span>
+          {/if}
+        </div>
+        {@render candidateFields(candidate, review === null)}
+      </div>
+    </div>
+
+    {#if review}
+      <div class="existing-match">
+        <div class="symbol-pair">
+          <div class="symbol-pair-item">
+            <span class="pair-label">Key-Bild</span>
+            {@render candidateSymbol(candidate, 'Key-Symbol')}
+          </div>
+          <div class="symbol-pair-item">
+            <span class="pair-label">Bestehender Faden</span>
+            <span class="key-symbol-frame">
+              {#if review.match.floss.symbolIcon}
+                <img
+                  class="key-symbol-icon"
+                  src={review.match.floss.symbolIcon}
+                  alt="Symbol des bestehenden Fadens"
+                />
+              {:else}
+                <span class="symbol-placeholder">{getFlossIconText(review.match.floss)}</span>
+              {/if}
+            </span>
+          </div>
+        </div>
+
+        <div class="existing-details">
+          <p class="existing-floss-line">
+            <strong>
+              {getStitchTypeLabel(review.match.floss.stitchType)} · {getFlossBrandLabel(
+                review.match.floss.brand,
+              )}
+            </strong>
+            · {getFlossNumberLabel(review.match.floss) || 'ohne Nummer'}
+          </p>
+          <div class="match-badges">
+            {#if review.match.evaluation.numberMatch}
+              <span class="match-badge">Nummer stimmt überein</span>
+            {/if}
+            {#if review.match.evaluation.numberPartialMatch}
+              <span class="match-badge">Nummern passen teilweise</span>
+            {/if}
+            {#if review.match.evaluation.iconMatch}
+              <span class="match-badge">
+                Symbol ähnlich {Math.round((review.match.evaluation.iconSimilarity ?? 0) * 100)} %
+              </span>
+            {/if}
+            {#if review.match.evaluation.iconConflict}
+              <span class="match-badge warning">
+                Symbol weicht ab ({Math.round(
+                  (review.match.evaluation.iconSimilarity ?? 0) * 100,
+                )} %)
+              </span>
+            {/if}
+          </div>
+
+          {#if mergeChangeLabels(review).length > 0}
+            <div class="merge-preview">
+              <span>Wird ergänzt:</span>
+              <ul>
+                {#each mergeChangeLabels(review) as change (change)}
+                  <li>{change}</li>
+                {/each}
+              </ul>
+            </div>
+          {:else if !review.iconAction}
+            <p class="review-hint">
+              Keine fehlenden Angaben. Kandidat kann verworfen oder als neuer Faden angelegt
+              werden.
+            </p>
+          {:else}
+            <p class="review-hint">Keine fehlenden Nummern oder Marke.</p>
+          {/if}
+
+          {#if review.iconAction}
+            <label class="icon-confirm">
+              <input
+                type="checkbox"
+                checked={isIconIncluded(candidate.id)}
+                onchange={(event) => handleIncludeIcon(candidate.id, event)}
+              />
+              <span>
+                {#if review.iconAction === 'add'}
+                  Fehlendes Symbol-Icon aus Key-Bild ergänzen
+                {:else}
+                  Vorhandenes Symbol-Icon durch das Key-Bild-Icon ersetzen
+                {/if}
+              </span>
+            </label>
+          {/if}
+
+          <div class="candidate-actions">
+            <button
+              class="button button-primary button-small"
+              type="button"
+              disabled={!canMergeCandidate(review)}
+              onclick={() => handleMergeCandidate(review)}
+              title="Fehlende Angaben mit bestätigtem Icon in bestehenden Faden übernehmen"
+            >
+              <Icon name="check" />
+              Zusammenführen
+            </button>
+            <button
+              class="button button-small"
+              type="button"
+              onclick={() => onAcceptCandidates([candidate.id])}
+              title="Trotz Übereinstimmung als eigenen neuen Faden anlegen"
+            >
+              <Icon name="plus" />
+              Als neuen Faden
+            </button>
+            <button
+              class="button button-small"
+              type="button"
+              onclick={() => onDismissCandidates([candidate.id])}
+            >
+              <Icon name="close" />
+              Verwerfen
+            </button>
+          </div>
+        </div>
+      </div>
+    {:else}
+      <div class="candidate-actions">
+        <button
+          class="button button-primary button-small"
+          type="button"
+          onclick={() => onAcceptCandidates([candidate.id])}
+        >
+          <Icon name="check" />
+          Übernehmen
+        </button>
+        <button
+          class="button button-small"
+          type="button"
+          onclick={() => onDismissCandidates([candidate.id])}
+        >
+          <Icon name="close" />
+          Verwerfen
+        </button>
+      </div>
+    {/if}
+  </article>
+{/snippet}
+
+<style>
+  .key-extraction-dialog {
+    width: min(96vw, 68rem);
+    max-height: min(92vh, 56rem);
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: 0 22px 60px rgb(0 0 0 / 40%);
+    color: var(--color-text);
+  }
+
+  .key-extraction-dialog[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .key-extraction-dialog::backdrop {
+    background: rgb(20 20 20 / 52%);
+  }
+
+  .dialog-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.95rem 1.1rem 0.8rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .dialog-header h2 {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+
+  .dialog-subtitle {
+    margin: 0.25rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+  }
+
+  .dialog-body {
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+    padding: 1rem 1.1rem;
+    overflow: auto;
+  }
+
+  .scan-panel,
+  .review-panel {
+    display: grid;
+    gap: 0.7rem;
+    padding: 0.9rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+  }
+
+  .scan-panel h3,
+  .review-panel h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .scan-controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 0.65rem;
+  }
+
+  .scan-hint,
+  .scan-note,
+  .section-hint,
+  .review-hint,
+  .status-text,
+  .empty-state {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.86rem;
+  }
+
+  .scan-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 0.55fr);
+    gap: 0.85rem;
+    align-items: start;
+  }
+
+  .key-image-viewport {
+    display: grid;
+    min-height: 8rem;
+    max-height: 18rem;
+    place-content: center;
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+  }
+
+  .key-image-stage {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    line-height: 0;
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .key-image-stage img {
+    display: block;
+    max-width: 100%;
+    max-height: 17rem;
+    width: auto;
+    height: auto;
+    pointer-events: none;
+  }
+
+  .key-region-selection {
+    position: absolute;
+    border: 2px solid var(--color-accent);
+    background: rgb(124 58 237 / 14%);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 75%);
+    pointer-events: none;
+  }
+
+  .scan-actions {
+    display: grid;
+    gap: 0.55rem;
+    align-content: start;
+  }
+
+  .region-readout {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .review-heading-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .review-summary {
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .review-section {
+    display: grid;
+    gap: 0.6rem;
+    padding-top: 0.3rem;
+  }
+
+  .section-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+
+  .section-header h4 {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    font-size: 0.95rem;
+  }
+
+  .section-count {
+    display: inline-grid;
+    min-width: 1.4rem;
+    height: 1.4rem;
+    place-content: center;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: var(--color-surface-muted);
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+  }
+
+  .section-hint {
+    margin-top: 0.2rem;
+  }
+
+  .key-candidate-list {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .key-candidate-card {
+    display: grid;
+    gap: 0.65rem;
+    padding: 0.7rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
+
+  .candidate-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .candidate-summary {
+    display: grid;
+    flex: 1 1 auto;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .candidate-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .meta-badge,
+  .match-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12rem 0.45rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface-muted);
+    color: var(--color-text-muted);
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+
+  .match-badge.warning {
+    border-color: #b45309;
+    background: rgb(245 158 11 / 18%);
+    color: #78350f;
+  }
+
+  .key-symbol-frame {
+    display: inline-grid;
+    flex: 0 0 auto;
+    width: 3.4rem;
+    height: 3.4rem;
+    place-content: center;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 0.4rem;
+    background: #ffffff;
+    color: var(--color-text-muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .key-symbol-icon {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .symbol-placeholder {
+    padding: 0.2rem;
+    text-align: center;
+    line-height: 1.15;
+  }
+
+  .candidate-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 0.5rem;
+  }
+
+  .compact-field {
+    gap: 0.2rem;
+    font-size: 0.78rem;
+  }
+
+  .compact-input {
+    padding: 0.35rem 0.5rem;
+    font-size: 0.85rem;
+  }
+
+  .candidate-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .existing-match {
+    display: grid;
+    gap: 0.6rem;
+    padding-top: 0.55rem;
+    border-top: 1px dashed var(--color-border);
+  }
+
+  .symbol-pair {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.85rem;
+  }
+
+  .symbol-pair-item {
+    display: grid;
+    justify-items: center;
+    gap: 0.25rem;
+  }
+
+  .pair-label {
+    color: var(--color-text-muted);
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+
+  .existing-details {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .existing-floss-line {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 0.88rem;
+  }
+
+  .match-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .merge-preview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem;
+    color: var(--color-text-muted);
+    font-size: 0.84rem;
+  }
+
+  .merge-preview ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .merge-preview li {
+    padding: 0.1rem 0.45rem;
+    border-radius: 0.25rem;
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  .icon-confirm {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--color-text);
+    font-size: 0.86rem;
+    cursor: pointer;
+  }
+
+  .icon-confirm input {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--color-accent);
+  }
+
+  .dialog-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.7rem 1.1rem 0.85rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .footer-info {
+    margin-right: auto;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+  }
+
+  @media (max-width: 700px) {
+    .scan-layout {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

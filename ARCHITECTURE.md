@@ -17,6 +17,7 @@
 | Canvas/Interaktion | SVG/DOM für Raster, Overlay und Pointer Events; Canvas 2D für nicht-destruktive Bildbegradigung |
 | Schwere Berechnung | Aktuell Canvas-2D-Pixelabbildung im Browser; Web Worker / OffscreenCanvas als Optimierung vorgesehen |
 | Bilderkennung | Komplett im Browser, hinter einer austauschbaren Schnittstelle |
+| OCR Key-Legende | Tesseract.js lazy im Web Worker, Vorverarbeitung per Canvas 2D |
 | Zustand & Undo/Redo | Eigene Domänenmodule + Command-/History-Pattern |
 | Lokale Persistenz | IndexedDB (Bilder als Blobs) |
 | Cloud-Sync | Supabase Free (Auth, Postgres, Storage) |
@@ -67,6 +68,24 @@
   Farblegende im Zuordnungsschritt erklärt sie. Kandidaten sind zusätzlich
   über den gestrichelten Rand von den durchgezogen umrandeten Zuordnungen
   unterscheidbar.
+- Key-Legenden-Extraktion (`src/lib/image/key-legend-recognition.ts`):
+  Der vom Nutzer markierte Key-Bildausschnitt wird skaliert, per Otsu-Schwelle
+  binarisiert, über eine Projektionsvarianz leicht entzerrt (ca. ±8°),
+  Tabellenlinien werden über lange dunkle Zeilen-/Spaltenläufe entfernt und
+  die OCR läuft über dynamisch geladenes Tesseract.js im Web Worker. Die
+  erkannten Zahlen-Wörter werden zeilenweise geclustert (Symbolspalte
+  links/rechts), Nummer + optionale Blend-Nummer extrahiert und der
+  Symbol-Ausschnitt aus der gegenüberliegenden Tabellenspalte geclippt.
+- Fadenabgleich (`src/domain/project/floss-matching.ts`): Abgleich über
+  Marke + normalisierte Nummernmenge sowie Symbol-Icon-Ähnlichkeit
+  (`src/lib/image/icon-matching.ts`, normalisierte Graustufenmerkmale). Treffer
+  werden im Dialog getrennt als „Bereits vorhanden“ angezeigt; fehlende
+  Nummern/Marke werden per Merge-Plan ergänzt, ein fehlendes/abweichendes
+  Symbol-Icon nur mit bestätigter Checkbox (`includeSymbolIcon`). Projektmodell:
+  `Floss.number2` und `Project.keyFlossCandidates` (inkl. `dismissed`,
+  Normalisierung/Migration); Undo-fähige Aktionen `setKeyFlossCandidates`,
+  `updateKeyFlossCandidate`, `dismissKeyFlossCandidates`,
+  `acceptKeyFlossCandidates`, `mergeKeyFlossCandidate`.
 - Rastervorschlag (`src/lib/image/grid-detection.ts`): Der anhand der vier
   Grid-Ecken bilinear entzerrte Grid-Ausschnitt wird in Graustufen analysiert.
   Schmale dunkle Linien werden über Ridge-Profile (Kontrast zu den
