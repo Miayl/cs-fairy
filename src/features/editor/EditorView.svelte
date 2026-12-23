@@ -204,6 +204,13 @@
     );
   }
 
+  function removeDismissedKeyFlossCandidates(candidateIds: string[]): void {
+    editor.dispatch(
+      { type: 'removeDismissedKeyFlossCandidates', candidateIds },
+      'Remove dismissed key legend candidates',
+    );
+  }
+
   function acceptKeyFlossCandidates(candidateIds: string[]): void {
     editor.dispatch(
       { type: 'acceptKeyFlossCandidates', candidateIds },
@@ -654,6 +661,7 @@
         onSetCandidates={setKeyFlossCandidates}
         onUpdateCandidate={updateKeyFlossCandidate}
         onDismissCandidates={dismissKeyFlossCandidates}
+        onRemoveDismissedCandidates={removeDismissedKeyFlossCandidates}
         onAcceptCandidates={acceptKeyFlossCandidates}
         onMergeCandidate={mergeKeyFlossCandidate}
         onClose={() => (showKeyExtraction = false)}

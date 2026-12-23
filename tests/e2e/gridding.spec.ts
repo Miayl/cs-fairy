@@ -1688,6 +1688,50 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await expect(page.locator('.floss-item').nth(2)).toContainText('310 + 379');
 });
 
+test('removes dismissed key legend candidates so they get another chance on rescan', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeyDiscardAgain', keyLegendFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  const newCards = dialog.locator('.key-candidate-card.new');
+  await expect(newCards).toHaveCount(4, { timeout: 90_000 });
+
+  const card5200 = newCards.nth(2);
+  await expect(card5200.locator('input').nth(0)).toHaveValue('5200');
+  await card5200.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  const dismissedSection = dialog.locator('.dismissed-section');
+  await expect(dismissedSection.locator('.discarded-card')).toHaveCount(1);
+  await expect(dismissedSection).toContainText('5200');
+  await expect(dismissedSection.locator('.dismissed-remove-button')).toBeVisible();
+
+  await dismissedSection.locator('.discarded-preview-button').click();
+  const viewer = dialog.locator('.discard-viewer');
+  await expect(viewer).toBeVisible();
+  await viewer.getByRole('button', { name: 'Aus Verworfenen entfernen', exact: true }).click();
+  await expect(viewer).toHaveCount(0);
+  await expect(dismissedSection).toHaveCount(0);
+  await expect(dialog.locator('.review-summary')).not.toContainText('verworfen');
+
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(newCards).toHaveCount(4, { timeout: 90_000 });
+  const values = await newCards.evaluateAll((cards) =>
+    cards.map((card) => card.querySelector('input')?.value ?? ''),
+  );
+  expect(values).toContain('5200');
+
+  const rescannedCard5200 = newCards.nth(2);
+  await expect(rescannedCard5200.locator('input').nth(0)).toHaveValue('5200');
+  await rescannedCard5200.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  const secondDismissed = dialog.locator('.dismissed-section');
+  await expect(secondDismissed.locator('.discarded-card')).toHaveCount(1);
+  await secondDismissed.locator('.dismissed-remove-button').click();
+  await expect(secondDismissed).toHaveCount(0);
+});
+
 test('extracts key legend rows from a slightly tilted photographed legend', async ({ page }) => {
   test.setTimeout(120_000);
   await createProjectWithImage(page, 'E2E-KeySkew', keyLegendRotatedFixture, 'key');

@@ -1758,6 +1758,76 @@ describe('transitionProject', () => {
     expect(mergedIcon.project.keyFlossCandidates.some((c) => c.id === 'candidate-6')).toBe(false);
   });
 
+  it('removes dismissed key candidates so a rescan can offer them again', () => {
+    const keyImage: ProjectImage = {
+      ...chartImage,
+      id: 'key-remove-dismissed',
+      kind: 'key',
+    };
+    const withKeyImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: keyImage,
+    }).project;
+    const stored = transitionProject(withKeyImage, {
+      type: 'setKeyFlossCandidates',
+      keyImageId: keyImage.id,
+      candidates: [
+        {
+          id: 'candidate-1',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '5200',
+        },
+        {
+          id: 'candidate-2',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '310',
+        },
+      ],
+    }).project;
+    const dismissed = transitionProject(stored, {
+      type: 'dismissKeyFlossCandidates',
+      candidateIds: ['candidate-1'],
+    }).project;
+    expect(dismissed.keyFlossCandidates[0]?.dismissed).toBe(true);
+
+    const removed = transitionProject(dismissed, {
+      type: 'removeDismissedKeyFlossCandidates',
+      candidateIds: ['candidate-1', 'candidate-2'],
+    });
+    expect(removed.project.keyFlossCandidates.map((candidate) => candidate.id)).toEqual([
+      'candidate-2',
+    ]);
+    expect(removed.project.keyFlossCandidates[0]?.dismissed).toBe(false);
+
+    const rescanned = transitionProject(removed.project, {
+      type: 'setKeyFlossCandidates',
+      keyImageId: keyImage.id,
+      candidates: [
+        {
+          id: 'candidate-1',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '5200',
+        },
+        {
+          id: 'candidate-2',
+          keyImageId: keyImage.id,
+          brand: 'dmc',
+          stitchType: 'cross',
+          number: '310',
+        },
+      ],
+    });
+    expect(
+      rescanned.project.keyFlossCandidates.find((candidate) => candidate.id === 'candidate-1'),
+    ).toMatchObject({ number: '5200', dismissed: false });
+  });
+
   it('cleans key candidates when the key image is removed or changed to a chart', () => {
     const keyImage: ProjectImage = {
       ...chartImage,

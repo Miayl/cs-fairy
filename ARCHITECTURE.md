@@ -106,7 +106,10 @@
   zurückgegeben und im Dialog unter „Automatisch verworfen“ als Karten mit
   Detailansicht (großes Bild, Grund, Angaben) gezeigt. Manuell verworfene
   Kandidaten erscheinen ebenfalls als Karten mit vergrößerbarer Vorschau und
-  Metadaten. Für Legenden ohne
+  Metadaten; „Entfernen“ löscht den verworfenen Kandidaten (Aktion
+  `removeDismissedKeyFlossCandidates`), sodass die Zeile bei einem erneuten
+  Scan nicht mehr über die verworfene ID unterdrückt wird und wieder als
+  Kandidat vorgeschlagen werden kann. Für Legenden ohne
   Symbolkästen bleibt der bisherige OCR-Zeilenparser als Fallback erhalten;
   jeder Modus nutzt einen eigenen OCR-Worker, damit Parameter sich nicht
   vermischen.
@@ -122,7 +125,9 @@
   Migration auf `[]`);
   Undo-fähige Aktionen `setKeyFlossCandidates` (setzt optional auch die
   Discards je Key-Bild), `updateKeyFlossCandidate`, `dismissKeyFlossCandidates`,
-  `acceptKeyFlossCandidates`, `mergeKeyFlossCandidate`.
+  `removeDismissedKeyFlossCandidates` (löscht verworfene Einträge, damit sie
+  beim nächsten Scan wieder vorgeschlagen werden), `acceptKeyFlossCandidates`,
+  `mergeKeyFlossCandidate`.
 - Fadenmodell: `Floss.count` ist eine positive ganze Zahl (Standard 2, 0 ist
   ungültig); `normalizeFlossCount` setzt fehlende/ungültige Werte beim Laden
   und in der Key-Extraktion auf 2, während `updateFloss`/`updateKeyFlossCandidate`

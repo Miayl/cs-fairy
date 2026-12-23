@@ -88,7 +88,9 @@ Schritt 2).
     den bisherigen Zeilenparser als Fallback.
   - Kandidaten können übernommen oder verworfen werden (verworfene bleiben bei
     erneutem Scan ausgeblendet und erscheinen als Karten mit Vorschau und
-    Angaben).
+    Angaben). Verworfene Kandidaten lassen sich aus der Liste entfernen; damit
+    wird die Unterdrückung aufgehoben und der Eintrag bekommt beim nächsten
+    Scan wieder eine Chance als Kandidat.
   - Automatisch verworfene Einträge: Findet die kastenbasierte Erkennung einen
     Symbolkasten, kann aber keine Nummer lesen (zu schmales Nummernfeld, keine
     Ziffern im Ausschnitt oder OCR ohne Nummer), wird der Eintrag im Abschnitt

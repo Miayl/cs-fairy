@@ -116,9 +116,10 @@ cross-stitch charts.
   verworfen** as larger row previews (symbol + number field) with the discard
   reason, while manually dismissed candidates are listed with their preview
   and metadata. Clicking a preview opens a detail view with a large image and
-  all available data. Dismissed candidates stay suppressed on rescan;
-  candidates, discards, edits, acceptances, merges and dismissals are undoable
-  and persisted.
+  all available data. Dismissed candidates stay suppressed on rescan, but can
+  be removed from the dismissed list (also from the detail view) so the next
+  scan offers them again. Candidates, discards, edits, acceptances, merges and
+  dismissals are undoable and persisted.
 - **Markieren** currently shows the chart with the toggleable grid/straightened
   overlay; its marking features are still a placeholder.
 - In **Zuordnung** and **Markieren** the header offers **Legendenbilder

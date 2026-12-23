@@ -276,6 +276,7 @@ export type ProjectAction =
       changes: KeyFlossCandidateChanges;
     }
   | { type: 'dismissKeyFlossCandidates'; candidateIds: string[] }
+  | { type: 'removeDismissedKeyFlossCandidates'; candidateIds: string[] }
   | { type: 'acceptKeyFlossCandidates'; candidateIds: string[] }
   | {
       type: 'mergeKeyFlossCandidate';
@@ -757,6 +758,16 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       for (const candidate of draft.keyFlossCandidates) {
         if (ids.has(candidate.id) && !candidate.dismissed) candidate.dismissed = true;
       }
+      break;
+    }
+    case 'removeDismissedKeyFlossCandidates': {
+      const ids = new Set(action.candidateIds);
+      if (ids.size === 0) return;
+      // Removing a dismissed entry clears its suppression so a later rescan can
+      // offer the same legend row as a candidate again.
+      draft.keyFlossCandidates = draft.keyFlossCandidates.filter(
+        (candidate) => !(candidate.dismissed && ids.has(candidate.id)),
+      );
       break;
     }
     case 'acceptKeyFlossCandidates': {

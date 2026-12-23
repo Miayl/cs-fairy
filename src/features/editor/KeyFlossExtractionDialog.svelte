@@ -54,6 +54,7 @@
     ) => void;
     onUpdateCandidate: (candidateId: string, changes: KeyFlossCandidateChanges) => void;
     onDismissCandidates: (candidateIds: string[]) => void;
+    onRemoveDismissedCandidates: (candidateIds: string[]) => void;
     onAcceptCandidates: (candidateIds: string[]) => void;
     onMergeCandidate: (
       candidateId: string,
@@ -72,6 +73,7 @@
     onSetCandidates,
     onUpdateCandidate,
     onDismissCandidates,
+    onRemoveDismissedCandidates,
     onAcceptCandidates,
     onMergeCandidate,
     onClose,
@@ -143,6 +145,7 @@
     image?: string;
     imageAlt: string;
     details: Array<{ label: string; value: string }>;
+    dismissedCandidateId?: string;
   }
 
   let viewingDiscard = $state<DiscardViewerTarget | null>(null);
@@ -211,6 +214,7 @@
         ? `Symbol des verworfenen Kandidaten Nummer ${candidate.number}`
         : 'Symbol des verworfenen Kandidaten',
       details,
+      dismissedCandidateId: candidate.id,
     };
   });
 
@@ -637,6 +641,19 @@
     }
   }
 
+  function handleRemoveDismissedCandidate(candidateId: string): void {
+    if (viewingDiscard?.kind === 'dismissed' && viewingDiscard.id === candidateId) {
+      viewingDiscard = null;
+    }
+    onRemoveDismissedCandidates([candidateId]);
+  }
+
+  function handleRemoveViewedDismissedCandidate(): void {
+    const target = viewingDiscard;
+    if (!target || target.kind !== 'dismissed') return;
+    handleRemoveDismissedCandidate(target.id);
+  }
+
   function closeDialog(): void {
     viewingDiscard = null;
     dialog?.close();
@@ -926,7 +943,8 @@
                   </h4>
                   <p class="section-hint">
                     Diese Kandidaten bleiben bei erneutem Scan ausgeblendet. Vorschau anklicken,
-                    um Symbol und Angaben vergrößert anzusehen.
+                    um Symbol und Angaben vergrößert anzusehen. Mit „Entfernen“ verschwinden sie
+                    aus dieser Liste und bekommen beim nächsten Scan wieder eine Chance.
                   </p>
                 </div>
               </div>
@@ -967,6 +985,20 @@
                       {#if candidateOcrLabel(candidate)}
                         <span class="meta-badge">{candidateOcrLabel(candidate)}</span>
                       {/if}
+                      <button
+                        class="button button-small dismissed-remove-button"
+                        type="button"
+                        onclick={() => handleRemoveDismissedCandidate(candidate.id)}
+                        aria-label={`Verworfenen Kandidaten ${
+                          candidate.number || candidate.number2
+                            ? `Nummer ${getFlossNumberLabel(candidate)}`
+                            : 'ohne Nummer'
+                        } entfernen`}
+                        title="Aus der Liste der verworfenen Kandidaten entfernen; bei erneutem Scan wieder berücksichtigen"
+                      >
+                        <Icon name="trash" />
+                        Entfernen
+                      </button>
                     </div>
                   </article>
                 {/each}
@@ -1033,6 +1065,17 @@
                 </div>
               {/each}
             </dl>
+            {#if discardViewerContent.dismissedCandidateId}
+              <button
+                class="button button-small dismissed-remove-button"
+                type="button"
+                onclick={handleRemoveViewedDismissedCandidate}
+                title="Aus der Liste der verworfenen Kandidaten entfernen; bei erneutem Scan wieder berücksichtigen"
+              >
+                <Icon name="trash" />
+                Aus Verworfenen entfernen
+              </button>
+            {/if}
           </div>
         </div>
       </div>
@@ -1583,6 +1626,11 @@
     justify-items: start;
     gap: 0.3rem;
     padding: 0.55rem 0.6rem 0.65rem;
+  }
+
+  .dismissed-remove-button {
+    justify-self: start;
+    margin-top: 0.15rem;
   }
 
   .dismissed-title {
