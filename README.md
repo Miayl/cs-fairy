@@ -57,8 +57,9 @@ cross-stitch charts.
     legacy 3×3 warp mesh. Older stored mesh/curve data is still loaded,
     rendered and normalized for compatibility.
   - Toggleable overlay and magnification loupe while placing corners or
-    aligning lines; keyboard and pointer editing remain available on the
-    original view.
+    aligning lines; thin and thick grid lines get bolder with zoom (up to a
+    capped stroke width) so they stay clearly visible against the enlarged
+    chart. Keyboard and pointer editing remain available on the original view.
 - **Zuordnung** and **Markieren** currently show the chart with the toggleable
   grid overlay (and straightened view when enabled); their editing features
   are still placeholders.

@@ -495,6 +495,12 @@
     });
     return labels;
   });
+  const overlayStrokeStyle = $derived.by(() => {
+    const scale = Math.min(zoom, 4);
+    const thin = 1.25 * scale;
+    const thick = 3 * scale;
+    return `--grid-thin-stroke: ${thin.toFixed(2)}px; --grid-thick-stroke: ${thick.toFixed(2)}px; --grid-thick-hover-stroke: ${(thick + 1.5).toFixed(2)}px;`;
+  });
   const lines = $derived.by(() => {
     if (!grid || !isGridComplete(grid.corners)) return [];
     const allLines = getGridLines(
@@ -2422,7 +2428,7 @@
   {/if}
 {/snippet}
 
-<div class="gridding-canvas">
+<div class="gridding-canvas" style={overlayStrokeStyle}>
   <div class="canvas-toolbar">
     <p class="canvas-hint">{hintText}</p>
     <div class="canvas-actions">
@@ -2708,13 +2714,13 @@
 
   .grid-line {
     fill: none;
-    stroke: rgb(214 40 40 / 55%);
-    stroke-width: 1;
+    stroke: rgb(196 24 24 / 68%);
+    stroke-width: var(--grid-thin-stroke, 1.25px);
   }
 
   .grid-line.major {
     stroke: #9d0208;
-    stroke-width: 2.5;
+    stroke-width: var(--grid-thick-stroke, 3px);
   }
 
   .major-line-count {
@@ -2782,7 +2788,7 @@
   .major-line-handle {
     fill: none;
     stroke: #9d0208;
-    stroke-width: 2.5;
+    stroke-width: var(--grid-thick-stroke, 3px);
     pointer-events: none;
   }
 
@@ -2790,14 +2796,14 @@
   .major-line-handle.dragging,
   .major-line-handle:focus-visible {
     stroke: #d62828;
-    stroke-width: 4;
+    stroke-width: var(--grid-thick-hover-stroke, 4.5px);
     outline: none;
   }
 
   .major-line-preview {
     fill: none;
     stroke: #d62828;
-    stroke-width: 2.5;
+    stroke-width: var(--grid-thick-stroke, 3px);
     stroke-dasharray: 8 5;
     pointer-events: none;
   }

@@ -172,8 +172,26 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   }
 
   await page.mouse.move(imageBox.x + imageBox.width * 0.5, imageBox.y + imageBox.height * 0.5);
+  const thinLineWidth = async () =>
+    Number.parseFloat(
+      await page
+        .locator('.grid-line:not(.major)')
+        .first()
+        .evaluate((element) => getComputedStyle(element).strokeWidth),
+    );
+  const thickLineWidth = async () =>
+    Number.parseFloat(
+      await page
+        .locator('.grid-line.major')
+        .first()
+        .evaluate((element) => getComputedStyle(element).strokeWidth),
+    );
+  const thinBeforeZoom = await thinLineWidth();
+  const thickBeforeZoom = await thickLineWidth();
   await page.mouse.wheel(0, -200);
   await expect(page.locator('.zoom-value')).toHaveText('120 %');
+  expect(await thinLineWidth()).toBeGreaterThan(thinBeforeZoom);
+  expect(await thickLineWidth()).toBeGreaterThan(thickBeforeZoom);
 });
 
 test('shows the grid overlay and sidebar in Zuordnung and Markieren', async ({ page }) => {
