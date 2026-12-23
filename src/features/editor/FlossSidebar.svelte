@@ -153,6 +153,25 @@
     return assignedCellCounts[flossId] ?? 0;
   }
 
+  function removeFloss(floss: Floss): void {
+    const assignedCount = getAssignedCellCount(floss.id);
+    const assignmentNote =
+      assignedCount === 1
+        ? ' Dabei wird auch 1 zugeordnetes Kästchen entfernt.'
+        : assignedCount > 1
+          ? ` Dabei werden auch ${assignedCount} zugeordnete Kästchen entfernt.`
+          : '';
+    const summary = [
+      getStitchTypeLabel(floss.stitchType),
+      formatFlossStrandCount(floss.count),
+      getFlossNumberLabel(floss),
+    ]
+      .filter((part) => part.length > 0)
+      .join(' · ');
+    if (!window.confirm(`Garn „${summary}“ wirklich löschen?${assignmentNote}`)) return;
+    onRemove(floss.id);
+  }
+
   function resetListOptions(): void {
     stitchFilter = '';
     countFilter = '';
@@ -386,9 +405,9 @@
               <button
                 class="button button-ghost button-small icon-button danger-text"
                 type="button"
-                onclick={() => onRemove(floss.id)}
+                onclick={() => removeFloss(floss)}
                 aria-label={`Garn ${getStitchTypeLabel(floss.stitchType)} entfernen`}
-                title="Entfernen"
+                title="Löschen"
               >
                 <Icon name="trash" />
               </button>

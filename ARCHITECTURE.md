@@ -254,7 +254,10 @@
   `acceptKeyFlossCandidates` und `assignGridCells` lehnen doppelte Identitäten
   ab bzw. verwenden beim automatischen Anlegen aus einem Kästchen das
   vorhandene Garn. `FlossSidebar` zeigt bei doppelter Eingabe „Ein Garn mit
-  diesen Angaben existiert bereits.“ und legt keinen Eintrag an.
+  diesen Angaben existiert bereits.“ und legt keinen Eintrag an. Vor dem
+  Entfernen eines Garns fragt `FlossSidebar` per Bestätigungsdialog nach
+  (inklusive Anzahl der zugeordneten Kästchen, die mit dem Garn entfernt
+  werden).
   `FlossSidebar` ist sticky (`top: 1rem`) auf `calc(100vh - 2rem)` begrenzt;
   Kopf, Extraktions-Button und Formular bleiben stehen, während `.floss-list`
   mit `overflow-y: auto`, `min-height: 0` und `overscroll-behavior: contain`

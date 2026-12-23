@@ -205,7 +205,9 @@ Schritt 2).
     lokal gemerkt.
   - Kandidaten, Bearbeitungen, Übernahmen, Zusammenführungen und Verwürfe sind
     undo-/redo-fähig und werden lokal gespeichert.
-- **Seitenleiste:** Zeigt die bisher benutzten Garne. Das Icon eines
+- **Seitenleiste:** Zeigt die bisher benutzten Garne. Das Löschen eines Garns
+  wird vorher bestätigt; sind dem Garn Kästchen zugeordnet, nennt der Dialog
+  auch deren Anzahl und dass sie mit entfernt werden. Das Icon eines
   Garns ist das zuerst angeklickte Kästchen. Stichart, Fädenanzahl in Kurzform
   (z. B. „Cross · 2 Fäden“) und optionale Nummer sind dort auf einen Blick
   sichtbar; die Formularfelder heißen weiterhin „Anzahl Fäden“. Oberhalb der
@@ -350,7 +352,8 @@ Schritt 2).
     Modus **Entfernen** entfernt zugeordnete Kästchen per Klick wieder vom
     aktiven Garn (inklusive Erkennungsreferenz; verbleibende Kästchen können
     erneut als Kandidaten erscheinen).
-  - **Garne & Seitenleiste:** Anlegen, Bearbeiten und Löschen mit Stichart,
+  - **Garne & Seitenleiste:** Anlegen, Bearbeiten und Löschen (mit vorheriger
+    Bestätigung, inklusive Hinweis auf mitgelöschte zugeordnete Kästchen) mit Stichart,
     Anzahl Fäden (Standard 2, nur ganze Zahlen ≥ 1, 0 nicht erlaubt), Marke
     sowie optionaler Nummer und optionaler Blend-Nummer. Einträge zeigen
     Stichart, Fädenanzahl in Kurzform (z. B. „Cross · 2 Fäden“), Marke/Nummern

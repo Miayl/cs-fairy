@@ -2230,6 +2230,40 @@ test('prevents duplicate flosses with identical attributes', async ({ page }) =>
   await expect(page.locator('.floss-item')).toHaveCount(2);
 });
 
+test('confirms before deleting a floss', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-FlossDelete');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('310');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+
+  const removeButton = page
+    .locator('.floss-item')
+    .nth(1)
+    .getByRole('button', { name: 'Garn Cross entfernen', exact: true });
+  let cancelledMessage = '';
+  page.once('dialog', (dialog) => {
+    cancelledMessage = dialog.message();
+    void dialog.dismiss();
+  });
+  await removeButton.click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  expect(cancelledMessage).toBe('Garn „Cross · 2 Fäden · 310“ wirklich löschen?');
+
+  let acceptedMessage = '';
+  page.once('dialog', (dialog) => {
+    acceptedMessage = dialog.message();
+    void dialog.accept();
+  });
+  await removeButton.click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  expect(acceptedMessage).toBe('Garn „Cross · 2 Fäden · 310“ wirklich löschen?');
+});
+
 test('filters and sorts flosses and searches stitch type, number and blend number', async ({
   page,
 }) => {
