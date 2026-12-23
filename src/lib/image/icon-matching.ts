@@ -51,31 +51,74 @@ export function extractIconFeatureFromDarkness(
   const feature = new Float32Array(size * size);
   if (width <= 0 || height <= 0 || darkness.length < width * height) return feature;
 
-  let maxDarkness = 0;
-  for (let index = 0; index < width * height; index += 1) {
-    const value = darkness[index] ?? 0;
-    if (value > maxDarkness) maxDarkness = value;
-  }
-  const threshold = Math.max(0.2, maxDarkness * 0.45);
-  let minX = width;
-  let minY = height;
-  let maxX = -1;
-  let maxY = -1;
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      if ((darkness[y * width + x] ?? 0) <= threshold) continue;
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
+  const findBounds = (
+    values: Float32Array,
+    threshold: number,
+  ): { minX: number; minY: number; maxX: number; maxY: number } | null => {
+    let minX = width;
+    let minY = height;
+    let maxX = -1;
+    let maxY = -1;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        if ((values[y * width + x] ?? 0) <= threshold) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+    return maxX < minX || maxY < minY ? null : { minX, minY, maxX, maxY };
+  };
+  const peakValue = (values: Float32Array): number => {
+    let max = 0;
+    for (let index = 0; index < width * height; index += 1) {
+      const value = values[index] ?? 0;
+      if (value > max) max = value;
+    }
+    return max;
+  };
+
+  const rawThreshold = Math.max(0.25, peakValue(darkness) * 0.5);
+  const roughBounds = findBounds(darkness, rawThreshold);
+  const borderSamples: number[] = [];
+  if (roughBounds) {
+    const roughWidth = roughBounds.maxX - roughBounds.minX + 1;
+    const roughHeight = roughBounds.maxY - roughBounds.minY + 1;
+    const ring = Math.max(2, Math.round(Math.max(roughWidth, roughHeight) * 0.08));
+    const x0 = Math.max(0, roughBounds.minX - ring);
+    const y0 = Math.max(0, roughBounds.minY - ring);
+    const x1 = Math.min(width - 1, roughBounds.maxX + ring);
+    const y1 = Math.min(height - 1, roughBounds.maxY + ring);
+    for (let y = y0; y <= y1; y += 1) {
+      for (let x = x0; x <= x1; x += 1) {
+        if (
+          x >= roughBounds.minX &&
+          x <= roughBounds.maxX &&
+          y >= roughBounds.minY &&
+          y <= roughBounds.maxY
+        ) {
+          continue;
+        }
+        borderSamples.push(darkness[y * width + x] ?? 0);
+      }
     }
   }
-  if (maxX < minX || maxY < minY) {
-    minX = 0;
-    minY = 0;
-    maxX = width - 1;
-    maxY = height - 1;
+  borderSamples.sort((left, right) => left - right);
+  const background =
+    borderSamples.length > 0 ? (borderSamples[Math.floor(borderSamples.length / 2)] ?? 0) : 0;
+  const normalizedDarkness = new Float32Array(width * height);
+  for (let index = 0; index < width * height; index += 1) {
+    normalizedDarkness[index] = Math.max(0, (darkness[index] ?? 0) - background);
   }
+  const threshold = Math.max(0.25, peakValue(normalizedDarkness) * 0.5);
+  const bounds = findBounds(normalizedDarkness, threshold) ?? {
+    minX: 0,
+    minY: 0,
+    maxX: width - 1,
+    maxY: height - 1,
+  };
+  const { minX, minY, maxX, maxY } = bounds;
 
   const contentWidth = maxX - minX + 1;
   const contentHeight = maxY - minY + 1;
@@ -100,7 +143,7 @@ export function extractIconFeatureFromDarkness(
       if (localX < 0 || localX > drawWidth || localY < 0 || localY > drawHeight) continue;
       const sourcePixelX = sourceX + localX / scale - 0.5;
       const sourcePixelY = sourceY + localY / scale - 0.5;
-      const value = sampleDarkness(darkness, width, height, sourcePixelX, sourcePixelY);
+      const value = sampleDarkness(normalizedDarkness, width, height, sourcePixelX, sourcePixelY);
       feature[targetY * size + targetX] = value;
       mean += value;
     }

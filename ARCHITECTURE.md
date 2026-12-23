@@ -151,7 +151,10 @@
   Arbeitsbild auf den dunklen Tintenbereich zugeschnitten, auf 16×16
   resampelt und mean-centered normiert, sodass Versatz, Skalierung und
   Papier-/Zellhintergrund zwischen Stickvorlagen- und Legenden-Ausschnitt
-  ausgeglichen werden. Treffer
+  ausgeglichen werden. Zusätzlich wird ein Hintergrundwert als Median eines
+  Rings um die grobe Tinten-Bounding-Box geschätzt und vor der Merkmalsbildung
+  abgezogen; Papiertextur und leichte Schatten verfälschen die Symbolform
+  dadurch deutlich weniger. Treffer
   werden im Dialog getrennt als „Bereits vorhanden“ angezeigt; fehlende
   Nummern/Marke werden per Merge-Plan ergänzt, ein fehlendes/abweichendes
   Symbol-Icon nur mit bestätigter Checkbox (`includeSymbolIcon`). Projektmodell:

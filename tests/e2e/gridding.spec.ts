@@ -2084,6 +2084,45 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   await expect(page.locator('.floss-item .floss-vector-icon')).toHaveCount(0);
 });
 
+test('suggests the matching letter N for an extracted N icon', async ({ page }) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-IconSuggestionN', keyLegendPhotoFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  const stageBox = await dialog.locator('.key-image-viewport .image-stage').boundingBox();
+  expect(stageBox).not.toBeNull();
+  if (!stageBox) return;
+  await page.mouse.move(stageBox.x + stageBox.width * 0.16, stageBox.y + stageBox.height * 0.0067);
+  await page.mouse.down();
+  await page.mouse.move(stageBox.x + stageBox.width * 0.89, stageBox.y + stageBox.height * 0.8667, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  const cards = dialog.locator('.key-candidate-card.new');
+  await expect(cards).toHaveCount(42, { timeout: 90_000 });
+  const cardIndex = await cards.evaluateAll((entries) =>
+    entries.findIndex(
+      (card) => (card.querySelector('input') as HTMLInputElement | null)?.value === '110',
+    ),
+  );
+  expect(cardIndex).toBeGreaterThanOrEqual(0);
+  await cards.nth(cardIndex).getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+
+  await page
+    .locator('.floss-item')
+    .getByRole('button', { name: 'Icon von Cross 110 bearbeiten', exact: true })
+    .click();
+  const iconDialog = page.locator('dialog.icon-editor-dialog');
+  await expect(iconDialog).toBeVisible();
+  const suggestions = iconDialog.locator('.suggestion-card');
+  await expect(suggestions).toHaveCount(5, { timeout: 15_000 });
+  await expect(suggestions.first()).toContainText('Buchstabe N');
+  await expect(suggestions.first().locator('svg')).toHaveAttribute('data-symbol-id', 'u004e');
+});
+
 test('extracts all numbered entries from a photographed multi-column key legend', async ({
   page,
 }) => {
