@@ -108,7 +108,7 @@
     <h2 id="import-heading">Bilder importieren</h2>
     <p class="hint">
       Stickvorlagen dienen als Grundlage für Raster, Zuordnung und Markieren. Legendenbilder
-      dienen als Referenz und zur Extraktion von Fäden aus der Legende.
+      dienen als Referenz und zur Extraktion von Garnen aus der Legende.
     </p>
   </div>
 

@@ -165,7 +165,7 @@
 
 <aside class="floss-sidebar" aria-labelledby="floss-heading">
   <div class="sidebar-header">
-    <h2 id="floss-heading">Fäden</h2>
+    <h2 id="floss-heading">Garne</h2>
     <div class="sidebar-header-actions">
       <button
         class="button button-ghost button-small icon-button"
@@ -188,10 +188,10 @@
       class="button button-small key-extract-button"
       type="button"
       onclick={onOpenKeyExtraction}
-      title="Fäden aus einem Legendenbild extrahieren"
+      title="Garne aus einem Legendenbild extrahieren"
     >
       <Icon name="scan" />
-      Fäden aus Legendenbild extrahieren
+      Garne aus Legendenbild extrahieren
       {#if keyExtractionCount > 0}
         <span class="key-candidate-badge">{keyExtractionCount}</span>
       {/if}
@@ -209,7 +209,7 @@
     </label>
 
     <label class="field-label">
-      Anzahl
+      Anzahl Fäden
       <input
         class="input"
         type="number"
@@ -263,12 +263,12 @@
 
     <button class="button button-primary" type="submit">
       <Icon name="plus" />
-      Faden hinzufügen
+      Garn hinzufügen
     </button>
   </form>
 
   {#if flosses.length === 0}
-    <p class="empty-state">Noch kein Faden.</p>
+    <p class="empty-state">Noch kein Garn.</p>
   {:else}
     <ul class="floss-list">
       {#each flosses as floss (floss.id)}
@@ -285,7 +285,7 @@
               </label>
 
               <label class="field-label">
-                Anzahl
+                Anzahl Fäden
                 <input
                   class="input"
                   type="number"
@@ -348,7 +348,7 @@
               type="button"
               aria-pressed={activeFlossId === floss.id}
               onclick={() => onSelect?.(floss.id)}
-              title="Faden auswählen"
+              title="Garn auswählen"
             >
               <span class="floss-icon" aria-hidden="true">
                 {#if floss.symbolId}
@@ -361,7 +361,7 @@
               </span>
               <span class="floss-info">
                 <span class="floss-stitch">
-                  {getStitchTypeLabel(floss.stitchType)} · Anzahl: {floss.count}
+                  {getStitchTypeLabel(floss.stitchType)} · Anzahl Fäden: {floss.count}
                 </span>
                 <span class="floss-number">
                   {getFlossBrandLabel(floss.brand)}{getFlossNumberLabel(floss)
@@ -392,7 +392,7 @@
                 class="button button-ghost button-small icon-button"
                 type="button"
                 onclick={() => startEdit(floss)}
-                aria-label={`Faden ${getStitchTypeLabel(floss.stitchType)} bearbeiten`}
+                aria-label={`Garn ${getStitchTypeLabel(floss.stitchType)} bearbeiten`}
                 title="Bearbeiten"
               >
                 <Icon name="pencil" />
@@ -401,7 +401,7 @@
                 class="button button-ghost button-small icon-button danger-text"
                 type="button"
                 onclick={() => onRemove(floss.id)}
-                aria-label={`Faden ${getStitchTypeLabel(floss.stitchType)} entfernen`}
+                aria-label={`Garn ${getStitchTypeLabel(floss.stitchType)} entfernen`}
                 title="Entfernen"
               >
                 <Icon name="trash" />

@@ -196,7 +196,7 @@
       { label: 'Stichart', value: getStitchTypeLabel(candidate.stitchType) },
       { label: 'Nummer', value: candidate.number ?? '–' },
       { label: 'Blend-Nummer', value: candidate.number2 ?? '–' },
-      { label: 'Anzahl', value: String(candidate.count) },
+      { label: 'Anzahl Fäden', value: String(candidate.count) },
     ];
     if (candidate.ocrConfidence !== undefined) {
       details.push({
@@ -501,10 +501,10 @@
         if (scannedDiscards.length > 0) {
           onSetCandidates(selectedKeyImageId, pendingCandidates, scannedDiscards);
           scanError =
-            'Keine Faden-Nummern erkannt. Automatisch verworfene Symbolkästen werden unten angezeigt.';
+            'Keine Garnnummern erkannt. Automatisch verworfene Symbolkästen werden unten angezeigt.';
         } else {
           scanError =
-            'Keine Faden-Nummern erkannt. Bitte den Bereich enger um die Legende wählen, die Symbolspalte prüfen und erneut scannen.';
+            'Keine Garnnummern erkannt. Bitte den Bereich enger um die Legende wählen, die Symbolspalte prüfen und erneut scannen.';
         }
         scanStatus = '';
         return;
@@ -669,10 +669,10 @@
 >
   <div class="dialog-header">
     <div>
-      <h2 id="key-extraction-heading">Fäden aus Legendenbild extrahieren</h2>
+      <h2 id="key-extraction-heading">Garne aus Legendenbild extrahieren</h2>
       <p class="dialog-subtitle">
         Legendenbereich markieren, Nummern und Symbole im Browser erkennen und mit bestehenden
-        Fäden abgleichen.
+        Garnen abgleichen.
       </p>
     </div>
     <button
@@ -738,7 +738,7 @@
 
         <p class="scan-hint">
           Ziehe mit der Maus ein Rechteck um die Legendenzeilen. Die Marke gilt für den gesamten
-          Scan; Stichart, Anzahl, Nummern und Blend-Nummern lassen sich anschließend pro Kandidat
+          Scan; Stichart, Anzahl Fäden, Nummern und Blend-Nummern lassen sich anschließend pro Kandidat
           vor der Übernahme anpassen.
         </p>
 
@@ -804,7 +804,7 @@
 
       <section class="review-panel" aria-labelledby="key-review-heading">
         <div class="review-heading-row">
-          <h3 id="key-review-heading">Erkannte Fäden</h3>
+          <h3 id="key-review-heading">Erkannte Garne</h3>
           <span class="review-summary">
             {pendingCandidates.length} offen{#if dismissedCount > 0}
               · {dismissedCount} verworfen{/if}{#if currentDiscards.length > 0}
@@ -826,11 +826,11 @@
                 <div class="section-header">
                   <div>
                     <h4 id="new-key-floss-heading">
-                      Neue Fäden
+                      Neue Garne
                       <span class="section-count">{newReviews.length}</span>
                     </h4>
                     <p class="section-hint">
-                      Keinem bestehenden Faden zugeordnet. Nummern, Blend-Nummer und Stichart vor
+                      Keinem bestehenden Garn zugeordnet. Nummern, Blend-Nummer und Stichart vor
                       dem Übernehmen prüfen.
                     </p>
                   </div>
@@ -863,7 +863,7 @@
                       <span class="section-count">{existingReviews.length}</span>
                     </h4>
                     <p class="section-hint">
-                      Abgleich mit bestehenden Fäden über Marke + Nummern und/oder Symbolbild.
+                      Abgleich mit bestehenden Garnen über Marke + Nummern und/oder Symbolbild.
                       Fehlende Angaben werden ergänzt; ein Icon wird nur nach Bestätigung
                       übernommen.
                     </p>
@@ -980,7 +980,7 @@
                       <p class="discarded-reason">
                         {getStitchTypeLabel(candidate.stitchType)} · {getFlossBrandLabel(
                           candidate.brand,
-                        )} · Anzahl: {candidate.count}
+                        )} · Anzahl Fäden: {candidate.count}
                       </p>
                       {#if candidateOcrLabel(candidate)}
                         <span class="meta-badge">{candidateOcrLabel(candidate)}</span>
@@ -1160,7 +1160,7 @@
         </select>
       </label>
       <label class="field-label compact-field">
-        Anzahl
+        Anzahl Fäden
         <input
           class="input compact-input"
           type="number"
@@ -1199,13 +1199,13 @@
             {@render candidateSymbol(candidate, 'Legenden-Symbol')}
           </div>
           <div class="symbol-pair-item">
-            <span class="pair-label">Bestehender Faden</span>
+            <span class="pair-label">Bestehendes Garn</span>
             <span class="key-symbol-frame">
               {#if review.match.floss.symbolIcon}
                 <img
                   class="key-symbol-icon"
                   src={review.match.floss.symbolIcon}
-                  alt="Symbol des bestehenden Fadens"
+                  alt="Symbol des bestehenden Garns"
                 />
               {:else}
                 <span class="symbol-placeholder">{getFlossIconText(review.match.floss)}</span>
@@ -1221,7 +1221,7 @@
                 review.match.floss.brand,
               )}
             </strong>
-            · {getFlossNumberLabel(review.match.floss) || 'ohne Nummer'} · Anzahl: {review.match
+            · {getFlossNumberLabel(review.match.floss) || 'ohne Nummer'} · Anzahl Fäden: {review.match
               .floss.count}
           </p>
           <div class="match-badges">
@@ -1256,7 +1256,7 @@
             </div>
           {:else if !review.iconAction}
             <p class="review-hint">
-              Keine fehlenden Angaben. Kandidat kann verworfen oder als neuer Faden angelegt
+              Keine fehlenden Angaben. Kandidat kann verworfen oder als neues Garn angelegt
               werden.
             </p>
           {:else}
@@ -1286,7 +1286,7 @@
               type="button"
               disabled={!canMergeCandidate(review)}
               onclick={() => handleMergeCandidate(review)}
-              title="Fehlende Angaben mit bestätigtem Icon in bestehenden Faden übernehmen"
+              title="Fehlende Angaben mit bestätigtem Icon in bestehendes Garn übernehmen"
             >
               <Icon name="check" />
               Zusammenführen
@@ -1295,10 +1295,10 @@
               class="button button-small"
               type="button"
               onclick={() => onAcceptCandidates([candidate.id])}
-              title="Trotz Übereinstimmung als eigenen neuen Faden anlegen"
+              title="Trotz Übereinstimmung als eigenes neues Garn anlegen"
             >
               <Icon name="plus" />
-              Als neuen Faden
+              Als neues Garn
             </button>
             <button
               class="button button-small"

@@ -90,7 +90,7 @@ cross-stitch charts.
     The **Entfernen** mode removes clicked assigned cells from the active
     floss again (including their recognition reference); removed cells can
     reappear as candidates for the remaining references.
-- **Fäden aus Legendenbild extrahieren (Key legend extraction):** The floss sidebar opens a dialog for extracting
+- **Garne aus Legendenbild extrahieren (Key legend extraction):** The floss sidebar opens a dialog for extracting
   flosses from a key image. Drag a rectangle around the legend table, choose
   one brand per scan, a default stitch type (Cross, editable per candidate
   before accepting) and whether the symbol column is left or right. The
@@ -111,7 +111,7 @@ cross-stitch charts.
   region selection. Each row yields a number, an optional second blend number
   and a cropped
   symbol icon. Candidates are reviewed in two separate sections: **Neue
-  Fäden** can be accepted/dismissed, with numbers, blend number and stitch
+  Garne** can be accepted/dismissed, with numbers, blend number and stitch
   type editable first; **Bereits vorhanden** matches existing flosses by
   brand + number set and/or symbol icon similarity; icon features are
   normalized to the symbol's ink bounding box so the same symbol cropped from

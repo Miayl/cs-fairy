@@ -460,7 +460,7 @@
             {/if}
           </span>
           <span class="active-floss-text">
-            <span>Aktiver Faden:</span>
+            <span>Aktives Garn:</span>
             <strong>
               {getStitchTypeLabel(activeFloss.stitchType)} · {getFlossBrandLabel(activeFloss.brand)}{activeFloss.number
                 ? ` · ${activeFloss.number}`
@@ -468,7 +468,7 @@
             </strong>
           </span>
         {:else}
-          Noch kein Faden ausgewählt – Klick auf ein Kästchen legt einen neuen Faden an.
+          Noch kein Garn ausgewählt – Klick auf ein Kästchen legt ein neues Garn an.
         {/if}
       </div>
     </div>
@@ -476,9 +476,9 @@
     <div class="assignment-hint-row">
       <p class="assignment-hint">
         {#if removeMode && activeFloss}
-          Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Faden zu entfernen.
+          Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Garn zu entfernen.
         {:else}
-          Kästchen anklicken, um es dem aktiven Faden zuzuordnen. Gestrichelte Kandidaten
+          Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Gestrichelte Kandidaten
           prüfst, übernimmst oder verwirfst du im Kandidatenfenster.
         {/if}
       </p>
@@ -499,7 +499,7 @@
               type="button"
               aria-pressed={removeMode}
               onclick={toggleRemoveMode}
-              title="Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Faden zu entfernen"
+              title="Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Garn zu entfernen"
             >
               <Icon name="minus" />
               Entfernen
@@ -512,11 +512,11 @@
     <div class="assignment-legend" aria-label="Farblegende">
       <span class="legend-item">
         <span class="legend-swatch legend-active" aria-hidden="true"></span>
-        Aktiver Faden
+        Aktives Garn
       </span>
       <span class="legend-item">
         <span class="legend-swatch legend-other" aria-hidden="true"></span>
-        Andere Fäden
+        Andere Garne
       </span>
       <span class="legend-item">
         <span class="legend-swatch legend-candidate" aria-hidden="true"></span>

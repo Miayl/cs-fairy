@@ -27,7 +27,7 @@ zunächst auf Firefox.
 - Bilder werden in zwei Typen unterschieden:
   - **Stickvorlagen:** Dienen als Grundlage für Raster, Zuordnung und Markieren.
   - **Legendenbilder:** Dienen als Referenz (z. B. die Originallegende) und zur
-    Extraktion von Fäden aus der Legende. Sie werden weder markiert noch
+    Extraktion von Garnen aus der Legende. Sie werden weder markiert noch
     bearbeitet.
 
 ## 2. Raster
@@ -49,13 +49,13 @@ Schritt 2).
 
 ## 3. Zuordnung
 
-- **Floss (Fäden) anlegen:** Ein Floss wird einem Kästchen zugeordnet,
+- **Garn anlegen:** Ein Garn wird einem Kästchen zugeordnet,
   indem ein Symbol auf einem Kästchen angeklickt wird.
 - **Floss-Angaben:**
   - Stichart: Cross (Standard), Half, 3/4 sowie weitere existierende
     Sticharten (erweiterbar).
   - Optional: Nummer und optionale zweite Nummer für Blends (z. B. 310 + 379).
-  - **Anzahl:** Ganze positive Zahl, Standard **2**; **0** ist nicht erlaubt.
+  - **Anzahl Fäden:** Ganze positive Zahl, Standard **2**; **0** ist nicht erlaubt.
 - **Symbolerkennung:** Automatisch laufende Bilderkennung markiert ähnliche
   Symbole und zeigt sie als Kandidaten an.
   - Der Threshold ist einstellbar und liegt standardmäßig bei **80 %**.
@@ -64,8 +64,8 @@ Schritt 2).
   - Akzeptierte Kandidaten werden als zugehörige Kästchen markiert.
 - **Manuelle Zuordnung:** Kästchen können auch manuell hinzugefügt werden.
 - **Entfernen-Modus:** Es gibt einen Modus, um zugeordnete Kästchen per Klick
-  wieder vom aktiven Faden zu entfernen.
-- **Fäden aus Legendenbild extrahieren:** In der Faden-Seitenleiste öffnet ein
+  wieder vom aktiven Garn zu entfernen.
+- **Garne aus Legendenbild extrahieren:** In der Garn-Seitenleiste öffnet ein
   Button ein Dialogfenster für Legendenbilder.
   - Legendenbereich im Legendenbild als Rechteck aufziehen (auch für abfotografierte,
     leicht schräge Legenden; automatische Schräglagenkorrektur und
@@ -100,12 +100,12 @@ Schritt 2).
     die Vorschau in einer Detailansicht mit großem Bild und allen Angaben
     ansehen; die Listen bleiben mit dem Projekt gespeichert und sind
     undo-/redo-fähig.
-  - Abgleich mit bestehenden Fäden über Marke + Nummern und/oder Symbolbild;
+  - Abgleich mit bestehenden Garnen über Marke + Nummern und/oder Symbolbild;
     bestehende Treffer erscheinen separat. Der Symbolbild-Vergleich schneidet
     die Symbole vor dem Vergleich auf ihren Tintenbereich zu, sodass dasselbe
     Symbol aus Stickvorlage (Kästchenausschnitt) und Legendenbild trotz
     abweichendem Rand, Maßstab oder Versatz als Treffer erkannt wird – auch
-    wenn der bestehende Faden noch keine Nummer hat. Beim Zusammenführen werden
+    wenn das bestehende Garn noch keine Nummer hat. Beim Zusammenführen werden
     fehlende Nummern/Marke ergänzt; ein fehlendes oder abweichendes Symbol-Icon
     wird nur nach ausdrücklicher Bestätigung übernommen bzw. ersetzt.
   - **Legendenbilder einblenden:** In Zuordnung und Markieren kann eine
@@ -117,13 +117,13 @@ Schritt 2).
     undo-/redo-fähig und werden lokal gespeichert.
 - **Seitenleiste:** Zeigt die bisher benutzten Floss-Einträge. Das Icon eines
   Floss ist das zuerst angeklickte Kästchen. Stichart und optionale Nummer
-  sind dort auf einen Blick sichtbar. Sobald dem Faden Kästchen zugeordnet
+  sind dort auf einen Blick sichtbar. Sobald dem Garn Kästchen zugeordnet
   sind, zeigt der Eintrag zusätzlich die Anzahl der zugeordneten Kästchen
   (z. B. „3 Kästchen zugeordnet“); bei 0 Zuordnungen bleibt die Zeile aus.
   Die Seitenleiste bleibt innerhalb der Viewport-Höhe (sticky) und nur die
-  Fadenliste scrollt bei vielen Fäden eigenständig; das Rad-Scrolling am
+  Garnliste scrollt bei vielen Garnen eigenständig; das Rad-Scrolling am
   Listenende springt nicht auf die ganze Seite über.
-- **Icon bearbeiten:** Über die Schaltfläche „Icon bearbeiten“ am Fadeneintrag
+- **Icon bearbeiten:** Über die Schaltfläche „Icon bearbeiten“ am Garneintrag
   lässt sich das angezeigte Symbol ersetzen. Ein Dialog zeigt die 5 ähnlichsten
   Symbol-Vorschläge aus einer mitgelieferten Vektor-Symbolbibliothek mit 216
   Symbolen (häufige Kreuzstich-Zeichen sowie Ziffern 0–9 und Großbuchstaben
@@ -132,7 +132,7 @@ Schritt 2).
   unabhängig von installierten Systemschriften. Ein ausgewähltes Symbol wird als
   Anzeige-Icon (`symbolId`) verwendet; das extrahierte Icon bleibt intern
   unverändert in `symbolIcon` gespeichert und wird weiterhin für den Abgleich
-  bei der Fadenextraktion genutzt. „Extrahiertes Icon verwenden“ stellt die
+  bei der Extraktion aus dem Legendenbild genutzt. „Extrahiertes Icon verwenden“ stellt die
   ursprüngliche Anzeige wieder her. Über „Extrahierte Icons exportieren“ lassen
   sich alle gespeicherten extrahierten Icons als JSON für den
   Entwicklungs-Workflow zur Vektorisierung und Bibliothekspflege herunterladen.
@@ -194,8 +194,8 @@ Schritt 2).
   - Kompatibilität mit älteren gespeicherten 3×3-Mesh-/Kurvendaten
     (Normalisierung beim Laden, gemeinsames Zurücksetzen).
 - **Zuordnung:** Ansicht der Stickvorlage mit begradigtem, einheitlichem Kästchenraster;
-  Klick auf ein Kästchen ordnet es dem aktiven Faden zu (ohne Faden wird
-  automatisch ein neuer Faden angelegt); Symbol-Ausschnitt des ersten
+  Klick auf ein Kästchen ordnet es dem aktiven Garn zu (ohne Garn wird
+  automatisch ein neues Garn angelegt); Symbol-Ausschnitt des ersten
   Kästchens wird als Floss-Icon gespeichert. Jedes manuell angeklickte
   Kästchen löst die Symbolerkennung als eigene Referenz aus; die Kandidaten
   sind die Vereinigung der Treffer aller manuell angeklickten Referenzen.
@@ -211,14 +211,14 @@ Schritt 2).
   gefunden.“. Übernehmen/Verwerfen ist
   ausschließlich im Kandidatenfenster möglich; die Hauptansicht bietet nur
   „Kandidaten ansehen“ (zum erneuten Öffnen) und den Entfernen-Modus. Alle zugeordneten Kästchen
-  anderer Fäden bleiben sichtbar (rotviolett), während der aktive Faden blau
+  anderer Garne bleiben sichtbar (rotviolett), während das aktive Garn blau
   und Kandidaten gestrichelt zinnoberrot markiert werden (farbenblindfreundliche
   Okabe-Ito-basierte Palette); eine Farblegende erklärt die Farben. Manuelles Hinzufügen
   weiterer Kästchen. Modus **Entfernen** entfernt zugeordnete Kästchen per
-  Klick wieder vom aktiven Faden (inklusive Erkennungsreferenz; verbleibende
-  Kästchen können erneut als Kandidaten erscheinen). Faden-Auswahl und
+  Klick wieder vom aktiven Garn (inklusive Erkennungsreferenz; verbleibende
+  Kästchen können erneut als Kandidaten erscheinen). Garn-Auswahl und
   Symbol-Icon in der Seitenleiste; Einträge
-  anlegen, bearbeiten, löschen mit Stichart, Anzahl (Standard 2, nur ganze Zahlen
+  anlegen, bearbeiten, löschen mit Stichart, Anzahl Fäden (Standard 2, nur ganze Zahlen
   ≥ 1, 0 nicht erlaubt), Marke sowie optionaler Nummer und optionaler Blend-Nummer.
   **Legenden-Extraktion:** Dialog aus der Seitenleiste mit Legendenbild-Auswahl,
   Rechteck-Auswahl der Legende, einer Marke pro Scan, Standard-Stichart

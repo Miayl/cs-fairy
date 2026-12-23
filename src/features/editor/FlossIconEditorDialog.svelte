@@ -183,12 +183,12 @@
             <img src={floss.symbolIcon} alt="" aria-hidden="true" />
             <p>
               Das extrahierte Icon bleibt intern für den Abgleich bei der
-              Fadenextraktion gespeichert und wird nur in der Anzeige ersetzt.
+              Extraktion aus dem Legendenbild gespeichert und wird nur in der Anzeige ersetzt.
             </p>
           </div>
         {:else}
           <p class="hint">
-            Für diesen Faden ist noch kein extrahiertes Icon gespeichert. Die Vorschläge
+            Für dieses Garn ist noch kein extrahiertes Icon gespeichert. Die Vorschläge
             orientieren sich daher am aktuell gewählten Symbol.
           </p>
         {/if}

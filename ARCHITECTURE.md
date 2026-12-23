@@ -79,9 +79,9 @@
   `Floss.symbolId` setzt oder löscht; `Floss.symbolIcon` bleibt als extrahiertes
   Icon für den Legendenabgleich unverändert erhalten. Die Repository-
   Normalisierung migriert ältere `unicodeSymbol`-Werte über das Zeichen-Mapping
-  zu `symbolId` und entfernt das Legacy-Feld. Sidebar und aktiver Faden
+  zu `symbolId` und entfernt das Legacy-Feld. Sidebar und aktives Garn
   bevorzugen `symbolId` nur bei der Darstellung.
-  Entwicklungs-Workflow für eigene Vektorsymbole: Die Fadenseitenleiste bietet
+  Entwicklungs-Workflow für eigene Vektorsymbole: Die Garnseitenleiste bietet
   „Extrahierte Icons exportieren“ (`src/lib/images/extracted-icons-export.ts`)
   und lädt alle Flosses mit `symbolIcon` als JSON (`cs-fairy-extracted-icons.json`,
   inkl. `flossId`, Name, Stichart, Marke, Nummern und Data-URL; auch wenn die
@@ -124,8 +124,8 @@
   gefunden.“ (`candidateEvaluationReady`). Der Modus **Entfernen** nutzt die Undo-fähige Aktion
   `unassignGridCells`, die Kästchen aus `cells` und `referenceCells` entfernt
   und leere Zuordnungen ohne Verwurfs-Historie bereinigt. In der Ansicht werden
-  alle Zuordnungen des Bildes gerendert: aktiver Faden blau
-  (`cell-assigned`, #0072B2), andere Fäden rotviolett (`cell-assigned-other`,
+  alle Zuordnungen des Bildes gerendert: aktives Garn blau
+  (`cell-assigned`, #0072B2), andere Garne rotviolett (`cell-assigned-other`,
   #CC79A7) und Kandidaten gestrichelt zinnoberrot (`cell-candidate`, #D55E00)
   in einer farbenblindfreundlichen Okabe-Ito-basierten Palette; die
   Farblegende im Zuordnungsschritt erklärt sie. Kandidaten sind zusätzlich
@@ -176,7 +176,7 @@
   Symbolkästen bleibt der bisherige OCR-Zeilenparser als Fallback erhalten;
   jeder Modus nutzt einen eigenen OCR-Worker, damit Parameter sich nicht
   vermischen.
-- Fadenabgleich (`src/domain/project/floss-matching.ts`): Abgleich über
+- Garnabgleich (`src/domain/project/floss-matching.ts`): Abgleich über
   Marke + normalisierte Nummernmenge sowie Symbol-Icon-Ähnlichkeit
   (`src/lib/image/icon-matching.ts`). Die Icon-Merkmale werden im 64er-
   Arbeitsbild auf den dunklen Tintenbereich zugeschnitten, auf 16×16
@@ -198,12 +198,12 @@
   `removeDismissedKeyFlossCandidates` (löscht verworfene Einträge, damit sie
   beim nächsten Scan wieder vorgeschlagen werden), `acceptKeyFlossCandidates`,
   `mergeKeyFlossCandidate`.
-- Fadenmodell: `Floss.count` ist eine positive ganze Zahl (Standard 2, 0 ist
+- Garnmodell: `Floss.count` ist eine positive ganze Zahl (Standard 2, 0 ist
   ungültig); `normalizeFlossCount` setzt fehlende/ungültige Werte beim Laden
   und in der Key-Extraktion auf 2, während `updateFloss`/`updateKeyFlossCandidate`
   ungültige Werte (0, negativ, nicht ganzzahlig) folgenlos ignorieren.
-  Kandidaten zeigen und bearbeiten die Anzahl vor der Übernahme; akzeptierte
-  Kandidaten übernehmen sie in den neuen Faden.
+  Kandidaten zeigen und bearbeiten die Anzahl Fäden vor der Übernahme; akzeptierte
+  Kandidaten übernehmen sie in das neue Garn.
 - Rastervorschlag (`src/lib/image/grid-detection.ts`): Der anhand der vier
   Grid-Ecken bilinear entzerrte Grid-Ausschnitt wird in Graustufen analysiert.
   Schmale dunkle Linien werden über Ridge-Profile (Kontrast zu den
@@ -242,7 +242,7 @@
 - Raster: lokale Wellenpunkte blau (`#0072B2`, beim Ziehen `#005A8E`),
   Kreuzungen/Randknoten zinnoberrot (`#D55E00`, beim Ziehen `#B34700`) mit
   weißem Ring/Punkt; die Ebenen-Schalter zeigen dieselben Farben.
-- Zuordnung: aktiver Faden blau (`#0072B2`), andere Fäden rotviolett
+- Zuordnung: aktives Garn blau (`#0072B2`), andere Garne rotviolett
   (`#CC79A7`) mit durchgezogenem Rand, Kandidaten zinnoberrot (`#D55E00`) mit
   gestricheltem Rand; die Farblegende zeigt die Symbole.
 - Die verbindlichen Regeln für neue/geänderte Farben stehen in `AGENTS.md`.
