@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   type CompleteGridCorners,
+  createDefaultMajorCurves,
+  createDefaultMajorLineBoundaryOffsets,
+  createDefaultMajorLineBoundaryWaves,
+  createDefaultMajorLineIntersections,
   createImageGrid,
+  evaluateMajorLineCurve,
   mapGridPoint,
 } from '../../domain/gridding/model';
 import {
@@ -48,5 +53,42 @@ describe('image rectification', () => {
     expect(getRectifiedSizeForGrid(grid, 1000, 500)).toEqual({ width: 551, height: 280 });
     expect(getRectifiedSizeForGrid(createImageGrid('image-2'), 1000, 500)).toBeNull();
     expect(mapRectifiedPointToSource(createImageGrid('image-2'), 0.5, 0.5)).toBeNull();
+  });
+
+  it('includes local waves, curves and shared intersections in the rectified mapping', () => {
+    const grid = createImageGrid('image-1');
+    grid.corners = tiltedCorners;
+    grid.rows = 25;
+    grid.columns = 25;
+    grid.verticalMajorPositions = [0.4];
+    grid.verticalMajorIndexes = [10];
+    grid.horizontalMajorPositions = [0.5];
+    grid.horizontalMajorIndexes = [10];
+    grid.verticalMajorCurves = createDefaultMajorCurves(1, 2);
+    grid.verticalMajorCurves[0] = [0.05, 0.05, 0, 0];
+    grid.horizontalMajorCurves = createDefaultMajorCurves(1, 2);
+    grid.horizontalMajorCurves[0] = [0.02, 0.02, 0, 0];
+    grid.verticalMajorWaves = [[{ segmentIndex: 0, position: 0.5, offset: 0.1 }]];
+    grid.horizontalMajorWaves = [[{ segmentIndex: 0, position: 0.5, offset: -0.08 }]];
+    grid.majorLineIntersectionOffsets = createDefaultMajorLineIntersections(1, 1);
+    grid.majorLineBoundaryOffsets = createDefaultMajorLineBoundaryOffsets(1, 1);
+    grid.majorLineBoundaryWaves = createDefaultMajorLineBoundaryWaves();
+
+    const verticalStations = [0, 0.5, 1];
+    const horizontalStations = [0, 0.4, 1];
+    const verticalOffset =
+      0.1 + evaluateMajorLineCurve(grid.verticalMajorCurves[0] ?? [], verticalStations, 0.25);
+    const horizontalOffset =
+      -0.08 + evaluateMajorLineCurve(grid.horizontalMajorCurves[0] ?? [], horizontalStations, 0.2);
+
+    expect(mapRectifiedPointToSource(grid, 0.4, 0.2)).toEqual(
+      mapGridPoint(tiltedCorners, 0.4 + verticalOffset, 0.25),
+    );
+    expect(mapRectifiedPointToSource(grid, 0.4, 0.4)).toEqual(
+      mapGridPoint(tiltedCorners, 0.4, 0.5),
+    );
+    expect(mapRectifiedPointToSource(grid, 0.2, 0.2)).toEqual(
+      mapGridPoint(tiltedCorners, 0.2 + verticalOffset * 0.5, 0.25 + horizontalOffset * 0.5),
+    );
   });
 });
