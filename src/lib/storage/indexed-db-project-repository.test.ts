@@ -12,6 +12,7 @@ import {
 import { createProject, type Project, type ProjectImage } from '../../domain/project/model';
 import { createEmptyHistory, createHistoryEntry } from '../history/project-history';
 import { IndexedDbProjectRepository } from './indexed-db-project-repository';
+import { ProjectAlreadyExistsError } from './project-repository';
 
 const repositories: IndexedDbProjectRepository[] = [];
 
@@ -104,6 +105,152 @@ describe('IndexedDbProjectRepository', () => {
     expect(await repository.getImageBlob(keyImage.id)).toBeUndefined();
     expect(await repository.getImageBlob('orphan')).toBeUndefined();
     expect(await repository.getImageBlob('unrelated')).toBeDefined();
+  });
+
+  it('imports a project with history and image blobs', async () => {
+    const repository = createRepository();
+    const project = createProject('Imported', { id: 'imported-project' });
+    const image: ProjectImage = {
+      id: 'imported-image',
+      kind: 'chart',
+      fileName: 'chart.png',
+      mimeType: 'image/png',
+      size: 3,
+      width: 10,
+      height: 10,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    project.images = [image];
+    const history = createEmptyHistory(project.id);
+    history.past.push(createHistoryEntry('Imported action', [], []));
+
+    await repository.importProject({
+      project,
+      history,
+      images: [{ imageId: image.id, blob: new Blob(['abc'], { type: 'image/png' }) }],
+    });
+
+    expect(await repository.getProject(project.id)).toEqual(project);
+    expect(await repository.getHistory(project.id)).toEqual(history);
+    const blob = await repository.getImageBlob(image.id);
+    expect(blob?.type).toBe('image/png');
+    expect(await blob?.text()).toBe('abc');
+  });
+
+  it('refuses to overwrite an existing project unless replacing is requested', async () => {
+    const repository = createRepository();
+    const existing = createProject('Existing', { id: 'existing-project' });
+    await repository.saveEditorState(existing, createEmptyHistory(existing.id));
+    await repository.putImageBlob(
+      'existing-image',
+      existing.id,
+      new Blob(['old'], { type: 'image/png' }),
+    );
+
+    const replacement = createProject('Replacement', { id: existing.id });
+    await expect(
+      repository.importProject({
+        project: replacement,
+        history: createEmptyHistory(replacement.id),
+        images: [],
+      }),
+    ).rejects.toBeInstanceOf(ProjectAlreadyExistsError);
+
+    expect((await repository.getProject(existing.id))?.name).toBe('Existing');
+    expect(await repository.getImageBlob('existing-image')).toBeDefined();
+  });
+
+  it('replaces an existing project together with its old image blobs', async () => {
+    const repository = createRepository();
+    const existing = createProject('Existing', { id: 'replace-project' });
+    await repository.saveEditorState(existing, createEmptyHistory(existing.id));
+    await repository.putImageBlob(
+      'old-image',
+      existing.id,
+      new Blob(['old'], { type: 'image/png' }),
+    );
+    await repository.putImageBlob(
+      'orphan-image',
+      existing.id,
+      new Blob(['orphan'], { type: 'image/png' }),
+    );
+    await repository.putImageBlob(
+      'unrelated-image',
+      'other-project',
+      new Blob(['other'], { type: 'image/png' }),
+    );
+
+    const replacement = createProject('Replacement', { id: existing.id });
+    const newImage: ProjectImage = {
+      id: 'new-image',
+      kind: 'chart',
+      fileName: 'new.png',
+      mimeType: 'image/png',
+      size: 3,
+      width: 10,
+      height: 10,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    replacement.images = [newImage];
+    const history = createEmptyHistory(replacement.id);
+    history.past.push(createHistoryEntry('New history', [], []));
+
+    await repository.importProject(
+      {
+        project: replacement,
+        history,
+        images: [{ imageId: newImage.id, blob: new Blob(['new'], { type: 'image/png' }) }],
+      },
+      { replaceExisting: true },
+    );
+
+    expect((await repository.getProject(existing.id))?.name).toBe('Replacement');
+    expect(await repository.getHistory(existing.id)).toEqual(history);
+    expect(await repository.getImageBlob('old-image')).toBeUndefined();
+    expect(await repository.getImageBlob('orphan-image')).toBeUndefined();
+    expect(await repository.getImageBlob('unrelated-image')).toBeDefined();
+    expect(await (await repository.getImageBlob('new-image'))?.text()).toBe('new');
+  });
+
+  it('rejects imported image ids that belong to another project', async () => {
+    const repository = createRepository();
+    await repository.putImageBlob(
+      'shared-image',
+      'other-project',
+      new Blob(['owned'], { type: 'image/png' }),
+    );
+    const project = createProject('Conflict', { id: 'new-project' });
+
+    await expect(
+      repository.importProject({
+        project,
+        history: createEmptyHistory(project.id),
+        images: [
+          {
+            imageId: 'shared-image',
+            blob: new Blob(['stolen'], { type: 'image/png' }),
+          },
+        ],
+      }),
+    ).rejects.toThrow('already belongs to another project');
+
+    expect(await repository.getProject(project.id)).toBeUndefined();
+    expect(await (await repository.getImageBlob('shared-image'))?.text()).toBe('owned');
+  });
+
+  it('limits saved history to the latest 30 entries', async () => {
+    const repository = createRepository();
+    const project = createProject('History limit', { id: 'history-limit' });
+    const history = createEmptyHistory(project.id);
+    for (let index = 0; index < 35; index += 1) {
+      history.past.push(createHistoryEntry(`Entry ${index}`, [], []));
+    }
+
+    await repository.saveEditorState(project, history);
+    const stored = await repository.getHistory(project.id);
+    expect(stored?.past).toHaveLength(30);
+    expect(stored?.past[0]?.label).toBe('Entry 5');
+    expect(stored?.past.at(-1)?.label).toBe('Entry 34');
   });
 
   it('normalizes legacy projects without grids and with legacy floss entries', async () => {

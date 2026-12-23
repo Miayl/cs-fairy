@@ -103,6 +103,133 @@ async function clickMajorLine(page: Page, line: Locator): Promise<void> {
   await page.mouse.click(point.x, point.y);
 }
 
+test('exports a project as .csfairy and imports it back', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-Archiv');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page
+    .locator('.project-card')
+    .first()
+    .getByRole('button', { name: 'Exportieren', exact: true })
+    .click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^E2E-Archiv-\d{4}-\d{2}-\d{2}\.csfairy$/);
+  const downloadPath = await download.path();
+  expect(downloadPath).toBeTruthy();
+  if (!downloadPath) return;
+  await expect(page.locator('.status-message')).toContainText('wurde exportiert');
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Projekt E2E-Archiv löschen', exact: true }).click();
+  await expect(page.locator('.project-card')).toHaveCount(0);
+
+  await page.getByLabel('Projektdatei auswählen').setInputFiles(downloadPath);
+  await expect(page.locator('.status-message')).toContainText('wurde importiert');
+  await expect(page.locator('.project-card')).toHaveCount(1);
+  await expect(page.locator('.project-card h3')).toHaveText('E2E-Archiv');
+
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('Cross · 2 Fäden');
+});
+
+test('handles project import conflicts with copy and confirmed replace', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-Konflikt');
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page
+    .locator('.project-card')
+    .first()
+    .getByRole('button', { name: 'Exportieren', exact: true })
+    .click();
+  const download = await downloadPromise;
+  const downloadPath = await download.path();
+  expect(downloadPath).toBeTruthy();
+  if (!downloadPath) return;
+
+  const importInput = page.getByLabel('Projektdatei auswählen');
+  const dialog = page.locator('dialog.import-dialog');
+  const cards = page.locator('.project-card');
+
+  await importInput.setInputFiles(downloadPath);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading')).toHaveText('Projekt bereits vorhanden');
+  await dialog.getByRole('button', { name: 'Ersetzen', exact: true }).click();
+  await expect(dialog.getByRole('heading')).toHaveText('Projekt wirklich ersetzen?');
+  await expect(dialog).toContainText('Bist du dir wirklich sicher?');
+  await dialog.getByRole('button', { name: 'Zurück', exact: true }).click();
+  await expect(dialog.getByRole('heading')).toHaveText('Projekt bereits vorhanden');
+  await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(cards).toHaveCount(1);
+
+  await importInput.setInputFiles(downloadPath);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Als Kopie importieren', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(cards).toHaveCount(2);
+  expect((await cards.locator('h3').allTextContents()).sort()).toEqual([
+    'E2E-Konflikt',
+    'E2E-Konflikt (2)',
+  ]);
+  await expect(page.locator('.status-message')).toContainText('als Kopie importiert');
+
+  await importInput.setInputFiles(downloadPath);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Ersetzen', exact: true }).click();
+  await expect(dialog.getByRole('heading')).toHaveText('Projekt wirklich ersetzen?');
+  await dialog.getByRole('button', { name: 'Ja, endgültig ersetzen', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(cards).toHaveCount(2);
+  expect((await cards.locator('h3').allTextContents()).sort()).toEqual([
+    'E2E-Konflikt',
+    'E2E-Konflikt (2)',
+  ]);
+  await expect(page.locator('.status-message')).toContainText('wurde importiert');
+});
+
+test('keeps project names unique on creation and rename', async ({ page }) => {
+  await page.goto('/');
+  const nameInput = page.getByLabel('Projektname');
+  const createButton = page.getByRole('button', { name: 'Projekt anlegen', exact: true });
+
+  await nameInput.fill('E2E-Eindeutig');
+  await createButton.click();
+  await expect(page.getByRole('button', { name: 'Projekte', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+  await expect(page.locator('.project-card')).toHaveCount(1);
+
+  await nameInput.fill('e2e-eindeutig');
+  await createButton.click();
+  await expect(page.locator('.page-message.error')).toHaveText(
+    'Ein Projekt mit dem Namen „e2e-eindeutig“ existiert bereits.',
+  );
+  await expect(page.locator('.project-card')).toHaveCount(1);
+
+  await nameInput.fill('Zweites Projekt');
+  await createButton.click();
+  await page.getByRole('button', { name: 'Projekt umbenennen', exact: true }).click();
+  const renameInput = page.locator('#rename-project');
+  await renameInput.fill('E2E-Eindeutig');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.locator('.rename-error')).toHaveText(
+    'Ein Projekt mit dem Namen „E2E-Eindeutig“ existiert bereits.',
+  );
+  await page.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(page.locator('.project-title h1')).toHaveText('Zweites Projekt');
+
+  await page.getByRole('button', { name: 'Projekt umbenennen', exact: true }).click();
+  await renameInput.fill('Umbenannt');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.locator('.project-title h1')).toHaveText('Umbenannt');
+});
+
 test('sets grid corners and supports overlay, loupe, marker dragging and zoom in Raster', async ({
   page,
 }) => {

@@ -20,6 +20,7 @@
 | OCR Legendenbild | Tesseract.js lazy im Web Worker, Vorverarbeitung per Canvas 2D |
 | Zustand & Undo/Redo | Eigene Domänenmodule + Command-/History-Pattern |
 | Lokale Persistenz | IndexedDB (Bilder als Blobs) |
+| Projekt-Transfer | `.csfairy`-ZIP (manifest.json, project.json, history.json, images/) mit `fflate` |
 | Cloud-Sync | Supabase Free (Auth, Postgres, Storage) |
 | PWA | Manifest + Service Worker |
 | Tests | Vitest (Unit), Playwright mit Firefox (E2E), optionaler Waterfox-Smoke-Test |
@@ -38,6 +39,63 @@
   Revisions-/Last-Write-Wins-Logik; bei Bedarf später durch CRDTs ersetzbar.
 - **Grenzen des Free-Tarifs:** 1 GB Dateispeicher, max. 50 MB pro Datei,
   Pause nach 1 Woche Inaktivität (im Dashboard fortsetzbar).
+
+## Projekt-Export & -Import (`.csfairy`)
+
+- **Format (`src/lib/project-transfer/project-archive.ts`):** ZIP-Container mit
+  `manifest.json`, `project.json`, `history.json` und `images/<nummer>-<imageId>.<ext>`.
+  Das Manifest trägt `format: "cs-fairy-project"`, `formatVersion: 1`,
+  `exportedAt`, `appVersion`, eine Projekthülle (`id`, `name`, `schemaVersion`,
+  `revision`) sowie `entries` mit den Pfaden zu Projekt, Verlauf und Bildern
+  (inkl. MIME-Typ, Größe und optionaler SHA-256-Prüfsumme über WebCrypto).
+  Bilder werden mit Kompressionsstufe 0 als Rohbytes abgelegt; JSON-Dateien
+  werden normal komprimiert.
+- **Versionierung & Erweiterbarkeit:** `formatVersion` versioniert den
+  Container, `Project.schemaVersion` den Projektzustand. Der Decoder prüft den
+  Container zuerst, lehnt neuere Formatversionen ab und wendet danach die
+  Projekt-Schema-Prüfung an. Optional hinzugefügte Manifest-Felder oder
+  zusätzliche Einträge dürfen von älteren Readern ignoriert werden; Breaking
+  Changes erhöhen `formatVersion`. Die Validierung prüft sichere relative Pfade,
+  doppelte Einträge, Größenlimits (512 MiB Archiv, 1 GiB entpackt, max. 2048
+  Bilder), JSON-Größen, eindeutige Bild-IDs und die Übereinstimmung von
+  Manifest, Projektzustand und Bilddateien. Der Verlauf ist optional; fehlt er,
+  startet der Import mit leerem Verlauf.
+- **Export (`project-export.ts`):** `exportProjectToArchive` lädt Verlauf und
+  Bildblobs über das Repository, begrenzt den Verlauf auf 30 Aktionen und baut
+  das Archiv; `downloadProjectArchive` löst den Browser-Download mit
+  bereinigtem Dateinamen (`<Projekt>-<Datum>.csfairy`) aus.
+- **Import (`project-import.ts`):** `decodeProjectArchiveFile` liest und
+  validiert die Datei. `importProjectArchive` schreibt im Modus `new`/`replace`
+  die Original-IDs, im Modus `copy` eine über `createProjectCopy` erzeugte
+  Kopie: neue Projekt-ID, neue Bild-IDs und umgeschriebene Referenzen in
+  Rastern, Zuordnungen, Kandidaten/Verwürfen sowie Verlaufs-Patches
+  (`<imageId>:legend-…`-Präfixe); Zeitstempel/Revision werden neu gesetzt.
+- **Repository (`src/lib/storage`):** `ProjectRepository.importProject` schreibt
+  Projekt, Verlauf und Bildblobs in einer IndexedDB-Transaktion. Ohne
+  `replaceExisting` wirft es `ProjectAlreadyExistsError`; mit
+  `replaceExisting` werden zuerst alle alten Bildblobs des Projekts (inkl.
+  Waisen), Verlauf und Projekt gelöscht. Bild-IDs, die bereits einem anderen
+  Projekt gehören, werden abgelehnt. `getHistory`/`saveEditorState` schneiden
+  Verläufe auf 30 Einträge zu.
+- **Undo-/Redo-Limit (`src/lib/history/project-history.ts`):**
+  `MAX_HISTORY_ENTRIES = 30`; `recordHistoryEntry`, `undoProject`, `redoProject`
+  und `limitHistory` halten `past` und `future` auf maximal 30 Einträge. Der
+  Controller lädt und exportiert nur begrenzte Verläufe.
+- **UI (`ProjectsView.svelte`):** Export-Button pro Projektkarte, Import-Button
+  mit verstecktem Datei-Input (`.csfairy`) in der Kopfzeile. Bei
+  ID-Kollision öffnet ein modales `<dialog>` den Konfliktdialog mit **Als Kopie
+  importieren**, **Ersetzen** und **Abbrechen**; **Ersetzen** wechselt zu einer
+  zweiten Warnstufe (**Ja, endgültig ersetzen** / **Zurück**), die auf die
+  dauerhafte Löschung des lokalen Projekts samt Bildern und Verlauf hinweist.
+- **Eindeutige Projektnamen (`src/domain/project/project-name.ts`):**
+  `projectNameKey` normalisiert getrimmt und kleingeschrieben;
+  `isProjectNameTaken` prüft auf Kollisionen (optional mit ausgeschlossener
+  Projekt-ID) und wird beim Anlegen (`ProjectsView`) sowie Umbenennen
+  (`EditorView`) genutzt. `makeUniqueProjectName` ermittelt bei kollidierenden
+  Importnamen die nächste freie Kopie (`Name (2)`, `Name (3)`, …; vorhandene
+  `(n)`-Suffixe werden fortgeführt statt verschachtelt). `importProjectArchive`
+  passt den Namen vor dem Schreiben an; beim Ersetzen wird die eigene Projekt-ID
+  von der Kollisionsprüfung ausgenommen.
 
 ## Bilderkennung
 
@@ -276,5 +334,5 @@
 
 - `src/domain` – reine Domänenmodelle und -logik (Projekte, Raster, Garne/`Floss`)
 - `src/features` – Fachmodule (Bilder, Raster, Zuordnung, Markieren)
-- `src/lib` – Infrastruktur (Persistenz, Sync, Bilderkennung, Geometrie/Bild)
+- `src/lib` – Infrastruktur (Persistenz, Projekt-Transfer, Sync, Bilderkennung, Geometrie/Bild)
 - `src/ui` – wiederverwendbare UI-Komponenten

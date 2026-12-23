@@ -10,6 +10,8 @@ import {
   createEmptyHistory,
   createHistoryEntry,
   type HistoryOperationResult,
+  limitHistory,
+  MAX_HISTORY_ENTRIES,
   type ProjectHistory,
   recordHistoryEntry,
   redoProject,
@@ -85,6 +87,53 @@ describe('project history', () => {
 
     expect(next.history.future).toHaveLength(0);
     expect(next.project.activeStep).toBe('tracing');
+  });
+
+  it('keeps only the latest 30 actions in the undo history', () => {
+    let project = createProject('Chart', { id: 'project-1' });
+    let history = createEmptyHistory(project.id);
+    for (let index = 0; index < MAX_HISTORY_ENTRIES + 5; index += 1) {
+      const next = commit(project, history, {
+        type: 'renameProject',
+        name: `Name ${index}`,
+      });
+      project = next.project;
+      history = next.history;
+    }
+
+    expect(history.past).toHaveLength(MAX_HISTORY_ENTRIES);
+    expect(history.past[0]?.label).toBe('Test action');
+
+    for (let index = 0; index < MAX_HISTORY_ENTRIES; index += 1) {
+      const undone = requireResult(undoProject(project, history));
+      project = undone.project;
+      history = undone.history;
+    }
+    expect(project.name).toBe('Name 4');
+    expect(undoProject(project, history)).toBeNull();
+    expect(history.future).toHaveLength(MAX_HISTORY_ENTRIES);
+
+    const redone = requireResult(redoProject(project, history));
+    expect(redone.project.name).toBe('Name 5');
+    expect(redone.history.past).toHaveLength(1);
+  });
+
+  it('trims legacy histories with more than 30 entries', () => {
+    const history: ProjectHistory = {
+      projectId: 'project-1',
+      past: Array.from({ length: 35 }, (_, index) => createHistoryEntry(`Past ${index}`, [], [])),
+      future: Array.from({ length: 32 }, (_, index) =>
+        createHistoryEntry(`Future ${index}`, [], []),
+      ),
+    };
+
+    const limited = limitHistory(history);
+    expect(limited.past).toHaveLength(MAX_HISTORY_ENTRIES);
+    expect(limited.past[0]?.label).toBe('Past 5');
+    expect(limited.past.at(-1)?.label).toBe('Past 34');
+    expect(limited.future).toHaveLength(MAX_HISTORY_ENTRIES);
+    expect(limited.future[0]?.label).toBe('Future 2');
+    expect(limitHistory(limited)).toBe(limited);
   });
 
   it('undoes nested floss changes', () => {
