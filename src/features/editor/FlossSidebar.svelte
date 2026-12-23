@@ -6,6 +6,7 @@
     FLOSS_BRANDS,
     STITCH_TYPES,
     getFlossBrandLabel,
+    getFlossIconText,
     getStitchTypeLabel,
     resolveFlossBrand,
     type Floss,
@@ -81,11 +82,6 @@
 
   function handleEditNumberInput(event: Event): void {
     editNumber = readNumberInput(event);
-  }
-
-  function getFlossIconText(floss: Floss): string {
-    if (floss.number) return floss.number.slice(0, 4);
-    return getStitchTypeLabel(floss.stitchType).slice(0, 2);
   }
 </script>
 

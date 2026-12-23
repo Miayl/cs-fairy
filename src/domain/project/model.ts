@@ -106,6 +106,11 @@ export interface Floss {
   createdAt: string;
 }
 
+export function getFlossIconText(floss: Floss): string {
+  if (floss.number) return floss.number.slice(0, 4);
+  return getStitchTypeLabel(floss.stitchType).slice(0, 2);
+}
+
 export interface Project {
   schemaVersion: 1;
   id: string;

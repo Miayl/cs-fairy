@@ -1264,6 +1264,7 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
   await expect(page.locator('.assignment-active')).toContainText('Aktiver Faden:');
+  await expect(page.locator('.assignment-active .active-floss-icon img')).toHaveCount(1);
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
   await expect(page.locator('.cell-candidate')).toHaveCount(79);
   await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');

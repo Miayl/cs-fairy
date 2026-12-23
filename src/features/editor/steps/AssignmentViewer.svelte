@@ -10,6 +10,7 @@
     type FlossAssignment,
     type GridCellRef,
     getFlossBrandLabel,
+    getFlossIconText,
     getStitchTypeLabel,
     gridCellKey,
   } from '../../../domain/project/model';
@@ -409,12 +410,21 @@
 
       <div class="assignment-active">
         {#if activeFloss}
-          Aktiver Faden:
-          <strong>
-            {getStitchTypeLabel(activeFloss.stitchType)} · {getFlossBrandLabel(activeFloss.brand)}{activeFloss.number
-              ? ` · ${activeFloss.number}`
-              : ''}
-          </strong>
+          <span class="active-floss-icon" aria-hidden="true">
+            {#if activeFloss.symbolIcon}
+              <img src={activeFloss.symbolIcon} alt="" />
+            {:else}
+              {getFlossIconText(activeFloss)}
+            {/if}
+          </span>
+          <span class="active-floss-text">
+            <span>Aktiver Faden:</span>
+            <strong>
+              {getStitchTypeLabel(activeFloss.stitchType)} · {getFlossBrandLabel(activeFloss.brand)}{activeFloss.number
+                ? ` · ${activeFloss.number}`
+                : ''}
+            </strong>
+          </span>
         {:else}
           Noch kein Faden ausgewählt – Klick auf ein Kästchen legt einen neuen Faden an.
         {/if}
@@ -628,9 +638,40 @@
   }
 
   .assignment-active {
+    display: flex;
     flex: 1 1 16rem;
+    align-items: center;
+    gap: 0.55rem;
     color: var(--color-text-muted);
     font-size: 0.9rem;
+  }
+
+  .active-floss-icon {
+    display: inline-grid;
+    flex: 0 0 auto;
+    width: 2.15rem;
+    height: 2.15rem;
+    place-content: center;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 0.4rem;
+    background: var(--color-surface);
+    color: var(--color-accent);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .active-floss-icon img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .active-floss-text {
+    display: grid;
+    gap: 0.05rem;
+    min-width: 0;
   }
 
   .assignment-active strong {
