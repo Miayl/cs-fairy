@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CELL_PARTS,
+  cellPartFromPoint,
   createFloss,
   createProject,
   FLOSS_BRANDS,
   formatFlossStrandCount,
   getFlossBrandLabel,
   getFlossNumberLabel,
+  gridCellKey,
+  gridCellRefsConflict,
+  isPointInCellPart,
   normalizeFlossCount,
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
@@ -14,6 +19,38 @@ import {
 } from './model';
 
 const fixedDate = new Date('2026-01-02T03:04:05.000Z');
+
+describe('cell parts', () => {
+  it('maps points to the selected diagonal and tests triangle containment', () => {
+    expect(cellPartFromPoint('backslash', 0.75, 0.25)).toBe('topRight');
+    expect(cellPartFromPoint('backslash', 0.25, 0.75)).toBe('bottomLeft');
+    expect(cellPartFromPoint('slash', 0.25, 0.25)).toBe('topLeft');
+    expect(cellPartFromPoint('slash', 0.75, 0.75)).toBe('bottomRight');
+
+    expect(isPointInCellPart('topRight', 0.75, 0.25)).toBe(true);
+    expect(isPointInCellPart('topRight', 0.25, 0.75)).toBe(false);
+    expect(isPointInCellPart('bottomLeft', 0.25, 0.75)).toBe(true);
+    expect(isPointInCellPart('topLeft', 0.25, 0.25)).toBe(true);
+    expect(isPointInCellPart('bottomRight', 0.75, 0.75)).toBe(true);
+    expect(isPointInCellPart('bottomRight', 0.25, 0.25)).toBe(false);
+  });
+
+  it('uses distinct keys for full cells and parts and detects conflicts', () => {
+    const full = { row: 1, column: 2 };
+    const topRight = { ...full, part: 'topRight' as const };
+    const bottomLeft = { ...full, part: 'bottomLeft' as const };
+    const topLeft = { ...full, part: 'topLeft' as const };
+    expect(
+      new Set([gridCellKey(full), ...CELL_PARTS.map((part) => gridCellKey({ ...full, part }))]),
+    ).toHaveProperty('size', 5);
+
+    expect(gridCellRefsConflict(full, topRight)).toBe(true);
+    expect(gridCellRefsConflict(topRight, bottomLeft)).toBe(false);
+    expect(gridCellRefsConflict(topRight, topLeft)).toBe(true);
+    expect(gridCellRefsConflict(topRight, { ...full, part: 'topRight' })).toBe(true);
+    expect(gridCellRefsConflict(topRight, { row: 2, column: 2, part: 'topRight' })).toBe(false);
+  });
+});
 
 describe('createProject', () => {
   it('creates a project with defaults and normalized name', () => {

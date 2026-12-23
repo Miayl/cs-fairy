@@ -50,7 +50,7 @@ function createFixture(): Project {
     {
       imageId: 'image-chart',
       flossId: 'floss-1',
-      cells: [{ row: 0, column: 0 }],
+      cells: [{ row: 0, column: 0, part: 'topRight' }],
       referenceCells: [],
       dismissedCandidates: [],
     },
@@ -134,6 +134,7 @@ describe('project copy', () => {
     ]);
     expect(copied.project.grids[0]?.imageId).toBe('image-chart-copy');
     expect(copied.project.assignments[0]?.imageId).toBe('image-chart-copy');
+    expect(copied.project.assignments[0]?.cells).toEqual([{ row: 0, column: 0, part: 'topRight' }]);
     expect(copied.project.keyFlossCandidates[0]).toMatchObject({
       id: 'image-key-copy:legend-row:0',
       keyImageId: 'image-key-copy',

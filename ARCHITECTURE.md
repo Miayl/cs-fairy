@@ -213,12 +213,19 @@
   wird in einheitliche Kästchen zerlegt, der Innenbereich jedes Kästchens auf
   ein 12×12-Graustufenmerkmal normiert (Mittelwertabzug, L2-Normalisierung) und
   per Kosinus-Ähnlichkeit mit den Referenzkästchen des aktiven Flosses
-  verglichen. Jedes manuell angeklickte Kästchen wird in `referenceCells` als
-  eigene Referenz gespeichert; die Kandidaten werden über alle Referenzen
-  vereinigt (höchste Ähnlichkeit je Kästchen). Kandidaten oberhalb der
+  verglichen. Für 3/4-Stiche extrahiert die Analyse zusätzlich vier maskierte
+  Dreiecksmerkmale je Kästchen (mit Abstand zur Diagonale); eine Teilzelle
+  (`GridCellRef.part`: `topLeft`/`topRight`/`bottomLeft`/`bottomRight`)
+  vergleicht nur dieselbe Dreiecksposition. `gridCellKey` enthält die
+  Dreiecksangabe, `gridCellRefsConflict` erlaubt nur die komplementären Hälften
+  derselben Diagonale und schließt volle Kästchen sowie wechselnde Diagonalen
+  aus. Jedes manuell angeklickte Kästchen bzw. Dreieck wird in
+  `referenceCells` als eigene Referenz gespeichert; die Kandidaten werden über
+  alle Referenzen vereinigt (höchste Ähnlichkeit je Kästchen/Teil).
+  Kandidaten oberhalb der
   gespeicherten Schwelle werden ausgeschlossen, sobald sie zugeordnet oder
   verworfen wurden; das Icon eines Flosses ist ein PNG-Ausschnitt des zuerst
-  zugeordneten Kästchens. `EditorView` summiert die `cells` je Floss über alle
+  zugeordneten Kästchens (bei Teilzellen auf das Dreieck geclippt). `EditorView` summiert die `cells` je Floss über alle
   `assignments` und reicht die Zuordnungszahlen an `FlossSidebar` weiter, die
   bei Werten > 0 „N Kästchen zugeordnet“ im Floss-Eintrag anzeigt.
   `FlossSidebar` ist sticky (`top: 1rem`) auf `calc(100vh - 2rem)` begrenzt;
@@ -292,10 +299,17 @@
   `STITCH_SYMBOLS` eingemischt und stehen damit Vorschlägen, Übersicht und
   Anzeige zur Verfügung. Der Review-Ordner ist gitignored.
   Das
-  Kandidatenfenster zeigt die Kandidaten als Raster aus Symbolvorschauen;
-  Antippen markiert zum Verwerfen, der allgemeine Akzeptieren-Button löst
+  Kandidatenfenster zeigt die Kandidaten als Raster aus Symbolvorschauen (bei
+  Teilzellen mit geclippter Dreiecksvorschau und Dreiecksangabe); Antippen
+  markiert zum Verwerfen, der allgemeine Akzeptieren-Button löst
   Übernehmen/Verwerfen in einer einzelnen Undo-fähigen `resolveSymbolCandidates`-
   Aktion auf. Übernehmen/Verwerfen ist nur im Kandidatenfenster verfügbar.
+  Der Modus **3/4-Stich** in `AssignmentViewer` blendet eine Diagonalwahl
+  (`\`/`/`) ein; `GriddingCanvas` liefert zur Klickposition die lokalen
+  Kästchenkoordinaten, `cellPartFromPoint` bestimmt die Hälfte und
+  `handleCellClick` ordnet nur diese Teilzelle zu. Im **Entfernen**-Modus
+  entfernt ein Klick gezielt die angeklickte Hälfte (`isPointInCellPart`), die
+  Overlay-Ebene zeichnet Dreiecke als `<polygon>`.
   Nach einem Referenz-Klick setzt `AssignmentViewer` ein Auto-Open-Flag; ein
   Effect öffnet das Dialog-Element per `showModal()`, sobald die Auswertung
   bereit ist und `candidateList.length > 0`. Bei leerer Kandidatenliste bleibt

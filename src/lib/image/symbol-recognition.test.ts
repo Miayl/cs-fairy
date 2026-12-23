@@ -55,6 +55,40 @@ function createSymbolChart(): { width: number; height: number; data: Uint8Clampe
   return { width, height, data };
 }
 
+function createSplitSymbolChart(): { width: number; height: number; data: Uint8ClampedArray } {
+  const cellSize = 32;
+  const columns = 4;
+  const width = columns * cellSize;
+  const height = cellSize;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let index = 0; index < width * height; index += 1) {
+    data[index * 4] = 246;
+    data[index * 4 + 1] = 242;
+    data[index * 4 + 2] = 232;
+    data[index * 4 + 3] = 255;
+  }
+  const setDark = (x: number, y: number): void => {
+    if (x < 0 || y < 0 || x >= width || y >= height) return;
+    const offset = (Math.round(y) * width + Math.round(x)) * 4;
+    data[offset] = 28;
+    data[offset + 1] = 28;
+    data[offset + 2] = 28;
+  };
+  const drawRing = (cx: number, cy: number): void => {
+    for (let angle = 0; angle < Math.PI * 2; angle += 0.12) {
+      setDark(cx + Math.cos(angle) * 4.5, cy + Math.sin(angle) * 4.5);
+    }
+  };
+  drawRing(0 * cellSize + 22, 9);
+  drawRing(2 * cellSize + 22, 9);
+  // Different symbols in the complementary bottom-left triangle only.
+  for (let delta = -4; delta <= 4; delta += 1) {
+    setDark(1 * cellSize + 10 + delta, 22);
+    setDark(3 * cellSize + 10, 22 + delta);
+  }
+  return { width, height, data };
+}
+
 describe('symbol recognition', () => {
   it('extracts normalized cell features and finds similar symbols', () => {
     const chart = createSymbolChart();
@@ -105,5 +139,35 @@ describe('symbol recognition', () => {
     const featureSet = extractCellFeatures(chart.data, chart.width, chart.height, 3, 5);
     const strict = findSymbolCandidates(featureSet, { row: 0, column: 0 }, 1.01, new Set(['0:0']));
     expect(strict).toHaveLength(0);
+  });
+
+  it('extracts triangle features and finds candidates in the same cell part', () => {
+    const chart = createSplitSymbolChart();
+    const featureSet = extractCellFeatures(chart.data, chart.width, chart.height, 1, 4);
+    for (const part of ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'] as const) {
+      expect(featureSet.partFeatures[part]).toHaveLength(4);
+      expect(featureSet.partFeatures[part][0]).toHaveLength(
+        SYMBOL_FEATURE_SIZE * SYMBOL_FEATURE_SIZE,
+      );
+    }
+
+    const candidates = findSymbolCandidates(
+      featureSet,
+      { row: 0, column: 0, part: 'topRight' },
+      0.8,
+      new Set(['0:0:topRight']),
+    );
+    expect(candidates.map(({ row, column, part }) => `${row}:${column}:${part}`)).toEqual([
+      '0:2:topRight',
+    ]);
+    expect(candidates[0]?.similarity).toBeGreaterThan(0.95);
+
+    const blockedBase = findSymbolCandidates(
+      featureSet,
+      { row: 0, column: 0, part: 'topRight' },
+      0.8,
+      new Set(['0:0:topRight', '0:2']),
+    );
+    expect(blockedBase).toHaveLength(0);
   });
 });

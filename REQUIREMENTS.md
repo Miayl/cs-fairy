@@ -133,6 +133,14 @@ Schritt 2).
   - Falsche Kandidaten können entfernt werden.
   - Akzeptierte Kandidaten werden als zugehörige Kästchen markiert.
 - **Manuelle Zuordnung:** Kästchen können auch manuell hinzugefügt werden.
+- **3/4-Stiche (geteilte Kästchen):** Eigener Modus **3/4-Stich** mit wählbarer
+  Diagonale (von oben links nach unten rechts bzw. von oben rechts nach unten
+  links). Ein Klick ordnet die angeklickte Dreieckshälfte dem aktiven Garn zu;
+  die komplementäre Hälfte bleibt für ein anderes Garn frei. Volle Kästchen und
+  Teilzellen schließen sich gegenseitig aus, und eine andere Diagonale ersetzt
+  bestehende Zuordnungen der Zelle. Die Symbolerkennung nutzt den jeweiligen
+  Dreiecksausschnitt und zeigt Kandidaten mit Dreiecksangabe; **Entfernen**
+  entfernt angeklickte Hälften einzeln.
 - **Entfernen-Modus:** Es gibt einen Modus, um zugeordnete Kästchen per Klick
   wieder vom aktiven Garn zu entfernen.
 - **Garne aus Legendenbild extrahieren:** In der Garn-Seitenleiste öffnet ein
@@ -296,6 +304,14 @@ Schritt 2).
     automatisch ein neues Garn angelegt); der Symbol-Ausschnitt des ersten
     Kästchens wird als Garn-Icon gespeichert. Manuelles Hinzufügen weiterer
     Kästchen zum aktiven Garn ist möglich.
+  - **3/4-Stiche:** Eigener Modus **3/4-Stich** mit zwei Diagonalen; Klicks
+    ordnen nur die angeklickte Dreieckshälfte zu (`GridCellRef.part`), die
+    Gegenhälfte derselben Diagonale bleibt für ein anderes Garn verfügbar,
+    volle Kästchen und andere Diagonalen ersetzen bestehende Zuordnungen der
+    Zelle. Overlay zeichnet Dreieckspolygone, die Erkennung extrahiert separate
+    12×12-Merkmale je Dreieck (mit Diagonalabstand) und vergleicht nur dieselbe
+    Dreiecksposition; Kandidaten zeigen Dreiecksangabe und zugeschnittene
+    Vorschau, **Entfernen** trifft die angeklickte Hälfte.
   - **Symbolerkennung & Kandidaten:** Jedes manuell angeklickte Kästchen löst
     die Symbolerkennung als eigene Referenz aus; die Kandidaten sind die
     Vereinigung der Treffer aller manuell angeklickten Referenzen.

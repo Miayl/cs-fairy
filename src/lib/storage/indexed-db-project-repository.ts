@@ -24,6 +24,7 @@ import {
   type FlossAssignment,
   type GridCellRef,
   gridCellKey,
+  isCellPart,
   isStitchTypeId,
   type KeyFlossCandidate,
   type KeyFlossDiscard,
@@ -181,7 +182,8 @@ function isValidGridCell(value: unknown): value is GridCellRef {
     Number.isInteger(cell.row) &&
     Number.isInteger(cell.column) &&
     (cell.row ?? -1) >= 0 &&
-    (cell.column ?? -1) >= 0
+    (cell.column ?? -1) >= 0 &&
+    (cell.part === undefined || isCellPart(cell.part))
   );
 }
 
@@ -191,7 +193,9 @@ function normalizeCellList(value: unknown): GridCellRef[] {
   const result: GridCellRef[] = [];
   for (const candidate of value) {
     if (!isValidGridCell(candidate)) continue;
-    const cell = { row: candidate.row, column: candidate.column };
+    const cell: GridCellRef = candidate.part
+      ? { row: candidate.row, column: candidate.column, part: candidate.part }
+      : { row: candidate.row, column: candidate.column };
     const key = gridCellKey(cell);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -238,7 +242,11 @@ function normalizeAssignments(value: unknown): FlossAssignment[] {
     const referenceCells = Array.isArray(assignment.referenceCells)
       ? normalizeCellList(assignment.referenceCells)
       : firstCell
-        ? [{ row: firstCell.row, column: firstCell.column }]
+        ? [
+            firstCell.part
+              ? { row: firstCell.row, column: firstCell.column, part: firstCell.part }
+              : { row: firstCell.row, column: firstCell.column },
+          ]
         : [];
     result.push({
       imageId: assignment.imageId,

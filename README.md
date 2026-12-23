@@ -40,8 +40,10 @@ cross-stitch charts.
   IndexedDB and reused across reloads and in Raster, Zuordnung and Markieren.
 - **Zuordnung:** assign cells to the active floss (auto-creating flosses),
   reference-based in-browser symbol matching with adjustable threshold,
-  candidate review tiles (accept/dismiss), **Entfernen** mode and a
-  colorblind-friendly cell legend.
+  candidate review tiles (accept/dismiss), a **3/4-Stich** mode for diagonally
+  split cells (selectable diagonal, per-triangle assignment, triangle-cropped
+  candidates and removal), **Entfernen** mode and a colorblind-friendly cell
+  legend.
 - **Floss list (Garne):** add/edit/remove with stitch type, count, brand,
   numbers and blend number; search, filters, sorting and reset; icon editor
   with similarity suggestions, 216 bundled vector symbols and custom symbols.

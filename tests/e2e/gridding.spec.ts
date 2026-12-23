@@ -1802,7 +1802,7 @@ test('removes assigned cells from the active floss in remove mode', async ({ pag
   await removeButton.click();
   await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.assignment-hint')).toContainText(
-    'Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Garn zu entfernen.',
+    'Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen.',
   );
 
   await clickCell(0, 0);
@@ -1965,6 +1965,130 @@ test('keeps cells of other flosses visible in another color and shows a color le
     .locator('.cell-assigned-other')
     .evaluate((element) => getComputedStyle(element).fill);
   expect(activeFill).not.toBe(otherFill);
+});
+
+test('assigns diagonal 3/4 stitch halves in split mode and removes them per triangle', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-QuarterStitches', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+
+  const clickInCell = async (
+    row: number,
+    column: number,
+    localX: number,
+    localY: number,
+  ): Promise<void> => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + localX) / 20),
+      box.y + box.height * ((row + localY) / 15),
+    );
+  };
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  const splitButton = page.getByRole('button', { name: '3/4-Stich', exact: true });
+  const backslashButton = page.getByRole('button', {
+    name: 'Diagonale von oben links nach unten rechts',
+    exact: true,
+  });
+  const slashButton = page.getByRole('button', {
+    name: 'Diagonale von oben rechts nach unten links',
+    exact: true,
+  });
+
+  await expect(splitButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(backslashButton).toHaveCount(0);
+  await splitButton.click();
+  await expect(splitButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(backslashButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(slashButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.assignment-hint')).toHaveText(
+    'Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen.',
+  );
+
+  await clickInCell(0, 0, 0.75, 0.25);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned')).toHaveAttribute('points', '0,0 1,0 1,1');
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen zugeordnet');
+  await expect(candidateDialog).toBeVisible();
+  await expect(candidateDialog.locator('.candidate-tile-info').first()).toContainText(
+    'Dreieck oben rechts',
+  );
+  await expect(candidateDialog.locator('.candidate-thumb').first()).toHaveAttribute(
+    'style',
+    /clip-path: polygon/,
+  );
+  const firstCandidate = candidateDialog.locator('.candidate-tile').first();
+  await firstCandidate.click();
+  await expect(candidateDialog.locator('.candidate-selection-info')).toHaveText(
+    '1 zum Verwerfen markiert',
+  );
+  await firstCandidate.click();
+  await expect(candidateDialog.locator('.candidate-selection-info')).toHaveCount(0);
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  await expect(page.locator('.cell-assigned')).toHaveCount(0);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned-other')).toHaveAttribute('points', '0,0 1,0 1,1');
+
+  await clickInCell(0, 0, 0.25, 0.75);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned')).toHaveAttribute('points', '0,0 0,1 1,1');
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+
+  await slashButton.click();
+  await expect(slashButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(backslashButton).toHaveAttribute('aria-pressed', 'false');
+  await clickInCell(0, 1, 0.25, 0.25);
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+  await expect
+    .poll(async () =>
+      page
+        .locator('.cell-assigned')
+        .evaluateAll((elements) =>
+          elements.map((element) => element.getAttribute('points')).sort(),
+        ),
+    )
+    .toEqual(['0,0 0,1 1,1', '1,0 2,0 1,1']);
+
+  const removeButton = page.getByRole('button', { name: 'Entfernen', exact: true });
+  await removeButton.click();
+  await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(splitButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(backslashButton).toHaveCount(0);
+  await expect(page.locator('.assignment-hint')).toContainText(
+    'Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen.',
+  );
+
+  await clickInCell(0, 0, 0.75, 0.25);
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+  await clickInCell(0, 0, 0.25, 0.75);
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+  await clickInCell(0, 1, 0.25, 0.25);
+  await expect(page.locator('.cell-assigned')).toHaveCount(0);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+  await expect(removeButton).toHaveCount(0);
+  await expect(page.locator('.assignment-hint')).toHaveText(
+    'Kästchen anklicken, um es dem aktiven Garn zuzuordnen.',
+  );
 });
 
 test('exports extracted floss icons for the vectorization workflow', async ({ page }) => {

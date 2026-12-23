@@ -82,9 +82,79 @@ export interface ProjectImage {
 
 export const DEFAULT_SYMBOL_THRESHOLD = 0.8;
 
+/** A right-angled triangular half of a cell, named by its corner. */
+export const CELL_PARTS = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'] as const;
+
+export type CellPart = (typeof CELL_PARTS)[number];
+
+/** Diagonal split direction: '\' (top-left to bottom-right) or '/' (bottom-left to top-right). */
+export type CellSplit = 'backslash' | 'slash';
+
+export const CELL_SPLIT_PARTS: Record<CellSplit, readonly [CellPart, CellPart]> = {
+  backslash: ['topRight', 'bottomLeft'],
+  slash: ['topLeft', 'bottomRight'],
+};
+
+export const CELL_PART_CORNERS: Record<
+  CellPart,
+  readonly [readonly [number, number], readonly [number, number], readonly [number, number]]
+> = {
+  topLeft: [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+  ],
+  topRight: [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+  ],
+  bottomLeft: [
+    [0, 0],
+    [0, 1],
+    [1, 1],
+  ],
+  bottomRight: [
+    [1, 0],
+    [0, 1],
+    [1, 1],
+  ],
+};
+
+const CELL_PART_SET = new Set<string>(CELL_PARTS);
+
+export function isCellPart(value: unknown): value is CellPart {
+  return typeof value === 'string' && CELL_PART_SET.has(value);
+}
+
+export function getCellPartSplit(part: CellPart): CellSplit {
+  return part === 'topLeft' || part === 'bottomRight' ? 'slash' : 'backslash';
+}
+
+export function cellPartFromPoint(split: CellSplit, x: number, y: number): CellPart {
+  if (split === 'backslash') {
+    return y <= x ? 'topRight' : 'bottomLeft';
+  }
+  return x + y <= 1 ? 'topLeft' : 'bottomRight';
+}
+
+export function isPointInCellPart(part: CellPart, x: number, y: number): boolean {
+  switch (part) {
+    case 'topLeft':
+      return x + y <= 1;
+    case 'topRight':
+      return y <= x;
+    case 'bottomLeft':
+      return y >= x;
+    case 'bottomRight':
+      return x + y >= 1;
+  }
+}
+
 export interface GridCellRef {
   row: number;
   column: number;
+  part?: CellPart;
 }
 
 export interface FlossAssignment {
@@ -96,8 +166,24 @@ export interface FlossAssignment {
   dismissedCandidates: GridCellRef[];
 }
 
-export function gridCellKey(cell: GridCellRef): string {
+export function gridCellBaseKey(cell: Pick<GridCellRef, 'row' | 'column'>): string {
   return `${cell.row}:${cell.column}`;
+}
+
+export function gridCellKey(cell: GridCellRef): string {
+  const base = gridCellBaseKey(cell);
+  return cell.part ? `${base}:${cell.part}` : base;
+}
+
+/**
+ * True when two cell references cannot coexist in the same cell: a full cell
+ * conflicts with any part, the same part conflicts, and the two split
+ * directions conflict. Complementary halves of the same diagonal coexist.
+ */
+export function gridCellRefsConflict(left: GridCellRef, right: GridCellRef): boolean {
+  if (left.row !== right.row || left.column !== right.column) return false;
+  if (!left.part || !right.part) return true;
+  return left.part === right.part || getCellPartSplit(left.part) !== getCellPartSplit(right.part);
 }
 
 export const DEFAULT_FLOSS_COUNT = 2;

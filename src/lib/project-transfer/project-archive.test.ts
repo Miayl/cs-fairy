@@ -62,8 +62,8 @@ function createFixture() {
     {
       imageId: 'image-chart',
       flossId: 'floss-1',
-      cells: [{ row: 0, column: 0 }],
-      referenceCells: [{ row: 0, column: 0 }],
+      cells: [{ row: 0, column: 0, part: 'topRight' }],
+      referenceCells: [{ row: 0, column: 0, part: 'topRight' }],
       dismissedCandidates: [],
     },
   ];

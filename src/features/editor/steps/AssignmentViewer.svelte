@@ -5,6 +5,10 @@
     isGridComplete,
   } from '../../../domain/gridding/model';
   import {
+    CELL_PARTS,
+    type CellPart,
+    type CellSplit,
+    cellPartFromPoint,
     createFloss,
     type Floss,
     type FlossAssignment,
@@ -13,6 +17,8 @@
     getFlossIconText,
     getStitchTypeLabel,
     gridCellKey,
+    gridCellRefsConflict,
+    isPointInCellPart,
   } from '../../../domain/project/model';
   import {
     analyzeRectifiedImage,
@@ -73,11 +79,48 @@
     onSetSymbolThreshold,
   }: Props = $props();
 
+  const CELL_PART_LABELS: Record<CellPart, string> = {
+    topLeft: 'oben links',
+    topRight: 'oben rechts',
+    bottomLeft: 'unten links',
+    bottomRight: 'unten rechts',
+  };
+
+  const CELL_PART_CLIP_PATHS: Record<CellPart, string> = {
+    topLeft: 'polygon(0 0, 100% 0, 0 100%)',
+    topRight: 'polygon(0 0, 100% 0, 100% 100%)',
+    bottomLeft: 'polygon(0 0, 0 100%, 100% 100%)',
+    bottomRight: 'polygon(100% 0, 0 100%, 100% 100%)',
+  };
+
+  function copyCellRef(cell: GridCellRef): GridCellRef {
+    return cell.part
+      ? { row: cell.row, column: cell.column, part: cell.part }
+      : { row: cell.row, column: cell.column };
+  }
+
+  function addAllCellKeys(excluded: Set<string>, cell: GridCellRef): void {
+    const base = { row: cell.row, column: cell.column };
+    excluded.add(gridCellKey(base));
+    for (const part of CELL_PARTS) excluded.add(gridCellKey({ ...base, part }));
+  }
+
+  function addConflictingCellKeys(excluded: Set<string>, cell: GridCellRef): void {
+    const base = { row: cell.row, column: cell.column };
+    excluded.add(gridCellKey(base));
+    for (const part of CELL_PARTS) {
+      const candidate = { ...base, part };
+      if (gridCellRefsConflict(candidate, cell)) excluded.add(gridCellKey(candidate));
+    }
+  }
+
   let cellFeatures = $state<CellFeatureSet | null>(null);
   let analysisLoading = $state(false);
   let analysisError = $state<string | null>(null);
   let analysisCanvas: HTMLCanvasElement | null = null;
   let removeMode = $state(false);
+  let splitMode = $state(false);
+  let splitDiagonal = $state<CellSplit>('backslash');
   let thresholdPercent = $state(80);
   let candidateDialog = $state<HTMLDialogElement>();
   let markedCandidates = $state<Set<string>>(new Set());
@@ -114,15 +157,20 @@
     if (!activeAssignment) return [];
     if (activeAssignment.referenceCells.length > 0) return activeAssignment.referenceCells;
     const firstCell = activeAssignment.cells[0];
-    return firstCell ? [{ row: firstCell.row, column: firstCell.column }] : [];
+    return firstCell ? [copyCellRef(firstCell)] : [];
   });
   const candidateList = $derived.by<SymbolCandidate[]>(() => {
     if (!cellFeatures || recognitionReferences.length === 0 || !activeFloss) return [];
     const excluded = new Set<string>();
     for (const assignment of imageAssignments) {
-      for (const cell of assignment.cells) excluded.add(gridCellKey(cell));
       if (assignment.flossId === activeFloss.id) {
-        for (const cell of assignment.dismissedCandidates) excluded.add(gridCellKey(cell));
+        for (const cell of assignment.cells) addAllCellKeys(excluded, cell);
+        for (const cell of assignment.dismissedCandidates) {
+          if (cell.part) excluded.add(gridCellKey(cell));
+          else addAllCellKeys(excluded, cell);
+        }
+      } else {
+        for (const cell of assignment.cells) addConflictingCellKeys(excluded, cell);
       }
     }
     return findSymbolCandidatesForReferences(
@@ -132,12 +180,10 @@
       excluded,
     );
   });
-  const candidateCells = $derived(
-    candidateList.map((candidate) => ({ row: candidate.row, column: candidate.column })),
-  );
+  const candidateCells = $derived(candidateList.map((candidate) => copyCellRef(candidate)));
   const candidateItems = $derived(
     candidateList.map((candidate) => {
-      const cell = { row: candidate.row, column: candidate.column };
+      const cell = copyCellRef(candidate);
       const key = gridCellKey(cell);
       return { ...candidate, cell, key, marked: markedCandidates.has(key) };
     }),
@@ -211,6 +257,16 @@
 
   function toggleRemoveMode(): void {
     removeMode = !removeMode;
+    if (removeMode) splitMode = false;
+  }
+
+  function toggleSplitMode(): void {
+    splitMode = !splitMode;
+    if (splitMode) removeMode = false;
+  }
+
+  function setSplitDiagonal(diagonal: CellSplit): void {
+    splitDiagonal = diagonal;
   }
 
   function handleThresholdInput(event: Event): void {
@@ -227,18 +283,37 @@
     return createCellIconDataUrl(analysisCanvas, grid.rows, grid.columns, cell);
   }
 
-  function handleCellClick(cell: GridCellRef): void {
+  function handleCellClick(
+    cell: GridCellRef,
+    _event?: MouseEvent | PointerEvent,
+    localPoint: { x: number; y: number } = { x: 0.5, y: 0.5 },
+  ): void {
     if (!selectedImage || !grid) return;
-    const clickedKey = gridCellKey(cell);
     if (removeMode) {
-      const isActiveCell = activeCells.some(
-        (candidate) => gridCellKey(candidate) === clickedKey,
+      if (!activeFloss) return;
+      const activeInCell = activeCells.filter(
+        (candidate) => candidate.row === cell.row && candidate.column === cell.column,
       );
-      if (activeFloss && isActiveCell) {
-        onRemoveCells(selectedImage.id, activeFloss.id, [cell]);
+      const target =
+        activeInCell.find((candidate) => !candidate.part) ??
+        activeInCell.find(
+          (candidate) =>
+            candidate.part !== undefined &&
+            isPointInCellPart(candidate.part, localPoint.x, localPoint.y),
+        );
+      if (target) {
+        onRemoveCells(selectedImage.id, activeFloss.id, [copyCellRef(target)]);
       }
       return;
     }
+
+    const clickedCell: GridCellRef = splitMode
+      ? {
+          row: cell.row,
+          column: cell.column,
+          part: cellPartFromPoint(splitDiagonal, localPoint.x, localPoint.y),
+        }
+      : { row: cell.row, column: cell.column };
 
     if (!activeFloss) {
       const newFloss = createFloss();
@@ -246,19 +321,19 @@
       onAssignCells({
         imageId: selectedImage.id,
         flossId: newFloss.id,
-        cells: [cell],
-        symbolIcon: createIcon(cell),
+        cells: [clickedCell],
+        symbolIcon: createIcon(clickedCell),
         newFloss,
       });
       return;
     }
 
-    const symbolIcon = activeFloss.symbolIcon ? undefined : createIcon(cell);
+    const symbolIcon = activeFloss.symbolIcon ? undefined : createIcon(clickedCell);
     autoOpenCandidates = true;
     onAssignCells({
       imageId: selectedImage.id,
       flossId: activeFloss.id,
-      cells: [cell],
+      cells: [clickedCell],
       symbolIcon,
     });
   }
@@ -287,7 +362,7 @@
     const acceptedCells: GridCellRef[] = [];
     const dismissedCells: GridCellRef[] = [];
     for (const candidate of candidateList) {
-      const cell = { row: candidate.row, column: candidate.column };
+      const cell = copyCellRef(candidate);
       if (markedCandidates.has(gridCellKey(cell))) {
         dismissedCells.push(cell);
       } else {
@@ -303,7 +378,10 @@
     const positionX =
       grid.columns > 1 ? (candidate.column / (grid.columns - 1)) * 100 : 0;
     const positionY = grid.rows > 1 ? (candidate.row / (grid.rows - 1)) * 100 : 0;
-    return `background-image: url("${chartView.displayedRectifiedUrl}"); background-size: ${grid.columns * 100}% ${grid.rows * 100}%; background-position: ${positionX}% ${positionY}%;`;
+    const clipPath = candidate.part
+      ? ` clip-path: ${CELL_PART_CLIP_PATHS[candidate.part]};`
+      : '';
+    return `background-image: url("${chartView.displayedRectifiedUrl}"); background-size: ${grid.columns * 100}% ${grid.rows * 100}%; background-position: ${positionX}% ${positionY}%;${clipPath}`;
   }
 </script>
 
@@ -338,6 +416,47 @@
         </span>
       </label>
 
+      <div class="assignment-mode" role="group" aria-label="Zuordnungsmodus">
+        <button
+          class={splitMode ? 'button button-small active-toggle' : 'button button-small'}
+          type="button"
+          aria-pressed={splitMode}
+          onclick={toggleSplitMode}
+          title="3/4-Stiche als geteilte Dreiecke zuordnen"
+        >
+          <Icon name="split-cell" />
+          3/4-Stich
+        </button>
+        {#if splitMode}
+          <div class="split-diagonal" role="group" aria-label="Diagonale wählen">
+            <button
+              class={splitDiagonal === 'backslash'
+                ? 'button button-small icon-button active-toggle'
+                : 'button button-small icon-button'}
+              type="button"
+              aria-pressed={splitDiagonal === 'backslash'}
+              aria-label="Diagonale von oben links nach unten rechts"
+              title="Diagonale von oben links nach unten rechts"
+              onclick={() => setSplitDiagonal('backslash')}
+            >
+              <Icon name="diagonal-backslash" />
+            </button>
+            <button
+              class={splitDiagonal === 'slash'
+                ? 'button button-small icon-button active-toggle'
+                : 'button button-small icon-button'}
+              type="button"
+              aria-pressed={splitDiagonal === 'slash'}
+              aria-label="Diagonale von oben rechts nach unten links"
+              title="Diagonale von oben rechts nach unten links"
+              onclick={() => setSplitDiagonal('slash')}
+            >
+              <Icon name="diagonal-slash" />
+            </button>
+          </div>
+        {/if}
+      </div>
+
       <div class="assignment-active">
         {#if activeFloss}
           <span class="active-floss-icon" aria-hidden="true">
@@ -358,7 +477,7 @@
             </strong>
           </span>
         {:else}
-          Noch kein Garn ausgewählt – Klick auf ein Kästchen legt ein neues Garn an.
+          Noch kein Garn ausgewählt – Klick auf ein {splitMode ? 'Dreieck' : 'Kästchen'} legt ein neues Garn an.
         {/if}
       </div>
     </div>
@@ -366,7 +485,10 @@
     <div class="assignment-hint-row">
       <p class="assignment-hint">
         {#if removeMode && activeFloss}
-          Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Garn zu entfernen.
+          Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu
+          entfernen.
+        {:else if splitMode}
+          Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen.
         {:else}
           Kästchen anklicken, um es dem aktiven Garn zuzuordnen.
         {/if}
@@ -388,7 +510,7 @@
               type="button"
               aria-pressed={removeMode}
               onclick={toggleRemoveMode}
-              title="Zugeordnete Kästchen im Bild anklicken, um sie vom aktiven Garn zu entfernen"
+              title="Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen"
             >
               <Icon name="minus" />
               Entfernen
@@ -496,7 +618,7 @@
               class={candidate.marked ? 'candidate-tile marked' : 'candidate-tile'}
               type="button"
               aria-pressed={candidate.marked}
-              aria-label={`Kandidat Zeile ${candidate.row + 1}, Spalte ${candidate.column + 1}${candidate.marked ? ', zum Verwerfen markiert' : ''}`}
+              aria-label={`Kandidat Zeile ${candidate.row + 1}, Spalte ${candidate.column + 1}${candidate.cell.part ? `, Dreieck ${CELL_PART_LABELS[candidate.cell.part]}` : ''}${candidate.marked ? ', zum Verwerfen markiert' : ''}`}
               title={candidate.marked
                 ? 'Zum Verwerfen markiert – erneut anklicken zum Aufheben'
                 : 'Zum Verwerfen markieren'}
@@ -504,12 +626,15 @@
             >
               <span
                 class="candidate-thumb"
-                style={candidateThumbStyle(candidate)}
+                style={candidateThumbStyle(candidate.cell)}
                 aria-hidden="true"
               ></span>
               <span class="candidate-tile-info">
                 <span>Zeile {candidate.row + 1}</span>
                 <span>Spalte {candidate.column + 1}</span>
+                {#if candidate.cell.part}
+                  <span>Dreieck {CELL_PART_LABELS[candidate.cell.part]}</span>
+                {/if}
                 <span>{Math.round(candidate.similarity * 100)} %</span>
               </span>
               {#if candidate.marked}
@@ -585,6 +710,27 @@
     color: var(--color-text);
     font-variant-numeric: tabular-nums;
     text-align: right;
+  }
+
+  .assignment-mode {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .split-diagonal {
+    display: inline-flex;
+    gap: 0.25rem;
+    padding-left: 0.35rem;
+    border-left: 1px solid var(--color-border);
+  }
+
+  .active-toggle {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
   }
 
   .assignment-active {
