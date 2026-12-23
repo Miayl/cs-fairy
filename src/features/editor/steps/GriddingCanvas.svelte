@@ -497,9 +497,9 @@
   });
   const overlayStrokeStyle = $derived.by(() => {
     const scale = Math.min(zoom, 4);
-    const thin = 1.25 * scale;
-    const thick = 3 * scale;
-    return `--grid-thin-stroke: ${thin.toFixed(2)}px; --grid-thick-stroke: ${thick.toFixed(2)}px; --grid-thick-hover-stroke: ${(thick + 1.5).toFixed(2)}px;`;
+    const thin = 1.0 * scale;
+    const thick = 2.4 * scale;
+    return `--grid-thin-stroke: ${thin.toFixed(2)}px; --grid-thick-stroke: ${thick.toFixed(2)}px; --grid-thick-hover-stroke: ${(thick + 1.25).toFixed(2)}px;`;
   });
   const lines = $derived.by(() => {
     if (!grid || !isGridComplete(grid.corners)) return [];
@@ -2715,12 +2715,12 @@
   .grid-line {
     fill: none;
     stroke: rgb(196 24 24 / 68%);
-    stroke-width: var(--grid-thin-stroke, 1.25px);
+    stroke-width: var(--grid-thin-stroke, 1px);
   }
 
   .grid-line.major {
     stroke: #9d0208;
-    stroke-width: var(--grid-thick-stroke, 3px);
+    stroke-width: var(--grid-thick-stroke, 2.4px);
   }
 
   .major-line-count {
@@ -2788,7 +2788,7 @@
   .major-line-handle {
     fill: none;
     stroke: #9d0208;
-    stroke-width: var(--grid-thick-stroke, 3px);
+    stroke-width: var(--grid-thick-stroke, 2.4px);
     pointer-events: none;
   }
 
@@ -2796,14 +2796,14 @@
   .major-line-handle.dragging,
   .major-line-handle:focus-visible {
     stroke: #d62828;
-    stroke-width: var(--grid-thick-hover-stroke, 4.5px);
+    stroke-width: var(--grid-thick-hover-stroke, 3.65px);
     outline: none;
   }
 
   .major-line-preview {
     fill: none;
     stroke: #d62828;
-    stroke-width: var(--grid-thick-stroke, 3px);
+    stroke-width: var(--grid-thick-stroke, 2.4px);
     stroke-dasharray: 8 5;
     pointer-events: none;
   }
