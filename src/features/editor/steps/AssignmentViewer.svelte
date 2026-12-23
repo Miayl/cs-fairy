@@ -79,6 +79,7 @@
   let analysisCanvas: HTMLCanvasElement | null = null;
   let dismissMode = $state(false);
   let thresholdPercent = $state(80);
+  let candidateDialog = $state<HTMLDialogElement>();
 
   const chartImages = $derived(images.filter((image) => image.kind === 'chart'));
   const selectedImage = $derived(
@@ -315,6 +316,43 @@
       cells: candidateCells,
     });
   }
+
+  function openCandidateWindow(): void {
+    if (!candidateDialog || candidateDialog.open) return;
+    candidateDialog.showModal();
+  }
+
+  function closeCandidateWindow(): void {
+    candidateDialog?.close();
+  }
+
+  function handleAcceptCandidate(candidate: SymbolCandidate): void {
+    if (!selectedImage || !activeFloss) return;
+    const symbolIcon = activeFloss.symbolIcon
+      ? undefined
+      : createIcon({ row: candidate.row, column: candidate.column });
+    onAssignCells({
+      imageId: selectedImage.id,
+      flossId: activeFloss.id,
+      cells: [{ row: candidate.row, column: candidate.column }],
+      symbolIcon,
+    });
+  }
+
+  function handleDismissCandidate(candidate: SymbolCandidate): void {
+    if (!selectedImage || !activeFloss) return;
+    onDismissCandidates(selectedImage.id, activeFloss.id, [
+      { row: candidate.row, column: candidate.column },
+    ]);
+  }
+
+  function candidateThumbStyle(candidate: GridCellRef): string {
+    if (!grid || !displayedRectifiedUrl) return '';
+    const positionX =
+      grid.columns > 1 ? (candidate.column / (grid.columns - 1)) * 100 : 0;
+    const positionY = grid.rows > 1 ? (candidate.row / (grid.rows - 1)) * 100 : 0;
+    return `background-image: url("${displayedRectifiedUrl}"); background-size: ${grid.columns * 100}% ${grid.rows * 100}%; background-position: ${positionX}% ${positionY}%;`;
+  }
 </script>
 
 <div class="chart-overlay-viewer assignment-viewer">
@@ -370,6 +408,10 @@
       {#if activeFloss && candidateList.length > 0}
         <div class="candidate-actions">
           <span class="candidate-count">{candidateList.length} Kandidaten</span>
+          <button class="button button-small" type="button" onclick={openCandidateWindow}>
+            <Icon name="eye" />
+            Kandidaten ansehen
+          </button>
           <button class="button button-small" type="button" onclick={handleAcceptAll}>
             <Icon name="check" />
             Alle übernehmen
@@ -428,6 +470,87 @@
       {/if}
     {/if}
   {/if}
+
+  <dialog
+    bind:this={candidateDialog}
+    class="candidate-dialog"
+    aria-labelledby="candidate-dialog-heading"
+  >
+    <div class="candidate-dialog-header">
+      <div>
+        <h2 id="candidate-dialog-heading">Kandidaten ({candidateList.length})</h2>
+        {#if activeFloss}
+          <p class="candidate-dialog-subtitle">
+            {getStitchTypeLabel(activeFloss.stitchType)} · {getFlossBrandLabel(activeFloss.brand)}{activeFloss.number
+              ? ` · ${activeFloss.number}`
+              : ''}
+          </p>
+        {/if}
+      </div>
+      <button
+        class="button button-ghost icon-button"
+        type="button"
+        onclick={closeCandidateWindow}
+        aria-label="Kandidatenfenster schließen"
+        title="Schließen"
+      >
+        <Icon name="close" />
+      </button>
+    </div>
+
+    {#if candidateList.length === 0}
+      <p class="candidate-dialog-empty">Keine Kandidaten mehr vorhanden.</p>
+    {:else}
+      <ul class="candidate-list">
+        {#each candidateList as candidate (`${candidate.row}:${candidate.column}`)}
+          <li class="candidate-row">
+            <span
+              class="candidate-thumb"
+              style={candidateThumbStyle(candidate)}
+              aria-hidden="true"
+            ></span>
+            <span class="candidate-info">
+              <strong>Zeile {candidate.row + 1}, Spalte {candidate.column + 1}</strong>
+              <span>{Math.round(candidate.similarity * 100)} % Ähnlichkeit</span>
+            </span>
+            <span class="candidate-row-actions">
+              <button
+                class="button button-small"
+                type="button"
+                onclick={() => handleAcceptCandidate(candidate)}
+              >
+                <Icon name="check" />
+                Übernehmen
+              </button>
+              <button
+                class="button button-small"
+                type="button"
+                onclick={() => handleDismissCandidate(candidate)}
+              >
+                <Icon name="close" />
+                Verwerfen
+              </button>
+            </span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    <div class="candidate-dialog-footer">
+      <button
+        class="button button-small"
+        type="button"
+        onclick={handleAcceptAll}
+        disabled={candidateList.length === 0}
+      >
+        <Icon name="check" />
+        Alle übernehmen
+      </button>
+      <button class="button button-small" type="button" onclick={closeCandidateWindow}>
+        Schließen
+      </button>
+    </div>
+  </dialog>
 </div>
 
 <style>
@@ -515,5 +638,110 @@
   .status-text {
     margin: 0;
     color: var(--color-text-muted);
+  }
+
+  .candidate-dialog {
+    width: min(92vw, 44rem);
+    max-height: min(82vh, 48rem);
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: 0 18px 50px rgb(0 0 0 / 35%);
+    color: var(--color-text);
+  }
+
+  .candidate-dialog[open] {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+  }
+
+  .candidate-dialog::backdrop {
+    background: rgb(20 20 20 / 48%);
+  }
+
+  .candidate-dialog-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem 0.65rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .candidate-dialog-header h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  .candidate-dialog-subtitle {
+    margin: 0.2rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+  }
+
+  .candidate-dialog-empty {
+    margin: 0;
+    padding: 1.5rem 1rem;
+    color: var(--color-text-muted);
+    text-align: center;
+  }
+
+  .candidate-list {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    list-style: none;
+  }
+
+  .candidate-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.45rem 1rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .candidate-row:last-child {
+    border-bottom: 0;
+  }
+
+  .candidate-thumb {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.35rem;
+    background-color: #ffffff;
+    background-repeat: no-repeat;
+  }
+
+  .candidate-info {
+    display: grid;
+    min-width: 0;
+    font-size: 0.88rem;
+  }
+
+  .candidate-info span {
+    color: var(--color-text-muted);
+    font-size: 0.82rem;
+  }
+
+  .candidate-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.3rem;
+  }
+
+  .candidate-dialog-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.65rem 1rem 0.85rem;
+    border-top: 1px solid var(--color-border);
   }
 </style>

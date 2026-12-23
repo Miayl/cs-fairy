@@ -125,8 +125,10 @@ Schritt 2).
   Kästchens wird als Floss-Icon gespeichert. Symbolerkennung im Browser über
   normierte Zellbild-Vergleiche, einstellbare gespeicherte Schwelle
   (Standard 80 %), gestrichelte Kandidaten, einzelnes/gesamtes Übernehmen,
-  Verwerfen per Modus oder Shift-Klick sowie manuelles Hinzufügen weiterer
-  Kästchen. Faden-Auswahl und Symbol-Icon in der Seitenleiste; Einträge
+  Verwerfen per Modus oder Shift-Klick sowie separates Kandidatenfenster mit
+  Symbolvorschau, Koordinaten, Ähnlichkeit und Übernehmen/Verwerfen je
+  Kandidat; manuelles Hinzufügen weiterer Kästchen. Faden-Auswahl und
+  Symbol-Icon in der Seitenleiste; Einträge
   anlegen, bearbeiten, löschen mit Stichart, Marke und optionaler Nummer.
 
 ### Noch offen

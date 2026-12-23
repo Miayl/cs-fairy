@@ -1310,6 +1310,53 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await expect(page.locator('.threshold-value')).toHaveText('90 %');
 });
 
+test('shows symbol candidates in a separate window and lets the user accept or dismiss them there', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-CandidateWindow', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('20');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const box = await assignmentImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.click(box.x + box.width * (0.5 / 20), box.y + box.height * (0.5 / 15));
+  await expect(page.locator('.cell-candidate')).toHaveCount(79);
+
+  await page.getByRole('button', { name: 'Kandidaten ansehen', exact: true }).click();
+  const dialog = page.locator('dialog.candidate-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.candidate-row')).toHaveCount(79);
+  await expect(dialog.locator('.candidate-thumb').first()).toHaveAttribute(
+    'style',
+    /background-image: url\("blob:/,
+  );
+
+  await dialog
+    .locator('.candidate-row')
+    .first()
+    .getByRole('button', { name: 'Verwerfen', exact: true })
+    .click();
+  await expect(dialog.locator('.candidate-row')).toHaveCount(78);
+  await expect(page.locator('.candidate-count')).toHaveText('78 Kandidaten');
+
+  await dialog
+    .locator('.candidate-row')
+    .first()
+    .getByRole('button', { name: 'Übernehmen', exact: true })
+    .click();
+  await expect(dialog.locator('.candidate-row')).toHaveCount(77);
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.cell-candidate')).toHaveCount(77);
+
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+  await expect(dialog).not.toBeVisible();
+});
+
 test('supports right-drag panning only while the right button is held', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Pan');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
