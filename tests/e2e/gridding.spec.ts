@@ -4,6 +4,9 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 const chartFixture = fileURLToPath(new URL('./fixtures/chart.svg', import.meta.url));
 const gridChartFixture = fileURLToPath(new URL('./fixtures/chart-grid.svg', import.meta.url));
 const keyLegendFixture = fileURLToPath(new URL('./fixtures/key-legend.svg', import.meta.url));
+const keyLegendDiscardFixture = fileURLToPath(
+  new URL('./fixtures/key-legend-discard.svg', import.meta.url),
+);
 const keyLegendRotatedFixture = fileURLToPath(
   new URL('./fixtures/key-legend-rotated.svg', import.meta.url),
 );
@@ -1811,6 +1814,41 @@ test('extracts all numbered entries from a photographed multi-column key legend'
   ];
   expect(expected).toHaveLength(42);
   expect([...values].sort()).toEqual([...expected].sort());
+});
+
+test('shows automatically discarded key legend entries with reason and preview', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeyDiscard', keyLegendDiscardFixture, 'key');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const extractButton = page.getByRole('button', { name: /Fäden aus Legendenbild extrahieren/ });
+  await extractButton.click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(5, { timeout: 90_000 });
+
+  const discardedSection = dialog.locator('.discarded-section');
+  await expect(discardedSection).toBeVisible();
+  await expect(discardedSection.locator('h4')).toContainText('Automatisch verworfen');
+  await expect(discardedSection.locator('.section-count')).toHaveText('1');
+  await expect(discardedSection.locator('.discarded-card')).toHaveCount(1);
+  await expect(discardedSection.locator('.discarded-card .key-symbol-icon')).toHaveCount(1);
+  await expect(discardedSection.locator('.discarded-reason')).toContainText('keine Ziffern');
+  await expect(dialog.locator('.review-summary')).toContainText('1 automatisch verworfen');
+
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await extractButton.click();
+  const reopenedDialog = page.locator('dialog.key-extraction-dialog');
+  await expect(reopenedDialog.locator('.key-candidate-card.new')).toHaveCount(5);
+  await expect(reopenedDialog.locator('.discarded-section .discarded-card')).toHaveCount(1);
+  await expect(reopenedDialog.locator('.discarded-section .discarded-reason')).toContainText(
+    'keine Ziffern',
+  );
 });
 
 test('shows key legend images as a zoomable side panel in Zuordnung and Markieren', async ({

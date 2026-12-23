@@ -129,6 +129,7 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded?.flosses).toEqual([{ ...legacyFloss, count: 2 }]);
     expect(loaded?.assignments).toEqual([]);
     expect(loaded?.keyFlossCandidates).toEqual([]);
+    expect(loaded?.keyFlossDiscards).toEqual([]);
     expect(loaded?.symbolThreshold).toBe(0.8);
     expect(loaded && 'threads' in loaded).toBe(false);
   });
@@ -208,6 +209,24 @@ describe('IndexedDbProjectRepository', () => {
         ocrConfidence: 3,
       },
     ];
+    project.keyFlossDiscards = [
+      {
+        id: 'discard-1',
+        keyImageId: 'key-image-1',
+        reason: 'number-unreadable',
+        symbolIcon: 'data:image/png;base64,DISCARD',
+      },
+      {
+        id: 'discard-1',
+        keyImageId: 'key-image-1',
+        reason: 'no-number-recognized',
+      },
+      {
+        id: 'discard-2',
+        keyImageId: 'key-image-1',
+        reason: 'invalid' as 'number-unreadable',
+      },
+    ];
 
     await repository.saveEditorState(project, createEmptyHistory(project.id));
 
@@ -234,6 +253,19 @@ describe('IndexedDbProjectRepository', () => {
         count: 2,
         number: '5200',
         ocrConfidence: 1,
+      },
+    ]);
+    expect(loaded?.keyFlossDiscards).toEqual([
+      {
+        id: 'discard-1',
+        keyImageId: 'key-image-1',
+        reason: 'number-unreadable',
+        symbolIcon: 'data:image/png;base64,DISCARD',
+      },
+      {
+        id: 'discard-2',
+        keyImageId: 'key-image-1',
+        reason: 'no-number-recognized',
       },
     ]);
   });

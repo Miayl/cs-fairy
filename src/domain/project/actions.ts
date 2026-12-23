@@ -51,8 +51,10 @@ import {
   type ImageKind,
   isStitchTypeId,
   type KeyFlossCandidate,
+  type KeyFlossDiscard,
   normalizeFlossCount,
   normalizeFlossNumber,
+  normalizeKeyFlossDiscardReason,
   normalizeProjectName,
   type Project,
   type ProjectImage,
@@ -266,6 +268,7 @@ export type ProjectAction =
       type: 'setKeyFlossCandidates';
       keyImageId: string;
       candidates: KeyFlossCandidate[];
+      discards?: KeyFlossDiscard[];
     }
   | {
       type: 'updateKeyFlossCandidate';
@@ -690,6 +693,26 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         (candidate) => candidate.keyImageId !== action.keyImageId,
       );
       draft.keyFlossCandidates.push(...nextCandidates);
+      if (action.discards !== undefined) {
+        const nextDiscards: KeyFlossDiscard[] = [];
+        const seenIds = new Set<string>();
+        for (const discard of action.discards) {
+          if (!discard.id || seenIds.has(discard.id)) continue;
+          if (discard.keyImageId !== action.keyImageId) continue;
+          seenIds.add(discard.id);
+          const normalized: KeyFlossDiscard = {
+            id: discard.id,
+            keyImageId: action.keyImageId,
+            reason: normalizeKeyFlossDiscardReason(discard.reason),
+          };
+          if (discard.symbolIcon) normalized.symbolIcon = discard.symbolIcon;
+          nextDiscards.push(normalized);
+        }
+        draft.keyFlossDiscards = draft.keyFlossDiscards.filter(
+          (discard) => discard.keyImageId !== action.keyImageId,
+        );
+        draft.keyFlossDiscards.push(...nextDiscards);
+      }
       break;
     }
     case 'updateKeyFlossCandidate': {
@@ -813,6 +836,9 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       draft.keyFlossCandidates = draft.keyFlossCandidates.filter(
         (candidate) => candidate.keyImageId !== action.imageId,
       );
+      draft.keyFlossDiscards = draft.keyFlossDiscards.filter(
+        (discard) => discard.keyImageId !== action.imageId,
+      );
       break;
     }
     case 'setImageKind': {
@@ -822,6 +848,9 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       if (action.kind !== 'key') {
         draft.keyFlossCandidates = draft.keyFlossCandidates.filter(
           (candidate) => candidate.keyImageId !== action.imageId,
+        );
+        draft.keyFlossDiscards = draft.keyFlossDiscards.filter(
+          (discard) => discard.keyImageId !== action.imageId,
         );
       }
       break;

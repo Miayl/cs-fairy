@@ -7,6 +7,7 @@ import {
   getFlossNumberLabel,
   normalizeFlossCount,
   normalizeFlossNumber,
+  normalizeKeyFlossDiscardReason,
   resolveFlossBrand,
 } from './model';
 
@@ -29,12 +30,23 @@ describe('createProject', () => {
       flosses: [],
       assignments: [],
       keyFlossCandidates: [],
+      keyFlossDiscards: [],
       symbolThreshold: 0.8,
     });
   });
 
   it('rejects an empty name', () => {
     expect(() => createProject('   ')).toThrow('Project name must not be empty.');
+  });
+});
+
+describe('normalizeKeyFlossDiscardReason', () => {
+  it('keeps known reasons and falls back for invalid values', () => {
+    expect(normalizeKeyFlossDiscardReason('number-area-too-small')).toBe('number-area-too-small');
+    expect(normalizeKeyFlossDiscardReason('number-unreadable')).toBe('number-unreadable');
+    expect(normalizeKeyFlossDiscardReason('no-number-recognized')).toBe('no-number-recognized');
+    expect(normalizeKeyFlossDiscardReason('unknown')).toBe('no-number-recognized');
+    expect(normalizeKeyFlossDiscardReason(undefined)).toBe('no-number-recognized');
   });
 });
 

@@ -16,6 +16,7 @@
     type GridCellRef,
     type ImageKind,
     type KeyFlossCandidate,
+    type KeyFlossDiscard,
     type ProjectStep,
     createFloss,
   } from '../../domain/project/model';
@@ -178,9 +179,10 @@
   function setKeyFlossCandidates(
     keyImageId: string,
     candidates: KeyFlossCandidate[],
+    discards: KeyFlossDiscard[],
   ): void {
     editor.dispatch(
-      { type: 'setKeyFlossCandidates', keyImageId, candidates },
+      { type: 'setKeyFlossCandidates', keyImageId, candidates, discards },
       'Store key legend candidates',
     );
   }
@@ -647,6 +649,7 @@
         keyImages={keyImages}
         flosses={project.flosses}
         candidates={project.keyFlossCandidates ?? []}
+        discards={project.keyFlossDiscards ?? []}
         {repository}
         onSetCandidates={setKeyFlossCandidates}
         onUpdateCandidate={updateKeyFlossCandidate}

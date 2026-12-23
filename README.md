@@ -107,9 +107,12 @@ cross-stitch charts.
   type editable first; **Bereits vorhanden** matches existing flosses by
   brand + number set and/or symbol icon similarity. Merging fills missing
   numbers/brand; adding or replacing a symbol icon requires explicit
-  checkbox confirmation. Dismissed candidates stay suppressed on rescan;
-  candidates, edits, acceptances, merges and dismissals are undoable and
-  persisted.
+  checkbox confirmation. Detected symbol boxes that the recognition could not
+  assign a number to are not silently lost: they appear under **Automatisch
+  verworfen** with their cropped symbol and the discard reason, while manually
+  dismissed candidates can be expanded for review. Dismissed candidates stay
+  suppressed on rescan; candidates, discards, edits, acceptances, merges and
+  dismissals are undoable and persisted.
 - **Markieren** currently shows the chart with the toggleable grid/straightened
   overlay; its marking features are still a placeholder.
 - In **Zuordnung** and **Markieren** the header offers **Legendenbilder

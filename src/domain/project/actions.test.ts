@@ -1540,7 +1540,43 @@ describe('transitionProject', () => {
           ocrConfidence: 2,
         },
       ],
+      discards: [
+        {
+          id: 'discard-1',
+          keyImageId: keyImage.id,
+          reason: 'no-number-recognized',
+          symbolIcon: 'data:image/png;base64,DISCARD',
+        },
+        {
+          id: 'discard-1',
+          keyImageId: keyImage.id,
+          reason: 'number-unreadable',
+        },
+        {
+          id: 'discard-2',
+          keyImageId: keyImage.id,
+          reason: 'unknown' as 'number-unreadable',
+        },
+        {
+          id: 'discard-other-image',
+          keyImageId: 'other-key-image',
+          reason: 'number-area-too-small',
+        },
+      ],
     });
+    expect(stored.project.keyFlossDiscards).toEqual([
+      {
+        id: 'discard-1',
+        keyImageId: keyImage.id,
+        reason: 'no-number-recognized',
+        symbolIcon: 'data:image/png;base64,DISCARD',
+      },
+      {
+        id: 'discard-2',
+        keyImageId: keyImage.id,
+        reason: 'no-number-recognized',
+      },
+    ]);
     expect(stored.project.keyFlossCandidates).toHaveLength(3);
     expect(stored.project.keyFlossCandidates[0]).toMatchObject({
       id: 'candidate-1',
@@ -1740,6 +1776,13 @@ describe('transitionProject', () => {
             number: '18',
           },
         ],
+        discards: [
+          {
+            id: 'cleanup-discard',
+            keyImageId: keyImage.id,
+            reason: 'number-unreadable',
+          },
+        ],
       },
     ).project;
 
@@ -1749,11 +1792,13 @@ describe('transitionProject', () => {
       kind: 'chart',
     });
     expect(changedKind.project.keyFlossCandidates).toEqual([]);
+    expect(changedKind.project.keyFlossDiscards).toEqual([]);
 
     const removed = transitionProject(withKeyCandidates, {
       type: 'removeImage',
       imageId: keyImage.id,
     });
     expect(removed.project.keyFlossCandidates).toEqual([]);
+    expect(removed.project.keyFlossDiscards).toEqual([]);
   });
 });

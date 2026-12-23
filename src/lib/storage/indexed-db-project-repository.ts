@@ -26,8 +26,10 @@ import {
   gridCellKey,
   isStitchTypeId,
   type KeyFlossCandidate,
+  type KeyFlossDiscard,
   normalizeFlossCount,
   normalizeFlossNumber,
+  normalizeKeyFlossDiscardReason,
   type Project,
   resolveFlossBrand,
 } from '../../domain/project/model';
@@ -39,6 +41,7 @@ type StoredProject = Project & {
   threads?: Floss[];
   assignments?: FlossAssignment[];
   keyFlossCandidates?: KeyFlossCandidate[];
+  keyFlossDiscards?: KeyFlossDiscard[];
   symbolThreshold?: number;
 };
 type StoredGrid = {
@@ -308,6 +311,52 @@ function normalizeKeyFlossCandidates(value: unknown): KeyFlossCandidate[] {
   return result;
 }
 
+function normalizeKeyFlossDiscards(value: unknown): KeyFlossDiscard[] {
+  if (!Array.isArray(value)) return [];
+  const valid = value.every((candidate) => {
+    if (typeof candidate !== 'object' || candidate === null) return false;
+    const entry = candidate as Partial<KeyFlossDiscard>;
+    return (
+      typeof entry.id === 'string' &&
+      entry.id.length > 0 &&
+      typeof entry.keyImageId === 'string' &&
+      entry.keyImageId.length > 0 &&
+      (entry.reason === 'number-area-too-small' ||
+        entry.reason === 'number-unreadable' ||
+        entry.reason === 'no-number-recognized') &&
+      (entry.symbolIcon === undefined || typeof entry.symbolIcon === 'string')
+    );
+  });
+  if (valid) return value as KeyFlossDiscard[];
+
+  const result: KeyFlossDiscard[] = [];
+  const seenIds = new Set<string>();
+  for (const candidate of value) {
+    if (typeof candidate !== 'object' || candidate === null) continue;
+    const entry = candidate as Partial<KeyFlossDiscard>;
+    if (
+      typeof entry.id !== 'string' ||
+      entry.id.length === 0 ||
+      typeof entry.keyImageId !== 'string' ||
+      entry.keyImageId.length === 0 ||
+      seenIds.has(entry.id)
+    ) {
+      continue;
+    }
+    seenIds.add(entry.id);
+    const normalized: KeyFlossDiscard = {
+      id: entry.id,
+      keyImageId: entry.keyImageId,
+      reason: normalizeKeyFlossDiscardReason(entry.reason),
+    };
+    if (typeof entry.symbolIcon === 'string' && entry.symbolIcon.length > 0) {
+      normalized.symbolIcon = entry.symbolIcon;
+    }
+    result.push(normalized);
+  }
+  return result;
+}
+
 function normalizeSymbolThreshold(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     return DEFAULT_SYMBOL_THRESHOLD;
@@ -371,6 +420,9 @@ function normalizeProject(project: Project): Project {
   const storedKeyFlossCandidates = (stored as Partial<Project>).keyFlossCandidates;
   const keyFlossCandidates = normalizeKeyFlossCandidates(storedKeyFlossCandidates);
   const keyFlossCandidatesChanged = keyFlossCandidates !== storedKeyFlossCandidates;
+  const storedKeyFlossDiscards = (stored as Partial<Project>).keyFlossDiscards;
+  const keyFlossDiscards = normalizeKeyFlossDiscards(storedKeyFlossDiscards);
+  const keyFlossDiscardsChanged = keyFlossDiscards !== storedKeyFlossDiscards;
   const storedThreshold = (stored as Partial<Project>).symbolThreshold;
   const symbolThreshold = normalizeSymbolThreshold(storedThreshold);
   const thresholdChanged = symbolThreshold !== storedThreshold;
@@ -381,6 +433,7 @@ function normalizeProject(project: Project): Project {
     !('threads' in stored) &&
     !assignmentsChanged &&
     !keyFlossCandidatesChanged &&
+    !keyFlossDiscardsChanged &&
     !thresholdChanged
   ) {
     return project;
@@ -392,6 +445,7 @@ function normalizeProject(project: Project): Project {
     flosses,
     assignments,
     keyFlossCandidates,
+    keyFlossDiscards,
     symbolThreshold,
   };
   delete normalized.threads;

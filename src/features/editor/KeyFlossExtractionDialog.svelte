@@ -19,16 +19,19 @@
     getStitchTypeLabel,
     isStitchTypeId,
     keyFlossCandidateId,
+    keyFlossDiscardId,
     resolveFlossBrand,
     type Floss,
     type FlossBrandId,
     type KeyFlossCandidate,
+    type KeyFlossDiscard,
+    type KeyFlossDiscardReason,
     type ProjectImage,
     type StitchTypeId,
   } from '../../domain/project/model';
   import { compareIconDataUrls } from '../../lib/image/icon-matching';
   import {
-    scanKeyLegend,
+    scanKeyLegendDetailed,
     type KeyLegendSymbolSide,
     type NormalizedRegion,
   } from '../../lib/image/key-legend-recognition';
@@ -42,8 +45,13 @@
     keyImages: ProjectImage[];
     flosses: Floss[];
     candidates: KeyFlossCandidate[];
+    discards: KeyFlossDiscard[];
     repository: ProjectRepository;
-    onSetCandidates: (keyImageId: string, candidates: KeyFlossCandidate[]) => void;
+    onSetCandidates: (
+      keyImageId: string,
+      candidates: KeyFlossCandidate[],
+      discards: KeyFlossDiscard[],
+    ) => void;
     onUpdateCandidate: (candidateId: string, changes: KeyFlossCandidateChanges) => void;
     onDismissCandidates: (candidateIds: string[]) => void;
     onAcceptCandidates: (candidateIds: string[]) => void;
@@ -59,6 +67,7 @@
     keyImages,
     flosses,
     candidates,
+    discards,
     repository,
     onSetCandidates,
     onUpdateCandidate,
@@ -131,11 +140,15 @@
       (candidate) => candidate.keyImageId === selectedKeyImageId && !candidate.dismissed,
     ),
   );
-  const dismissedCount = $derived(
+  const dismissedCandidates = $derived(
     candidates.filter(
       (candidate) => candidate.keyImageId === selectedKeyImageId && candidate.dismissed,
-    ).length,
+    ),
   );
+  const currentDiscards = $derived(
+    discards.filter((discard) => discard.keyImageId === selectedKeyImageId),
+  );
+  const dismissedCount = $derived(dismissedCandidates.length);
 
   onMount(() => {
     dialog?.showModal();
@@ -404,16 +417,29 @@
     scanStatus = 'OCR wird vorbereitet';
 
     try {
-      const entries = await scanKeyLegend(keyImageUrl, region, {
+      const result = await scanKeyLegendDetailed(keyImageUrl, region, {
         symbolSide,
         onProgress: handleScanProgress,
       });
-      if (entries.length === 0) {
-        scanError =
-          'Keine Faden-Nummern erkannt. Bitte den Bereich enger um die Legende wählen, die Symbolspalte prüfen und erneut scannen.';
+      const scannedDiscards: KeyFlossDiscard[] = result.discarded.map((entry, index) => ({
+        id: keyFlossDiscardId(selectedKeyImageId, index),
+        keyImageId: selectedKeyImageId,
+        reason: entry.reason,
+        ...(entry.symbolIcon ? { symbolIcon: entry.symbolIcon } : {}),
+      }));
+      if (result.entries.length === 0) {
+        if (scannedDiscards.length > 0) {
+          onSetCandidates(selectedKeyImageId, pendingCandidates, scannedDiscards);
+          scanError =
+            'Keine Faden-Nummern erkannt. Automatisch verworfene Symbolkästen werden unten angezeigt.';
+        } else {
+          scanError =
+            'Keine Faden-Nummern erkannt. Bitte den Bereich enger um die Legende wählen, die Symbolspalte prüfen und erneut scannen.';
+        }
+        scanStatus = '';
         return;
       }
-      const scannedCandidates: KeyFlossCandidate[] = entries.map((entry, index) => ({
+      const scannedCandidates: KeyFlossCandidate[] = result.entries.map((entry, index) => ({
         id: keyFlossCandidateId(selectedKeyImageId, index),
         keyImageId: selectedKeyImageId,
         brand: scanBrand,
@@ -425,7 +451,7 @@
         ocrConfidence: entry.ocrConfidence,
         dismissed: false,
       }));
-      onSetCandidates(selectedKeyImageId, scannedCandidates);
+      onSetCandidates(selectedKeyImageId, scannedCandidates, scannedDiscards);
       scanStatus = '';
     } catch (error) {
       console.error('Failed to scan key legend', error);
@@ -517,6 +543,22 @@
     if (candidate.ocrConfidence === undefined) return null;
     const percent = Math.round(candidate.ocrConfidence * 100);
     return candidate.ocrConfidence < 0.6 ? `OCR unsicher (${percent} %)` : `OCR ${percent} %`;
+  }
+
+  function discardReasonLabel(reason: KeyFlossDiscardReason): string {
+    switch (reason) {
+      case 'number-area-too-small':
+        return 'Kein Platz für ein Nummernfeld neben dem Symbol';
+      case 'number-unreadable':
+        return 'Im Nummernfeld wurden keine Ziffern erkannt';
+      case 'no-number-recognized':
+        return 'OCR hat keine Nummer erkannt';
+    }
+  }
+
+  function dismissedCandidateLabel(candidate: KeyFlossCandidate): string {
+    const numberLabel = getFlossNumberLabel(candidate) || 'ohne Nummer';
+    return `${getStitchTypeLabel(candidate.stitchType)} · ${getFlossBrandLabel(candidate.brand)} · ${numberLabel}`;
   }
 
   function closeDialog(): void {
@@ -670,71 +712,133 @@
           <h3 id="key-review-heading">Erkannte Fäden</h3>
           <span class="review-summary">
             {pendingCandidates.length} offen{#if dismissedCount > 0}
-              · {dismissedCount} verworfen{/if}
+              · {dismissedCount} verworfen{/if}{#if currentDiscards.length > 0}
+              · {currentDiscards.length} automatisch verworfen{/if}
           </span>
         </div>
 
-        {#if pendingCandidates.length === 0}
+        {#if pendingCandidates.length === 0 && currentDiscards.length === 0 && dismissedCandidates.length === 0}
           <p class="empty-state">
             Noch keine Kandidaten für dieses Legendenbild. Markiere den Legendenbereich und starte
             „Legende scannen“.
           </p>
         {:else}
-          {#if newReviews.length > 0}
-            <section class="review-section" aria-labelledby="new-key-floss-heading">
+          {#if pendingCandidates.length === 0}
+            <p class="empty-state">Keine offenen Kandidaten für dieses Legendenbild.</p>
+          {:else}
+            {#if newReviews.length > 0}
+              <section class="review-section" aria-labelledby="new-key-floss-heading">
+                <div class="section-header">
+                  <div>
+                    <h4 id="new-key-floss-heading">
+                      Neue Fäden
+                      <span class="section-count">{newReviews.length}</span>
+                    </h4>
+                    <p class="section-hint">
+                      Keinem bestehenden Faden zugeordnet. Nummern, Blend-Nummer und Stichart vor
+                      dem Übernehmen prüfen.
+                    </p>
+                  </div>
+                  {#if newReviews.length > 1}
+                    <button
+                      class="button button-primary button-small"
+                      type="button"
+                      onclick={handleAcceptNewCandidates}
+                    >
+                      <Icon name="check" />
+                      Alle neuen übernehmen
+                    </button>
+                  {/if}
+                </div>
+
+                <div class="key-candidate-list">
+                  {#each newReviews as review (review.candidate.id)}
+                    {@render candidateCard(review.candidate, null)}
+                  {/each}
+                </div>
+              </section>
+            {/if}
+
+            {#if existingReviews.length > 0}
+              <section class="review-section" aria-labelledby="existing-key-floss-heading">
+                <div class="section-header">
+                  <div>
+                    <h4 id="existing-key-floss-heading">
+                      Bereits vorhanden
+                      <span class="section-count">{existingReviews.length}</span>
+                    </h4>
+                    <p class="section-hint">
+                      Abgleich mit bestehenden Fäden über Marke + Nummern und/oder Symbolbild.
+                      Fehlende Angaben werden ergänzt; ein Icon wird nur nach Bestätigung
+                      übernommen.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="key-candidate-list">
+                  {#each existingReviews as review (review.candidate.id)}
+                    {@render candidateCard(review.candidate, review)}
+                  {/each}
+                </div>
+              </section>
+            {/if}
+          {/if}
+
+          {#if currentDiscards.length > 0}
+            <section
+              class="review-section discarded-section"
+              aria-labelledby="discarded-key-floss-heading"
+            >
               <div class="section-header">
                 <div>
-                  <h4 id="new-key-floss-heading">
-                    Neue Fäden
-                    <span class="section-count">{newReviews.length}</span>
+                  <h4 id="discarded-key-floss-heading">
+                    Automatisch verworfen
+                    <span class="section-count">{currentDiscards.length}</span>
                   </h4>
                   <p class="section-hint">
-                    Keinem bestehenden Faden zugeordnet. Nummern, Blend-Nummer und Stichart vor
-                    dem Übernehmen prüfen.
+                    Erkannte Symbolkästen, denen die automatische Erkennung keine Nummer zuordnen
+                    konnte. Sie werden nicht als Kandidat übernommen.
                   </p>
                 </div>
-                {#if newReviews.length > 1}
-                  <button
-                    class="button button-primary button-small"
-                    type="button"
-                    onclick={handleAcceptNewCandidates}
-                  >
-                    <Icon name="check" />
-                    Alle neuen übernehmen
-                  </button>
-                {/if}
               </div>
 
-              <div class="key-candidate-list">
-                {#each newReviews as review (review.candidate.id)}
-                  {@render candidateCard(review.candidate, null)}
+              <div class="discarded-list">
+                {#each currentDiscards as discard (discard.id)}
+                  <article class="discarded-card">
+                    <span class="key-symbol-frame">
+                      {#if discard.symbolIcon}
+                        <img
+                          class="key-symbol-icon"
+                          src={discard.symbolIcon}
+                          alt="Symbol des automatisch verworfenen Eintrags"
+                        />
+                      {:else}
+                        <span class="symbol-placeholder">Kein Symbol</span>
+                      {/if}
+                    </span>
+                    <span class="discarded-reason">{discardReasonLabel(discard.reason)}</span>
+                  </article>
                 {/each}
               </div>
             </section>
           {/if}
 
-          {#if existingReviews.length > 0}
-            <section class="review-section" aria-labelledby="existing-key-floss-heading">
-              <div class="section-header">
-                <div>
-                  <h4 id="existing-key-floss-heading">
-                    Bereits vorhanden
-                    <span class="section-count">{existingReviews.length}</span>
-                  </h4>
-                  <p class="section-hint">
-                    Abgleich mit bestehenden Fäden über Marke + Nummern und/oder Symbolbild.
-                    Fehlende Angaben werden ergänzt; ein Icon wird nur nach Bestätigung
-                    übernommen.
-                  </p>
-                </div>
-              </div>
-
-              <div class="key-candidate-list">
-                {#each existingReviews as review (review.candidate.id)}
-                  {@render candidateCard(review.candidate, review)}
+          {#if dismissedCandidates.length > 0}
+            <details class="dismissed-details">
+              <summary>Verworfene Kandidaten ({dismissedCandidates.length})</summary>
+              <ul class="dismissed-list">
+                {#each dismissedCandidates as candidate (candidate.id)}
+                  <li class="dismissed-item">
+                    {#if candidate.symbolIcon}
+                      <img class="dismissed-icon" src={candidate.symbolIcon} alt="" />
+                    {:else}
+                      <span class="dismissed-icon placeholder">–</span>
+                    {/if}
+                    <span>{dismissedCandidateLabel(candidate)}</span>
+                  </li>
                 {/each}
-              </div>
-            </section>
+              </ul>
+            </details>
           {/if}
         {/if}
       </section>
@@ -1209,6 +1313,74 @@
   .key-candidate-list {
     display: grid;
     gap: 0.6rem;
+  }
+
+  .discarded-section {
+    padding-top: 0.55rem;
+    border-top: 1px dashed var(--color-border);
+  }
+
+  .discarded-list {
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .discarded-card {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.45rem 0.55rem;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
+
+  .discarded-reason {
+    color: var(--color-text);
+    font-size: 0.86rem;
+  }
+
+  .dismissed-details {
+    padding-top: 0.45rem;
+    border-top: 1px dashed var(--color-border);
+    color: var(--color-text-muted);
+    font-size: 0.84rem;
+  }
+
+  .dismissed-details summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  .dismissed-list {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0.55rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .dismissed-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-text);
+  }
+
+  .dismissed-icon {
+    width: 1.9rem;
+    height: 1.9rem;
+    flex: 0 0 auto;
+    border: 1px solid var(--color-border);
+    border-radius: 0.3rem;
+    background: #ffffff;
+    object-fit: contain;
+  }
+
+  .dismissed-icon.placeholder {
+    display: inline-grid;
+    place-content: center;
+    color: var(--color-text-muted);
   }
 
   .key-candidate-card {

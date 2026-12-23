@@ -21,6 +21,19 @@ export interface ScannedKeyLegendEntry {
   ocrConfidence?: number;
 }
 
+export type DiscardedKeyLegendReason =
+  'number-area-too-small' | 'number-unreadable' | 'no-number-recognized';
+
+export interface DiscardedKeyLegendEntry {
+  reason: DiscardedKeyLegendReason;
+  symbolIcon?: string;
+}
+
+export interface KeyLegendScanResult {
+  entries: ScannedKeyLegendEntry[];
+  discarded: DiscardedKeyLegendEntry[];
+}
+
 export interface OcrBoundingBox {
   x0: number;
   y0: number;
@@ -1031,7 +1044,7 @@ async function scanBoxedSymbols(
   darkThreshold: number,
   boxes: SymbolBox[],
   symbolSide: KeyLegendSymbolSide,
-): Promise<ScannedKeyLegendEntry[]> {
+): Promise<KeyLegendScanResult> {
   const sourceWidth = workingCanvas.width;
   const sourceHeight = workingCanvas.height;
   const sortedByPosition = [...boxes].sort((left, right) => left.y - right.y || left.x - right.x);
@@ -1045,15 +1058,31 @@ async function scanBoxedSymbols(
   const edgeGap = Math.max(7, Math.round(averageBoxWidth * 0.17));
   const maxNumberWidth = Math.max(80, Math.round(averageBoxHeight * 4.6));
 
+  const createBoxSymbolIcon = (box: SymbolBox): string | undefined => {
+    const inset = Math.max(2, Math.round(Math.min(box.width, box.height) * 0.12));
+    return cropToSquareIconDataUrl(workingCanvas, {
+      x0: box.x + inset,
+      y0: box.y + inset,
+      x1: box.x + box.width - inset,
+      y1: box.y + box.height - inset,
+    });
+  };
+
   const crops: Array<{
     box: SymbolBox;
     canvas: HTMLCanvasElement;
     sheetY0: number;
     sheetY1: number;
+    symbolIcon?: string;
   }> = [];
+  const orderedItems: Array<
+    | { kind: 'crop'; cropIndex: number }
+    | { kind: 'discard'; reason: DiscardedKeyLegendReason; symbolIcon?: string }
+  > = [];
 
   for (const box of sortedByPosition) {
     const centerY = box.y + box.height / 2;
+    const symbolIcon = createBoxSymbolIcon(box);
     let numberX0 = 0;
     let numberX1 = sourceWidth;
     if (symbolSide === 'left') {
@@ -1096,7 +1125,10 @@ async function scanBoxedSymbols(
     }
     const regionY0 = Math.max(0, Math.floor(box.y - box.height * 0.25));
     const regionY1 = Math.min(sourceHeight, Math.ceil(box.y + box.height * 1.25));
-    if (numberX1 - numberX0 < 6) continue;
+    if (numberX1 - numberX0 < 6) {
+      orderedItems.push({ kind: 'discard', reason: 'number-area-too-small', symbolIcon });
+      continue;
+    }
     const cropCanvas = createNumberCropCanvas(
       workingData,
       sourceWidth,
@@ -1106,10 +1138,29 @@ async function scanBoxedSymbols(
       regionY1,
       numberThreshold,
     );
-    if (!cropCanvas) continue;
-    crops.push({ box, canvas: cropCanvas, sheetY0: 0, sheetY1: 0 });
+    if (!cropCanvas) {
+      orderedItems.push({ kind: 'discard', reason: 'number-unreadable', symbolIcon });
+      continue;
+    }
+    const cropIndex = crops.length;
+    crops.push({ box, canvas: cropCanvas, sheetY0: 0, sheetY1: 0, symbolIcon });
+    orderedItems.push({ kind: 'crop', cropIndex });
   }
-  if (crops.length === 0) return [];
+  if (crops.length === 0) {
+    return {
+      entries: [],
+      discarded: orderedItems.flatMap((item) =>
+        item.kind === 'discard'
+          ? [
+              {
+                reason: item.reason,
+                ...(item.symbolIcon ? { symbolIcon: item.symbolIcon } : {}),
+              },
+            ]
+          : [],
+      ),
+    };
+  }
 
   const scale = 1.5;
   const sheetPadding = 12;
@@ -1201,11 +1252,19 @@ async function scanBoxedSymbols(
   };
 
   const entries: ScannedKeyLegendEntry[] = [];
-  for (let index = 0; index < crops.length; index += 1) {
-    const crop = crops[index];
+  const discarded: DiscardedKeyLegendEntry[] = [];
+  for (const item of orderedItems) {
+    if (item.kind === 'discard') {
+      discarded.push({
+        reason: item.reason,
+        ...(item.symbolIcon ? { symbolIcon: item.symbolIcon } : {}),
+      });
+      continue;
+    }
+    const crop = crops[item.cropIndex];
     if (!crop) continue;
-    const primary = readNumbers(primaryWords[index] ?? []);
-    const alternate = readNumbers(alternateWords[index] ?? []);
+    const primary = readNumbers(primaryWords[item.cropIndex] ?? []);
+    const alternate = readNumbers(alternateWords[item.cropIndex] ?? []);
     let chosen = primary;
     if (primary.numbers.length === 0) {
       chosen = alternate;
@@ -1226,23 +1285,21 @@ async function scanBoxedSymbols(
         chosen = alternate;
       }
     }
-    if (chosen.numbers.length === 0) continue;
-    const inset = Math.max(2, Math.round(Math.min(crop.box.width, crop.box.height) * 0.12));
-    const iconBox: OcrBoundingBox = {
-      x0: crop.box.x + inset,
-      y0: crop.box.y + inset,
-      x1: crop.box.x + crop.box.width - inset,
-      y1: crop.box.y + crop.box.height - inset,
-    };
-    const symbolIcon = cropToSquareIconDataUrl(workingCanvas, iconBox);
+    if (chosen.numbers.length === 0) {
+      discarded.push({
+        reason: 'no-number-recognized',
+        ...(crop.symbolIcon ? { symbolIcon: crop.symbolIcon } : {}),
+      });
+      continue;
+    }
     entries.push({
       number: chosen.numbers[0],
       number2: chosen.numbers[1],
-      symbolIcon,
+      symbolIcon: crop.symbolIcon,
       ocrConfidence: chosen.confidence,
     });
   }
-  return entries;
+  return { entries, discarded };
 }
 
 export async function scanKeyLegend(
@@ -1250,6 +1307,15 @@ export async function scanKeyLegend(
   region: NormalizedRegion,
   options: ScanKeyLegendOptions,
 ): Promise<ScannedKeyLegendEntry[]> {
+  const result = await scanKeyLegendDetailed(imageUrl, region, options);
+  return result.entries;
+}
+
+export async function scanKeyLegendDetailed(
+  imageUrl: string,
+  region: NormalizedRegion,
+  options: ScanKeyLegendOptions,
+): Promise<KeyLegendScanResult> {
   const image = await loadImage(imageUrl);
   const naturalWidth = image.naturalWidth || image.width;
   const naturalHeight = image.naturalHeight || image.height;
@@ -1318,9 +1384,10 @@ export async function scanKeyLegend(
 
   activeProgressHandler = options.onProgress ?? null;
   try {
+    let boxedResult: KeyLegendScanResult | null = null;
     if (symbolBoxes.length >= 4) {
       const numericWorker = await getOcrWorker('numeric');
-      const boxedEntries = await scanBoxedSymbols(
+      boxedResult = await scanBoxedSymbols(
         numericWorker,
         workingCanvas,
         workingData,
@@ -1328,8 +1395,8 @@ export async function scanKeyLegend(
         symbolBoxes,
         options.symbolSide,
       );
-      if (boxedEntries.length >= Math.max(2, Math.ceil(symbolBoxes.length * 0.5))) {
-        return boxedEntries;
+      if (boxedResult.entries.length >= Math.max(2, Math.ceil(symbolBoxes.length * 0.5))) {
+        return boxedResult;
       }
     }
 
@@ -1355,7 +1422,8 @@ export async function scanKeyLegend(
         ocrConfidence: row.confidence,
       });
     }
-    return entries;
+    if (entries.length === 0 && boxedResult) return boxedResult;
+    return { entries, discarded: [] };
   } catch (error) {
     await resetOcrWorkers();
     throw error;

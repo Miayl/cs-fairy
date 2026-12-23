@@ -129,6 +129,25 @@ export function keyFlossCandidateId(keyImageId: string, rowIndex: number): strin
   return `${keyImageId}:legend-row:${rowIndex}`;
 }
 
+export type KeyFlossDiscardReason =
+  'number-area-too-small' | 'number-unreadable' | 'no-number-recognized';
+
+export interface KeyFlossDiscard {
+  id: string;
+  keyImageId: string;
+  reason: KeyFlossDiscardReason;
+  symbolIcon?: string;
+}
+
+export function keyFlossDiscardId(keyImageId: string, index: number): string {
+  return `${keyImageId}:legend-discard:${index}`;
+}
+
+export function normalizeKeyFlossDiscardReason(reason: unknown): KeyFlossDiscardReason {
+  if (reason === 'number-unreadable' || reason === 'number-area-too-small') return reason;
+  return 'no-number-recognized';
+}
+
 export function getFlossIconText(floss: Floss): string {
   const number = floss.number ?? floss.number2;
   if (number) return number.slice(0, 4);
@@ -155,6 +174,7 @@ export interface Project {
   flosses: Floss[];
   assignments: FlossAssignment[];
   keyFlossCandidates: KeyFlossCandidate[];
+  keyFlossDiscards: KeyFlossDiscard[];
   symbolThreshold: number;
 }
 
@@ -202,6 +222,7 @@ export function createProject(name: string, options: CreateProjectOptions = {}):
     flosses: [],
     assignments: [],
     keyFlossCandidates: [],
+    keyFlossDiscards: [],
     symbolThreshold: DEFAULT_SYMBOL_THRESHOLD,
   };
 }

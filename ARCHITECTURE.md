@@ -92,18 +92,24 @@
   eng zugeschnitten und auf einem Nummern-Sheet gesammelt. Zwei OCR-Durchläufe
   (PSM 6 und 11, Whitelist `0-9+`) werden je Kasten abgeglichen (führende Null
   bzw. längere Ziffernfolge werden bevorzugt). Das Symbol-Icon wird aus dem
-  Inneren des gefundenen Kastens geclippt. Für Legenden ohne Symbolkästen
-  bleibt der bisherige OCR-Zeilenparser als Fallback erhalten; jeder Modus
-  nutzt einen eigenen OCR-Worker, damit Parameter sich nicht vermischen.
+  Inneren des gefundenen Kastens geclippt. Kästen ohne lesbare Nummer werden
+  mit Grund (`number-area-too-small`, `number-unreadable`,
+  `no-number-recognized`) und Symbol-Ausschnitt in `discarded` zurückgegeben
+  und im Dialog unter „Automatisch verworfen“ gezeigt. Für Legenden ohne
+  Symbolkästen bleibt der bisherige OCR-Zeilenparser als Fallback erhalten;
+  jeder Modus nutzt einen eigenen OCR-Worker, damit Parameter sich nicht
+  vermischen.
 - Fadenabgleich (`src/domain/project/floss-matching.ts`): Abgleich über
   Marke + normalisierte Nummernmenge sowie Symbol-Icon-Ähnlichkeit
   (`src/lib/image/icon-matching.ts`, normalisierte Graustufenmerkmale). Treffer
   werden im Dialog getrennt als „Bereits vorhanden“ angezeigt; fehlende
   Nummern/Marke werden per Merge-Plan ergänzt, ein fehlendes/abweichendes
   Symbol-Icon nur mit bestätigter Checkbox (`includeSymbolIcon`). Projektmodell:
-  `Floss.number2` und `Project.keyFlossCandidates` (inkl. `dismissed`,
-  Normalisierung/Migration); Undo-fähige Aktionen `setKeyFlossCandidates`,
-  `updateKeyFlossCandidate`, `dismissKeyFlossCandidates`,
+  `Floss.number2`, `Project.keyFlossCandidates` (inkl. `dismissed`,
+  Normalisierung/Migration) und `Project.keyFlossDiscards` (automatisch
+  verworfene Kästen mit Grund und Symbol-Ausschnitt, Migration auf `[]`);
+  Undo-fähige Aktionen `setKeyFlossCandidates` (setzt optional auch die
+  Discards je Key-Bild), `updateKeyFlossCandidate`, `dismissKeyFlossCandidates`,
   `acceptKeyFlossCandidates`, `mergeKeyFlossCandidate`.
 - Fadenmodell: `Floss.count` ist eine positive ganze Zahl (Standard 2, 0 ist
   ungültig); `normalizeFlossCount` setzt fehlende/ungültige Werte beim Laden
