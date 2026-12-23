@@ -1,13 +1,145 @@
 import type { IDBPDatabase } from 'idb';
+import {
+  createDefaultWarpPoints,
+  GRID_WARP_POINT_COUNT,
+  type GridCoordinate,
+  type GridCorners,
+  type GridWarpPoints,
+  getDefaultMajorPositions,
+  type ImageGrid,
+  type MajorLineBoundaryOffsets,
+  type MajorLineBoundaryWaves,
+  type MajorLineWavePoint,
+  normalizeMajorCurves,
+  normalizeMajorLineBoundaryOffsets,
+  normalizeMajorLineBoundaryWaves,
+  normalizeMajorLineIndexes,
+  normalizeMajorLineIntersections,
+  normalizeMajorWaves,
+} from '../../domain/gridding/model';
 import type { Floss, Project } from '../../domain/project/model';
 import type { ProjectHistory } from '../history/project-history';
 import { APP_DATABASE_NAME, type CsFairyDatabase, openAppDatabase } from './database';
 import type { ProjectRepository } from './project-repository';
 
 type StoredProject = Project & { threads?: Floss[] };
+type StoredGrid = {
+  imageId: string;
+  corners: GridCorners;
+  rows: number;
+  columns: number;
+  verticalMajorPositions?: number[];
+  horizontalMajorPositions?: number[];
+  verticalMajorIndexes?: number[];
+  horizontalMajorIndexes?: number[];
+  verticalMajorLines?: number[];
+  horizontalMajorLines?: number[];
+  verticalMajorCurves?: number[][];
+  horizontalMajorCurves?: number[][];
+  verticalMajorWaves?: MajorLineWavePoint[][];
+  horizontalMajorWaves?: MajorLineWavePoint[][];
+  majorLineIntersectionOffsets?: GridCoordinate[][];
+  majorLineBoundaryOffsets?: MajorLineBoundaryOffsets;
+  majorLineBoundaryWaves?: MajorLineBoundaryWaves;
+  warpPoints?: GridWarpPoints;
+};
 
-// Projects stored by older versions may miss newer collections or use the
-// legacy "threads" field for floss entries.
+// Older versions stored integer cell indices; current versions store normalized
+// positions between 0 and 1.
+function normalizeMajorPositions(
+  positions: number[] | undefined,
+  legacyPositions: number[] | undefined,
+  total: number,
+): number[] {
+  if (Array.isArray(positions)) return positions;
+  if (Array.isArray(legacyPositions)) {
+    return legacyPositions
+      .filter((position) => Number.isFinite(position) && position > 0 && position < total)
+      .map((position) => position / total);
+  }
+  return getDefaultMajorPositions(total);
+}
+
+function normalizeGrid(grid: StoredGrid): ImageGrid {
+  const verticalMajorPositions = normalizeMajorPositions(
+    grid.verticalMajorPositions,
+    grid.verticalMajorLines,
+    grid.columns,
+  );
+  const horizontalMajorPositions = normalizeMajorPositions(
+    grid.horizontalMajorPositions,
+    grid.horizontalMajorLines,
+    grid.rows,
+  );
+
+  const verticalMajorIndexes = normalizeMajorLineIndexes(
+    grid.verticalMajorIndexes,
+    verticalMajorPositions,
+    grid.columns,
+  );
+  const horizontalMajorIndexes = normalizeMajorLineIndexes(
+    grid.horizontalMajorIndexes,
+    horizontalMajorPositions,
+    grid.rows,
+  );
+  const warpPoints =
+    Array.isArray(grid.warpPoints) && grid.warpPoints.length === GRID_WARP_POINT_COUNT
+      ? grid.warpPoints
+      : createDefaultWarpPoints();
+  const verticalMajorCurves = normalizeMajorCurves(
+    grid.verticalMajorCurves,
+    verticalMajorPositions.length,
+    horizontalMajorPositions.length + 1,
+  );
+  const horizontalMajorCurves = normalizeMajorCurves(
+    grid.horizontalMajorCurves,
+    horizontalMajorPositions.length,
+    verticalMajorPositions.length + 1,
+  );
+  const verticalMajorWaves = normalizeMajorWaves(
+    grid.verticalMajorWaves,
+    verticalMajorPositions.length,
+    horizontalMajorPositions.length + 1,
+  );
+  const horizontalMajorWaves = normalizeMajorWaves(
+    grid.horizontalMajorWaves,
+    horizontalMajorPositions.length,
+    verticalMajorPositions.length + 1,
+  );
+  const majorLineIntersectionOffsets = normalizeMajorLineIntersections(
+    grid.majorLineIntersectionOffsets,
+    verticalMajorPositions.length,
+    horizontalMajorPositions.length,
+  );
+  const majorLineBoundaryOffsets = normalizeMajorLineBoundaryOffsets(
+    grid.majorLineBoundaryOffsets,
+    verticalMajorPositions.length,
+    horizontalMajorPositions.length,
+  );
+  const majorLineBoundaryWaves = normalizeMajorLineBoundaryWaves(grid.majorLineBoundaryWaves);
+
+  return {
+    imageId: grid.imageId,
+    corners: grid.corners,
+    rows: grid.rows,
+    columns: grid.columns,
+    verticalMajorPositions,
+    horizontalMajorPositions,
+    verticalMajorIndexes,
+    horizontalMajorIndexes,
+    verticalMajorCurves,
+    horizontalMajorCurves,
+    verticalMajorWaves,
+    horizontalMajorWaves,
+    majorLineIntersectionOffsets,
+    majorLineBoundaryOffsets,
+    majorLineBoundaryWaves,
+    warpPoints,
+  };
+}
+
+// Projects stored by older versions may miss newer collections or fields and
+// may still use the legacy "threads" field for floss entries.
 function normalizeProject(project: Project): Project {
   const stored = project as StoredProject;
   const flosses = Array.isArray(stored.flosses)
@@ -15,13 +147,32 @@ function normalizeProject(project: Project): Project {
     : Array.isArray(stored.threads)
       ? stored.threads
       : [];
-  const grids = Array.isArray(stored.grids) ? stored.grids : [];
+  const grids = (Array.isArray(stored.grids) ? stored.grids : []) as StoredGrid[];
+  const normalizedGrids = grids.map(normalizeGrid);
+  const gridsChanged = normalizedGrids.some(
+    (grid, index) =>
+      grid !== grids[index] ||
+      'verticalMajorLines' in (grids[index] as object) ||
+      'horizontalMajorLines' in (grids[index] as object) ||
+      !Array.isArray((grids[index] as StoredGrid).verticalMajorPositions) ||
+      !Array.isArray((grids[index] as StoredGrid).horizontalMajorPositions) ||
+      !Array.isArray((grids[index] as StoredGrid).verticalMajorIndexes) ||
+      !Array.isArray((grids[index] as StoredGrid).horizontalMajorIndexes) ||
+      !Array.isArray((grids[index] as StoredGrid).verticalMajorCurves) ||
+      !Array.isArray((grids[index] as StoredGrid).horizontalMajorCurves) ||
+      !Array.isArray((grids[index] as StoredGrid).verticalMajorWaves) ||
+      !Array.isArray((grids[index] as StoredGrid).horizontalMajorWaves) ||
+      !Array.isArray((grids[index] as StoredGrid).majorLineIntersectionOffsets) ||
+      !(grids[index] as StoredGrid).majorLineBoundaryOffsets ||
+      !(grids[index] as StoredGrid).majorLineBoundaryWaves ||
+      !Array.isArray((grids[index] as StoredGrid).warpPoints),
+  );
 
-  if (stored.flosses === flosses && stored.grids === grids && !('threads' in stored)) {
+  if (stored.flosses === flosses && !gridsChanged && !('threads' in stored)) {
     return project;
   }
 
-  const normalized: StoredProject = { ...stored, grids, flosses };
+  const normalized: StoredProject = { ...stored, grids: normalizedGrids, flosses };
   delete normalized.threads;
   return normalized;
 }

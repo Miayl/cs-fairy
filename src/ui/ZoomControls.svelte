@@ -44,7 +44,7 @@
     title="Zoom zurücksetzen und Bild wieder ganz anzeigen"
   >
     <Icon name="expand" />
-    Ansicht zurücksetzen
+    Ansicht
   </button>
 </div>
 

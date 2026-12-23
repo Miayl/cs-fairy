@@ -1,6 +1,12 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import type { GridCornerId, NormalizedPoint } from '../../domain/gridding/model';
+  import type {
+    GridAxis,
+    GridBoundaryEdge,
+    GridCoordinate,
+    GridCornerId,
+    NormalizedPoint,
+  } from '../../domain/gridding/model';
   import type { FlossChanges } from '../../domain/project/actions';
   import {
     PROJECT_STEPS,
@@ -101,6 +107,164 @@
       { type: 'setGridSize', imageId, rows: size.rows, columns: size.columns },
       'Set grid size',
     );
+  }
+
+  function moveGridMajorLine(
+    imageId: string,
+    axis: GridAxis,
+    lineIndex: number,
+    position: number,
+  ): void {
+    editor.dispatch(
+      { type: 'moveGridMajorLine', imageId, axis, lineIndex, position },
+      'Move major grid line',
+    );
+  }
+
+  function addGridMajorLine(imageId: string, axis: GridAxis, position: number): void {
+    editor.dispatch(
+      { type: 'addGridMajorLine', imageId, axis, position },
+      'Add major grid line',
+    );
+  }
+
+  function removeGridMajorLine(imageId: string, axis: GridAxis, lineIndex: number): void {
+    editor.dispatch(
+      { type: 'removeGridMajorLine', imageId, axis, lineIndex },
+      'Remove major grid line',
+    );
+  }
+
+  function setGridMajorLineIntersection(
+    imageId: string,
+    verticalLineIndex: number,
+    horizontalLineIndex: number,
+    offset: GridCoordinate,
+  ): void {
+    editor.dispatch(
+      {
+        type: 'setGridMajorLineIntersection',
+        imageId,
+        verticalLineIndex,
+        horizontalLineIndex,
+        offset,
+      },
+      'Set major line intersection',
+    );
+  }
+
+  function setGridMajorLineBoundaryPoint(
+    imageId: string,
+    edge: GridBoundaryEdge,
+    lineIndex: number,
+    offset: GridCoordinate,
+  ): void {
+    editor.dispatch(
+      {
+        type: 'setGridMajorLineBoundaryPoint',
+        imageId,
+        edge,
+        lineIndex,
+        offset,
+      },
+      'Set major line boundary point',
+    );
+  }
+
+  function addGridBoundaryWavePoint(
+    imageId: string,
+    edge: GridBoundaryEdge,
+    position: number,
+  ): void {
+    editor.dispatch(
+      { type: 'addGridBoundaryWavePoint', imageId, edge, position },
+      'Add grid boundary wave point',
+    );
+  }
+
+  function setGridBoundaryWavePoint(
+    imageId: string,
+    edge: GridBoundaryEdge,
+    waveIndex: number,
+    offset: number,
+  ): void {
+    editor.dispatch(
+      { type: 'setGridBoundaryWavePoint', imageId, edge, waveIndex, offset },
+      'Set grid boundary wave point',
+    );
+  }
+
+  function removeGridBoundaryWavePoint(
+    imageId: string,
+    edge: GridBoundaryEdge,
+    waveIndex: number,
+  ): void {
+    editor.dispatch(
+      { type: 'removeGridBoundaryWavePoint', imageId, edge, waveIndex },
+      'Remove grid boundary wave point',
+    );
+  }
+
+  function addGridMajorLineWavePoint(
+    imageId: string,
+    axis: GridAxis,
+    lineIndex: number,
+    segmentIndex: number,
+    position: number,
+  ): void {
+    editor.dispatch(
+      {
+        type: 'addGridMajorLineWavePoint',
+        imageId,
+        axis,
+        lineIndex,
+        segmentIndex,
+        position,
+      },
+      'Add major line wave point',
+    );
+  }
+
+  function setGridMajorLineWavePoint(
+    imageId: string,
+    axis: GridAxis,
+    lineIndex: number,
+    waveIndex: number,
+    offset: number,
+  ): void {
+    editor.dispatch(
+      {
+        type: 'setGridMajorLineWavePoint',
+        imageId,
+        axis,
+        lineIndex,
+        waveIndex,
+        offset,
+      },
+      'Set major line wave point',
+    );
+  }
+
+  function removeGridMajorLineWavePoint(
+    imageId: string,
+    axis: GridAxis,
+    lineIndex: number,
+    waveIndex: number,
+  ): void {
+    editor.dispatch(
+      {
+        type: 'removeGridMajorLineWavePoint',
+        imageId,
+        axis,
+        lineIndex,
+        waveIndex,
+      },
+      'Remove major line wave point',
+    );
+  }
+
+  function resetGridWarp(imageId: string): void {
+    editor.dispatch({ type: 'resetGridWarp', imageId }, 'Reset grid warp');
   }
 
   function isEditableTarget(target: EventTarget | null): boolean {
@@ -252,6 +416,18 @@
             onSetGridCorner={setGridCorner}
             onResetGridCorners={resetGridCorners}
             onSetGridSize={setGridSize}
+            onMoveGridMajorLine={moveGridMajorLine}
+            onAddGridMajorLine={addGridMajorLine}
+            onRemoveGridMajorLine={removeGridMajorLine}
+            onSetGridMajorLineIntersection={setGridMajorLineIntersection}
+            onSetGridMajorLineBoundaryPoint={setGridMajorLineBoundaryPoint}
+            onAddGridBoundaryWavePoint={addGridBoundaryWavePoint}
+            onSetGridBoundaryWavePoint={setGridBoundaryWavePoint}
+            onRemoveGridBoundaryWavePoint={removeGridBoundaryWavePoint}
+            onAddGridMajorLineWavePoint={addGridMajorLineWavePoint}
+            onSetGridMajorLineWavePoint={setGridMajorLineWavePoint}
+            onRemoveGridMajorLineWavePoint={removeGridMajorLineWavePoint}
+            onResetGridWarp={resetGridWarp}
             onOpenImages={() => selectStep('images')}
           />
         {:else if project.activeStep === 'tracing'}
