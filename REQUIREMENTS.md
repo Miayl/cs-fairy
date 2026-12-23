@@ -143,7 +143,7 @@ Schritt 2).
   entfernt angeklickte Hälften einzeln.
 - **Entfernen-Modus:** Es gibt einen Modus, um zugeordnete Kästchen per Klick
   wieder vom aktiven Garn zu entfernen.
-- **Garne aus Legendenbild extrahieren:** In der Garn-Seitenleiste öffnet ein
+- **Garne aus Legende extrahieren:** In der Garn-Seitenleiste öffnet ein
   Button ein Dialogfenster für Legendenbilder.
   - Legendenbereich im Legendenbild als Rechteck aufziehen (auch für abfotografierte,
     leicht schräge Legenden; automatische Schräglagenkorrektur und
@@ -204,7 +204,7 @@ Schritt 2).
   numerisch, Einträge ohne Nummer zuletzt) mit Zurücksetzen; das Anlegeformular
   ist zweispaltig kompakt. Sobald dem Garn Kästchen zugeordnet
   sind, zeigt der Eintrag zusätzlich die Anzahl der zugeordneten Kästchen
-  (z. B. „3 Kästchen zugeordnet“); bei 0 Zuordnungen bleibt die Zeile aus.
+  (z. B. „3 Kästchen“); bei 0 Zuordnungen bleibt die Zeile aus.
   Die Seitenleiste bleibt innerhalb der Viewport-Höhe (sticky) und nur die
   Garnliste scrollt bei vielen Garnen eigenständig; das Rad-Scrolling am
   Listenende springt nicht auf die ganze Seite über.

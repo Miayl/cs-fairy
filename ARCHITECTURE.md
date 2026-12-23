@@ -227,7 +227,7 @@
   verworfen wurden; das Icon eines Flosses ist ein PNG-Ausschnitt des zuerst
   zugeordneten Kästchens (bei Teilzellen auf das Dreieck geclippt). `EditorView` summiert die `cells` je Floss über alle
   `assignments` und reicht die Zuordnungszahlen an `FlossSidebar` weiter, die
-  bei Werten > 0 „N Kästchen zugeordnet“ im Floss-Eintrag anzeigt.
+  bei Werten > 0 „N Kästchen“ im Floss-Eintrag anzeigt.
   `FlossSidebar` ist sticky (`top: 1rem`) auf `calc(100vh - 2rem)` begrenzt;
   Kopf, Extraktions-Button und Formular bleiben stehen, während `.floss-list`
   mit `overflow-y: auto`, `min-height: 0` und `overscroll-behavior: contain`

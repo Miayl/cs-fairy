@@ -632,7 +632,7 @@
 >
   <div class="dialog-header">
     <div>
-      <h2 id="key-extraction-heading">Garne aus Legendenbild extrahieren</h2>
+      <h2 id="key-extraction-heading">Garne aus Legende extrahieren</h2>
       <p class="dialog-subtitle">
         Legendenbereich markieren, Nummern und Symbole im Browser erkennen und mit bestehenden
         Garnen abgleichen.

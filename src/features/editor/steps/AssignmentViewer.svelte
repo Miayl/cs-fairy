@@ -416,47 +416,6 @@
         </span>
       </label>
 
-      <div class="assignment-mode" role="group" aria-label="Zuordnungsmodus">
-        <button
-          class={splitMode ? 'button button-small active-toggle' : 'button button-small'}
-          type="button"
-          aria-pressed={splitMode}
-          onclick={toggleSplitMode}
-          title="3/4-Stiche als geteilte Dreiecke zuordnen"
-        >
-          <Icon name="split-cell" />
-          3/4-Stich
-        </button>
-        {#if splitMode}
-          <div class="split-diagonal" role="group" aria-label="Diagonale wählen">
-            <button
-              class={splitDiagonal === 'backslash'
-                ? 'button button-small icon-button active-toggle'
-                : 'button button-small icon-button'}
-              type="button"
-              aria-pressed={splitDiagonal === 'backslash'}
-              aria-label="Diagonale von oben links nach unten rechts"
-              title="Diagonale von oben links nach unten rechts"
-              onclick={() => setSplitDiagonal('backslash')}
-            >
-              <Icon name="diagonal-backslash" />
-            </button>
-            <button
-              class={splitDiagonal === 'slash'
-                ? 'button button-small icon-button active-toggle'
-                : 'button button-small icon-button'}
-              type="button"
-              aria-pressed={splitDiagonal === 'slash'}
-              aria-label="Diagonale von oben rechts nach unten links"
-              title="Diagonale von oben rechts nach unten links"
-              onclick={() => setSplitDiagonal('slash')}
-            >
-              <Icon name="diagonal-slash" />
-            </button>
-          </div>
-        {/if}
-      </div>
-
       <div class="assignment-active">
         {#if activeFloss}
           <span class="active-floss-icon" aria-hidden="true">
@@ -493,31 +452,69 @@
           Kästchen anklicken, um es dem aktiven Garn zuzuordnen.
         {/if}
       </p>
-      {#if activeFloss && (candidateList.length > 0 || activeCells.length > 0)}
-        <div class="candidate-actions">
-          {#if candidateList.length > 0}
-            <span class="candidate-count">{candidateList.length} Kandidaten</span>
-            <button class="button button-small" type="button" onclick={openCandidateWindow}>
-              <Icon name="eye" />
-              Kandidaten ansehen
-            </button>
-          {:else if candidateEvaluationReady}
-            <span class="candidate-empty-message" role="status">Keine Kandidaten gefunden.</span>
-          {/if}
-          {#if activeCells.length > 0}
-            <button
-              class={removeMode ? 'button button-small active-toggle' : 'button button-small'}
-              type="button"
-              aria-pressed={removeMode}
-              onclick={toggleRemoveMode}
-              title="Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen"
-            >
-              <Icon name="minus" />
-              Entfernen
-            </button>
+      <div class="candidate-actions">
+        {#if activeFloss && candidateList.length > 0}
+          <span class="candidate-count">{candidateList.length} Kandidaten</span>
+          <button class="button button-small" type="button" onclick={openCandidateWindow}>
+            <Icon name="eye" />
+            Kandidaten ansehen
+          </button>
+        {:else if activeFloss && candidateEvaluationReady && activeCells.length > 0}
+          <span class="candidate-empty-message" role="status">Keine Kandidaten gefunden.</span>
+        {/if}
+        {#if activeFloss && activeCells.length > 0}
+          <button
+            class={removeMode ? 'button button-small active-toggle' : 'button button-small'}
+            type="button"
+            aria-pressed={removeMode}
+            onclick={toggleRemoveMode}
+            title="Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen"
+          >
+            <Icon name="minus" />
+            Entfernen
+          </button>
+        {/if}
+        <div class="assignment-mode" role="group" aria-label="Zuordnungsmodus">
+          <button
+            class={splitMode ? 'button button-small active-toggle' : 'button button-small'}
+            type="button"
+            aria-pressed={splitMode}
+            onclick={toggleSplitMode}
+            title="3/4-Stiche als geteilte Dreiecke zuordnen"
+          >
+            <Icon name="split-cell" />
+            3/4-Stich
+          </button>
+          {#if splitMode}
+            <div class="split-diagonal" role="group" aria-label="Diagonale wählen">
+              <button
+                class={splitDiagonal === 'backslash'
+                  ? 'button button-small icon-button active-toggle'
+                  : 'button button-small icon-button'}
+                type="button"
+                aria-pressed={splitDiagonal === 'backslash'}
+                aria-label="Diagonale von oben links nach unten rechts"
+                title="Diagonale von oben links nach unten rechts"
+                onclick={() => setSplitDiagonal('backslash')}
+              >
+                <Icon name="diagonal-backslash" />
+              </button>
+              <button
+                class={splitDiagonal === 'slash'
+                  ? 'button button-small icon-button active-toggle'
+                  : 'button button-small icon-button'}
+                type="button"
+                aria-pressed={splitDiagonal === 'slash'}
+                aria-label="Diagonale von oben rechts nach unten links"
+                title="Diagonale von oben rechts nach unten links"
+                onclick={() => setSplitDiagonal('slash')}
+              >
+                <Icon name="diagonal-slash" />
+              </button>
+            </div>
           {/if}
         </div>
-      {/if}
+      </div>
     </div>
 
     <div class="assignment-legend" aria-label="Farblegende">

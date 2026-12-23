@@ -209,10 +209,10 @@
       class="button button-small key-extract-button"
       type="button"
       onclick={onOpenKeyExtraction}
-      title="Garne aus einem Legendenbild extrahieren"
+      title="Garne aus einer Legende extrahieren"
     >
       <Icon name="scan" />
-      Garne aus Legendenbild extrahieren
+      Garne aus Legende extrahieren
       {#if keyExtractionCount > 0}
         <span class="key-candidate-badge">{keyExtractionCount}</span>
       {/if}
@@ -344,7 +344,7 @@
                 </span>
                 {#if getAssignedCellCount(floss.id) > 0}
                   <span class="floss-assigned">
-                    {getAssignedCellCount(floss.id)} Kästchen zugeordnet
+                    {getAssignedCellCount(floss.id)} Kästchen
                   </span>
                 {/if}
               </span>
