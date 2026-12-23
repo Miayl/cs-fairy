@@ -165,3 +165,39 @@ test('supports touch taps for workflow controls, grid corners, assignment and ma
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
   ).toBe(true);
 });
+
+test('shows the existing floss list in the sidebar at iPad portrait width', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-IPadFloss');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  for (const number of ['310', '321', '333', '444', '555', '666', '777', '888']) {
+    await page
+      .locator('.add-form')
+      .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+      .fill(number);
+    await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  }
+  await expect(page.locator('.floss-item')).toHaveCount(8);
+  await page.locator('.floss-sidebar').scrollIntoViewIfNeeded();
+  const sidebar = page.locator('.floss-sidebar');
+  const list = page.locator('.floss-list');
+  const sidebarBox = await sidebar.boundingBox();
+  const listBox = await list.boundingBox();
+  expect(sidebarBox).not.toBeNull();
+  expect(listBox).not.toBeNull();
+  if (!sidebarBox || !listBox) return;
+  expect(listBox.height).toBeGreaterThan(200);
+  expect(listBox.y - sidebarBox.y).toBeLessThan(sidebarBox.height / 2);
+  const listMetrics = await list.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+  }));
+  expect(listMetrics.clientHeight).toBeGreaterThan(200);
+  expect(listMetrics.scrollHeight).toBeGreaterThan(listMetrics.clientHeight);
+  await expect(page.locator('.floss-item').first()).toContainText('310');
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
+});

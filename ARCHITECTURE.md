@@ -582,7 +582,11 @@
   iPadOS/iOS. The viewport meta tag includes `viewport-fit=cover` and
   `-webkit-text-size-adjust: 100%` avoids orientation text inflation.
   Responsive breakpoints switch the editor/sidebar and dialogs to single-column
-  layouts on portrait widths.
+  layouts on portrait widths. In that single-column sidebar the floss list and
+  filter tools are ordered before the key-extraction button and add form
+  (`order` in `FlossSidebar.svelte`), while the list remains height-capped and
+  scrollable so existing flosses are immediately visible instead of being
+  clipped by the controls above.
 - E2E touch coverage (`tests/e2e/touch.spec.ts`) runs with `hasTouch` at an
   iPad-sized viewport and checks touch taps for project creation, grid corners,
   assignment, marking toggles, pinch zoom and touch-drag area marking, plus no

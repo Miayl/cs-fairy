@@ -452,7 +452,9 @@
     min-width: 0;
     max-height: calc(100vh - 2rem);
     padding: 1.1rem;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
@@ -697,7 +699,36 @@
   @media (max-width: 900px) {
     .floss-sidebar {
       position: static;
-      max-height: min(70vh, 36rem);
+      max-height: none;
+      overflow: visible;
+    }
+
+    /* On tablets in portrait mode, show the existing floss list (and its
+       filters) before the large add/edit form so the user immediately sees
+       which flosses are already in the project. */
+    .floss-sidebar > .sidebar-header {
+      order: 0;
+    }
+
+    .floss-sidebar > .list-tools {
+      order: 1;
+    }
+
+    .floss-sidebar > .floss-list,
+    .floss-sidebar > .empty-state {
+      order: 2;
+    }
+
+    .floss-sidebar > .key-extract-button {
+      order: 3;
+    }
+
+    .floss-sidebar > .add-form {
+      order: 4;
+    }
+
+    .floss-list {
+      max-height: min(55vh, 30rem);
     }
   }
 </style>
