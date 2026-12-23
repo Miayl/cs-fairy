@@ -1641,7 +1641,7 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await expect(assignmentImage).toBeVisible();
   await expect(page.locator('.assignment-viewer')).toBeVisible();
   await expect(page.locator('.assignment-hint')).toHaveText(
-    'Kästchen anklicken, um es dem aktiven Garn zuzuordnen.',
+    'Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.',
   );
   await expect(page.locator('.floss-item')).toHaveCount(0);
 
@@ -1939,6 +1939,67 @@ test('marks cells, highlights active floss cells and paints in area mode', async
   await expect(page.locator('.chart-overlay-viewer .cell-marked')).toHaveCount(2);
 });
 
+test('removes assigned cells with right click in Zuordnung', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-AssignRightClick', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  const clickCell = async (row: number, column: number, button: 'left' | 'right' = 'left') => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+      { button },
+    );
+  };
+  const closeCandidates = async () => {
+    if (await candidateDialog.isVisible()) {
+      await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    }
+  };
+
+  await clickCell(0, 0);
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await closeCandidates();
+  await clickCell(0, 2);
+  await closeCandidates();
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.floss-item')).toContainText('2 Kästchen');
+
+  await clickCell(0, 0, 'right');
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.floss-item')).toContainText('1 Kästchen');
+  await expect(candidateDialog).not.toBeVisible();
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('310');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  await clickCell(1, 1);
+  await closeCandidates();
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(2);
+
+  const flossItems = page.locator('.floss-item');
+  await flossItems.nth(0).locator('.floss-select').click();
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+  await clickCell(1, 1, 'right');
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
+});
+
 test('removes assigned cells from the active floss in remove mode', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-RemoveCells', gridChartFixture);
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
@@ -2218,7 +2279,7 @@ test('assigns diagonal 3/4 stitch halves in split mode and removes them per tria
   await expect(backslashButton).toHaveAttribute('aria-pressed', 'true');
   await expect(slashButton).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.assignment-hint')).toHaveText(
-    'Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen.',
+    'Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.',
   );
 
   await clickInCell(0, 0, 0.75, 0.25);
@@ -2300,7 +2361,7 @@ test('assigns diagonal 3/4 stitch halves in split mode and removes them per tria
   await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
   await expect(removeButton).toHaveCount(0);
   await expect(page.locator('.assignment-hint')).toHaveText(
-    'Kästchen anklicken, um es dem aktiven Garn zuzuordnen.',
+    'Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.',
   );
 });
 

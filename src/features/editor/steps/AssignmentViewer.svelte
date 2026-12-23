@@ -337,6 +337,30 @@
     });
   }
 
+  function handleCellRightClick(
+    cell: GridCellRef,
+    _event?: MouseEvent | PointerEvent,
+    localPoint: { x: number; y: number } = { x: 0.5, y: 0.5 },
+  ): void {
+    if (!selectedImage || !grid) return;
+    const candidates = imageAssignments.flatMap((assignment) =>
+      assignment.cells
+        .filter(
+          (candidate) => candidate.row === cell.row && candidate.column === cell.column,
+        )
+        .map((target) => ({ assignment, target })),
+    );
+    const fullCell = candidates.find((candidate) => !candidate.target.part);
+    const partCell = candidates.find(
+      (candidate) =>
+        candidate.target.part !== undefined &&
+        isPointInCellPart(candidate.target.part, localPoint.x, localPoint.y),
+    );
+    const hit = fullCell ?? partCell;
+    if (!hit) return;
+    onRemoveCells(selectedImage.id, hit.assignment.flossId, [copyCellRef(hit.target)]);
+  }
+
   function showCandidateDialog(): void {
     if (!candidateDialog || candidateDialog.open) return;
     markedCandidates = new Set();
@@ -481,11 +505,13 @@
       <p class="assignment-hint">
         {#if removeMode && activeFloss}
           Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu
-          entfernen.
+          entfernen. Rechtsklick entfernt eine Zuordnung.
         {:else if splitMode}
-          Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen.
+          Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick
+          entfernt eine Zuordnung.
         {:else}
-          Kästchen anklicken, um es dem aktiven Garn zuzuordnen.
+          Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine
+          Zuordnung.
         {/if}
       </p>
       <div class="candidate-actions">
@@ -594,6 +620,7 @@
             {otherAssignedCells}
             {candidateCells}
             onCellClick={handleCellClick}
+            onCellRightClick={handleCellRightClick}
           />
         {/if}
       {:else}

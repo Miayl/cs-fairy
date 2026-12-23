@@ -154,7 +154,9 @@ Schritt 2).
   Dreiecksausschnitt und zeigt Kandidaten mit Dreiecksangabe; **Entfernen**
   entfernt angeklickte Hälften einzeln.
 - **Entfernen-Modus:** Es gibt einen Modus, um zugeordnete Kästchen per Klick
-  wieder vom aktiven Garn zu entfernen.
+  wieder vom aktiven Garn zu entfernen. Auf dem PC entfernt ein Rechtsklick
+  auf ein zugeordnetes Kästchen oder Dreieck die Zuordnung direkt (auch bei
+  einem anderen Garn); Rechtsklick-Ziehen verschiebt weiterhin die Ansicht.
 - **Garne aus Legende extrahieren:** In der Garn-Seitenleiste öffnet ein
   Button ein Dialogfenster für Legenden.
   - Legendenbereich in der Legende als Rechteck aufziehen (auch für abfotografierte,
@@ -358,7 +360,10 @@ Schritt 2).
     Okabe-Ito-basierte Palette); eine Farblegende erklärt die Farben. Der
     Modus **Entfernen** entfernt zugeordnete Kästchen per Klick wieder vom
     aktiven Garn (inklusive Erkennungsreferenz; verbleibende Kästchen können
-    erneut als Kandidaten erscheinen).
+    erneut als Kandidaten erscheinen). Ein Rechtsklick auf ein zugeordnetes
+    Kästchen oder Dreieck entfernt die Zuordnung direkt (über den jeweiligen
+    Floss, auch ohne aktiven Modus und bei anderem Garn) in einer Undo-fähigen
+    Aktion.
   - **Garne & Seitenleiste:** Anlegen, Bearbeiten und Löschen (mit vorheriger
     Bestätigung, inklusive Hinweis auf mitgelöschte zugeordnete Kästchen) mit Stichart,
     Anzahl Fäden (Standard 2, nur ganze Zahlen ≥ 1, 0 nicht erlaubt), Marke

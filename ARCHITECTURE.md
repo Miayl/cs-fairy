@@ -359,7 +359,13 @@
   das Fenster geschlossen und die Hauptansicht zeigt „Keine Kandidaten
   gefunden.“ (`candidateEvaluationReady`). Der Modus **Entfernen** nutzt die Undo-fähige Aktion
   `unassignGridCells`, die Kästchen aus `cells` und `referenceCells` entfernt
-  und leere Zuordnungen ohne Verwurfs-Historie bereinigt. In der Ansicht werden
+  und leere Zuordnungen ohne Verwurfs-Historie bereinigt. Derselbe Effekt ist
+  per Rechtsklick möglich: `ImageViewport` meldet `onstagerightclick` nur nach
+  einem Pointerup ohne Bewegung (Rechtsklick-Ziehen bleibt Panning),
+  `GriddingCanvas` reicht Zelle und lokalen Punkt an `handleCellRightClick`
+  weiter, und `AssignmentViewer` sucht in allen Bildzuordnungen das passende
+  volle Kästchen bzw. die getroffene Dreieckshälfte (`isPointInCellPart`) und
+  entfernt sie über den zugehörigen Floss. In der Ansicht werden
   alle Zuordnungen des Bildes gerendert: aktives Garn blau
   (`cell-assigned`, #0072B2), andere Garne rotviolett (`cell-assigned-other`,
   #CC79A7) und Kandidaten gestrichelt zinnoberrot (`cell-candidate`, #D55E00)

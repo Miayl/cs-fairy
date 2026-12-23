@@ -45,7 +45,8 @@ cross-stitch charts.
   candidate review tiles (accept/dismiss, **Alle verwerfen** with trash icon,
   Enter key accepts), a **3/4-Stich** mode for diagonally
   split cells (selectable diagonal, per-triangle assignment, triangle-cropped
-  candidates and removal), **Entfernen** mode and a colorblind-friendly cell
+  candidates and removal), **Entfernen** mode, right-click removal of any
+  assigned cell/triangle (right-drag still pans) and a colorblind-friendly cell
   legend.
 - **Floss list (Garne):** add/edit/remove with stitch type, count, brand,
   numbers and blend number; duplicate entries with identical stitch type,
