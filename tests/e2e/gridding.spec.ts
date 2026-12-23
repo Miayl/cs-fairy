@@ -1092,6 +1092,7 @@ test('straightens chart image non-destructively and keeps it in later steps', as
   expect(rectified.height).toBeLessThan(original.height);
   await expect(page.locator('.major-line-handle')).toHaveCount(0);
   await expect(page.locator('.grid-line')).toHaveCount(48);
+  await expect(page.locator('.canvas-hint')).toContainText('Raster: 25 Spalten × 25 Zeilen.');
 
   const originalViewButton = page.getByRole('button', { name: 'Originalansicht', exact: true });
   await expect(originalViewButton).toBeVisible();

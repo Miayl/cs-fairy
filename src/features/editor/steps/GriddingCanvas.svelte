@@ -940,7 +940,7 @@
     }
     if (readOnly) {
       return grid && isGridComplete(grid.corners)
-        ? `Raster: ${grid.rows} × ${grid.columns} Kästchen.`
+        ? `Raster: ${grid.columns} Spalten × ${grid.rows} Zeilen.`
         : 'Für dieses Bild ist noch kein vollständiges Grid vorhanden.';
     }
     if (nextCorner) {
