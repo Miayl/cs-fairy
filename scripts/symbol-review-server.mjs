@@ -75,7 +75,38 @@ function renderCustomSymbols(candidates) {
 }
 
 function decodeTsString(value) {
-  return value.replace(/\\(['\\])/g, '$1');
+  return value.replace(/\\(['\\rnt])/g, (_match, code) => {
+    if (code === 'n') return '\n';
+    if (code === 'r') return '\r';
+    if (code === 't') return '\t';
+    return code;
+  });
+}
+
+async function loadSymbolLibrary() {
+  const symbols = [];
+  for (const filePath of [builtinSymbolsPath, customSymbolsPath]) {
+    try {
+      const source = await readFile(filePath, 'utf8');
+      const pattern =
+        /\{\s*id:\s*'((?:\\.|[^'])*)',\s*(?:character:\s*'((?:\\.|[^'])*)',\s*)?name:\s*'((?:\\.|[^'])*)',\s*category:\s*'((?:\\.|[^'])*)',\s*path:\s*'((?:\\.|[^'])*)',\s*\}/g;
+      for (const match of source.matchAll(pattern)) {
+        const symbol = {
+          id: decodeTsString(match[1] || ''),
+          name: decodeTsString(match[3] || ''),
+          category: decodeTsString(match[4] || ''),
+          path: decodeTsString(match[5] || ''),
+        };
+        if (match[2] !== undefined) symbol.character = decodeTsString(match[2]);
+        if (symbol.id && symbol.name && symbol.path) symbols.push(symbol);
+      }
+    } catch (error) {
+      if (!(error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')) {
+        throw error;
+      }
+    }
+  }
+  return symbols;
 }
 
 async function collectCategoriesFromFile(filePath, categories) {
@@ -204,6 +235,10 @@ const server = createServer(async (request, response) => {
     if (request.method === 'GET' && requestUrl.pathname === '/api/categories') {
       const candidates = await loadCandidates();
       sendJson(response, 200, await loadCategories(candidates));
+      return;
+    }
+    if (request.method === 'GET' && requestUrl.pathname === '/api/library-symbols') {
+      sendJson(response, 200, await loadSymbolLibrary());
       return;
     }
     const candidateMatch = requestUrl.pathname.match(/^\/api\/candidates\/([^/]+)$/);

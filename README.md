@@ -199,7 +199,10 @@ with smoothed Potrace curves, normalizes it into the 64×64 symbol viewBox and
 writes review data to `.symbol-review/` (ignored by git). Open the printed local URL
 (`http://127.0.0.1:4318/`), edit names, choose an existing or new category,
 mark candidates as accepted or rejected, and click **Akzeptierte übernehmen**
-to write them to `src/lib/symbols/custom-symbols.ts`. With **Bearbeiten** each
+to write them to `src/lib/symbols/custom-symbols.ts`. Each candidate shows a
+vector-similarity-based **name suggestion** from the existing symbol library
+(e.g. „Pfeil unten links“, „Ungleich“, „Buchstabe N“) that can be applied with
+one click. With **Bearbeiten** each
 candidate can be refined manually on a 64-scaled canvas: **Entfernen** paints
 white to remove bulges, **Zeichnen** paints black freehand and **Linie** draws
 straight black lines (adjustable brush size, undo, reset to original).

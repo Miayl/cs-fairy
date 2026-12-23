@@ -96,8 +96,11 @@
   `scripts/symbol-review-server.mjs` serviert die lokale Review-Seite
   `scripts/symbol-review.html` (Akzeptieren/Verwerfen, Name bearbeiten,
   Kategorie-Auswahl aus den vorhandenen Bibliothekskategorien per
-  `/api/categories` oder Anlage einer neuen Kategorie) und einen manuellen
-  Vektor-Editor: Der Kandidat wird auf ein 384er-Canvas (64-ViewBox × 6)
+  `/api/categories` oder Anlage einer neuen Kategorie), liefert über
+  `/api/library-symbols` die Pfade/Namen der bestehenden Bibliothek und zeigt
+  je Kandidat einen per Vektorähnlichkeit berechneten Namensvorschlag
+  (16×16-Merkmale wie im Icon-Matching, Schwellwert 45 %, ein Klick übernimmt
+  den Namen), und einen manuellen Vektor-Editor: Der Kandidat wird auf ein 384er-Canvas (64-ViewBox × 6)
   gerendert; Werkzeuge „Entfernen“ (weißer Pinsel), „Zeichnen“ (schwarzer
   Freihandpinsel) und „Linie“ (gerade schwarze Linie) mit Pinselgröße,
   Rückgängig und Original-Reset bearbeiten die Rasterdarstellung. POST
