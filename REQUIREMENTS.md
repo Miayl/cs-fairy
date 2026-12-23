@@ -129,11 +129,12 @@ Schritt 2).
   sind die Vereinigung der Treffer aller manuell angeklickten Referenzen.
   Symbolerkennung im Browser über
   normierte Zellbild-Vergleiche, einstellbare gespeicherte Schwelle
-  (Standard 80 %), gestrichelte Kandidaten, einzelnes/gesamtes Übernehmen,
-  Verwerfen per Modus oder Shift-Klick sowie separates Kandidatenfenster mit
+  (Standard 80 %), gestrichelte Kandidaten und separates Kandidatenfenster mit
   Raster aus Symbolvorschauen, Koordinaten und Ähnlichkeit; Antippen markiert
   einen Kandidaten zum Verwerfen, ein allgemeiner Akzeptieren-Button übernimmt
-  alle nicht markierten und verwirft die markierten; manuelles Hinzufügen
+  alle nicht markierten und verwirft die markierten. Übernehmen/Verwerfen ist
+  ausschließlich im Kandidatenfenster möglich; die Hauptansicht bietet nur
+  „Kandidaten ansehen“ und den Entfernen-Modus. Manuelles Hinzufügen
   weiterer Kästchen. Modus **Entfernen** entfernt zugeordnete Kästchen per
   Klick wieder vom aktiven Faden (inklusive Erkennungsreferenz; verbleibende
   Kästchen können erneut als Kandidaten erscheinen). Faden-Auswahl und

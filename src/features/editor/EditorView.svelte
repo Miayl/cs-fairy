@@ -120,17 +120,6 @@
     );
   }
 
-  function dismissSymbolCandidates(
-    imageId: string,
-    flossId: string,
-    cells: GridCellRef[],
-  ): void {
-    editor.dispatch(
-      { type: 'dismissSymbolCandidates', imageId, flossId, cells },
-      'Dismiss symbol candidates',
-    );
-  }
-
   function resolveSymbolCandidates(
     imageId: string,
     flossId: string,
@@ -518,7 +507,6 @@
             {repository}
             onAssignCells={assignGridCells}
             onRemoveCells={removeGridCells}
-            onDismissCandidates={dismissSymbolCandidates}
             onResolveCandidates={resolveSymbolCandidates}
             onSetSymbolThreshold={setSymbolThreshold}
           />

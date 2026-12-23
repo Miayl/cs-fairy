@@ -27,7 +27,6 @@
     repository: ProjectRepository;
     onAssignCells: (input: AssignCellsInput) => void;
     onRemoveCells: (imageId: string, flossId: string, cells: GridCellRef[]) => void;
-    onDismissCandidates: (imageId: string, flossId: string, cells: GridCellRef[]) => void;
     onResolveCandidates: (
       imageId: string,
       flossId: string,
@@ -47,7 +46,6 @@
     repository,
     onAssignCells,
     onRemoveCells,
-    onDismissCandidates,
     onResolveCandidates,
     onSetSymbolThreshold,
   }: Props = $props();
@@ -64,7 +62,6 @@
     {repository}
     {onAssignCells}
     {onRemoveCells}
-    {onDismissCandidates}
     {onResolveCandidates}
     {onSetSymbolThreshold}
   />

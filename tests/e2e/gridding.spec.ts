@@ -1269,24 +1269,25 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await expect(page.locator('.cell-candidate')).toHaveCount(79);
   await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
 
+  await expect(page.getByRole('button', { name: 'Alle übernehmen', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Verwerfen', exact: true })).toHaveCount(0);
+
   await clickCell(0, 2);
   await expect(page.locator('.cell-assigned')).toHaveCount(2);
   await expect(page.locator('.cell-candidate')).toHaveCount(78);
 
-  const dismissButton = page.getByRole('button', { name: 'Verwerfen', exact: true });
-  await dismissButton.click();
-  await expect(dismissButton).toHaveAttribute('aria-pressed', 'true');
   await clickCell(0, 4);
-  await expect(page.locator('.cell-assigned')).toHaveCount(2);
-  await expect(page.locator('.cell-candidate')).toHaveCount(77);
-  await dismissButton.click();
-  await expect(dismissButton).toHaveAttribute('aria-pressed', 'false');
-
-  await clickCell(0, 6);
   await expect(page.locator('.cell-assigned')).toHaveCount(3);
-  await expect(page.locator('.cell-candidate')).toHaveCount(76);
+  await expect(page.locator('.cell-candidate')).toHaveCount(77);
 
-  await page.getByRole('button', { name: 'Alle übernehmen', exact: true }).click();
+  await page.getByRole('button', { name: 'Kandidaten ansehen', exact: true }).click();
+  const dialog = page.locator('dialog.candidate-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.candidate-tile')).toHaveCount(77);
+  await dialog.locator('.candidate-tile').first().click();
+  await expect(dialog.locator('.candidate-selection-info')).toHaveText('1 zum Verwerfen markiert');
+  await dialog.getByRole('button', { name: 'Akzeptieren', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
   await expect(page.locator('.cell-assigned')).toHaveCount(79);
   await expect(page.locator('.cell-candidate')).toHaveCount(0);
 
