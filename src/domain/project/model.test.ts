@@ -5,6 +5,7 @@ import {
   createFloss,
   createProject,
   FLOSS_BRANDS,
+  flossIdentityKey,
   formatFlossStrandCount,
   getFlossBrandLabel,
   getFlossNumberLabel,
@@ -161,6 +162,40 @@ describe('createFloss', () => {
     expect(getFlossNumberLabel({ number: '310' })).toBe('310');
     expect(getFlossNumberLabel({ number2: '379' })).toBe('379');
     expect(getFlossNumberLabel({})).toBe('');
+  });
+});
+
+describe('flossIdentityKey', () => {
+  it('normalizes stitch type, count, brand and both numbers', () => {
+    expect(
+      flossIdentityKey({
+        stitchType: 'cross',
+        count: 2,
+        brand: 'anchor',
+        number: ' 310 ',
+        number2: '379',
+      }),
+    ).toBe(
+      flossIdentityKey({
+        stitchType: 'cross',
+        count: 2,
+        brand: 'anchor',
+        number: '310',
+        number2: 'DMC 379',
+      }),
+    );
+    expect(flossIdentityKey({ stitchType: 'cross', count: 2 })).toBe(
+      flossIdentityKey({ stitchType: 'cross', count: 2, brand: 'anchor' }),
+    );
+    expect(
+      flossIdentityKey({ stitchType: 'cross', count: 2, brand: 'anchor', number: '310' }),
+    ).not.toBe(flossIdentityKey({ stitchType: 'cross', count: 2, brand: 'dmc', number: '310' }));
+    expect(flossIdentityKey({ stitchType: 'cross', count: 2 })).not.toBe(
+      flossIdentityKey({ stitchType: 'half', count: 2 }),
+    );
+    expect(flossIdentityKey({ stitchType: 'cross', count: 2 })).not.toBe(
+      flossIdentityKey({ stitchType: 'cross', count: 3 }),
+    );
   });
 });
 

@@ -45,10 +45,11 @@ cross-stitch charts.
   candidates and removal), **Entfernen** mode and a colorblind-friendly cell
   legend.
 - **Floss list (Garne):** add/edit/remove with stitch type, count, brand,
-  numbers and blend number; search, filters, sorting and reset; icon editor
-  with similarity suggestions, 248 bundled vector symbols (including bold
-  uppercase letters, a slanted bold H, short arrows, slanted capsules,
-  ring/symbol geometric shapes and custom symbols).
+  numbers and blend number; duplicate entries with identical stitch type,
+  count, brand, number and blend number are rejected; search, filters, sorting
+  and reset; icon editor with similarity suggestions, 249 bundled vector
+  symbols (including bold uppercase letters, a slanted bold H and a double-W)
+  and custom symbols.
 - **Legend extraction:** select the legend region, brand, stitch type and
   symbol column; in-browser OCR (lazy Tesseract worker) recognizes numbers and
   symbol crops; review new/existing flosses, merge or dismiss candidates,

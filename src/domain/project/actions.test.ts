@@ -199,6 +199,108 @@ describe('transitionProject', () => {
     ).toHaveLength(0);
   });
 
+  it('rejects duplicate floss identities and reuses the existing floss when assigning cells', () => {
+    const withFloss = transitionProject(baseProject, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'cross',
+        count: 2,
+        brand: 'anchor',
+        number: '310',
+        number2: '379',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+    const duplicate = {
+      id: 'floss-2',
+      stitchType: 'cross' as const,
+      count: 2,
+      brand: 'anchor' as const,
+      number: ' DMC 310 ',
+      number2: '379',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    expect(
+      transitionProject(withFloss, { type: 'addFloss', floss: duplicate }).patches,
+    ).toHaveLength(0);
+    const distinct = transitionProject(withFloss, {
+      type: 'addFloss',
+      floss: { ...duplicate, id: 'floss-3', number2: '380' },
+    });
+    expect(distinct.project.flosses).toHaveLength(2);
+
+    const withImage = transitionProject(withFloss, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+    const assigned = transitionProject(withImage, {
+      type: 'assignGridCells',
+      imageId: chartImage.id,
+      flossId: duplicate.id,
+      cells: [{ row: 0, column: 0 }],
+      newFloss: duplicate,
+    });
+    expect(assigned.project.flosses.map((floss) => floss.id)).toEqual(['floss-1']);
+    expect(assigned.project.assignments[0]).toMatchObject({
+      flossId: 'floss-1',
+      cells: [{ row: 0, column: 0 }],
+    });
+  });
+
+  it('does not create duplicate flosses when accepting key legend candidates', () => {
+    const keyImage: ProjectImage = { ...chartImage, id: 'key-duplicate', kind: 'key' };
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: keyImage,
+    }).project;
+    const withFloss = transitionProject(withImage, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'cross',
+        count: 2,
+        brand: 'anchor',
+        number: '310',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+    const withCandidates = transitionProject(withFloss, {
+      type: 'setKeyFlossCandidates',
+      keyImageId: keyImage.id,
+      candidates: [
+        {
+          id: 'candidate-dup',
+          keyImageId: keyImage.id,
+          brand: 'anchor',
+          stitchType: 'cross',
+          count: 2,
+          number: '310',
+        },
+        {
+          id: 'candidate-new',
+          keyImageId: keyImage.id,
+          brand: 'anchor',
+          stitchType: 'cross',
+          count: 2,
+          number: '500',
+        },
+      ],
+    }).project;
+    const accepted = transitionProject(withCandidates, {
+      type: 'acceptKeyFlossCandidates',
+      candidateIds: ['candidate-dup', 'candidate-new'],
+    }).project;
+    expect(accepted.flosses).toHaveLength(2);
+    expect(accepted.flosses[0]?.id).toBe('floss-1');
+    expect(accepted.flosses[1]).toMatchObject({
+      brand: 'anchor',
+      stitchType: 'cross',
+      number: '500',
+    });
+    expect(accepted.keyFlossCandidates).toEqual([]);
+  });
+
   it('removes a floss', () => {
     const withFloss = transitionProject(baseProject, {
       type: 'addFloss',

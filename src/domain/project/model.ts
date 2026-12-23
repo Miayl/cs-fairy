@@ -289,6 +289,24 @@ export function normalizeFlossCount(count: unknown): number {
     : DEFAULT_FLOSS_COUNT;
 }
 
+export interface FlossIdentityInput {
+  stitchType?: StitchTypeId;
+  count?: number;
+  brand?: FlossBrandId;
+  number?: string;
+  number2?: string;
+}
+
+export function flossIdentityKey(floss: FlossIdentityInput): string {
+  return [
+    floss.stitchType ?? DEFAULT_STITCH_TYPE,
+    String(normalizeFlossCount(floss.count)),
+    resolveFlossBrand(floss.brand),
+    normalizeFlossNumber(floss.number) ?? '',
+    normalizeFlossNumber(floss.number2) ?? '',
+  ].join('|');
+}
+
 // Optional display symbol from the bundled vector library; the extracted
 // symbolIcon is kept separately for matching flosses during key extraction.
 export function normalizeSymbolId(value: unknown): string | undefined {

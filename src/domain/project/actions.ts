@@ -47,6 +47,7 @@ import {
   type Floss,
   type FlossAssignment,
   type FlossBrandId,
+  flossIdentityKey,
   type GridCellRef,
   gridCellKey,
   gridCellRefsConflict,
@@ -465,6 +466,8 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
     }
     case 'addFloss': {
       if (draft.flosses.some((floss) => floss.id === action.floss.id)) return;
+      const key = flossIdentityKey(action.floss);
+      if (draft.flosses.some((floss) => flossIdentityKey(floss) === key)) return;
       draft.flosses.push(action.floss);
       break;
     }
@@ -529,16 +532,26 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
     case 'assignGridCells': {
       const image = draft.images.find((candidate) => candidate.id === action.imageId);
       if (image?.kind !== 'chart') return;
-      if (action.newFloss && !draft.flosses.some((floss) => floss.id === action.newFloss?.id)) {
-        draft.flosses.push(action.newFloss);
+      let flossId = action.flossId;
+      if (action.newFloss) {
+        const newFloss = action.newFloss;
+        if (!draft.flosses.some((floss) => floss.id === newFloss.id)) {
+          const newFlossKey = flossIdentityKey(newFloss);
+          const existing = draft.flosses.find((floss) => flossIdentityKey(floss) === newFlossKey);
+          if (existing) {
+            flossId = existing.id;
+          } else {
+            draft.flosses.push(newFloss);
+          }
+        }
       }
-      const floss = draft.flosses.find((candidate) => candidate.id === action.flossId);
+      const floss = draft.flosses.find((candidate) => candidate.id === flossId);
       if (!floss) return;
       const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
       const validCells = normalizeCellRefs(action.cells, grid);
       if (validCells.length === 0) return;
 
-      const target = ensureAssignment(draft, action.imageId, action.flossId);
+      const target = ensureAssignment(draft, action.imageId, flossId);
       if (!target) return;
 
       if (action.symbolIcon && !floss.symbolIcon) {
@@ -547,7 +560,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
 
       for (const cell of validCells) {
         const key = gridCellKey(cell);
-        removeConflictingCellRefs(draft.assignments, action.imageId, cell, action.flossId);
+        removeConflictingCellRefs(draft.assignments, action.imageId, cell, flossId);
         if (!target.cells.some((candidate) => gridCellKey(candidate) === key)) {
           target.cells.push(cell);
         }
@@ -777,7 +790,10 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
           number2: candidate.number2,
           symbolIcon: candidate.symbolIcon,
         });
-        draft.flosses.push(floss);
+        const key = flossIdentityKey(floss);
+        if (!draft.flosses.some((entry) => flossIdentityKey(entry) === key)) {
+          draft.flosses.push(floss);
+        }
       }
       draft.keyFlossCandidates = draft.keyFlossCandidates.filter(
         (candidate) => !(ids.has(candidate.id) && !candidate.dismissed),

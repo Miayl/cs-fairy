@@ -205,6 +205,10 @@ describe('bundled stitch symbol library', () => {
     }
     expect(getStitchSymbolById('x-83d6f4e7')).toBeUndefined();
     expect(STITCH_SYMBOLS.some((symbol) => symbol.name === 'Sanduhr')).toBe(false);
+    expect(getStitchSymbolById('ue035')).toMatchObject({
+      name: 'Doppel-W',
+      category: 'Buchstaben',
+    });
   });
 
   it('resolves symbols by id and legacy unicode character', () => {

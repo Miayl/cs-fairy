@@ -1943,6 +1943,10 @@ test('keeps cells of other flosses visible in another color and shows a color le
   await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(candidateDialog).not.toBeVisible();
 
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('999');
   await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(2);
   await expect(page.locator('.cell-assigned')).toHaveCount(0);
@@ -2035,6 +2039,10 @@ test('assigns diagonal 3/4 stitch halves in split mode and removes them per tria
   await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(candidateDialog).not.toBeVisible();
 
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('999');
   await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(2);
   await expect(page.locator('.cell-assigned')).toHaveCount(0);
@@ -2105,6 +2113,10 @@ test('exports extracted floss icons for the vectorization workflow', async ({ pa
   const candidateDialog = page.locator('dialog.candidate-dialog');
   await expect(candidateDialog).toBeVisible();
   await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('999');
   await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(2);
 
@@ -2151,6 +2163,39 @@ test('adds and edits floss count with whole positive numbers only', async ({ pag
   await editCount.fill('4');
   await editForm.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.locator('.floss-item')).toContainText('4 Fäden');
+});
+
+test('prevents duplicate flosses with identical attributes', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-FlossDuplicate');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const addForm = page.locator('.add-form');
+  const addStitch = addForm.getByRole('combobox', { name: 'Stichart', exact: true });
+  const addCount = addForm.getByRole('spinbutton', { name: 'Anzahl Fäden', exact: true });
+  const addBrand = addForm.getByRole('combobox', { name: 'Marke', exact: true });
+  const addNumber = addForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true });
+  const addBlend = addForm.getByRole('textbox', { name: 'Blend-Nummer (optional)', exact: true });
+  const addButton = page.getByRole('button', { name: 'Garn hinzufügen', exact: true });
+
+  await addStitch.selectOption('half');
+  await addCount.fill('3');
+  await addBrand.selectOption('dmc');
+  await addNumber.fill('310');
+  await addBlend.fill('379');
+  await addButton.click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+
+  await addCount.fill('3');
+  await addNumber.fill('DMC 310');
+  await addBlend.fill('379');
+  await addButton.click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(addForm.getByRole('alert')).toContainText(
+    'Ein Garn mit diesen Angaben existiert bereits.',
+  );
+
+  await addCount.fill('4');
+  await addButton.click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
 });
 
 test('filters and sorts flosses and searches stitch type, number and blend number', async ({
@@ -2333,7 +2378,11 @@ test('scrolls long floss lists inside the sidebar without scrolling the page', a
   await createProjectWithChart(page, 'E2E-FlossScroll');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   const addButton = page.getByRole('button', { name: 'Garn hinzufügen', exact: true });
+  const addNumber = page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true });
   for (let index = 0; index < 20; index += 1) {
+    await addNumber.fill(String(index + 1));
     await addButton.click();
   }
   await expect(page.locator('.floss-item')).toHaveCount(20);
@@ -2787,6 +2836,9 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue033');
   await iconDialog.getByLabel('Suche', { exact: true }).fill('Sanduhr');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(0);
+  await iconDialog.getByLabel('Suche', { exact: true }).fill('Doppel-W');
+  await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
+  await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue035');
   await iconDialog.getByLabel('Suche', { exact: true }).fill('Schräges H');
   await expect(iconDialog.locator('.symbol-tile')).toHaveCount(1);
   await expect(iconDialog.locator('.symbol-tile svg')).toHaveAttribute('data-symbol-id', 'ue026');

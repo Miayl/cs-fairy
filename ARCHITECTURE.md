@@ -228,6 +228,12 @@
   zugeordneten Kästchens (bei Teilzellen auf das Dreieck geclippt). `EditorView` summiert die `cells` je Floss über alle
   `assignments` und reicht die Zuordnungszahlen an `FlossSidebar` weiter, die
   bei Werten > 0 „N Kästchen“ im Floss-Eintrag anzeigt.
+  `flossIdentityKey` (`src/domain/project/model.ts`) normalisiert Stichart,
+  Fadenanzahl, Marke, Nummer und Blend-Nummer; `addFloss`,
+  `acceptKeyFlossCandidates` und `assignGridCells` lehnen doppelte Identitäten
+  ab bzw. verwenden beim automatischen Anlegen aus einem Kästchen das
+  vorhandene Garn. `FlossSidebar` zeigt bei doppelter Eingabe „Ein Garn mit
+  diesen Angaben existiert bereits.“ und legt keinen Eintrag an.
   `FlossSidebar` ist sticky (`top: 1rem`) auf `calc(100vh - 2rem)` begrenzt;
   Kopf, Extraktions-Button und Formular bleiben stehen, während `.floss-list`
   mit `overflow-y: auto`, `min-height: 0` und `overscroll-behavior: contain`
@@ -247,10 +253,10 @@
   `FlossFormFields.svelte`. Die Kopfzahl zeigt bei aktiven Optionen
   `sichtbar / gesamt`.
   Icon-Bearbeitung (`FlossIconEditorDialog.svelte`): Die mitgelieferte
-  Vektor-Symbolbibliothek `src/lib/symbols/stitch-symbols.ts` enthält 248 nach
+  Vektor-Symbolbibliothek `src/lib/symbols/stitch-symbols.ts` enthält 249 nach
   Kategorien gruppierte Kreuzstich-Symbole – darunter die Ziffern 0–9
-  (`Zahlen`), Großbuchstaben A–Z, fette Großbuchstaben A–Z und ein schräges
-  fettes H (`Buchstaben`)
+  (`Zahlen`), Großbuchstaben A–Z, fette Großbuchstaben A–Z, ein schräges
+  fettes H und ein Doppel-W (`Buchstaben`)
   sowie kurze Pfeile in acht Richtungen (`Pfeile`) und gefüllte/leere schräge
   Kapseln, Ringe mit schrägem Stiel, schräge Abzweige (auch gespiegelt), einen
   gefüllten Kreis mit Schräglinie, einen Ring mit schrägem Balken, Dreistrahl,

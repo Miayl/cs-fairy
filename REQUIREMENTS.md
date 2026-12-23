@@ -126,6 +126,9 @@ Schritt 2).
     Sticharten (erweiterbar).
   - Optional: Nummer und optionale zweite Nummer für Blends (z. B. 310 + 379).
   - **Anzahl Fäden:** Ganze positive Zahl, Standard **2**; **0** ist nicht erlaubt.
+  - **Eindeutigkeit:** Sind Stichart, Anzahl Fäden, Marke, Nummer und
+    Blend-Nummer gleich, wird kein neues Garn angelegt; die Anlage wird mit
+    einem Hinweis abgelehnt.
 - **Symbolerkennung:** Automatisch laufende Bilderkennung markiert ähnliche
   Symbole und zeigt sie als Kandidaten an.
   - Der Threshold ist einstellbar und liegt standardmäßig bei **80 %**.
@@ -210,7 +213,7 @@ Schritt 2).
   Listenende springt nicht auf die ganze Seite über.
 - **Icon bearbeiten:** Über die Schaltfläche „Icon bearbeiten“ am Garneintrag
   lässt sich das angezeigte Symbol ersetzen. Ein Dialog zeigt die 5 ähnlichsten
-  Symbol-Vorschläge aus einer mitgelieferten Vektor-Symbolbibliothek mit 248
+  Symbol-Vorschläge aus einer mitgelieferten Vektor-Symbolbibliothek mit 249
   Symbolen (häufige Kreuzstich-Zeichen sowie Ziffern 0–9, Großbuchstaben A–Z
   und fette Großbuchstaben als Chart-Symbole; Abgleich mit dem extrahierten Icon, inklusive Ähnlichkeitswert) und eine durchsuchbare, nach Kategorien gruppierte
   Symbol-Übersicht. Die Symbole werden als eigene SVG-Pfade gerendert und sind
@@ -345,9 +348,14 @@ Schritt 2).
     Stichart & Nummer; Nummern numerisch, Einträge ohne Nummer zuletzt) mit
     Zurücksetzen; die Kopfzahl zeigt bei aktiven Optionen `sichtbar / gesamt`.
     Das Anlegeformular ist zweispaltig kompakt; die Liste scrollt bei vielen
-    Garnen eigenständig innerhalb der sticky Seitenleiste.
+    Garnen eigenständig innerhalb der sticky Seitenleiste. Doppelte Garne mit
+    identischer Stichart, Fadenanzahl, Marke, Nummer und Blend-Nummer werden
+    nicht angelegt; das Anlegeformular zeigt dann einen Hinweis. Auch beim
+    automatischen Anlegen aus einem Kästchen oder bei der Legenden-Extraktion
+    wird stattdessen ein vorhandenes passendes Garn verwendet bzw. kein Duplikat
+    erzeugt.
   - **Icon-Bearbeitung & Vektorbibliothek:** „Icon bearbeiten“ zeigt die 5
-    ähnlichsten Vorschläge aus der mitgelieferten Vektor-Symbolbibliothek (248
+    ähnlichsten Vorschläge aus der mitgelieferten Vektor-Symbolbibliothek (249
     Symbole, inkl. Ziffern 0–9, Großbuchstaben A–Z und fetter Großbuchstaben)
     und eine durchsuchbare,
     nach Kategorien gruppierte Übersicht; die Symbole werden als eigene

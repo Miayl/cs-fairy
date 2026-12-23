@@ -16,6 +16,7 @@
     getFlossIconText,
     getFlossNumberLabel,
     getStitchTypeLabel,
+    flossIdentityKey,
     resolveFlossBrand,
     type Floss,
     type FlossBrandId,
@@ -96,18 +97,26 @@
   let editBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
   let editNumber = $state('');
   let editNumber2 = $state('');
+  let addError = $state<string | null>(null);
 
   function handleAdd(event: SubmitEvent): void {
     event.preventDefault();
     const count = Number(newCount);
     if (!Number.isInteger(count) || count < 1) return;
-    onAdd({
+    const identity = {
       stitchType: newStitchType,
       count,
       brand: newBrand,
       number: newNumber,
       number2: newNumber2,
-    });
+    };
+    const key = flossIdentityKey(identity);
+    if (flosses.some((floss) => flossIdentityKey(floss) === key)) {
+      addError = 'Ein Garn mit diesen Angaben existiert bereits.';
+      return;
+    }
+    addError = null;
+    onAdd(identity);
     newCount = String(DEFAULT_FLOSS_COUNT);
     newNumber = '';
     newNumber2 = '';
@@ -219,7 +228,7 @@
     </button>
   {/if}
 
-  <form class="add-form" onsubmit={handleAdd}>
+  <form class="add-form" onsubmit={handleAdd} oninput={() => (addError = null)}>
     <FlossFormFields
       bind:stitchType={newStitchType}
       bind:count={newCount}
@@ -228,6 +237,9 @@
       bind:number2={newNumber2}
       showNumberPlaceholders
     />
+    {#if addError}
+      <p class="error" role="alert">{addError}</p>
+    {/if}
     <button class="button button-primary" type="submit">
       <Icon name="plus" />
       Garn hinzufügen
