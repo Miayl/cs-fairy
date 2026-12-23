@@ -706,6 +706,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
             reason: normalizeKeyFlossDiscardReason(discard.reason),
           };
           if (discard.symbolIcon) normalized.symbolIcon = discard.symbolIcon;
+          if (discard.previewImage) normalized.previewImage = discard.previewImage;
           nextDiscards.push(normalized);
         }
         draft.keyFlossDiscards = draft.keyFlossDiscards.filter(

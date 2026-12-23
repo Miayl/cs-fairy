@@ -84,13 +84,17 @@ Schritt 2).
     Ziffern-Whitelist) und zusammengeführt; Legenden ohne Symbolkästen nutzen
     den bisherigen Zeilenparser als Fallback.
   - Kandidaten können übernommen oder verworfen werden (verworfene bleiben bei
-    erneutem Scan ausgeblendet und sind im Dialog aufklappbar einsehbar).
+    erneutem Scan ausgeblendet und erscheinen als Karten mit Vorschau und
+    Angaben).
   - Automatisch verworfene Einträge: Findet die kastenbasierte Erkennung einen
     Symbolkasten, kann aber keine Nummer lesen (zu schmales Nummernfeld, keine
     Ziffern im Ausschnitt oder OCR ohne Nummer), wird der Eintrag im Abschnitt
-    **Automatisch verworfen** mit Symbolvorschau und Grund angezeigt, statt
-    stillschweigend zu verschwinden. Die Liste bleibt mit dem Projekt
-    gespeichert und ist undo-/redo-fähig.
+    **Automatisch verworfen** mit Zeilen-Vorschau (Symbol und Nummernfeld) und
+    Grund angezeigt, statt stillschweigend zu verschwinden. Verworfene
+    Kandidaten und automatisch verworfene Einträge lassen sich per Klick auf
+    die Vorschau in einer Detailansicht mit großem Bild und allen Angaben
+    ansehen; die Listen bleiben mit dem Projekt gespeichert und sind
+    undo-/redo-fähig.
   - Abgleich mit bestehenden Fäden über Marke + Nummern und/oder Symbolbild;
     bestehende Treffer erscheinen separat. Beim Zusammenführen werden fehlende
     Nummern/Marke ergänzt; ein fehlendes oder abweichendes Symbol-Icon wird nur

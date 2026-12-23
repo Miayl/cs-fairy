@@ -132,6 +132,21 @@
   let iconSimilarities = $state<Record<string, IconSimilarityEntry>>({});
   let includeIconByCandidate = $state<Record<string, boolean>>({});
 
+  type DiscardViewerTarget =
+    | { kind: 'automatic'; id: string }
+    | { kind: 'dismissed'; id: string };
+
+  interface DiscardViewerContent {
+    source: string;
+    heading: string;
+    description: string;
+    image?: string;
+    imageAlt: string;
+    details: Array<{ label: string; value: string }>;
+  }
+
+  let viewingDiscard = $state<DiscardViewerTarget | null>(null);
+
   const selectedKeyImage = $derived(
     keyImages.find((image) => image.id === selectedKeyImageId) ?? keyImages[0] ?? null,
   );
@@ -149,6 +164,55 @@
     discards.filter((discard) => discard.keyImageId === selectedKeyImageId),
   );
   const dismissedCount = $derived(dismissedCandidates.length);
+  const discardViewerContent = $derived.by<DiscardViewerContent | null>(() => {
+    const target = viewingDiscard;
+    if (!target) return null;
+    if (target.kind === 'automatic') {
+      const discard = currentDiscards.find((entry) => entry.id === target.id);
+      if (!discard) return null;
+      const image = discard.previewImage ?? discard.symbolIcon;
+      return {
+        source: 'Automatisch verworfen',
+        heading: 'Erkannter Symbolkasten ohne lesbare Nummer',
+        description: `${discardReasonLabel(discard.reason)}. Der Eintrag wird nicht als Kandidat übernommen.`,
+        ...(image ? { image } : {}),
+        imageAlt: 'Vergrößerte Vorschau des automatisch verworfenen Legendeneintrags',
+        details: [
+          { label: 'Grund', value: discardReasonLabel(discard.reason) },
+          {
+            label: 'Vorschau',
+            value: discard.previewImage ? 'Symbol und Nummernfeld' : 'Nur Symbol',
+          },
+        ],
+      };
+    }
+    const candidate = dismissedCandidates.find((entry) => entry.id === target.id);
+    if (!candidate) return null;
+    const details = [
+      { label: 'Marke', value: getFlossBrandLabel(candidate.brand) },
+      { label: 'Stichart', value: getStitchTypeLabel(candidate.stitchType) },
+      { label: 'Nummer', value: candidate.number ?? '–' },
+      { label: 'Blend-Nummer', value: candidate.number2 ?? '–' },
+      { label: 'Anzahl', value: String(candidate.count) },
+    ];
+    if (candidate.ocrConfidence !== undefined) {
+      details.push({
+        label: 'OCR',
+        value: `${Math.round(candidate.ocrConfidence * 100)} %`,
+      });
+    }
+    return {
+      source: 'Verworfener Kandidat',
+      heading: getFlossNumberLabel(candidate) || 'Ohne Nummer',
+      description:
+        'Dieser Kandidat wurde verworfen und bleibt bei erneutem Scan ausgeblendet.',
+      ...(candidate.symbolIcon ? { image: candidate.symbolIcon } : {}),
+      imageAlt: candidate.number
+        ? `Symbol des verworfenen Kandidaten Nummer ${candidate.number}`
+        : 'Symbol des verworfenen Kandidaten',
+      details,
+    };
+  });
 
   onMount(() => {
     dialog?.showModal();
@@ -375,6 +439,7 @@
 
   function handleKeyImageSelect(event: Event): void {
     selectedKeyImageId = (event.currentTarget as HTMLSelectElement).value;
+    viewingDiscard = null;
     resetRegion();
     keyPreviewZoom = MIN_ZOOM;
     scanError = null;
@@ -426,6 +491,7 @@
         keyImageId: selectedKeyImageId,
         reason: entry.reason,
         ...(entry.symbolIcon ? { symbolIcon: entry.symbolIcon } : {}),
+        ...(entry.previewImage ? { previewImage: entry.previewImage } : {}),
       }));
       if (result.entries.length === 0) {
         if (scannedDiscards.length > 0) {
@@ -556,12 +622,23 @@
     }
   }
 
-  function dismissedCandidateLabel(candidate: KeyFlossCandidate): string {
-    const numberLabel = getFlossNumberLabel(candidate) || 'ohne Nummer';
-    return `${getStitchTypeLabel(candidate.stitchType)} · ${getFlossBrandLabel(candidate.brand)} · ${numberLabel}`;
+  function openDiscardViewer(kind: DiscardViewerTarget['kind'], id: string): void {
+    viewingDiscard = { kind, id };
+  }
+
+  function closeDiscardViewer(): void {
+    viewingDiscard = null;
+  }
+
+  function handleDialogCancel(event: Event): void {
+    if (viewingDiscard) {
+      event.preventDefault();
+      viewingDiscard = null;
+    }
   }
 
   function closeDialog(): void {
+    viewingDiscard = null;
     dialog?.close();
   }
 </script>
@@ -571,6 +648,7 @@
   class="key-extraction-dialog"
   aria-labelledby="key-extraction-heading"
   onclose={onClose}
+  oncancel={handleDialogCancel}
 >
   <div class="dialog-header">
     <div>
@@ -797,26 +875,38 @@
                   </h4>
                   <p class="section-hint">
                     Erkannte Symbolkästen, denen die automatische Erkennung keine Nummer zuordnen
-                    konnte. Sie werden nicht als Kandidat übernommen.
+                    konnte. Sie werden nicht als Kandidat übernommen. Vorschau anklicken, um den
+                    Ausschnitt vergrößert anzusehen.
                   </p>
                 </div>
               </div>
 
-              <div class="discarded-list">
+              <div class="discarded-grid">
                 {#each currentDiscards as discard (discard.id)}
                   <article class="discarded-card">
-                    <span class="key-symbol-frame">
-                      {#if discard.symbolIcon}
-                        <img
-                          class="key-symbol-icon"
-                          src={discard.symbolIcon}
-                          alt="Symbol des automatisch verworfenen Eintrags"
-                        />
+                    <button
+                      class="discarded-preview-button"
+                      type="button"
+                      onclick={() => openDiscardViewer('automatic', discard.id)}
+                      aria-label={`Automatisch verworfenen Eintrag groß ansehen: ${discardReasonLabel(discard.reason)}`}
+                      title="Groß ansehen"
+                    >
+                      {#if discard.previewImage}
+                        <img class="discarded-preview-image" src={discard.previewImage} alt="" />
+                      {:else if discard.symbolIcon}
+                        <img class="discarded-symbol-icon" src={discard.symbolIcon} alt="" />
                       {:else}
-                        <span class="symbol-placeholder">Kein Symbol</span>
+                        <span class="symbol-placeholder">Keine Vorschau</span>
                       {/if}
-                    </span>
-                    <span class="discarded-reason">{discardReasonLabel(discard.reason)}</span>
+                      <span class="preview-hint">
+                        <Icon name="expand" />
+                        Groß ansehen
+                      </span>
+                    </button>
+                    <div class="discarded-card-body">
+                      <span class="meta-badge">Automatisch verworfen</span>
+                      <p class="discarded-reason">{discardReasonLabel(discard.reason)}</p>
+                    </div>
                   </article>
                 {/each}
               </div>
@@ -824,21 +914,64 @@
           {/if}
 
           {#if dismissedCandidates.length > 0}
-            <details class="dismissed-details">
-              <summary>Verworfene Kandidaten ({dismissedCandidates.length})</summary>
-              <ul class="dismissed-list">
+            <section
+              class="review-section dismissed-section"
+              aria-labelledby="dismissed-key-floss-heading"
+            >
+              <div class="section-header">
+                <div>
+                  <h4 id="dismissed-key-floss-heading">
+                    Verworfene Kandidaten
+                    <span class="section-count">{dismissedCandidates.length}</span>
+                  </h4>
+                  <p class="section-hint">
+                    Diese Kandidaten bleiben bei erneutem Scan ausgeblendet. Vorschau anklicken,
+                    um Symbol und Angaben vergrößert anzusehen.
+                  </p>
+                </div>
+              </div>
+
+              <div class="discarded-grid">
                 {#each dismissedCandidates as candidate (candidate.id)}
-                  <li class="dismissed-item">
-                    {#if candidate.symbolIcon}
-                      <img class="dismissed-icon" src={candidate.symbolIcon} alt="" />
-                    {:else}
-                      <span class="dismissed-icon placeholder">–</span>
-                    {/if}
-                    <span>{dismissedCandidateLabel(candidate)}</span>
-                  </li>
+                  <article class="discarded-card">
+                    <button
+                      class="discarded-preview-button"
+                      type="button"
+                      onclick={() => openDiscardViewer('dismissed', candidate.id)}
+                      aria-label={`Verworfenen Kandidaten groß ansehen: ${
+                        candidate.number || candidate.number2
+                          ? `Nummer ${getFlossNumberLabel(candidate)}`
+                          : 'ohne Nummer'
+                      }`}
+                      title="Groß ansehen"
+                    >
+                      {#if candidate.symbolIcon}
+                        <img class="discarded-symbol-icon" src={candidate.symbolIcon} alt="" />
+                      {:else}
+                        <span class="symbol-placeholder">Kein Symbol</span>
+                      {/if}
+                      <span class="preview-hint">
+                        <Icon name="expand" />
+                        Groß ansehen
+                      </span>
+                    </button>
+                    <div class="discarded-card-body">
+                      <p class="dismissed-title">
+                        {getFlossNumberLabel(candidate) || 'Ohne Nummer'}
+                      </p>
+                      <p class="discarded-reason">
+                        {getStitchTypeLabel(candidate.stitchType)} · {getFlossBrandLabel(
+                          candidate.brand,
+                        )} · Anzahl: {candidate.count}
+                      </p>
+                      {#if candidateOcrLabel(candidate)}
+                        <span class="meta-badge">{candidateOcrLabel(candidate)}</span>
+                      {/if}
+                    </div>
+                  </article>
                 {/each}
-              </ul>
-            </details>
+              </div>
+            </section>
           {/if}
         {/if}
       </section>
@@ -851,6 +984,60 @@
     </span>
     <button class="button" type="button" onclick={closeDialog}>Schließen</button>
   </div>
+
+  {#if discardViewerContent}
+    <div class="discard-viewer-layer">
+      <button
+        class="discard-viewer-backdrop"
+        type="button"
+        tabindex="-1"
+        onclick={closeDiscardViewer}
+        aria-label="Detailansicht schließen"
+      ></button>
+      <div
+        class="discard-viewer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="discard-viewer-heading"
+      >
+        <div class="discard-viewer-header">
+          <div>
+            <p class="discard-viewer-source">{discardViewerContent.source}</p>
+            <h3 id="discard-viewer-heading">{discardViewerContent.heading}</h3>
+          </div>
+          <button
+            class="button button-ghost icon-button"
+            type="button"
+            onclick={closeDiscardViewer}
+            aria-label="Detailansicht schließen"
+            title="Detailansicht schließen"
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+        <div class="discard-viewer-body">
+          <div class="discard-viewer-image">
+            {#if discardViewerContent.image}
+              <img src={discardViewerContent.image} alt={discardViewerContent.imageAlt} />
+            {:else}
+              <span class="symbol-placeholder">Keine Bildvorschau vorhanden</span>
+            {/if}
+          </div>
+          <div class="discard-viewer-details">
+            <p>{discardViewerContent.description}</p>
+            <dl>
+              {#each discardViewerContent.details as detail (detail.label)}
+                <div>
+                  <dt>{detail.label}</dt>
+                  <dd>{detail.value}</dd>
+                </div>
+              {/each}
+            </dl>
+          </div>
+        </div>
+      </div>
+    </div>
+  {/if}
 </dialog>
 
 {#snippet regionOverlay()}
@@ -1315,72 +1502,219 @@
     gap: 0.6rem;
   }
 
-  .discarded-section {
+  .discarded-section,
+  .dismissed-section {
     padding-top: 0.55rem;
     border-top: 1px dashed var(--color-border);
   }
 
-  .discarded-list {
+  .discarded-grid {
     display: grid;
-    gap: 0.45rem;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 0.6rem;
   }
 
   .discarded-card {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.45rem 0.55rem;
-    border: 1px dashed var(--color-border);
+    display: grid;
+    align-content: start;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-surface);
   }
 
-  .discarded-reason {
-    color: var(--color-text);
-    font-size: 0.86rem;
-  }
-
-  .dismissed-details {
-    padding-top: 0.45rem;
-    border-top: 1px dashed var(--color-border);
-    color: var(--color-text-muted);
-    font-size: 0.84rem;
-  }
-
-  .dismissed-details summary {
-    cursor: pointer;
-    font-weight: 600;
-  }
-
-  .dismissed-list {
+  .discarded-preview-button {
+    position: relative;
     display: grid;
-    gap: 0.35rem;
-    margin: 0.55rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .dismissed-item {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--color-text);
-  }
-
-  .dismissed-icon {
-    width: 1.9rem;
-    height: 1.9rem;
-    flex: 0 0 auto;
-    border: 1px solid var(--color-border);
-    border-radius: 0.3rem;
+    width: 100%;
+    height: 7.5rem;
+    place-items: center;
+    overflow: hidden;
+    padding: 0.5rem;
+    border: 0;
+    border-bottom: 1px solid var(--color-border);
+    border-radius: 0;
     background: #ffffff;
+    color: var(--color-text);
+    cursor: zoom-in;
+  }
+
+  .discarded-preview-button:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  .discarded-preview-image {
+    max-width: 100%;
+    max-height: 100%;
     object-fit: contain;
   }
 
-  .dismissed-icon.placeholder {
-    display: inline-grid;
-    place-content: center;
+  .discarded-symbol-icon {
+    width: 5.5rem;
+    height: 5.5rem;
+    object-fit: contain;
+  }
+
+  .preview-hint {
+    position: absolute;
+    right: 0.35rem;
+    bottom: 0.35rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.12rem 0.4rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 92%);
+    color: var(--color-text);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  .preview-hint :global(svg) {
+    width: 0.85rem;
+    height: 0.85rem;
+  }
+
+  .discarded-card-body {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 0.3rem;
+    padding: 0.55rem 0.6rem 0.65rem;
+  }
+
+  .dismissed-title {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  .discarded-reason {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 0.84rem;
+  }
+
+  .discard-viewer-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+  }
+
+  .discard-viewer-backdrop {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: rgb(20 20 20 / 68%);
+    cursor: pointer;
+  }
+
+  .discard-viewer {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: 0.8rem;
+    width: min(94vw, 58rem);
+    max-height: min(90vh, 44rem);
+    padding: 0.9rem 1rem 1rem;
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: 0 22px 60px rgb(0 0 0 / 45%);
+    color: var(--color-text);
+  }
+
+  .discard-viewer-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .discard-viewer-header h3 {
+    margin: 0.1rem 0 0;
+    overflow-wrap: anywhere;
+    font-size: 1.05rem;
+  }
+
+  .discard-viewer-source {
+    margin: 0;
     color: var(--color-text-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .discard-viewer-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(14rem, 0.8fr);
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .discard-viewer-image {
+    display: grid;
+    height: clamp(12rem, 42vh, 24rem);
+    place-items: center;
+    overflow: hidden;
+    padding: 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+  }
+
+  .discard-viewer-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .discard-viewer-details {
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .discard-viewer-details > p {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  .discard-viewer-details dl {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+  }
+
+  .discard-viewer-details dl > div {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: 0.5rem;
+    padding: 0.35rem 0;
+    border-bottom: 1px solid var(--color-border);
+    font-size: 0.85rem;
+  }
+
+  .discard-viewer-details dt {
+    color: var(--color-text-muted);
+    font-weight: 600;
+  }
+
+  .discard-viewer-details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--color-text);
+    font-weight: 600;
   }
 
   .key-candidate-card {
@@ -1583,6 +1917,10 @@
 
   @media (max-width: 700px) {
     .scan-layout {
+      grid-template-columns: 1fr;
+    }
+
+    .discard-viewer-body {
       grid-template-columns: 1fr;
     }
   }

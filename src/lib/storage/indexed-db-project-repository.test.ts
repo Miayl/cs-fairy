@@ -215,6 +215,7 @@ describe('IndexedDbProjectRepository', () => {
         keyImageId: 'key-image-1',
         reason: 'number-unreadable',
         symbolIcon: 'data:image/png;base64,DISCARD',
+        previewImage: 'data:image/png;base64,PREVIEW',
       },
       {
         id: 'discard-1',
@@ -261,6 +262,7 @@ describe('IndexedDbProjectRepository', () => {
         keyImageId: 'key-image-1',
         reason: 'number-unreadable',
         symbolIcon: 'data:image/png;base64,DISCARD',
+        previewImage: 'data:image/png;base64,PREVIEW',
       },
       {
         id: 'discard-2',

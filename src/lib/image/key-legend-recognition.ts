@@ -27,6 +27,7 @@ export type DiscardedKeyLegendReason =
 export interface DiscardedKeyLegendEntry {
   reason: DiscardedKeyLegendReason;
   symbolIcon?: string;
+  previewImage?: string;
 }
 
 export interface KeyLegendScanResult {
@@ -339,6 +340,44 @@ function cropToSquareIconDataUrl(
     drawHeight,
   );
   return iconCanvas.toDataURL('image/png');
+}
+
+function cropRowPreviewDataUrl(
+  canvas: HTMLCanvasElement,
+  box: OcrBoundingBox,
+  maxWidth: number = 420,
+  maxHeight: number = 180,
+): string | undefined {
+  const sourceX = Math.max(0, Math.floor(box.x0));
+  const sourceY = Math.max(0, Math.floor(box.y0));
+  const sourceX1 = Math.min(canvas.width, Math.ceil(box.x1));
+  const sourceY1 = Math.min(canvas.height, Math.ceil(box.y1));
+  const sourceWidth = sourceX1 - sourceX;
+  const sourceHeight = sourceY1 - sourceY;
+  if (sourceWidth < 2 || sourceHeight < 2) return undefined;
+  const scale = Math.min(3, maxWidth / sourceWidth, maxHeight / sourceHeight);
+  const targetWidth = Math.max(1, Math.round(sourceWidth * scale));
+  const targetHeight = Math.max(1, Math.round(sourceHeight * scale));
+  const preview = document.createElement('canvas');
+  preview.width = targetWidth;
+  preview.height = targetHeight;
+  const context = preview.getContext('2d');
+  if (!context) return undefined;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, targetWidth, targetHeight);
+  context.imageSmoothingEnabled = true;
+  context.drawImage(
+    canvas,
+    sourceX,
+    sourceY,
+    sourceWidth,
+    sourceHeight,
+    0,
+    0,
+    targetWidth,
+    targetHeight,
+  );
+  return preview.toDataURL('image/png');
 }
 
 function computeOtsuThreshold(data: Uint8ClampedArray): number {
@@ -1074,10 +1113,16 @@ async function scanBoxedSymbols(
     sheetY0: number;
     sheetY1: number;
     symbolIcon?: string;
+    previewBox: OcrBoundingBox;
   }> = [];
   const orderedItems: Array<
     | { kind: 'crop'; cropIndex: number }
-    | { kind: 'discard'; reason: DiscardedKeyLegendReason; symbolIcon?: string }
+    | {
+        kind: 'discard';
+        reason: DiscardedKeyLegendReason;
+        symbolIcon?: string;
+        previewImage?: string;
+      }
   > = [];
 
   for (const box of sortedByPosition) {
@@ -1125,8 +1170,20 @@ async function scanBoxedSymbols(
     }
     const regionY0 = Math.max(0, Math.floor(box.y - box.height * 0.25));
     const regionY1 = Math.min(sourceHeight, Math.ceil(box.y + box.height * 1.25));
+    const previewPadding = Math.max(4, Math.round(box.height * 0.12));
+    const previewBox: OcrBoundingBox = {
+      x0: Math.max(0, Math.min(box.x, numberX0) - previewPadding),
+      y0: Math.max(0, Math.min(box.y, regionY0) - previewPadding),
+      x1: Math.min(sourceWidth, Math.max(box.x + box.width, numberX1) + previewPadding),
+      y1: Math.min(sourceHeight, Math.max(box.y + box.height, regionY1) + previewPadding),
+    };
     if (numberX1 - numberX0 < 6) {
-      orderedItems.push({ kind: 'discard', reason: 'number-area-too-small', symbolIcon });
+      orderedItems.push({
+        kind: 'discard',
+        reason: 'number-area-too-small',
+        symbolIcon,
+        previewImage: cropRowPreviewDataUrl(workingCanvas, previewBox),
+      });
       continue;
     }
     const cropCanvas = createNumberCropCanvas(
@@ -1139,11 +1196,16 @@ async function scanBoxedSymbols(
       numberThreshold,
     );
     if (!cropCanvas) {
-      orderedItems.push({ kind: 'discard', reason: 'number-unreadable', symbolIcon });
+      orderedItems.push({
+        kind: 'discard',
+        reason: 'number-unreadable',
+        symbolIcon,
+        previewImage: cropRowPreviewDataUrl(workingCanvas, previewBox),
+      });
       continue;
     }
     const cropIndex = crops.length;
-    crops.push({ box, canvas: cropCanvas, sheetY0: 0, sheetY1: 0, symbolIcon });
+    crops.push({ box, canvas: cropCanvas, sheetY0: 0, sheetY1: 0, symbolIcon, previewBox });
     orderedItems.push({ kind: 'crop', cropIndex });
   }
   if (crops.length === 0) {
@@ -1155,6 +1217,7 @@ async function scanBoxedSymbols(
               {
                 reason: item.reason,
                 ...(item.symbolIcon ? { symbolIcon: item.symbolIcon } : {}),
+                ...(item.previewImage ? { previewImage: item.previewImage } : {}),
               },
             ]
           : [],
@@ -1258,6 +1321,7 @@ async function scanBoxedSymbols(
       discarded.push({
         reason: item.reason,
         ...(item.symbolIcon ? { symbolIcon: item.symbolIcon } : {}),
+        ...(item.previewImage ? { previewImage: item.previewImage } : {}),
       });
       continue;
     }
@@ -1286,9 +1350,11 @@ async function scanBoxedSymbols(
       }
     }
     if (chosen.numbers.length === 0) {
+      const previewImage = cropRowPreviewDataUrl(workingCanvas, crop.previewBox);
       discarded.push({
         reason: 'no-number-recognized',
         ...(crop.symbolIcon ? { symbolIcon: crop.symbolIcon } : {}),
+        ...(previewImage ? { previewImage } : {}),
       });
       continue;
     }

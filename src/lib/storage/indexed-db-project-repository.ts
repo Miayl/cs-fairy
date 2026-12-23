@@ -324,7 +324,8 @@ function normalizeKeyFlossDiscards(value: unknown): KeyFlossDiscard[] {
       (entry.reason === 'number-area-too-small' ||
         entry.reason === 'number-unreadable' ||
         entry.reason === 'no-number-recognized') &&
-      (entry.symbolIcon === undefined || typeof entry.symbolIcon === 'string')
+      (entry.symbolIcon === undefined || typeof entry.symbolIcon === 'string') &&
+      (entry.previewImage === undefined || typeof entry.previewImage === 'string')
     );
   });
   if (valid) return value as KeyFlossDiscard[];
@@ -351,6 +352,9 @@ function normalizeKeyFlossDiscards(value: unknown): KeyFlossDiscard[] {
     };
     if (typeof entry.symbolIcon === 'string' && entry.symbolIcon.length > 0) {
       normalized.symbolIcon = entry.symbolIcon;
+    }
+    if (typeof entry.previewImage === 'string' && entry.previewImage.length > 0) {
+      normalized.previewImage = entry.previewImage;
     }
     result.push(normalized);
   }

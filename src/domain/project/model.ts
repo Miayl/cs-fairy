@@ -137,6 +137,7 @@ export interface KeyFlossDiscard {
   keyImageId: string;
   reason: KeyFlossDiscardReason;
   symbolIcon?: string;
+  previewImage?: string;
 }
 
 export function keyFlossDiscardId(keyImageId: string, index: number): string {

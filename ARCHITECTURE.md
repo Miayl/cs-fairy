@@ -94,8 +94,12 @@
   bzw. längere Ziffernfolge werden bevorzugt). Das Symbol-Icon wird aus dem
   Inneren des gefundenen Kastens geclippt. Kästen ohne lesbare Nummer werden
   mit Grund (`number-area-too-small`, `number-unreadable`,
-  `no-number-recognized`) und Symbol-Ausschnitt in `discarded` zurückgegeben
-  und im Dialog unter „Automatisch verworfen“ gezeigt. Für Legenden ohne
+  `no-number-recognized`), Symbol-Ausschnitt und einem breiteren
+  Zeilen-Ausschnitt (`previewImage`, Symbol plus Nummernfeld) in `discarded`
+  zurückgegeben und im Dialog unter „Automatisch verworfen“ als Karten mit
+  Detailansicht (großes Bild, Grund, Angaben) gezeigt. Manuell verworfene
+  Kandidaten erscheinen ebenfalls als Karten mit vergrößerbarer Vorschau und
+  Metadaten. Für Legenden ohne
   Symbolkästen bleibt der bisherige OCR-Zeilenparser als Fallback erhalten;
   jeder Modus nutzt einen eigenen OCR-Worker, damit Parameter sich nicht
   vermischen.
@@ -107,7 +111,8 @@
   Symbol-Icon nur mit bestätigter Checkbox (`includeSymbolIcon`). Projektmodell:
   `Floss.number2`, `Project.keyFlossCandidates` (inkl. `dismissed`,
   Normalisierung/Migration) und `Project.keyFlossDiscards` (automatisch
-  verworfene Kästen mit Grund und Symbol-Ausschnitt, Migration auf `[]`);
+  verworfene Kästen mit Grund, Symbol-Ausschnitt und Zeilen-Vorschau,
+  Migration auf `[]`);
   Undo-fähige Aktionen `setKeyFlossCandidates` (setzt optional auch die
   Discards je Key-Bild), `updateKeyFlossCandidate`, `dismissKeyFlossCandidates`,
   `acceptKeyFlossCandidates`, `mergeKeyFlossCandidate`.

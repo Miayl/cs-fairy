@@ -1546,6 +1546,7 @@ describe('transitionProject', () => {
           keyImageId: keyImage.id,
           reason: 'no-number-recognized',
           symbolIcon: 'data:image/png;base64,DISCARD',
+          previewImage: 'data:image/png;base64,PREVIEW',
         },
         {
           id: 'discard-1',
@@ -1570,6 +1571,7 @@ describe('transitionProject', () => {
         keyImageId: keyImage.id,
         reason: 'no-number-recognized',
         symbolIcon: 'data:image/png;base64,DISCARD',
+        previewImage: 'data:image/png;base64,PREVIEW',
       },
       {
         id: 'discard-2',

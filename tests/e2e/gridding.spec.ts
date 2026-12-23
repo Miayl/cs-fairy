@@ -1669,6 +1669,16 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await expect(reloadedDialog.locator('.key-candidate-card.new input').nth(0)).toHaveValue('310');
   await expect(reloadedDialog.locator('.key-candidate-card.new input').nth(1)).toHaveValue('379');
   await expect(reloadedDialog.locator('.review-summary')).toContainText('1 verworfen');
+  const dismissedSection = reloadedDialog.locator('.dismissed-section');
+  await expect(dismissedSection).toBeVisible();
+  await expect(dismissedSection).toContainText('5200');
+  await dismissedSection.locator('.discarded-preview-button').click();
+  const dismissedViewer = reloadedDialog.locator('.discard-viewer');
+  await expect(dismissedViewer).toBeVisible();
+  await expect(dismissedViewer).toContainText('Verworfener Kandidat');
+  await expect(dismissedViewer.locator('.discard-viewer-details')).toContainText('5200');
+  await dismissedViewer.locator('.discard-viewer-header button').click();
+  await expect(dismissedViewer).toHaveCount(0);
   await reloadedDialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
 
   await page.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('310');
@@ -1834,9 +1844,26 @@ test('shows automatically discarded key legend entries with reason and preview',
   await expect(discardedSection.locator('h4')).toContainText('Automatisch verworfen');
   await expect(discardedSection.locator('.section-count')).toHaveText('1');
   await expect(discardedSection.locator('.discarded-card')).toHaveCount(1);
-  await expect(discardedSection.locator('.discarded-card .key-symbol-icon')).toHaveCount(1);
+  await expect(discardedSection.locator('.discarded-preview-image')).toHaveCount(1);
+  await expect(discardedSection.locator('.discarded-preview-image')).toHaveAttribute(
+    'src',
+    /^data:image\/png;base64,/,
+  );
   await expect(discardedSection.locator('.discarded-reason')).toContainText('keine Ziffern');
   await expect(dialog.locator('.review-summary')).toContainText('1 automatisch verworfen');
+
+  await discardedSection.locator('.discarded-preview-button').click();
+  const viewer = dialog.locator('.discard-viewer');
+  await expect(viewer).toBeVisible();
+  await expect(viewer.getByRole('heading')).toHaveText(
+    'Erkannter Symbolkasten ohne lesbare Nummer',
+  );
+  await expect(viewer.locator('.discard-viewer-image img')).toBeVisible();
+  await expect(viewer.locator('.discard-viewer-details')).toContainText('keine Ziffern');
+  await expect(viewer.locator('.discard-viewer-details')).toContainText('Symbol und Nummernfeld');
+  await page.keyboard.press('Escape');
+  await expect(viewer).toHaveCount(0);
+  await expect(dialog).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
   await page.reload();
@@ -1846,6 +1873,9 @@ test('shows automatically discarded key legend entries with reason and preview',
   const reopenedDialog = page.locator('dialog.key-extraction-dialog');
   await expect(reopenedDialog.locator('.key-candidate-card.new')).toHaveCount(5);
   await expect(reopenedDialog.locator('.discarded-section .discarded-card')).toHaveCount(1);
+  await expect(reopenedDialog.locator('.discarded-section .discarded-preview-image')).toHaveCount(
+    1,
+  );
   await expect(reopenedDialog.locator('.discarded-section .discarded-reason')).toContainText(
     'keine Ziffern',
   );
