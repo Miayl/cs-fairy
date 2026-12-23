@@ -4,6 +4,7 @@
       | 'arrow-down'
       | 'arrow-left'
       | 'arrow-up'
+      | 'check'
       | 'close'
       | 'expand'
       | 'eye'
@@ -42,6 +43,8 @@
   {#if name === 'pencil'}
     <path d="M12 20h9" />
     <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+  {:else if name === 'check'}
+    <path d="m5 12 4 4L19 6" />
   {:else if name === 'close'}
     <path d="M18 6 6 18" />
     <path d="m6 6 12 12" />

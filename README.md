@@ -23,15 +23,23 @@ cross-stitch charts.
   - Grid dimensions with **Spalten** before **Zeilen**, each with a dedicated
     column/row icon and orientation tooltip. Changing the size resets the
     thick lines to the default 10-step positions.
+  - Automatic initial column/row suggestion from the chart image after the four
+    grid corners are placed: the rectified grid region is analyzed for regular
+    grid lines (robust against symbols inside cells), the suggestion is shown
+    with its column/row counts, applied automatically only to an untouched
+    10×10 grid, and can always be applied manually or adjusted in the fields.
   - Continuously movable thick 10-step grid lines, including adding and
     removing vertical/horizontal thick lines (toolbar order: **Horizontal**,
     **Vertikal**).
   - Inner thick line labels outside the grid showing whole-number cell
     counts: above vertical lines, left of horizontal lines. Thin grid lines
     redistribute proportionally between the outer border and manually moved
-    thick lines, keep their nominal 10-step blocks (used for the labels) and
-    are clipped to the deformed outer frame (including boundary offsets and
-    waves).
+    thick lines; each block's whole-number cell count is derived from the
+    nearest cell boundary of its geometric position, with small systematic
+    drift snapped to the usual 10-cell block steps, so mixed block sizes
+    (for example a 3-row edge block followed by 10-row blocks) keep consistent
+    thin-line counts and labels, and lines are clipped to the deformed outer
+    frame (including boundary offsets and waves).
   - Two color-coded editing layers, one visible at a time (last choice stored
     locally): blue local wave handles on clicked thick lines or on the outer
     border blocks (double-click removes one; border waves stay within their
@@ -52,8 +60,9 @@ cross-stitch charts.
     legacy 3×3 warp mesh. Older stored mesh/curve data is still loaded,
     rendered and normalized for compatibility.
   - Toggleable overlay and magnification loupe while placing corners or
-    aligning lines; keyboard and pointer editing remain available on the
-    original view.
+    aligning lines; thin and thick grid lines get bolder with zoom (up to a
+    capped stroke width) so they stay clearly visible against the enlarged
+    chart. Keyboard and pointer editing remain available on the original view.
 - **Zuordnung** and **Markieren** currently show the chart with the toggleable
   grid overlay (and straightened view when enabled); their editing features
   are still placeholders.
@@ -64,8 +73,7 @@ cross-stitch charts.
   right-click drag or two-finger drag), switched between chart/key, reordered,
   and removed. Key images are reference-only. HEIC/HEIF files are converted
   losslessly to PNG at full resolution on import using a lazy-loaded decoder.
-- Not implemented yet: automatic initial column/row suggestion from image
-  recognition, cropped partial edge cells, symbol assignment/recognition,
+- Not implemented yet: cropped partial edge cells, symbol assignment/recognition,
   marking/area mode, PWA/offline support and cloud sync.
 
 ## Installation

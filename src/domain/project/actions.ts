@@ -19,7 +19,6 @@ import {
   type GridCornerId,
   getDefaultMajorLineIndexes,
   getDefaultMajorPositions,
-  getInsertableMajorLineIndex,
   getInsertableMajorLinePosition,
   getMajorLineGridPoint,
   getMajorLineSideBasePoint,
@@ -82,6 +81,36 @@ function resetAllMajorLineBoundaryOffsets(grid: Draft<ImageGrid>): void {
   grid.majorLineBoundaryWaves = createDefaultMajorLineBoundaryWaves();
 }
 
+function sameNumberArray(left: readonly number[] | undefined, right: readonly number[]): boolean {
+  return (
+    Array.isArray(left) &&
+    left.length === right.length &&
+    left.every((value, index) => value === right[index])
+  );
+}
+
+function syncMajorLineIndexes(grid: Draft<ImageGrid>, axis: GridAxis): void {
+  if (axis === 'vertical') {
+    const indexes = normalizeMajorLineIndexes(
+      grid.verticalMajorIndexes,
+      grid.verticalMajorPositions,
+      grid.columns,
+    );
+    if (!sameNumberArray(grid.verticalMajorIndexes, indexes)) {
+      grid.verticalMajorIndexes = indexes;
+    }
+  } else {
+    const indexes = normalizeMajorLineIndexes(
+      grid.horizontalMajorIndexes,
+      grid.horizontalMajorPositions,
+      grid.rows,
+    );
+    if (!sameNumberArray(grid.horizontalMajorIndexes, indexes)) {
+      grid.horizontalMajorIndexes = indexes;
+    }
+  }
+}
+
 function resetAllMajorWaves(grid: Draft<ImageGrid>): void {
   grid.verticalMajorWaves = createDefaultMajorWaves(grid.verticalMajorPositions.length);
   grid.horizontalMajorWaves = createDefaultMajorWaves(grid.horizontalMajorPositions.length);
@@ -118,16 +147,22 @@ function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | 
   if (!Array.isArray(grid.horizontalMajorPositions)) {
     grid.horizontalMajorPositions = getDefaultMajorPositions(grid.rows);
   }
-  grid.verticalMajorIndexes = normalizeMajorLineIndexes(
+  const verticalMajorIndexes = normalizeMajorLineIndexes(
     grid.verticalMajorIndexes,
     grid.verticalMajorPositions,
     grid.columns,
   );
-  grid.horizontalMajorIndexes = normalizeMajorLineIndexes(
+  if (!sameNumberArray(grid.verticalMajorIndexes, verticalMajorIndexes)) {
+    grid.verticalMajorIndexes = verticalMajorIndexes;
+  }
+  const horizontalMajorIndexes = normalizeMajorLineIndexes(
     grid.horizontalMajorIndexes,
     grid.horizontalMajorPositions,
     grid.rows,
   );
+  if (!sameNumberArray(grid.horizontalMajorIndexes, horizontalMajorIndexes)) {
+    grid.horizontalMajorIndexes = horizontalMajorIndexes;
+  }
   if (!Array.isArray(grid.warpPoints) || grid.warpPoints.length !== GRID_WARP_POINT_COUNT) {
     grid.warpPoints = createDefaultWarpPoints();
   }
@@ -415,6 +450,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       const position = clampMajorLinePosition(positions, action.lineIndex, action.position);
       if (position === positions[action.lineIndex]) return;
       positions[action.lineIndex] = position;
+      syncMajorLineIndexes(grid, action.axis);
       if (action.axis === 'vertical') {
         grid.horizontalMajorCurves = createDefaultMajorCurves(
           grid.horizontalMajorPositions.length,
@@ -442,13 +478,8 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
 
       const positions =
         action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
-      const majorIndexes =
-        action.axis === 'vertical' ? grid.verticalMajorIndexes : grid.horizontalMajorIndexes;
-      const total = action.axis === 'vertical' ? grid.columns : grid.rows;
       const position = getInsertableMajorLinePosition(positions, action.position);
       if (position === null) return;
-      const majorIndex = getInsertableMajorLineIndex(position, total, positions, majorIndexes);
-      if (majorIndex === null) return;
 
       const curves =
         action.axis === 'vertical' ? grid.verticalMajorCurves : grid.horizontalMajorCurves;
@@ -461,13 +492,12 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       const targetIndex = insertIndex === -1 ? positions.length : insertIndex;
       if (insertIndex === -1) {
         positions.push(position);
-        majorIndexes.push(majorIndex);
         curves.push(newCurve);
       } else {
         positions.splice(insertIndex, 0, position);
-        majorIndexes.splice(insertIndex, 0, majorIndex);
         curves.splice(insertIndex, 0, newCurve);
       }
+      syncMajorLineIndexes(grid, action.axis);
       if (action.axis === 'vertical') {
         grid.horizontalMajorCurves = createDefaultMajorCurves(
           grid.horizontalMajorPositions.length,
@@ -512,11 +542,9 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       }
       const curves =
         action.axis === 'vertical' ? grid.verticalMajorCurves : grid.horizontalMajorCurves;
-      const majorIndexes =
-        action.axis === 'vertical' ? grid.verticalMajorIndexes : grid.horizontalMajorIndexes;
       positions.splice(action.lineIndex, 1);
-      majorIndexes.splice(action.lineIndex, 1);
       curves.splice(action.lineIndex, 1);
+      syncMajorLineIndexes(grid, action.axis);
       if (action.axis === 'vertical') {
         grid.horizontalMajorCurves = createDefaultMajorCurves(
           grid.horizontalMajorPositions.length,

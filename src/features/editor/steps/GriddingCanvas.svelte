@@ -32,6 +32,7 @@
     isGridComplete,
     MIN_MAJOR_LINE_GAP,
     mapGridPoint,
+    normalizeMajorLineIndexes,
     sampleGridLine,
     unmapGridPoint,
   } from '../../../domain/gridding/model';
@@ -263,8 +264,6 @@
   const placedCount = $derived(getPlacedCornerCount(corners));
   const verticalMajorPositions = $derived(grid?.verticalMajorPositions ?? []);
   const horizontalMajorPositions = $derived(grid?.horizontalMajorPositions ?? []);
-  const verticalMajorIndexes = $derived(grid?.verticalMajorIndexes ?? []);
-  const horizontalMajorIndexes = $derived(grid?.horizontalMajorIndexes ?? []);
   const warpPoints = $derived(grid?.warpPoints ?? DEFAULT_GRID_WARP_POINTS);
   const displayedWarpPoints = $derived(warpPoints);
   const verticalMajorCurves = $derived(grid?.verticalMajorCurves ?? []);
@@ -372,6 +371,20 @@
         : position,
     ),
   );
+  const displayedVerticalMajorIndexes = $derived(
+    normalizeMajorLineIndexes(
+      grid?.verticalMajorIndexes,
+      displayedVerticalMajorLines,
+      grid?.columns ?? 1,
+    ),
+  );
+  const displayedHorizontalMajorIndexes = $derived(
+    normalizeMajorLineIndexes(
+      grid?.horizontalMajorIndexes,
+      displayedHorizontalMajorLines,
+      grid?.rows ?? 1,
+    ),
+  );
   const placedPoints = $derived(
     GRID_CORNERS.flatMap((cornerId) => {
       const point = corners[cornerId];
@@ -451,7 +464,7 @@
       );
       if (!base) return;
       const point = mapGridPoint(grid.corners, base.u, base.v, displayedWarpPoints);
-      const majorIndex = verticalMajorIndexes[lineIndex];
+      const majorIndex = displayedVerticalMajorIndexes[lineIndex];
       const text = formatGridCellCount(
         majorIndex === undefined ? position : majorIndex / grid.columns,
         grid.columns,
@@ -479,7 +492,7 @@
       );
       if (!base) return;
       const point = mapGridPoint(grid.corners, base.u, base.v, displayedWarpPoints);
-      const majorIndex = horizontalMajorIndexes[lineIndex];
+      const majorIndex = displayedHorizontalMajorIndexes[lineIndex];
       const text = formatGridCellCount(
         majorIndex === undefined ? position : majorIndex / grid.rows,
         grid.rows,
@@ -495,6 +508,12 @@
     });
     return labels;
   });
+  const overlayStrokeStyle = $derived.by(() => {
+    const scale = Math.min(zoom, 4);
+    const thin = 1.0 * scale;
+    const thick = 2.4 * scale;
+    return `--grid-thin-stroke: ${thin.toFixed(2)}px; --grid-thick-stroke: ${thick.toFixed(2)}px; --grid-thick-hover-stroke: ${(thick + 1.25).toFixed(2)}px;`;
+  });
   const lines = $derived.by(() => {
     if (!grid || !isGridComplete(grid.corners)) return [];
     const allLines = getGridLines(
@@ -504,22 +523,12 @@
       displayedWarpPoints,
       displayedVerticalMajorLines,
       displayedHorizontalMajorLines,
-      verticalMajorIndexes,
-      horizontalMajorIndexes,
+      displayedVerticalMajorIndexes,
+      displayedHorizontalMajorIndexes,
     );
     const verticalCount = grid.columns + 1;
-    const verticalMajorIndexSet = new Set(verticalMajorIndexes);
-    displayedVerticalMajorLines.forEach((position, lineIndex) => {
-      if (verticalMajorIndexes[lineIndex] === undefined) {
-        verticalMajorIndexSet.add(Math.round(position * grid.columns));
-      }
-    });
-    const horizontalMajorIndexSet = new Set(horizontalMajorIndexes);
-    displayedHorizontalMajorLines.forEach((position, lineIndex) => {
-      if (horizontalMajorIndexes[lineIndex] === undefined) {
-        horizontalMajorIndexSet.add(Math.round(position * grid.rows));
-      }
-    });
+    const verticalMajorIndexSet = new Set(displayedVerticalMajorIndexes);
+    const horizontalMajorIndexSet = new Set(displayedHorizontalMajorIndexes);
     const buildBoundaryPoints = (edge: GridBoundaryEdge): NormalizedPoint[] => {
       const sampleCount = getBoundarySampleCount(edge, displayedBoundaryWaves);
       return Array.from({ length: sampleCount + 1 }, (_unused, step) => {
@@ -940,7 +949,7 @@
     }
     if (readOnly) {
       return grid && isGridComplete(grid.corners)
-        ? `Raster: ${grid.rows} × ${grid.columns} Kästchen.`
+        ? `Raster: ${grid.columns} Spalten × ${grid.rows} Zeilen.`
         : 'Für dieses Bild ist noch kein vollständiges Grid vorhanden.';
     }
     if (nextCorner) {
@@ -2422,7 +2431,7 @@
   {/if}
 {/snippet}
 
-<div class="gridding-canvas">
+<div class="gridding-canvas" style={overlayStrokeStyle}>
   <div class="canvas-toolbar">
     <p class="canvas-hint">{hintText}</p>
     <div class="canvas-actions">
@@ -2708,13 +2717,13 @@
 
   .grid-line {
     fill: none;
-    stroke: rgb(214 40 40 / 55%);
-    stroke-width: 1;
+    stroke: rgb(196 24 24 / 68%);
+    stroke-width: var(--grid-thin-stroke, 1px);
   }
 
   .grid-line.major {
     stroke: #9d0208;
-    stroke-width: 2.5;
+    stroke-width: var(--grid-thick-stroke, 2.4px);
   }
 
   .major-line-count {
@@ -2782,7 +2791,7 @@
   .major-line-handle {
     fill: none;
     stroke: #9d0208;
-    stroke-width: 2.5;
+    stroke-width: var(--grid-thick-stroke, 2.4px);
     pointer-events: none;
   }
 
@@ -2790,14 +2799,14 @@
   .major-line-handle.dragging,
   .major-line-handle:focus-visible {
     stroke: #d62828;
-    stroke-width: 4;
+    stroke-width: var(--grid-thick-hover-stroke, 3.65px);
     outline: none;
   }
 
   .major-line-preview {
     fill: none;
     stroke: #d62828;
-    stroke-width: 2.5;
+    stroke-width: var(--grid-thick-stroke, 2.4px);
     stroke-dasharray: 8 5;
     pointer-events: none;
   }
