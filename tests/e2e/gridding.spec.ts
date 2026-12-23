@@ -1143,6 +1143,17 @@ test('straightens chart image non-destructively and keeps it in later steps', as
     .toBe(`${rectified.width}x${rectified.height}`);
 
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const currentRectifiedSource = (await readImageInfo()).src;
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Begradigt', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect.poll(async () => (await readImageInfo()).src).toBe(currentRectifiedSource);
+
   await page.getByRole('button', { name: 'Begradigt', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Begradigen', exact: true })).toHaveAttribute(
     'aria-pressed',

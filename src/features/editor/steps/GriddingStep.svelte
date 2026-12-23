@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
   import {
     DEFAULT_GRID_COLUMNS,
     DEFAULT_GRID_ROWS,
@@ -17,8 +16,9 @@
     normalizeGridSize,
   } from '../../../domain/gridding/model';
   import {
+    getCachedRectifiedImageUrl,
     getRectificationKey,
-    renderRectifiedImage,
+    renderRectifiedImageCached,
   } from '../../../lib/image/rectify';
   import type { ProjectImage } from '../../../domain/project/model';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
@@ -147,7 +147,6 @@
   let rasterView = $state<RasterView>(loadRasterView());
   let rectifiedUrl = $state<string | null>(null);
   let rectifiedKey = $state<string | null>(null);
-  let rectifiedObjectUrl: string | null = null;
   let rectifying = $state(false);
   let rectifyError = $state<string | null>(null);
 
@@ -166,17 +165,13 @@
   const isStraightenedView = $derived(
     currentRectifyKey !== null && rasterView === 'straightened',
   );
-
-  function clearRectifiedImage(): void {
-    if (rectifiedObjectUrl) {
-      URL.revokeObjectURL(rectifiedObjectUrl);
-      rectifiedObjectUrl = null;
-    }
-    rectifiedUrl = null;
-    rectifiedKey = null;
-  }
-
-  onDestroy(clearRectifiedImage);
+  const cachedRectifiedUrl = $derived.by(() => {
+    if (!grid || !grid.straighteningEnabled || !isGridComplete(grid.corners)) return null;
+    return getCachedRectifiedImageUrl(grid);
+  });
+  const displayedRectifiedUrl = $derived(
+    rectifiedKey === currentRectifyKey && rectifiedUrl ? rectifiedUrl : cachedRectifiedUrl,
+  );
 
   $effect(() => {
     const image = selectedImage;
@@ -228,13 +223,22 @@
     const currentGrid = grid;
     const key = currentRectifyKey;
     if (!blob || !currentGrid || !key) {
-      clearRectifiedImage();
+      rectifiedUrl = null;
+      rectifiedKey = null;
       rectifying = false;
       rectifyError = null;
       return;
     }
     if (rasterView !== 'straightened') {
       rectifying = false;
+      return;
+    }
+    const cachedUrl = getCachedRectifiedImageUrl(currentGrid);
+    if (cachedUrl) {
+      rectifiedUrl = cachedUrl;
+      rectifiedKey = key;
+      rectifying = false;
+      rectifyError = null;
       return;
     }
     if (rectifiedKey === key && rectifiedUrl) {
@@ -247,16 +251,12 @@
     rectifying = true;
     rectifyError = null;
 
-    renderRectifiedImage(blob, currentGrid)
-      .then((rectifiedBlob) => {
+    renderRectifiedImageCached(blob, currentGrid)
+      .then((url) => {
         if (cancelled) return;
-        const nextUrl = URL.createObjectURL(rectifiedBlob);
-        const previousUrl = rectifiedObjectUrl;
-        rectifiedObjectUrl = nextUrl;
-        rectifiedUrl = nextUrl;
+        rectifiedUrl = url;
         rectifiedKey = key;
         rectifying = false;
-        if (previousUrl) URL.revokeObjectURL(previousUrl);
       })
       .catch((error) => {
         console.error('Failed to straighten grid image', currentGrid.imageId, error);
@@ -529,11 +529,11 @@
       {#if isStraightenedView}
         {#if rectifyError}
           <p class="error" role="alert">{rectifyError}</p>
-        {:else if rectifying || !rectifiedUrl || rectifiedKey !== currentRectifyKey}
+        {:else if rectifying || !displayedRectifiedUrl}
           <p class="status-text">Bild wird begradigt …</p>
         {:else}
           <GriddingCanvas
-            src={rectifiedUrl}
+            src={displayedRectifiedUrl}
             fileName={selectedImage.fileName}
             grid={createStraightenedGrid(grid)}
             readOnly
