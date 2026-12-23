@@ -305,6 +305,26 @@ my-project.csfairy
 - Undo/redo history is bounded to the latest 30 actions both in the app and in
   archives; older entries are dropped when recording, loading or importing.
 
+## Troubleshooting Supabase sync
+
+- **Table/bucket errors:** rerun [`supabase/schema.sql`](./supabase/schema.sql) in
+  the SQL editor; it is idempotent and also grants explicit table permissions.
+  If Supabase reports a missing table in the schema cache, reload the API
+  schema cache in the dashboard or wait briefly.
+- **`new row violates row-level security policy` / `permission denied`:** make
+  sure the SQL script ran completely and that Email auth is enabled; signed-in
+  users only access rows/files under their own `user_id`/folder.
+- **`Bucket not found` / storage 403:** the private bucket `project-images`
+  and its storage policies from the SQL script must exist. Do not make the
+  bucket public.
+- **`Invalid API key` / login errors:** use the Project URL (no `/rest/v1`
+  suffix) and the anon/publishable key, never the service-role/secret key.
+  For confirmed-email projects either confirm the user, disable confirmation,
+  or let the admin auto-confirm the user.
+- The Sync dialog shows the last Supabase error message (including details and
+  hints); browser devtools → Network and Supabase → Logs show the failing
+  request.
+
 ## Vector symbol curation (development)
 
 Extracted raster symbol icons can be traced into vector candidates, reviewed

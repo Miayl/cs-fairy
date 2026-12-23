@@ -54,6 +54,12 @@ create policy "Users manage own project images"
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
+-- Explicit Data API grants (Supabase usually sets these by default for new
+-- public tables, but keeping them explicit avoids permission surprises).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.projects to authenticated;
+grant select, insert, update, delete on public.project_images to authenticated;
+
 insert into storage.buckets (id, name, public)
 values ('project-images', 'project-images', false)
 on conflict (id) do nothing;

@@ -72,8 +72,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
-  if (isRecord(error) && typeof error.message === 'string' && error.message) {
-    return error.message;
+  if (isRecord(error)) {
+    const parts: string[] = [];
+    if (typeof error.message === 'string' && error.message) parts.push(error.message);
+    if (typeof error.details === 'string' && error.details) parts.push(error.details);
+    if (typeof error.hint === 'string' && error.hint) parts.push(error.hint);
+    if (parts.length > 0) return parts.join(' · ');
+    if (typeof error.error_description === 'string' && error.error_description) {
+      return error.error_description;
+    }
+    if (typeof error.error === 'string' && error.error) return error.error;
   }
   return 'Unbekannter Fehler';
 }
