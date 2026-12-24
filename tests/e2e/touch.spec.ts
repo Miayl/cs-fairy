@@ -134,6 +134,10 @@ test('supports touch taps for workflow controls, grid corners, assignment and ma
   const assignmentImage = page.locator('.assignment-viewer .image-stage img');
   await expect(assignmentImage).toBeVisible();
   await assignmentImage.scrollIntoViewIfNeeded();
+  const assignmentImageInfo = await assignmentImage.evaluate((element) => {
+    const image = element as HTMLImageElement;
+    return { src: image.src, width: image.naturalWidth, height: image.naturalHeight };
+  });
   const assignmentBox = await assignmentImage.boundingBox();
   expect(assignmentBox).not.toBeNull();
   if (!assignmentBox) return;
@@ -156,6 +160,11 @@ test('supports touch taps for workflow controls, grid corners, assignment and ma
   const markingImage = page.locator('.chart-overlay-viewer .image-stage img');
   await expect(markingImage).toBeVisible();
   await markingImage.scrollIntoViewIfNeeded();
+  const markingImageInfo = await markingImage.evaluate((element) => {
+    const image = element as HTMLImageElement;
+    return { src: image.src, width: image.naturalWidth, height: image.naturalHeight };
+  });
+  expect(markingImageInfo).toEqual(assignmentImageInfo);
   const markingBox = await markingImage.boundingBox();
   expect(markingBox).not.toBeNull();
   if (!markingBox) return;
@@ -165,9 +174,36 @@ test('supports touch taps for workflow controls, grid corners, assignment and ma
   });
   const firstCell = cellPoint(2, 2);
   await touchTap(page, firstCell.x, firstCell.y);
-  await expect(page.locator('.cell-marked')).toHaveCount(1);
+  const markedCell = page.locator('.cell-marked');
+  await expect(markedCell).toHaveCount(1);
+  expect(
+    await markedCell.evaluate((element) => {
+      const svg = element.ownerSVGElement;
+      const stage = svg?.closest('.image-stage');
+      const viewBox = svg?.viewBox.baseVal;
+      if (!svg || !stage || !viewBox) return null;
+      const cellWidth = viewBox.width / 20;
+      const cellHeight = viewBox.height / 15;
+      const round = (value: number) => Number(value.toFixed(4));
+      return {
+        x: round(Number(element.getAttribute('x')) / cellWidth),
+        y: round(Number(element.getAttribute('y')) / cellHeight),
+        width: round(Number(element.getAttribute('width')) / cellWidth),
+        height: round(Number(element.getAttribute('height')) / cellHeight),
+        viewBoxMatchesStage:
+          Math.abs(viewBox.width - stage.clientWidth) < 1 &&
+          Math.abs(viewBox.height - stage.clientHeight) < 1,
+      };
+    }),
+  ).toEqual({
+    x: 2,
+    y: 2,
+    width: 1,
+    height: 1,
+    viewBoxMatchesStage: true,
+  });
   await touchTap(page, firstCell.x, firstCell.y);
-  await expect(page.locator('.cell-marked')).toHaveCount(0);
+  await expect(markedCell).toHaveCount(0);
 
   await touchTapLocator(page, page.getByRole('button', { name: 'Area mode', exact: true }));
   const start = cellPoint(6, 0);

@@ -373,8 +373,10 @@ step 2).
     original view and read-only straightened view; the straightened
     PNG is stored in IndexedDB (`rectifiedImages`) matching the grid geometry,
     kept in memory (LRU) and reused in Grid,
-    Assignment and Marking without recalculation. Optionally it is
-    exported/imported in the `.csfairy` archive; only changed
+    Assignment and Marking without recalculation. Assignment and Marking
+    always use the straightened view so cell overlays and clicks match the
+    chart grid, even while the grid's straightening toggle stays off.
+    Optionally it is exported/imported in the `.csfairy` archive; only changed
     geometry or missing cache triggers a new calculation.
   - Compatibility with older stored 3×3 mesh/curve data
     (normalization on load, shared reset).

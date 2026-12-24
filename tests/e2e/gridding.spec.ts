@@ -1765,6 +1765,53 @@ test('persists rectified images and reuses them in Raster, Zuordnung and Markier
     .toBe('37x23');
 });
 
+test('uses the straightened chart image for marking even when straightening is off', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-MarkingStraightened', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('button', { name: 'Begradigen', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+
+  const readVisibleStageImage = () =>
+    page.locator('.image-stage img').evaluate((element) => {
+      const image = element as HTMLImageElement;
+      return { src: image.src, width: image.naturalWidth, height: image.naturalHeight };
+    });
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  await expect.poll(async () => (await readVisibleStageImage()).width).toBe(400);
+  const assignmentImageInfo = await readVisibleStageImage();
+  expect(`${assignmentImageInfo.width}x${assignmentImageInfo.height}`).toBe('400x300');
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingViewer = page.locator('.chart-overlay-viewer');
+  const markingImage = markingViewer.locator('.image-stage img');
+  await expect(markingImage).toBeVisible();
+  expect(await readVisibleStageImage()).toEqual(assignmentImageInfo);
+
+  const markingBox = await markingImage.boundingBox();
+  expect(markingBox).not.toBeNull();
+  if (!markingBox) return;
+  await page.mouse.click(
+    markingBox.x + markingBox.width * (2.5 / 20),
+    markingBox.y + markingBox.height * (2.5 / 15),
+  );
+  const markedCell = markingViewer.locator('.cell-marked');
+  await expect(markedCell).toHaveCount(1);
+  expect(await normalizedCellRect(markedCell)).toMatchObject({
+    x: 2,
+    y: 2,
+    width: 1,
+    height: 1,
+  });
+});
+
 test('exports and imports cached rectified images in .csfairy archives', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-RectifiedArchive');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();

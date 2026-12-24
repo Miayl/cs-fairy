@@ -493,8 +493,7 @@ const EN: Record<string, string> = {
   'In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.':
     'Click the corner area of a cell (e.g. top left) to mark the triangle at that corner finished or toggle the mark. Right-click removes a marked triangle.',
   'fertig markiert': 'finished',
-  'Kästchen des aktiven Garns (Garn erneut anklicken zum Abwählen)':
-    'Cells of the active floss (click floss again to deselect)',
+  'Kästchen des aktiven Garns': 'Cells of the active floss',
   'Kein Garn aktiv – Garn in der Seitenleiste anklicken zum Hervorheben':
     'No active floss – click a floss in the sidebar to highlight',
   'Für das Markieren wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.':

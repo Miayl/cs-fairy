@@ -47,7 +47,13 @@
     () => images,
     () => grids,
     () => repository,
-    { imageLogLabel: 'grid image', rectificationLogLabel: 'overlay image' },
+    {
+      imageLogLabel: 'grid image',
+      rectificationLogLabel: 'overlay image',
+      // Marking always uses the straightened chart image once the grid is
+      // complete, just like Assignment, so cell overlays stay aligned.
+      requireStraighteningEnabled: false,
+    },
   );
 
   let toolMode = $state<'toggle' | 'area' | 'erase'>('toggle');
@@ -314,7 +320,7 @@
         {#if activeFlossId}
           <span class="legend-item">
             <span class="legend-swatch legend-highlighted" aria-hidden="true"></span>
-            {t('Kästchen des aktiven Garns (Garn erneut anklicken zum Abwählen)')}
+            {t('Kästchen des aktiven Garns')}
           </span>
         {:else}
           <span class="legend-item legend-muted">
@@ -330,25 +336,15 @@
       <p class="error" role="alert">{view.imageError}</p>
     {:else if view.imageUrl && view.selectedImage}
       {#if selectedGrid && gridComplete}
-        {#if view.currentRectifyKey}
-          {#if view.rectifyError}
-            <p class="error" role="alert">{view.rectifyError}</p>
-          {:else if view.rectifying || !view.displayedRectifiedUrl}
-            <p class="status-text">{t('Bild wird begradigt …')}</p>
-          {:else}
-            {@render markingCanvas(
-              view.displayedRectifiedUrl,
-              view.selectedImage.fileName,
-              createStraightenedGrid(selectedGrid),
-              selectedGrid.rows,
-              selectedGrid.columns,
-            )}
-          {/if}
+        {#if view.rectifyError}
+          <p class="error" role="alert">{view.rectifyError}</p>
+        {:else if view.rectifying || !view.displayedRectifiedUrl}
+          <p class="status-text">{t('Bild wird begradigt …')}</p>
         {:else}
           {@render markingCanvas(
-            view.imageUrl,
+            view.displayedRectifiedUrl,
             view.selectedImage.fileName,
-            selectedGrid,
+            createStraightenedGrid(selectedGrid),
             selectedGrid.rows,
             selectedGrid.columns,
           )}
