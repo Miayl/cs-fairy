@@ -97,6 +97,11 @@ describe('bundled stitch symbol library', () => {
       'Leerer Strahlenstern',
       'Einfacher Strich',
       'Doppelstrich',
+      'Stern mit Umriss',
+      'Angekreuztes Kästchen',
+      'Angekreuztes Kreuzkästchen',
+      'Leeres Kästchen',
+      'Umrandetes Kreuz',
     ];
     for (const name of removedNames) {
       expect(STITCH_SYMBOLS.some((symbol) => symbol.name === name)).toBe(false);

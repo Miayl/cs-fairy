@@ -41,7 +41,7 @@ yarn preview   # serve dist/ locally
   allows, and one page per chart image: vector generated clean symbol grid (or
   straightened image as per-chart choice) or straightened image.
 - **Assignment & Flosses:** 3/4 stitches, symbol matching with candidates,
-  unassigned-cell count and highlight, OCR legend extraction, 252 vector
+  unassigned-cell count and highlight, OCR legend extraction, 247 vector
   symbols, filters and icon editor. Flosses can be activated and deactivated
   in both Assignment and Marking.
 - **Touch & iPad:** touch painting, one-finger pan, pinch zoom, coarse-pointer
