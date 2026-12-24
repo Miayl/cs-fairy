@@ -28,8 +28,7 @@
   import { getLocale, t } from '../../lib/i18n.svelte';
   import GitHubLink from '../../ui/GitHubLink.svelte';
   import Icon from '../../ui/Icon.svelte';
-  import LanguageControl from '../LanguageControl.svelte';
-  import ThemeControl from '../ThemeControl.svelte';
+  import DisplayMenu from '../../ui/DisplayMenu.svelte';
   import SyncControl from '../sync/SyncControl.svelte';
 
   interface Props {
@@ -52,6 +51,9 @@
   let conflictDialog = $state<HTMLDialogElement>();
   let pendingImport = $state.raw<ProjectArchiveData | null>(null);
   let conflictStep = $state<'conflict' | 'confirm-replace'>('conflict');
+  let deleteDialog = $state<HTMLDialogElement>();
+  let pendingDelete = $state<Project | null>(null);
+  let deleting = $state(false);
   let trashEntries = $state<TrashProjectRecord[]>([]);
   let trashError = $state<string | null>(null);
   let restoringTrashId = $state<string | null>(null);
@@ -142,18 +144,42 @@
     }
   }
 
-  async function deleteProject(project: Project): Promise<void> {
-    const confirmed = window.confirm(t('Projekt „{name}“ wirklich löschen?', { name: project.name }));
-    if (!confirmed) return;
+  function requestDelete(project: Project): void {
+    pendingDelete = project;
+    void tick().then(() => {
+      if (deleteDialog && !deleteDialog.open) deleteDialog.showModal();
+    });
+  }
 
+  function closeDeleteDialog(): void {
+    if (deleting) return;
+    if (deleteDialog?.open) deleteDialog.close();
+    pendingDelete = null;
+  }
+
+  function handleDeleteDialogClick(event: MouseEvent): void {
+    if (event.target === event.currentTarget) closeDeleteDialog();
+  }
+
+  async function confirmDelete(): Promise<void> {
+    const project = pendingDelete;
+    if (!project || deleting) return;
+    deleting = true;
     errorMessage = null;
     statusMessage = null;
     try {
       await repository.deleteProject(project.id);
       await refreshProjects();
+      statusMessage = t('Projekt „{name}“ wurde in den Papierkorb verschoben.', {
+        name: project.name,
+      });
     } catch (error) {
       console.error('Failed to delete project', error);
       errorMessage = t('Projekt konnte nicht gelöscht werden.');
+    } finally {
+      deleting = false;
+      if (deleteDialog?.open) deleteDialog.close();
+      pendingDelete = null;
     }
   }
 
@@ -294,8 +320,7 @@
       <p class="subtitle">{t('Kreuzstichvorlagen digitalisieren')}</p>
     </div>
     <div class="header-actions">
-      <LanguageControl />
-      <ThemeControl />
+      <DisplayMenu />
       <SyncControl {syncService} />
       <button class="button" type="button" onclick={openImportPicker} disabled={importing}>
         <Icon name="upload" />
@@ -333,13 +358,14 @@
         bind:value={newProjectName}
       />
       <button
-        class="button button-primary icon-button"
+        class="button button-primary create-submit"
         type="submit"
         disabled={creating || newProjectName.trim().length === 0}
         aria-label={creating ? t('Projekt wird angelegt') : t('Projekt anlegen')}
         title={t('Projekt anlegen')}
       >
         <Icon name="plus" />
+        {creating ? t('Wird angelegt …') : t('Anlegen')}
       </button>
     </form>
   </section>
@@ -355,6 +381,12 @@
       <ul class="project-grid">
         {#each projectCards as { project, syncBadge, transfer } (project.id)}
           <li class="project-card">
+            <button
+              class="project-card-open"
+              type="button"
+              onclick={() => onOpen(project.id)}
+              aria-label={t('Projekt {name} öffnen', { name: project.name })}
+            ></button>
             <div class="project-card-body">
               <h3>{project.name}</h3>
               <p class="project-meta">
@@ -397,7 +429,7 @@
               <button
                 class="button button-danger icon-button"
                 type="button"
-                onclick={() => deleteProject(project)}
+                onclick={() => requestDelete(project)}
                 aria-label={t('Projekt {name} löschen', { name: project.name })}
                 title={t('Löschen')}
               >
@@ -521,6 +553,37 @@
       </div>
     {/if}
   </dialog>
+  <dialog
+    bind:this={deleteDialog}
+    class="delete-dialog"
+    aria-labelledby="delete-dialog-heading"
+    onclick={handleDeleteDialogClick}
+    onclose={() => {
+      if (!deleting) pendingDelete = null;
+    }}
+  >
+    {#if pendingDelete}
+      <div class="import-dialog-body">
+        <h2 id="delete-dialog-heading">{t('Projekt löschen?')}</h2>
+        <p>
+          {t('Das Projekt „{name}“ wird in den Papierkorb verschoben und kann dort wiederhergestellt werden (die letzten 3 gelöschten Projekte bleiben erhalten).', { name: pendingDelete.name })}
+        </p>
+        <div class="import-dialog-actions">
+          <button class="button" type="button" onclick={closeDeleteDialog} disabled={deleting}>
+            {t('Abbrechen')}
+          </button>
+          <button
+            class="button button-danger"
+            type="button"
+            onclick={confirmDelete}
+            disabled={deleting}
+          >
+            {deleting ? t('Wird gelöscht …') : t('Löschen')}
+          </button>
+        </div>
+      </div>
+    {/if}
+  </dialog>
 </div>
 
 <style>
@@ -599,6 +662,11 @@
     flex: 1 1 16rem;
   }
 
+  .create-submit {
+    flex: 0 0 auto;
+    min-width: 6.5rem;
+  }
+
   .project-list {
     margin-top: 2rem;
   }
@@ -620,16 +688,50 @@
   }
 
   .project-card {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
     padding: 1.1rem 1.25rem;
+    transition: border-color 120ms ease;
+  }
+
+  .project-card:has(.project-card-open:hover) {
+    border-color: var(--color-accent);
+  }
+
+  .project-card-open {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .project-card-open:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
   }
 
   .project-card-body {
     min-width: 0;
+    pointer-events: none;
+  }
+
+  .project-actions {
+    position: relative;
+    z-index: 2;
+  }
+
+  @media (min-width: 720px) {
+    .project-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   .project-card h3 {
@@ -701,7 +803,8 @@
     gap: 0.5rem;
   }
 
-  .import-dialog {
+  .import-dialog,
+  .delete-dialog {
     width: min(94vw, 30rem);
     padding: 0;
     border: 1px solid var(--color-border);
@@ -711,7 +814,8 @@
     box-shadow: var(--shadow-lg, 0 22px 60px rgb(0 0 0 / 40%));
   }
 
-  .import-dialog::backdrop {
+  .import-dialog::backdrop,
+  .delete-dialog::backdrop {
     background: rgb(20 20 20 / 52%);
   }
 
@@ -721,12 +825,14 @@
     padding: 1.1rem 1.25rem 1.25rem;
   }
 
-  .import-dialog h2 {
+  .import-dialog h2,
+  .delete-dialog h2 {
     margin: 0;
     font-size: 1.1rem;
   }
 
-  .import-dialog p {
+  .import-dialog p,
+  .delete-dialog p {
     margin: 0;
     line-height: 1.4;
   }

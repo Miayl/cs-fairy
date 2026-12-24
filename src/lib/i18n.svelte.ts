@@ -170,6 +170,20 @@ const EN: Record<string, string> = {
     '{count} assigned cells will also be removed.',
   'Garn „{summary}“ wirklich löschen?': 'Really delete floss “{summary}”?',
   Garne: 'Flosses',
+  'Garn-Seitenleiste ausblenden': 'Hide floss sidebar',
+  'Garn-Seitenleiste einblenden': 'Show floss sidebar',
+  Hinweis: 'Hint',
+  Anzeige: 'Display',
+  'Sprache und Farbschema': 'Language and color scheme',
+  Anlegen: 'Create',
+  'Wird angelegt …': 'Creating …',
+  'Projekt {name} öffnen': 'Open project {name}',
+  'Projekt löschen?': 'Delete project?',
+  'Das Projekt „{name}“ wird in den Papierkorb verschoben und kann dort wiederhergestellt werden (die letzten 3 gelöschten Projekte bleiben erhalten).':
+    'The project “{name}” will be moved to the trash and can be restored there (the last 3 deleted projects are kept).',
+  'Wird gelöscht …': 'Deleting …',
+  'Projekt „{name}“ wurde in den Papierkorb verschoben.':
+    'Project “{name}” was moved to the trash.',
   '{count} Garne': '{count} flosses',
   '{visible} von {total} Garnen sichtbar': '{visible} of {total} flosses visible',
   'Garne aus einer Legende extrahieren': 'Extract flosses from a legend',
@@ -504,6 +518,7 @@ const EN: Record<string, string> = {
     'Click the corner area of a cell (e.g. top left) to mark the triangle at that corner finished or toggle the mark. Right-click removes a marked triangle.',
   'fertig markiert': 'finished',
   'Kästchen des aktiven Garns': 'Cells of the active floss',
+  'Kein Garn aktiv': 'No active floss',
   'Kein Garn aktiv – Garn in der Seitenleiste anklicken zum Hervorheben':
     'No active floss – click a floss in the sidebar to highlight',
   'Für das Markieren wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.':

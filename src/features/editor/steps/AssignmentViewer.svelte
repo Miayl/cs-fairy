@@ -477,6 +477,7 @@
   {#if chartImages.length === 0}
     <p class="empty-hint">{t('Für die Zuordnung wird zuerst eine Stickvorlage benötigt.')}</p>
   {:else}
+    <div class="assignment-toolbar">
     <div class="assignment-controls">
       <label class="field-label image-field">
         {t('Stickvorlage')}
@@ -556,15 +557,18 @@
     {/if}
 
     <div class="assignment-hint-row">
-      <p class="assignment-hint">
-        {#if removeMode && activeFloss}
-          {t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen. Rechtsklick entfernt eine Zuordnung.')}
-        {:else if splitMode}
-          {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
-        {:else}
-          {t('Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
-        {/if}
-      </p>
+      <details class="toolbar-help">
+        <summary>{t('Hinweis')}</summary>
+        <p class="assignment-hint">
+          {#if removeMode && activeFloss}
+            {t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen. Rechtsklick entfernt eine Zuordnung.')}
+          {:else if splitMode}
+            {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
+          {:else}
+            {t('Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
+          {/if}
+        </p>
+      </details>
       <div class="candidate-actions">
         {#if activeFloss && candidateList.length > 0}
           <span class="candidate-count">{t('{count} Kandidaten', { count: candidateList.length })}</span>
@@ -600,6 +604,7 @@
           </button>
         </div>
       </div>
+    </div>
     </div>
 
     <div class="assignment-legend" aria-label={t('Farblegende')}>
@@ -782,15 +787,49 @@
     gap: 0.75rem;
   }
 
+  .assignment-toolbar {
+    position: sticky;
+    top: 0.5rem;
+    z-index: 6;
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
   .assignment-controls {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
     gap: 0.75rem;
-    padding: 0.85rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
+  }
+
+  .toolbar-help {
+    flex: 1 1 14rem;
+    min-width: 0;
+    color: var(--color-text-muted);
+    font-size: 0.84rem;
+    line-height: 1.35;
+  }
+
+  .toolbar-help summary {
+    width: fit-content;
+    cursor: pointer;
+    color: var(--color-text-muted);
+    font-weight: 600;
+    user-select: none;
+  }
+
+  .toolbar-help[open] summary {
+    margin-bottom: 0.3rem;
+    color: var(--color-text);
+  }
+
+  .toolbar-help .assignment-hint {
+    margin: 0;
   }
 
   .image-field {
