@@ -700,16 +700,16 @@ const EN: Record<string, string> = {
     'A chart image is required for export first.',
   '{columns} × {rows} Kästchen': '{columns} × {rows} cells',
   'Raster unvollständig': 'Grid incomplete',
-  'Für den PDF-Export wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt; dieses Bild wird nicht exportiert.':
-    'PDF export requires a complete grid in the “Grid” step first; this image is not exported.',
+  'Für den PDF-Export wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt; dieses Bild wird nicht exportiert und die XSD bleibt unvollständig.':
+    'PDF export requires a complete grid in the “Grid” step first; this image is not exported and the XSD remains incomplete.',
   'Sauberes Raster': 'Clean grid',
   'Alle Kästchen sind zugeordnet – das PDF enthält ein erzeugtes Raster mit Symbolen.':
     'All cells are assigned – the PDF contains a generated grid with symbols.',
   'Alle Kästchen sind zugeordnet – für dieses Chartbild wird stattdessen das begradigte Bild exportiert.':
     'All cells are assigned – the straightened image is exported for this chart image instead.',
   'Begradigtes Bild': 'Straightened image',
-  'Noch {unassigned} von {total} Kästchen sind nicht zugeordnet – das PDF enthält das begradigte Bild.':
-    '{unassigned} of {total} cells are not assigned yet – the PDF contains the straightened image.',
+  'Noch {unassigned} von {total} Kästchen sind nicht zugeordnet – das PDF enthält das begradigte Bild und die XSD ist unvollständig.':
+    '{unassigned} of {total} cells are not assigned yet – the PDF contains the straightened image and the XSD is incomplete.',
   'PDF wird erstellt …': 'Creating PDF …',
   'PDF exportieren': 'Export PDF',
   'PDF „{name}“ wurde exportiert.': 'PDF “{name}” was exported.',
@@ -719,8 +719,6 @@ const EN: Record<string, string> = {
   'XSD mit allen Chartbildern exportieren': 'Export XSD with all chart images',
   'Für den XSD-Export muss zuerst mindestens ein Kästchen zugeordnet werden.':
     'At least one cell must be assigned before exporting XSD.',
-  'Die XSD ist unvollständig: Dieses Chartbild hat noch kein vollständig zugeordnetes Raster.':
-    'The XSD is incomplete: this chart image does not have a fully assigned grid yet.',
   'XSD exportieren': 'Export XSD',
   'XSD wird erstellt …': 'Creating XSD …',
   'XSD „{name}“ wurde exportiert.': 'XSD “{name}” was exported.',

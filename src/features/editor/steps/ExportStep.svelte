@@ -163,8 +163,8 @@
               </div>
               {#if !summary.completeGrid}
                 <span class="export-badge missing">{t('Raster unvollständig')}</span>
-                <p class="export-item-hint">
-                  {t('Für den PDF-Export wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt; dieses Bild wird nicht exportiert.')}
+                <p class="export-item-hint export-xsd-warning">
+                  {t('Für den PDF-Export wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt; dieses Bild wird nicht exportiert und die XSD bleibt unvollständig.')}
                 </p>
               {:else if summary.fullyAssigned}
                 <div
@@ -205,16 +205,11 @@
                 </div>
               {:else}
                 <span class="export-badge image">{t('Begradigtes Bild')}</span>
-                <p class="export-item-hint">
-                  {t('Noch {unassigned} von {total} Kästchen sind nicht zugeordnet – das PDF enthält das begradigte Bild.', {
+                <p class="export-item-hint export-xsd-warning">
+                  {t('Noch {unassigned} von {total} Kästchen sind nicht zugeordnet – das PDF enthält das begradigte Bild und die XSD ist unvollständig.', {
                     unassigned: formatNumber(summary.unassignedCells),
                     total: formatNumber(summary.totalCells),
                   })}
-                </p>
-              {/if}
-              {#if !summary.fullyAssigned}
-                <p class="export-xsd-warning">
-                  {t('Die XSD ist unvollständig: Dieses Chartbild hat noch kein vollständig zugeordnetes Raster.')}
                 </p>
               {/if}
             </div>
