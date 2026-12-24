@@ -193,3 +193,7 @@ accepted symbols are written to `src/lib/symbols/custom-symbols.ts`.
 - [`RELEASING.md`](./RELEASING.md) – CI, tags and GitHub releases
 - [`AGENTS.md`](../AGENTS.md) – working rules
 - [Test grid preview](./preview/testraster.svg) – sample legend and generated grid
+
+## License
+
+Released under the [MIT License](../LICENSE).
