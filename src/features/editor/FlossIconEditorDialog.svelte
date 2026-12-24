@@ -21,6 +21,7 @@
   import { t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
   import StitchSymbolSvg from '../../ui/StitchSymbolSvg.svelte';
+  import { captureFocus, restoreFocus } from '../../ui/focus-return';
 
   interface Props {
     floss: Floss;
@@ -32,6 +33,7 @@
   let { floss, onSelectSymbol, onUseExtracted, onClose }: Props = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
+  let returnFocus: HTMLElement | null = null;
   let selectedSymbolId = $state<string | null>(untrack(() => floss.symbolId ?? null));
   let searchQuery = $state('');
   let suggestions = $state<StitchSymbolSuggestion[]>([]);
@@ -63,7 +65,10 @@
   });
 
   onMount(() => {
+    returnFocus = captureFocus();
     dialog?.showModal();
+    dialog?.focus({ preventScroll: true });
+    return () => restoreFocus(returnFocus);
   });
 
   $effect(() => {
@@ -115,7 +120,11 @@
   }
 
   function closeDialog(): void {
-    onClose();
+    if (dialog?.open) {
+      dialog.close();
+    } else {
+      onClose();
+    }
   }
 
   function handleApply(): void {
@@ -132,6 +141,7 @@
   bind:this={dialog}
   class="icon-editor-dialog"
   aria-labelledby="icon-editor-heading"
+  tabindex="-1"
   onclose={onClose}
 >
   <div class="dialog-header">
@@ -204,9 +214,9 @@
       </div>
 
       {#if suggestionsLoading}
-        <p class="status-text" role="status">{t('Vorschläge werden berechnet …')}</p>
+        <p class="status-text" role="status" aria-live="polite">{t('Vorschläge werden berechnet …')}</p>
       {:else if suggestionsError}
-        <p class="error" role="alert">{suggestionsError}</p>
+        <p class="error" role="alert" aria-live="assertive">{suggestionsError}</p>
       {:else if !floss.symbolIcon && !floss.symbolId}
         <p class="empty-state">
           {t('Kein extrahiertes Icon für den Abgleich vorhanden – wähle ein Symbol aus der Übersicht.')}
@@ -340,27 +350,27 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--space-3);
     padding: 0.95rem 1.1rem 0.8rem;
     border-bottom: 1px solid var(--color-border);
   }
 
   .dialog-header h2 {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: var(--font-size-lg);
   }
 
   .dialog-subtitle {
     margin: 0.2rem 0 0;
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
   }
 
   .dialog-body {
     display: grid;
     align-content: start;
-    gap: 1rem;
-    padding: 1rem 1.1rem;
+    gap: var(--space-4);
+    padding: var(--space-4) 1.1rem;
     overflow: auto;
   }
 
@@ -385,7 +395,7 @@
   .suggestions-panel h3,
   .overview-panel h3 {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--font-size-md);
   }
 
   .icon-preview-frame {
@@ -409,7 +419,7 @@
   .preview-symbol-ref {
     margin-left: 0.35rem;
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
   }
 
   .icon-preview-image {
@@ -421,7 +431,7 @@
 
   .icon-preview-text {
     color: var(--color-accent);
-    font-size: 1.35rem;
+    font-size: var(--font-size-xl);
     font-weight: 700;
   }
 
@@ -434,7 +444,7 @@
   .preview-selection {
     margin: 0;
     color: var(--color-text);
-    font-size: 0.92rem;
+    font-size: var(--font-size-sm);
   }
 
   .extracted-reference {
@@ -442,7 +452,7 @@
     align-items: center;
     gap: 0.55rem;
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
   }
 
   .extracted-reference img {
@@ -461,7 +471,7 @@
 
   .hint {
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
   }
 
   .section-header,
@@ -484,7 +494,7 @@
   .status-text {
     margin: 0.2rem 0 0;
     color: var(--color-text-muted);
-    font-size: 0.84rem;
+    font-size: var(--font-size-sm);
   }
 
   .section-count {
@@ -496,7 +506,7 @@
     border-radius: 999px;
     background: var(--color-surface-muted);
     color: var(--color-text-muted);
-    font-size: 0.78rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
   }
 
@@ -508,7 +518,7 @@
   .suggestion-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .suggestion-card {
@@ -538,14 +548,14 @@
   }
 
   .suggestion-name {
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
     font-weight: 600;
     line-height: 1.25;
   }
 
   .suggestion-score {
     color: var(--color-text-muted);
-    font-size: 0.76rem;
+    font-size: var(--font-size-xs);
   }
 
   .overview-scroll {
@@ -568,7 +578,7 @@
     gap: 0.4rem;
     margin: 0;
     color: var(--color-text);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
   }
 
   .symbol-grid {
@@ -583,7 +593,7 @@
     align-content: start;
     gap: 0.2rem;
     min-height: 4.7rem;
-    padding: 0.4rem 0.25rem;
+    padding: 0.4rem var(--space-1);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-surface);
@@ -610,7 +620,7 @@
     display: -webkit-box;
     overflow: hidden;
     color: var(--color-text-muted);
-    font-size: 0.68rem;
+    font-size: var(--font-size-xs);
     line-height: 1.15;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -620,7 +630,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
     padding: 0.7rem 1.1rem 0.85rem;
     border-top: 1px solid var(--color-border);
   }

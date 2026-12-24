@@ -2975,19 +2975,19 @@
 <style>
   .gridding-canvas {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .canvas-toolbar {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .canvas-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .canvas-actions-primary,
@@ -2995,7 +2995,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .canvas-actions-secondary {
@@ -3048,7 +3048,7 @@
     align-items: center;
     gap: 0.35rem 0.45rem;
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
   }
 
   .layer-legend-title {
@@ -3065,7 +3065,7 @@
     background: var(--color-surface);
     color: var(--color-text);
     font: inherit;
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
     cursor: pointer;
   }
 
@@ -3104,7 +3104,7 @@
   .canvas-hint {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
   }
 
   .canvas-viewport {
@@ -3162,7 +3162,7 @@
     background: rgb(157 2 8 / 92%);
     color: #ffffff;
     box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
-    font-size: 0.68rem;
+    font-size: var(--font-size-xs);
     font-variant-numeric: tabular-nums;
     font-weight: 700;
     line-height: 1.2;
@@ -3365,11 +3365,11 @@
   .major-line-badge {
     position: fixed;
     z-index: 60;
-    padding: 0.2rem 0.5rem;
+    padding: 0.2rem var(--space-2);
     border-radius: 999px;
     background: rgb(24 24 24 / 90%);
     color: #ffffff;
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     pointer-events: none;
@@ -3395,7 +3395,7 @@
     background: var(--color-accent);
     color: var(--color-accent-contrast);
     box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
     pointer-events: none;
   }
@@ -3457,7 +3457,7 @@
     .corner-marker {
       width: 2.5rem;
       height: 2.5rem;
-      font-size: 0.9rem;
+      font-size: var(--font-size-sm);
     }
 
     .wave-handle,

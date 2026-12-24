@@ -258,7 +258,7 @@
   .image-card {
     display: grid;
     grid-template-columns: 10rem minmax(0, 1fr);
-    gap: 1rem;
+    gap: var(--space-4);
     padding: 0.85rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
@@ -286,8 +286,8 @@
   }
 
   .preview-state {
-    padding: 0.5rem;
-    font-size: 0.8rem;
+    padding: var(--space-2);
+    font-size: var(--font-size-xs);
     text-align: center;
   }
 
@@ -301,19 +301,19 @@
   .image-details h3 {
     margin: 0;
     overflow-wrap: anywhere;
-    font-size: 1rem;
+    font-size: var(--font-size-md);
   }
 
   .image-meta {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   .image-description {
     margin: 0;
     color: var(--color-text);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
     line-height: 1.4;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
@@ -321,13 +321,13 @@
 
   .compact-field {
     max-width: 12rem;
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
   }
 
   .compact-input {
     min-height: 2rem;
-    padding: 0.25rem 0.45rem;
-    font-size: 0.9rem;
+    padding: var(--space-1) 0.45rem;
+    font-size: var(--font-size-sm);
   }
 
   .image-actions {
@@ -349,7 +349,7 @@
     place-content: center;
     min-width: 2.75rem;
     min-height: 2.75rem;
-    font-size: 1.1rem;
+    font-size: var(--font-size-lg);
     font-weight: 700;
     line-height: 1;
     list-style: none;
@@ -386,7 +386,7 @@
 
   .image-edit-form {
     display: grid;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .image-edit-form textarea.input {

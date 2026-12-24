@@ -33,6 +33,7 @@
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import StitchSymbolSvg from '../../../ui/StitchSymbolSvg.svelte';
   import Icon from '../../../ui/Icon.svelte';
+  import { captureFocus, restoreFocus } from '../../../ui/focus-return';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
@@ -148,6 +149,7 @@
   let highlightUnassigned = $state(false);
   let thresholdPercent = $state(80);
   let candidateDialog = $state<HTMLDialogElement>();
+  let candidateReturnFocus: HTMLElement | null = null;
   let acceptCandidatesButton = $state<HTMLButtonElement>();
   let markedCandidates = $state<Set<string>>(new Set());
 
@@ -392,6 +394,7 @@
   function showCandidateDialog(): void {
     if (!candidateDialog || candidateDialog.open) return;
     markedCandidates = new Set();
+    candidateReturnFocus = captureFocus();
     candidateDialog.showModal();
     requestAnimationFrame(() => {
       if (candidateDialog?.open) acceptCandidatesButton?.focus();
@@ -421,9 +424,19 @@
     handleAcceptReviewedCandidates();
   }
 
+  function handleCandidateDialogClosed(): void {
+    markedCandidates = new Set();
+    restoreFocus(candidateReturnFocus);
+    candidateReturnFocus = null;
+  }
+
   function closeCandidateWindow(): void {
     markedCandidates = new Set();
-    candidateDialog?.close();
+    if (candidateDialog?.open) {
+      candidateDialog.close();
+    } else {
+      handleCandidateDialogClosed();
+    }
   }
 
   function toggleCandidateMark(candidate: GridCellRef): void {
@@ -532,7 +545,7 @@
 
     {#if grid && isGridComplete(grid.corners)}
       <div class="assignment-progress">
-        <span class="unassigned-count" role="status">
+        <span class="unassigned-count" role="status" aria-live="polite">
           {t('Noch nicht zugeordnet: {count} von {total} Kästchen', {
             count: unassignedCells.length,
             total: totalCells,
@@ -567,7 +580,7 @@
             {t('Kandidaten ansehen')}
           </button>
         {:else if activeFloss && candidateEvaluationReady && activeCells.length > 0}
-          <span class="candidate-empty-message" role="status">{t('Keine Kandidaten gefunden.')}</span>
+          <span class="candidate-empty-message" role="status" aria-live="polite">{t('Keine Kandidaten gefunden.')}</span>
         {/if}
         {#if activeFloss && activeCells.length > 0}
           <button
@@ -631,15 +644,15 @@
     {#if chartView.imageLoading}
       <p class="status-text">{t('Bild wird geladen …')}</p>
     {:else if chartView.imageError}
-      <p class="error" role="alert">{chartView.imageError}</p>
+      <p class="error" role="alert" aria-live="assertive">{chartView.imageError}</p>
     {:else if chartView.imageUrl && selectedImage}
       {#if grid && isGridComplete(grid.corners)}
         {#if chartView.rectifyError}
-          <p class="error" role="alert">{chartView.rectifyError}</p>
+          <p class="error" role="alert" aria-live="assertive">{chartView.rectifyError}</p>
         {:else if chartView.rectifying || !chartView.displayedRectifiedUrl}
           <p class="status-text">{t('Bild wird begradigt …')}</p>
         {:else if analysisError}
-          <p class="error" role="alert">{analysisError}</p>
+          <p class="error" role="alert" aria-live="assertive">{analysisError}</p>
         {:else if analysisLoading}
           <p class="status-text">{t('Symbole werden analysiert …')}</p>
         {:else}
@@ -677,6 +690,7 @@
     class="candidate-dialog"
     aria-labelledby="candidate-dialog-heading"
     onkeydown={handleCandidateDialogKeydown}
+    onclose={handleCandidateDialogClosed}
   >
     <div class="candidate-dialog-header">
       <div>
@@ -786,7 +800,7 @@
 <style>
   .chart-overlay-viewer {
     display: grid;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .assignment-toolbar {
@@ -794,8 +808,8 @@
     top: 0.5rem;
     z-index: 6;
     display: grid;
-    gap: 0.5rem;
-    padding: 0.75rem;
+    gap: var(--space-2);
+    padding: var(--space-3);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
@@ -806,14 +820,14 @@
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .toolbar-help {
     flex: 0 1 auto;
     min-width: 0;
     color: var(--color-text-muted);
-    font-size: 0.84rem;
+    font-size: var(--font-size-sm);
     line-height: 1.35;
   }
 
@@ -846,7 +860,7 @@
   .threshold-input {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .threshold-input input[type='range'] {
@@ -875,7 +889,7 @@
     align-items: center;
     gap: 0.55rem;
     color: var(--color-text-muted);
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
   }
 
   .active-floss-icon {
@@ -889,7 +903,7 @@
     border-radius: 0.4rem;
     background: var(--color-surface);
     color: var(--color-accent);
-    font-size: 0.72rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
   }
 
@@ -929,12 +943,12 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-start;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .unassigned-count {
     color: var(--color-text);
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
     font-variant-numeric: tabular-nums;
     font-weight: 600;
   }
@@ -942,7 +956,7 @@
   .assignment-hint {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
   }
 
   .assignment-legend {
@@ -951,7 +965,7 @@
     align-items: center;
     gap: 0.4rem 0.9rem;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   .legend-item {
@@ -1004,14 +1018,14 @@
 
   .candidate-count {
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
     font-weight: 600;
   }
 
   .candidate-empty-message {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
     font-weight: 600;
   }
 
@@ -1045,32 +1059,32 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.9rem 1rem 0.65rem;
+    gap: var(--space-3);
+    padding: 0.9rem var(--space-4) 0.65rem;
     border-bottom: 1px solid var(--color-border);
   }
 
   .candidate-dialog-header h2 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: var(--font-size-lg);
   }
 
   .candidate-dialog-subtitle {
     margin: 0.2rem 0 0;
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
   }
 
   .candidate-dialog-hint {
     margin: 0;
-    padding: 0.6rem 1rem;
+    padding: 0.6rem var(--space-4);
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
   }
 
   .candidate-dialog-empty {
     margin: 0;
-    padding: 1.5rem 1rem;
+    padding: var(--space-6) var(--space-4);
     color: var(--color-text-muted);
     text-align: center;
   }
@@ -1080,7 +1094,7 @@
     grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
     gap: 0.55rem;
     margin: 0;
-    padding: 0.25rem 1rem 0.9rem;
+    padding: var(--space-1) var(--space-4) 0.9rem;
     overflow: auto;
     list-style: none;
   }
@@ -1095,7 +1109,7 @@
     justify-items: center;
     gap: 0.35rem;
     width: 100%;
-    padding: 0.5rem 0.4rem 0.55rem;
+    padding: var(--space-2) 0.4rem 0.55rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-bg);
@@ -1137,7 +1151,7 @@
   .candidate-tile-info {
     display: grid;
     gap: 0.05rem;
-    font-size: 0.78rem;
+    font-size: var(--font-size-xs);
     font-variant-numeric: tabular-nums;
     line-height: 1.25;
   }
@@ -1151,7 +1165,7 @@
     border-radius: 999px;
     background: var(--color-danger, #b91c1c);
     color: #ffffff;
-    font-size: 0.72rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
   }
 
@@ -1160,14 +1174,14 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.5rem;
-    padding: 0.65rem 1rem 0.85rem;
+    gap: var(--space-2);
+    padding: 0.65rem var(--space-4) 0.85rem;
     border-top: 1px solid var(--color-border);
   }
 
   .candidate-selection-info {
     margin-right: auto;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 </style>

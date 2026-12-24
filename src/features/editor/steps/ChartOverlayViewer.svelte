@@ -303,7 +303,7 @@
           {t('Entfernen')}
         </button>
         {#if selectedGrid && gridComplete}
-          <span class="marking-count" role="status">
+          <span class="marking-count" role="status" aria-live="polite">
             {t('{marked} von {total} Kästchen markiert', {
               marked: markedCellCount,
               total: selectedGrid.rows * selectedGrid.columns,
@@ -358,11 +358,11 @@
     {#if view.imageLoading}
       <p class="status-text">{t('Bild wird geladen …')}</p>
     {:else if view.imageError}
-      <p class="error" role="alert">{view.imageError}</p>
+      <p class="error" role="alert" aria-live="assertive">{view.imageError}</p>
     {:else if view.imageUrl && view.selectedImage}
       {#if selectedGrid && gridComplete}
         {#if view.rectifyError}
-          <p class="error" role="alert">{view.rectifyError}</p>
+          <p class="error" role="alert" aria-live="assertive">{view.rectifyError}</p>
         {:else if view.rectifying || !view.displayedRectifiedUrl}
           <p class="status-text">{t('Bild wird begradigt …')}</p>
         {:else}
@@ -392,7 +392,7 @@
 <style>
   .chart-overlay-viewer {
     display: grid;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .marking-toolbar {
@@ -400,8 +400,8 @@
     top: 0.5rem;
     z-index: 6;
     display: grid;
-    gap: 0.5rem;
-    padding: 0.75rem;
+    gap: var(--space-2);
+    padding: var(--space-3);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
@@ -418,7 +418,7 @@
     border-radius: 999px;
     background: var(--color-bg);
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
     line-height: 1.3;
   }
 
@@ -432,7 +432,7 @@
 
   .toolbar-help {
     color: var(--color-text-muted);
-    font-size: 0.84rem;
+    font-size: var(--font-size-sm);
     line-height: 1.35;
   }
 
@@ -466,21 +466,21 @@
 
   .marking-count {
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   .marking-hint {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
   }
 
   .marking-legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem;
+    gap: var(--space-3);
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
   }
 
   .legend-item {

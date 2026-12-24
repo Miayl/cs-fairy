@@ -2757,6 +2757,112 @@ test('marks 3/4 stitch triangles in split mode and persists them', async ({ page
     .toEqual(['0,0 0,1 1,1', '0,0 1,0 1,1', '1,0 2,0 1,1']);
 });
 
+test('opens shortcut help with ? and exposes accessible status regions and design tokens', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-KeyboardHelp', gridChartFixture);
+  const helpButton = page.getByRole('button', {
+    name: 'Tastaturkürzel anzeigen',
+    exact: true,
+  });
+  await expect(helpButton).toBeVisible();
+  await helpButton.focus();
+  await page.keyboard.press('Shift+/');
+  const helpDialog = page.locator('dialog.shortcut-help-dialog');
+  await expect(helpDialog).toBeVisible();
+  await expect(
+    helpDialog.getByRole('heading', { name: 'Tastaturkürzel', exact: true }),
+  ).toBeVisible();
+  await expect(helpDialog.locator('kbd', { hasText: '?' })).toBeVisible();
+  await expect(helpDialog).toContainText('Strg/⌘ + Z');
+  await expect(helpDialog).toContainText('Entf / Rücktaste');
+  await page.keyboard.press('Escape');
+  await expect(helpDialog).not.toBeVisible();
+  await expect(helpButton).toBeFocused();
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.grid-corner-progress')).toHaveAttribute('role', 'status');
+  await expect(page.locator('.grid-corner-progress')).toHaveAttribute('aria-live', 'polite');
+  await placeGridChartCorners(page);
+  const suggestionStatus = page.locator('.grid-suggestion [role="status"]').first();
+  await expect(suggestionStatus).toBeVisible();
+  await expect(suggestionStatus).toHaveAttribute('aria-live', 'polite');
+  expect(
+    await page
+      .locator('.grid-suggestion')
+      .evaluate((element) => element.querySelector('[role="status"] button') === null),
+  ).toBe(true);
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.unassigned-count')).toHaveAttribute('role', 'status');
+  await expect(page.locator('.unassigned-count')).toHaveAttribute('aria-live', 'polite');
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expect(page.locator('.marking-count')).toHaveAttribute('role', 'status');
+  await expect(page.locator('.marking-count')).toHaveAttribute('aria-live', 'polite');
+  await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  await expect(page.locator('#xsd-export-hint')).toHaveAttribute('role', 'status');
+  await expect(page.locator('#xsd-export-hint')).toHaveAttribute('aria-live', 'polite');
+  await expect(page.locator('.export-xsd-warning')).toBeVisible();
+
+  const tokenInfo = await page.evaluate(() => {
+    const root = document.documentElement;
+    const originalTheme = root.getAttribute('data-theme');
+    const rootStyle = getComputedStyle(root);
+    const warningElement = document.querySelector('.export-xsd-warning');
+    const hintElement = document.querySelector('.export-hint');
+    const panelElement = document.querySelector('.export-panel');
+    if (!warningElement || !hintElement || !panelElement) {
+      throw new Error('Export elements missing');
+    }
+    const probe = document.createElement('div');
+    document.body.append(probe);
+    probe.style.color = rootStyle.getPropertyValue('--color-warning').trim();
+    const expectedWarningColor = getComputedStyle(probe).color;
+    probe.style.fontSize = rootStyle.getPropertyValue('--font-size-sm').trim();
+    const expectedHintFont = Number.parseFloat(getComputedStyle(probe).fontSize);
+    probe.style.paddingTop = rootStyle.getPropertyValue('--space-4').trim();
+    const expectedPanelPadding = Number.parseFloat(getComputedStyle(probe).paddingTop);
+    const result = {
+      warningVar: rootStyle.getPropertyValue('--color-warning').trim(),
+      successVar: rootStyle.getPropertyValue('--color-success').trim(),
+      warningColor: getComputedStyle(warningElement).color,
+      expectedWarningColor,
+      hintFont: Number.parseFloat(getComputedStyle(hintElement).fontSize),
+      expectedHintFont,
+      panelPadding: Number.parseFloat(getComputedStyle(panelElement).paddingTop),
+      expectedPanelPadding,
+      fontSm: rootStyle.getPropertyValue('--font-size-sm').trim(),
+      fontXs: rootStyle.getPropertyValue('--font-size-xs').trim(),
+      space4: rootStyle.getPropertyValue('--space-4').trim(),
+      space3: rootStyle.getPropertyValue('--space-3').trim(),
+      lightWarningVar: '',
+      lightWarningColor: '',
+      expectedLightWarningColor: '',
+    };
+    root.setAttribute('data-theme', 'light');
+    const lightStyle = getComputedStyle(root);
+    probe.style.color = lightStyle.getPropertyValue('--color-warning').trim();
+    result.lightWarningVar = lightStyle.getPropertyValue('--color-warning').trim();
+    result.lightWarningColor = getComputedStyle(warningElement).color;
+    result.expectedLightWarningColor = getComputedStyle(probe).color;
+    if (originalTheme === null) root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', originalTheme);
+    probe.remove();
+    return result;
+  });
+  expect(tokenInfo.warningVar).not.toBe('');
+  expect(tokenInfo.successVar).not.toBe('');
+  expect(tokenInfo.warningColor).toBe(tokenInfo.expectedWarningColor);
+  expect(tokenInfo.hintFont).toBeCloseTo(tokenInfo.expectedHintFont, 1);
+  expect(tokenInfo.panelPadding).toBeCloseTo(tokenInfo.expectedPanelPadding, 1);
+  expect(tokenInfo.fontSm).toBe('0.9rem');
+  expect(tokenInfo.fontXs).toBe('0.8rem');
+  expect(tokenInfo.space4).toBe('1rem');
+  expect(tokenInfo.space3).toBe('0.75rem');
+  expect(tokenInfo.lightWarningVar).not.toBe(tokenInfo.warningVar);
+  expect(tokenInfo.lightWarningColor).toBe(tokenInfo.expectedLightWarningColor);
+});
+
 test('shows marking statistics with totals, daily values, undo and persistence', async ({
   page,
 }) => {

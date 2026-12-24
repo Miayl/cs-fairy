@@ -471,6 +471,45 @@ test('bundles language and theme controls in a touch-friendly menu', async ({ pa
   await expect(menu.locator('.display-menu-panel')).not.toBeVisible();
 });
 
+test('opens visible keyboard shortcut help and restores focus on touch', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchShortcuts');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.locator('.editor-header').waitFor();
+
+  const helpButton = page.getByRole('button', {
+    name: 'Tastaturkürzel anzeigen',
+    exact: true,
+  });
+  await expect(helpButton).toBeVisible();
+  const helpBox = await helpButton.boundingBox();
+  expect(helpBox?.width ?? 0).toBeGreaterThanOrEqual(43);
+  expect(helpBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+
+  await helpButton.click();
+  const dialog = page.locator('dialog.shortcut-help-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Tastaturkürzel', exact: true })).toBeVisible();
+  await expect(dialog).toContainText('Strg/⌘ + Z');
+  await expect(dialog).toContainText('Pfeiltasten');
+  const dialogBox = await dialog.boundingBox();
+  expect(dialogBox).not.toBeNull();
+  if (!dialogBox) return;
+  expect(dialogBox.x).toBeGreaterThanOrEqual(0);
+  expect(dialogBox.y).toBeGreaterThanOrEqual(0);
+  expect(dialogBox.width).toBeLessThanOrEqual(820);
+  expect(dialogBox.height).toBeLessThanOrEqual(1180);
+
+  const closeButton = dialog.getByRole('button', { name: 'Schließen', exact: true }).last();
+  await expect(closeButton).toBeFocused();
+  const closeBox = await closeButton.boundingBox();
+  expect(closeBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await closeButton.click();
+  await expect(dialog).not.toBeVisible();
+  await expect(helpButton).toBeFocused();
+});
+
 test('collapses and restores the floss sidebar on iPad portrait', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
   await page.goto('/');
