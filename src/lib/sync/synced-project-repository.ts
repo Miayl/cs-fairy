@@ -1,11 +1,13 @@
 import type { Project } from '../../domain/project/model';
 import type { ProjectHistory } from '../history/project-history';
 import type {
+  DeleteProjectOptions,
   ImportProjectOptions,
   ImportProjectPayload,
   ProjectRepository,
   RectifiedImageBlobInput,
   RectifiedImageRecord,
+  TrashProjectRecord,
 } from '../storage/project-repository';
 import type { IndexedDbSyncOutbox } from './sync-outbox';
 
@@ -46,10 +48,31 @@ export class SyncedProjectRepository implements ProjectRepository {
     this.onQueued();
   }
 
-  async deleteProject(projectId: string): Promise<void> {
-    await this.local.deleteProject(projectId);
+  async deleteProject(projectId: string, options?: DeleteProjectOptions): Promise<void> {
+    await this.local.deleteProject(projectId, {
+      archive: options?.archive ?? true,
+      source: options?.source ?? 'local',
+    });
     await this.outbox.enqueueDelete(projectId);
     this.onQueued();
+  }
+
+  listTrash(): Promise<TrashProjectRecord[]> {
+    return this.local.listTrash();
+  }
+
+  async restoreTrashProject(trashId: string): Promise<Project> {
+    const project = await this.local.restoreTrashProject(trashId);
+    await this.outbox.enqueueProject(project.id, { restore: true });
+    for (const image of project.images) {
+      await this.outbox.enqueueImage(project.id, image.id);
+    }
+    this.onQueued();
+    return project;
+  }
+
+  removeTrashEntry(trashId: string): Promise<void> {
+    return this.local.removeTrashEntry(trashId);
   }
 
   async putImageBlob(imageId: string, projectId: string, blob: Blob): Promise<void> {

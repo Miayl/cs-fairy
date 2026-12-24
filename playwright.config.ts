@@ -8,7 +8,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: 'list',
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: 'http://localhost:5174',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
@@ -19,9 +19,14 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'yarn dev --host localhost --port 5173',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
+    command: 'yarn dev --host localhost --port 5174 --strictPort --bypass-lock',
+    url: 'http://localhost:5174',
+    reuseExistingServer: false,
     timeout: 60_000,
+    env: {
+      VITE_SUPABASE_URL: 'https://mock-supabase.test',
+      VITE_SUPABASE_ANON_KEY: 'test-anon-key',
+      VITE_SUPABASE_REALTIME: 'off',
+    },
   },
 });

@@ -107,6 +107,74 @@ describe('IndexedDbProjectRepository', () => {
     expect(await repository.getImageBlob('unrelated')).toBeDefined();
   });
 
+  it('keeps the last three deleted projects in trash and restores state, history and images', async () => {
+    const repository = createRepository();
+    const deletedProjects: Project[] = [];
+
+    const createAndDelete = async (id: string, name: string, source: 'local' | 'remote') => {
+      const project = createProject(name, { id });
+      project.images = [
+        {
+          id: `image-${id}`,
+          kind: 'chart',
+          fileName: `${id}.png`,
+          mimeType: 'image/png',
+          size: 4,
+          width: 10,
+          height: 10,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      ];
+      const history = createEmptyHistory(id);
+      history.past.push(createHistoryEntry('Rename', [], []));
+      await repository.saveEditorState(project, history);
+      await repository.putImageBlob(
+        project.images[0]?.id ?? '',
+        id,
+        new Blob([`blob-${id}`], { type: 'image/png' }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 4));
+      await repository.deleteProject(id, { source });
+      deletedProjects.push(project);
+    };
+
+    await createAndDelete('trash-1', 'Projekt 1', 'local');
+    await createAndDelete('trash-2', 'Projekt 2', 'remote');
+    await createAndDelete('trash-3', 'Projekt 3', 'local');
+    await createAndDelete('trash-4', 'Projekt 4', 'local');
+
+    const trash = await repository.listTrash();
+    expect(trash.map((entry) => entry.id)).toEqual(['trash-4', 'trash-3', 'trash-2']);
+    expect(trash.find((entry) => entry.id === 'trash-2')?.source).toBe('remote');
+    const storedP2 = trash.find((entry) => entry.id === 'trash-2');
+    expect(storedP2?.project.name).toBe('Projekt 2');
+    expect(storedP2?.history.past).toHaveLength(1);
+    expect(await storedP2?.images[0]?.blob.text()).toBe('blob-trash-2');
+
+    const restored = await repository.restoreTrashProject('trash-2');
+    expect(restored).toMatchObject({ id: 'trash-2', name: 'Projekt 2', revision: 2 });
+    expect(await repository.getProject('trash-2')).toEqual(restored);
+    expect((await repository.getHistory('trash-2'))?.past).toHaveLength(1);
+    expect(await (await repository.getImageBlob('image-trash-2'))?.text()).toBe('blob-trash-2');
+    expect((await repository.listTrash()).map((entry) => entry.id)).toEqual(['trash-4', 'trash-3']);
+
+    await repository.saveEditorState(
+      createProject('Neu', { id: 'trash-4' }),
+      createEmptyHistory('trash-4'),
+    );
+    await expect(repository.restoreTrashProject('trash-4')).rejects.toBeInstanceOf(
+      ProjectAlreadyExistsError,
+    );
+  });
+
+  it('does not archive a project when archive is disabled', async () => {
+    const repository = createRepository();
+    const project = createProject('Ohne Papierkorb', { id: 'no-trash' });
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+    await repository.deleteProject(project.id, { archive: false });
+    expect(await repository.listTrash()).toEqual([]);
+  });
+
   it('imports a project with history and image blobs', async () => {
     const repository = createRepository();
     const project = createProject('Imported', { id: 'imported-project' });

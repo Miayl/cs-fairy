@@ -137,7 +137,9 @@ async function readStageImageInfo(page: Page) {
 }
 
 async function placeFourCorners(page: Page): Promise<void> {
-  const imageBox = await page.locator('.image-stage img').boundingBox();
+  const image = page.locator('.image-stage img');
+  await image.scrollIntoViewIfNeeded();
+  const imageBox = await image.boundingBox();
   expect(imageBox).not.toBeNull();
   if (!imageBox) return;
 
@@ -154,48 +156,16 @@ async function placeFourCorners(page: Page): Promise<void> {
 }
 
 async function pointOnMajorLine(line: Locator): Promise<{ x: number; y: number } | null> {
-  const point = await line.evaluate((element) => {
-    const points = (element.getAttribute('points') ?? '')
-      .trim()
-      .split(/\s+/)
-      .map((entry) => entry.split(',').map(Number))
-      .filter((entry) => entry.length === 2 && entry.every(Number.isFinite));
-    const stage = element.closest('.image-stage');
-    const rect = stage?.getBoundingClientRect();
-    if (points.length < 2 || !rect) return null;
-
-    const lengths: number[] = [];
-    let totalLength = 0;
-    for (let index = 1; index < points.length; index += 1) {
-      const previous = points[index - 1];
-      const current = points[index];
-      const length = Math.hypot(current[0] - previous[0], current[1] - previous[1]);
-      lengths.push(length);
-      totalLength += length;
-    }
-    let remaining = totalLength / 2;
-    let target = points[0];
-    for (let index = 1; index < points.length; index += 1) {
-      const length = lengths[index - 1] ?? 0;
-      if (remaining <= length) {
-        const previous = points[index - 1];
-        const current = points[index];
-        const ratio = length === 0 ? 0 : remaining / length;
-        target = [
-          previous[0] + (current[0] - previous[0]) * ratio,
-          previous[1] + (current[1] - previous[1]) * ratio,
-        ];
-        break;
-      }
-      remaining -= length;
-      target = points[index];
-    }
+  return line.evaluate((element) => {
+    const geometry = element as SVGGeometryElement;
+    const point = geometry.getPointAtLength(geometry.getTotalLength() / 2);
+    const matrix = geometry.getScreenCTM();
+    if (!matrix) return null;
     return {
-      x: rect.left + (target[0] ?? 0) * rect.width,
-      y: rect.top + (target[1] ?? 0) * rect.height,
+      x: matrix.a * point.x + matrix.c * point.y + matrix.e,
+      y: matrix.b * point.x + matrix.d * point.y + matrix.f,
     };
   });
-  return point;
 }
 
 async function clickMajorLine(page: Page, line: Locator): Promise<void> {
@@ -203,6 +173,12 @@ async function clickMajorLine(page: Page, line: Locator): Promise<void> {
   expect(point).not.toBeNull();
   if (!point) return;
   await page.mouse.click(point.x, point.y);
+}
+
+async function enableMoveMode(page: Page): Promise<void> {
+  const button = page.getByRole('button', { name: 'Verschieben', exact: true });
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
 }
 
 test.beforeEach(async ({ page }) => {
@@ -234,8 +210,8 @@ test('defaults to English and switches between English and German', async ({ pag
     'false',
   );
   await expect(language.locator('svg.language-flag')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Synchronization: Local only', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Supabase synchronization' })).toBeVisible();
+  await page.getByRole('button', { name: /^Synchronization: / }).click();
+  await expect(page.getByRole('heading', { name: 'Cloud synchronization' })).toBeVisible();
   await page.getByRole('button', { name: 'Close synchronization settings', exact: true }).click();
 
   await page.getByLabel('Project name', { exact: true }).fill('E2E-Language');
@@ -458,35 +434,84 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   await expect(page.locator('.corner-bracket')).toHaveCount(4);
   await expect(page.locator('.canvas-hint')).toContainText('Alle 4 Ecken gesetzt');
   await expect(page.locator('.grid-line')).toHaveCount(22);
-  await expect(page.locator('.grid-line:not(.major)').first()).toHaveAttribute(
-    'clip-path',
-    /url\(#grid-clip-/,
-  );
-  await expect(page.locator('.grid-line.major').first()).not.toHaveAttribute('clip-path', /.*/);
-  await expect(page.locator('.canvas-actions-primary > button').nth(0)).toContainText('Horizontal');
-  await expect(page.locator('.canvas-actions-primary > button').nth(1)).toContainText('Vertikal');
+  await expect(page.locator('.grid-svg clipPath')).toHaveCount(0);
+  await expect(page.locator('.grid-line').first()).not.toHaveAttribute('clip-path', /.*/);
+  await expect(page.locator('.canvas-actions-primary > button').nth(1)).toContainText('Horizontal');
+  await expect(page.locator('.canvas-actions-primary > button').nth(2)).toContainText('Vertikal');
+  const moveButton = page.getByRole('button', { name: 'Verschieben', exact: true });
+  await expect(moveButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.corner-marker.interactive')).toHaveCount(0);
 
-  const firstMarker = page.locator('.corner-marker.interactive').first();
+  const firstMarker = page.locator('.corner-marker').first();
   const markerStyleBefore = await firstMarker.getAttribute('style');
-  const markerBox = await firstMarker.boundingBox();
+  const markerBoxBeforeMove = await firstMarker.boundingBox();
+  expect(markerBoxBeforeMove).not.toBeNull();
+  if (markerBoxBeforeMove) {
+    const startX = markerBoxBeforeMove.x + markerBoxBeforeMove.width / 2;
+    const startY = markerBoxBeforeMove.y + markerBoxBeforeMove.height / 2;
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX + 40, startY + 30, { steps: 4 });
+    await page.mouse.up();
+  }
+  await expect(firstMarker).toHaveAttribute('style', markerStyleBefore ?? '');
+
+  await enableMoveMode(page);
+  await expect(page.locator('.corner-marker.interactive')).toHaveCount(4);
+  const interactiveMarker = page.locator('.corner-marker.interactive').first();
+  const interactiveStyleBefore = await interactiveMarker.getAttribute('style');
+  const markerBox = await interactiveMarker.boundingBox();
   expect(markerBox).not.toBeNull();
   if (markerBox) {
-    await page.mouse.move(markerBox.x + markerBox.width / 2, markerBox.y + markerBox.height / 2);
+    const startX = markerBox.x + markerBox.width / 2;
+    const startY = markerBox.y + markerBox.height / 2;
+    // First interaction selects the corner without moving it.
+    await page.mouse.move(startX, startY);
     await page.mouse.down();
-    await page.mouse.move(imageBox.x + imageBox.width * 0.32, imageBox.y + imageBox.height * 0.36, {
-      steps: 4,
-    });
+    await expect(page.locator('.corner-loupe')).toBeVisible();
+    await page.mouse.move(startX + 40, startY + 30, { steps: 4 });
     await page.mouse.up();
-    await expect(firstMarker).not.toHaveAttribute('style', markerStyleBefore ?? '');
+    await expect(interactiveMarker).toHaveClass(/selected/);
+    await expect(interactiveMarker).toHaveAttribute('style', interactiveStyleBefore ?? '');
+    await expect(page.locator('.canvas-hint')).toContainText('Ecke ausgewählt');
+
+    // Dragging the selected corner moves it.
+    const selectedBox = await interactiveMarker.boundingBox();
+    expect(selectedBox).not.toBeNull();
+    if (selectedBox) {
+      await page.mouse.move(
+        selectedBox.x + selectedBox.width / 2,
+        selectedBox.y + selectedBox.height / 2,
+      );
+      await page.mouse.down();
+      await page.mouse.move(
+        imageBox.x + imageBox.width * 0.32,
+        imageBox.y + imageBox.height * 0.36,
+        {
+          steps: 4,
+        },
+      );
+      await page.mouse.up();
+    }
+    await expect(interactiveMarker).not.toHaveAttribute('style', interactiveStyleBefore ?? '');
   }
 
   const beforeToggleBox = await image.boundingBox();
   await page.getByRole('button', { name: 'Ausblenden' }).click();
   await expect(page.locator('.grid-overlay')).toHaveCount(0);
   await expect(page.locator('.corner-marker')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await page.getByRole('button', { name: 'Einblenden' }).click();
   await expect(page.locator('.grid-overlay')).toHaveCount(1);
   await expect(page.locator('.corner-marker')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('.corner-marker.interactive.selected')).toHaveCount(1);
   const afterToggleBox = await image.boundingBox();
   expect(beforeToggleBox).not.toBeNull();
   expect(afterToggleBox).not.toBeNull();
@@ -518,6 +543,21 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   await expect(page.locator('.zoom-value')).toHaveText('120 %');
   expect(await thinLineWidth()).toBeGreaterThan(thinBeforeZoom);
   expect(await thickLineWidth()).toBeGreaterThan(thickBeforeZoom);
+});
+
+test('redraws grid lines without SVG clip-path when grid size input changes', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-GridRepaint');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeFourCorners(page);
+  await expect(page.locator('.grid-line')).toHaveCount(22);
+  await expect(page.locator('.grid-svg clipPath')).toHaveCount(0);
+  await page.locator('.grid-svg').evaluate((element) => element.setAttribute('data-old', '1'));
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  await columnsInput.fill('25');
+  await columnsInput.press('Tab');
+  await expect(page.locator('.grid-svg')).not.toHaveAttribute('data-old', '1');
+  await expect.poll(() => page.locator('.grid-line').count()).toBeGreaterThan(22);
 });
 
 test('shows the grid overlay and sidebar in Zuordnung and Markieren', async ({ page }) => {
@@ -626,8 +666,27 @@ test('moves thick grid lines, supports undo/redo and persists them', async ({ pa
   const targetX = imageBox.x + imageBox.width * targetPoint.x + grabOffsetX;
   const targetY = imageBox.y + imageBox.height * targetPoint.y;
 
+  // Without move mode, dragging near a thick line does nothing.
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(targetX, targetY, { steps: 5 });
+  await page.mouse.up();
+  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '0.4');
+
+  await enableMoveMode(page);
   await page.mouse.move(startX, startY);
   await expect(page.locator('.corner-loupe')).toBeVisible();
+  // First drag selects the line without moving it.
+  await page.mouse.down();
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  await page.mouse.move(targetX, targetY, { steps: 5 });
+  await page.mouse.up();
+  await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '0.4');
+  await expect(firstVerticalLine).toHaveClass(/selected/);
+  await expect(page.locator('.canvas-hint')).toContainText('Dicke Linie ausgewählt');
+
+  // Dragging the selected line moves it.
+  await page.mouse.move(startX, startY);
   await page.mouse.down();
   await page.mouse.move(targetX, targetY, { steps: 5 });
   await expect(page.locator('.major-line-badge')).toHaveText(
@@ -701,6 +760,9 @@ test('moves thick grid lines, supports undo/redo and persists them', async ({ pa
   if (!linePoints.first || !linePoints.second) return;
   const stepX = (linePoints.first.x - linePoints.second.x) / 10;
   const stepY = (linePoints.first.y - linePoints.second.y) / 10;
+  await enableMoveMode(page);
+  await page.mouse.click(linePoints.second.x, linePoints.second.y);
+  await expect(page.locator('.major-line-handle.vertical').nth(1)).toHaveClass(/selected/);
   await page.mouse.move(linePoints.second.x, linePoints.second.y);
   await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.down();
@@ -871,16 +933,43 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
   const waveHandle = page.getByRole('button', {
     name: 'Wellenpunkt vertikal 1 Nr. 1 verschieben',
   });
+  await expect(waveHandle).not.toHaveClass(/selected/);
   const handleBox = await waveHandle.boundingBox();
   expect(handleBox).not.toBeNull();
   if (!handleBox) return;
-  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
+  const centerX = handleBox.x + handleBox.width / 2;
+  const centerY = handleBox.y + handleBox.height / 2;
+  // First drag selects the wave point without moving it.
+  await page.mouse.move(centerX, centerY);
   await page.mouse.down();
-  await page.mouse.move(
-    handleBox.x + handleBox.width / 2 + 28,
-    handleBox.y + handleBox.height / 2,
-    { steps: 5 },
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  const selectedLoupeStyle = await page.locator('.corner-loupe').getAttribute('style');
+  expect(selectedLoupeStyle).not.toContain('NaN');
+  expect(selectedLoupeStyle).toMatch(/background-position: -?\d+(?:\.\d+)?px -?\d+(?:\.\d+)?px/);
+  await page.mouse.move(centerX + 28, centerY, { steps: 5 });
+  await page.mouse.up();
+  await expect(waveHandle).toHaveClass(/selected/);
+  await expect(firstLine).toHaveAttribute('points', initialFirst ?? '');
+
+  await page.getByRole('button', { name: 'Ausblenden', exact: true }).click();
+  await expect(page.locator('.wave-handle')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Wellenmodus' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
   );
+  await page.getByRole('button', { name: 'Einblenden', exact: true }).click();
+  await expect(page.locator('.wave-handle')).toHaveCount(1);
+  await expect(waveHandle).toHaveClass(/selected/);
+
+  // Dragging the selected wave point moves it.
+  const selectedBox = await waveHandle.boundingBox();
+  expect(selectedBox).not.toBeNull();
+  if (!selectedBox) return;
+  const selectedX = selectedBox.x + selectedBox.width / 2;
+  const selectedY = selectedBox.y + selectedBox.height / 2;
+  await page.mouse.move(selectedX, selectedY);
+  await page.mouse.down();
+  await page.mouse.move(selectedX + 28, selectedY, { steps: 5 });
   await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.up();
 
@@ -952,6 +1041,9 @@ test('adds wave points on horizontal lines including the bottommost', async ({ p
   const waveHandle = page.getByRole('button', {
     name: 'Wellenpunkt horizontal 2 Nr. 1 verschieben',
   });
+  await waveHandle.click();
+  await expect(waveHandle).toHaveClass(/selected/);
+  await expect(page.locator('.corner-loupe')).toBeVisible();
   const box = await waveHandle.boundingBox();
   expect(box).not.toBeNull();
   if (!box) return;
@@ -965,11 +1057,19 @@ test('adds wave points on horizontal lines including the bottommost', async ({ p
   await expect(bottomLine).not.toHaveAttribute('points', initialBottom ?? '');
 
   await page.getByRole('button', { name: 'Zurücksetzen', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Wellenmodus' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await enableMoveMode(page);
+  await clickMajorLine(page, bottomLine);
   await bottomLine.focus();
   for (let step = 0; step < 5; step += 1) {
     await page.keyboard.press('Shift+ArrowDown');
   }
   await expect(bottomLine).toHaveAttribute('aria-valuenow', '0.9995');
+  await page.getByRole('button', { name: 'Wellenmodus' }).click();
   await clickMajorLine(page, bottomLine);
   await expect(page.locator('.wave-handle')).toHaveCount(1);
 });
@@ -1003,6 +1103,7 @@ test('adds blue wave points on the outer grid boundary and supports undo/redo, d
     name: 'Wellenpunkt Rahmen unten Nr. 1 verschieben',
   });
   await expect(waveHandle).toBeVisible();
+  await expect(waveHandle).not.toHaveClass(/selected/);
   const clickedBoundary = await bottomBoundary.getAttribute('points');
 
   const box = await waveHandle.boundingBox();
@@ -1010,9 +1111,24 @@ test('adds blue wave points on the outer grid boundary and supports undo/redo, d
   if (!box) return;
   const centerX = box.x + box.width / 2;
   const centerY = box.y + box.height / 2;
+  // First drag selects the boundary wave point without moving it.
   await page.mouse.move(centerX, centerY);
   await page.mouse.down();
+  await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.move(centerX, centerY - 24, { steps: 5 });
+  await page.mouse.up();
+  await expect(waveHandle).toHaveClass(/selected/);
+  await expect(bottomBoundary).toHaveAttribute('points', clickedBoundary ?? '');
+
+  // Dragging the selected point moves it.
+  const selectedBox = await waveHandle.boundingBox();
+  expect(selectedBox).not.toBeNull();
+  if (!selectedBox) return;
+  const selectedX = selectedBox.x + selectedBox.width / 2;
+  const selectedY = selectedBox.y + selectedBox.height / 2;
+  await page.mouse.move(selectedX, selectedY);
+  await page.mouse.down();
+  await page.mouse.move(selectedX, selectedY - 24, { steps: 5 });
   await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.up();
   await expect(bottomBoundary).not.toHaveAttribute('points', clickedBoundary ?? '');
@@ -1074,6 +1190,8 @@ test('shows cell counts above vertical and left of horizontal thick lines', asyn
   );
 
   const firstVerticalLine = page.locator('.major-line-handle.vertical').first();
+  await enableMoveMode(page);
+  await clickMajorLine(page, firstVerticalLine);
   await firstVerticalLine.focus();
   await page.keyboard.press('Shift+ArrowRight');
   await page.keyboard.press('Shift+ArrowRight');
@@ -1111,11 +1229,14 @@ test('shows cell counts above vertical and left of horizontal thick lines', asyn
     const stageRect = document.querySelector('.image-stage')?.getBoundingClientRect();
     const parseStart = (selector: string) => {
       const line = document.querySelector(selector);
-      const stage = line?.closest('.image-stage')?.getBoundingClientRect();
-      const first = (line?.getAttribute('points') ?? '').trim().split(/\s+/)[0] ?? '';
-      const [u, v] = first.split(',').map(Number);
-      if (!stage || !Number.isFinite(u) || !Number.isFinite(v)) return null;
-      return { x: stage.left + u * stage.width, y: stage.top + v * stage.height };
+      if (!(line instanceof SVGGeometryElement)) return null;
+      const point = line.getPointAtLength(0);
+      const matrix = line.getScreenCTM();
+      if (!matrix) return null;
+      return {
+        x: matrix.a * point.x + matrix.c * point.y + matrix.e,
+        y: matrix.b * point.x + matrix.d * point.y + matrix.f,
+      };
     };
     const verticalLineStart = parseStart('.major-line-handle.vertical');
     const horizontalLineStart = parseStart('.major-line-handle.horizontal');
@@ -1193,16 +1314,23 @@ test('moves shared thick line intersections and persists them', async ({ page })
   const intersectionBox = await intersection.boundingBox();
   expect(intersectionBox).not.toBeNull();
   if (!intersectionBox) return;
-  await page.mouse.move(
-    intersectionBox.x + intersectionBox.width / 2,
-    intersectionBox.y + intersectionBox.height / 2,
-  );
+  await expect(intersection).not.toHaveClass(/selected/);
+  const intersectionX = intersectionBox.x + intersectionBox.width / 2;
+  const intersectionY = intersectionBox.y + intersectionBox.height / 2;
+  // First drag selects the intersection without moving it.
+  await page.mouse.move(intersectionX, intersectionY);
   await page.mouse.down();
-  await page.mouse.move(
-    intersectionBox.x + intersectionBox.width / 2 + 32,
-    intersectionBox.y + intersectionBox.height / 2 + 22,
-    { steps: 5 },
-  );
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  await page.mouse.move(intersectionX + 32, intersectionY + 22, { steps: 5 });
+  await page.mouse.up();
+  await expect(intersection).toHaveClass(/selected/);
+  await expect(firstVertical).toHaveAttribute('points', initialVertical ?? '');
+  await expect(firstHorizontal).toHaveAttribute('points', initialHorizontal ?? '');
+
+  // Dragging the selected intersection moves it.
+  await page.mouse.move(intersectionX, intersectionY);
+  await page.mouse.down();
+  await page.mouse.move(intersectionX + 32, intersectionY + 22, { steps: 5 });
   await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.up();
 
@@ -1306,6 +1434,9 @@ test('shows and moves boundary intersection handles freely', async ({ page }) =>
   }
 
   const dragHandle = async (handle: ReturnType<typeof page.getByRole>, dx: number, dy: number) => {
+    await handle.click();
+    await expect(handle).toHaveClass(/selected/);
+    await expect(page.locator('.corner-loupe')).toBeVisible();
     const box = await handle.boundingBox();
     expect(box).not.toBeNull();
     if (!box) return;
@@ -1354,6 +1485,8 @@ test('hides redundant grid lines when thick lines move off nominal positions', a
 
   await expect(page.locator('.grid-line')).toHaveCount(48);
   const firstHorizontal = page.locator('.major-line-handle.horizontal').first();
+  await enableMoveMode(page);
+  await clickMajorLine(page, firstHorizontal);
   await firstHorizontal.focus();
   for (let step = 0; step < 10; step += 1) {
     await page.keyboard.press('Shift+ArrowUp');
@@ -1430,8 +1563,13 @@ test('straightens chart image non-destructively and keeps it in later steps', as
   expect(original).toMatchObject({ width: 320, height: 240 });
 
   await straightenButton.click();
-  const activeButton = page.getByRole('button', { name: 'Begradigt', exact: true });
+  const activeButton = page.getByRole('button', { name: 'Begradigung zurücksetzen', exact: true });
   await expect(activeButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(activeButton).toHaveAttribute(
+    'title',
+    'Begradigung zurücksetzen (Originalbild bleibt erhalten)',
+  );
+  await expect(activeButton.locator('svg')).toHaveAttribute('data-icon', 'rotate-ccw');
   await page.waitForFunction((previousSource) => {
     const image = document.querySelector('.image-stage img');
     return (
@@ -1467,6 +1605,8 @@ test('straightens chart image non-destructively and keeps it in later steps', as
 
   await originalViewButton.click();
   const firstVerticalLine = page.locator('.major-line-handle.vertical').first();
+  await enableMoveMode(page);
+  await clickMajorLine(page, firstVerticalLine);
   await firstVerticalLine.focus();
   await page.keyboard.press('ArrowRight');
   await page.getByRole('button', { name: 'Begradigte Ansicht', exact: true }).click();
@@ -1483,10 +1623,9 @@ test('straightens chart image non-destructively and keeps it in later steps', as
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   await expect(page.locator('.image-stage img')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Begradigt', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(
+    page.getByRole('button', { name: 'Begradigung zurücksetzen', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect
     .poll(async () => {
       const info = await readImageInfo();
@@ -1508,13 +1647,12 @@ test('straightens chart image non-destructively and keeps it in later steps', as
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   await expect(page.locator('.image-stage img')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Begradigt', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(
+    page.getByRole('button', { name: 'Begradigung zurücksetzen', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => (await readImageInfo()).src).toBe(currentRectifiedSource);
 
-  await page.getByRole('button', { name: 'Begradigt', exact: true }).click();
+  await page.getByRole('button', { name: 'Begradigung zurücksetzen', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Begradigen', exact: true })).toHaveAttribute(
     'aria-pressed',
     'false',
@@ -1535,10 +1673,9 @@ test('persists rectified images and reuses them in Raster, Zuordnung and Markier
   await placeFourCorners(page);
   const original = await readStageImageInfo(page);
   await page.getByRole('button', { name: 'Begradigen', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Begradigt', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(
+    page.getByRole('button', { name: 'Begradigung zurücksetzen', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await page.waitForFunction((previousSource) => {
     const image = document.querySelector('.image-stage img');
     return (
@@ -1590,10 +1727,9 @@ test('exports and imports cached rectified images in .csfairy archives', async (
   await placeFourCorners(page);
   const original = await readStageImageInfo(page);
   await page.getByRole('button', { name: 'Begradigen', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Begradigt', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(
+    page.getByRole('button', { name: 'Begradigung zurücksetzen', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await page.waitForFunction((previousSource) => {
     const image = document.querySelector('.image-stage img');
     return (
@@ -1643,10 +1779,9 @@ test('exports and imports cached rectified images in .csfairy archives', async (
 
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Begradigt', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(
+    page.getByRole('button', { name: 'Begradigung zurücksetzen', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect
     .poll(async () => {
       const info = await readStageImageInfo(page);
@@ -1658,6 +1793,7 @@ test('exports and imports cached rectified images in .csfairy archives', async (
 async function placeGridChartCorners(page: Page): Promise<void> {
   const image = page.locator('.image-stage img');
   await expect(image).toBeVisible();
+  await image.scrollIntoViewIfNeeded();
   const imageBox = await image.boundingBox();
   expect(imageBox).not.toBeNull();
   if (!imageBox) return;
@@ -1689,14 +1825,63 @@ test('suggests grid columns and rows automatically from the chart image', async 
   await columnsInput.fill('12');
   await columnsInput.press('Tab');
   const applyButton = page.getByRole('button', { name: 'Vorschlag übernehmen', exact: true });
+  await expect(applyButton).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Ecken zurücksetzen', exact: true }).click();
+  await expect(page.locator('.corner-marker')).toHaveCount(0);
+  await placeGridChartCorners(page);
+  await expect(page.locator('.grid-suggestion')).toContainText(
+    'Vorschlag der Bilderkennung: 20 Spalten × 15 Zeilen',
+  );
   await expect(applyButton).toBeVisible();
   await applyButton.click();
   await expect(columnsInput).toHaveValue('20');
   await expect(rowsInput).toHaveValue('15');
+  await expect(page.locator('.grid-suggestion')).toContainText('übernommen');
+  await expect(applyButton).toHaveCount(0);
 
   await rowsInput.fill('14');
   await rowsInput.press('Tab');
   await expect(rowsInput).toHaveValue('14');
+  await expect(applyButton).toHaveCount(0);
+});
+
+test('shows and highlights unassigned cells during assignment', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-Unassigned', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  await expect(page.locator('.unassigned-count')).toHaveText(
+    'Noch nicht zugeordnet: 300 von 300 Kästchen',
+  );
+  await expect(page.locator('.cell-unassigned')).toHaveCount(0);
+
+  const toggle = page.locator('.assignment-progress button');
+  await expect(toggle).toContainText('Nicht zugeordnete hervorheben');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle).toContainText('Hervorhebung ausblenden');
+  await expect(page.locator('.cell-unassigned')).toHaveCount(300);
+
+  const box = await assignmentImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.click(box.x + box.width * (0.5 / 20), box.y + box.height * (0.5 / 15));
+  await expect(page.locator('.unassigned-count')).toHaveText(
+    'Noch nicht zugeordnet: 299 von 300 Kästchen',
+  );
+  await expect(page.locator('.cell-unassigned')).toHaveCount(299);
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  if (await candidateDialog.isVisible()) {
+    await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  }
+
+  await toggle.click();
+  await expect(page.locator('.cell-unassigned')).toHaveCount(0);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggle).toContainText('Nicht zugeordnete hervorheben');
 });
 
 test('assigns symbols to flosses with recognition, candidates and persistence', async ({
@@ -1880,6 +2065,17 @@ test('marks cells, highlights active floss cells and paints in area mode', async
   await clickAssignmentCell(1, 2);
   await closeCandidates();
   await expect(page.locator('.floss-item').nth(1)).toContainText('2 Kästchen');
+
+  const assignmentFlossItems = page.locator('.floss-item');
+  const assignmentFlossSelect = assignmentFlossItems.nth(1).locator('.floss-select');
+  await expect(assignmentFlossSelect).toHaveAttribute('title', 'Garn abwählen');
+  await assignmentFlossSelect.click();
+  await expect(assignmentFlossItems.nth(1)).not.toHaveClass(/active/);
+  await expect(page.locator('.assignment-active')).toContainText(
+    'Noch kein Garn ausgewählt – Klick auf ein Kästchen legt ein neues Garn an.',
+  );
+  await assignmentFlossSelect.click();
+  await expect(assignmentFlossItems.nth(1)).toHaveClass(/active/);
 
   await page.getByRole('button', { name: 'Markieren', exact: true }).click();
   const markingViewer = page.locator('.chart-overlay-viewer');
@@ -3518,13 +3714,27 @@ test('shows key legend images as a zoomable side panel in Zuordnung and Markiere
 
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   const toggle = page.locator('.legend-toggle');
-  await expect(toggle).toContainText('Legenden einblenden');
+  await expect(page.locator('.step-nav-row .history-controls .legend-toggle')).toBeVisible();
+  await expect(page.locator('.step-nav-row .history-controls .history-button')).toHaveCount(2);
+  await expect(toggle).toContainText('Legende');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggle).toHaveAttribute('title', 'Legenden einblenden');
+  const toggleBox = await toggle.boundingBox();
+  const undoBox = await page.getByRole('button', { name: 'Rückgängig', exact: true }).boundingBox();
+  expect(toggleBox).not.toBeNull();
+  expect(undoBox).not.toBeNull();
+  if (toggleBox && undoBox) {
+    expect(toggleBox.x).toBeLessThan(undoBox.x);
+    expect(
+      Math.abs(toggleBox.y + toggleBox.height / 2 - (undoBox.y + undoBox.height / 2)),
+    ).toBeLessThan(6);
+  }
   await expect(page.locator('.legend-images-panel')).toHaveCount(0);
 
   await toggle.click();
-  await expect(toggle).toContainText('Legenden ausblenden');
+  await expect(toggle).toContainText('Legende');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle).toHaveAttribute('title', 'Legenden ausblenden');
   const panel = page.locator('.legend-images-panel');
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('heading', { name: 'Legenden' })).toBeVisible();
@@ -3541,7 +3751,8 @@ test('shows key legend images as a zoomable side panel in Zuordnung and Markiere
 
   await panel.getByRole('button', { name: 'Legenden schließen', exact: true }).click();
   await expect(panel).toHaveCount(0);
-  await expect(toggle).toContainText('Legenden einblenden');
+  await expect(toggle).toContainText('Legende');
+  await expect(toggle).toHaveAttribute('title', 'Legenden einblenden');
 
   await toggle.click();
   await expect(panel).toBeVisible();

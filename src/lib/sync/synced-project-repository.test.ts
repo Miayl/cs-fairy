@@ -86,6 +86,44 @@ describe('SyncedProjectRepository', () => {
     expect(await repository.getProject(project.id)).toEqual(project);
   });
 
+  it('restores a deleted project and queues it with images for sync', async () => {
+    const { repository, outbox } = createRepositories();
+    const project = createProject('Restore', { id: 'restore-project' });
+    project.images = [
+      {
+        id: 'restore-image',
+        kind: 'chart',
+        fileName: 'chart.png',
+        mimeType: 'image/png',
+        size: 3,
+        width: 10,
+        height: 10,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+    await repository.putImageBlob(
+      'restore-image',
+      project.id,
+      new Blob(['abc'], { type: 'image/png' }),
+    );
+    await repository.deleteProject(project.id);
+    expect((await outbox.list()).map((item) => item.kind)).toEqual(['delete']);
+
+    const restored = await repository.restoreTrashProject(project.id);
+    expect(restored.id).toBe(project.id);
+    const queue = await outbox.list();
+    expect(queue.find((item) => item.kind === 'project')).toMatchObject({
+      kind: 'project',
+      restore: true,
+    });
+    expect(queue.find((item) => item.kind === 'image')).toMatchObject({
+      kind: 'image',
+      imageId: 'restore-image',
+    });
+    expect(queue.some((item) => item.kind === 'delete')).toBe(false);
+  });
+
   it('does not add outbox entries for read-only calls', async () => {
     const { repository, outbox, getQueued } = createRepositories();
     await repository.listProjects();

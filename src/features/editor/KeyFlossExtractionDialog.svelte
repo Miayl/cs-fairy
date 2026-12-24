@@ -122,6 +122,8 @@
   let symbolSide = $state<KeyLegendSymbolSide>('left');
   let region = $state<NormalizedRegion>({ x: 0, y: 0, width: 1, height: 1 });
   let draggingRegion = $state(false);
+  let touchDrawMode = $state(false);
+  let coarsePointer = $state(false);
   let dragStart: { x: number; y: number } | null = null;
   let dragOrigin: NormalizedRegion | null = null;
   let stageElement: HTMLDivElement | undefined = $state();
@@ -225,6 +227,8 @@
 
   onMount(() => {
     dialog?.showModal();
+    coarsePointer =
+      window.matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   });
 
   $effect(() => {
@@ -352,6 +356,12 @@
     dragStart = null;
     dragOrigin = null;
     draggingRegion = false;
+    touchDrawMode = false;
+  }
+
+  function toggleTouchDrawMode(): void {
+    if (scanning) return;
+    touchDrawMode = !touchDrawMode;
   }
 
   function pointerToNormalized(event: PointerEvent): { x: number; y: number } | null {
@@ -366,13 +376,26 @@
 
   function handleRegionPointerDown(event: PointerEvent): void {
     if (scanning) return;
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    if (!event.isPrimary) return;
+    if (event.pointerType === 'touch') {
+      // On touch devices a one-finger drag pans the legend preview. Drawing
+      // a new scan region only starts after explicitly enabling draw mode.
+      if (!touchDrawMode) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.isPrimary) return;
+    } else {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (!event.isPrimary) return;
+    }
     const point = pointerToNormalized(event);
     if (!point || !stageElement) return;
     event.preventDefault();
     event.stopPropagation();
-    stageElement.setPointerCapture(event.pointerId);
+    try {
+      stageElement.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic or already-ended pointers may not support capture.
+    }
     dragStart = point;
     dragOrigin = { ...region };
     draggingRegion = true;
@@ -383,6 +406,8 @@
     if (!draggingRegion || !dragStart) return;
     const point = pointerToNormalized(event);
     if (!point) return;
+    event.preventDefault();
+    event.stopPropagation();
     region = {
       x: Math.min(dragStart.x, point.x),
       y: Math.min(dragStart.y, point.y),
@@ -403,6 +428,7 @@
     dragStart = null;
     dragOrigin = null;
     scanError = null;
+    if (event.pointerType === 'touch') touchDrawMode = false;
   }
 
   function handleKeyImageSelect(event: Event): void {
@@ -710,12 +736,29 @@
           <div class="key-image-panel">
             <div class="key-image-toolbar">
               <span class="key-image-label">{t('Legenden-Vorschau')}</span>
-              <ZoomControls
-                zoom={keyPreviewZoom}
-                onZoomIn={zoomInKeyPreview}
-                onZoomOut={zoomOutKeyPreview}
-                onReset={resetKeyPreviewZoom}
-              />
+              <div class="key-image-tools">
+                {#if coarsePointer}
+                  <button
+                    class={touchDrawMode
+                      ? 'button button-small active-toggle'
+                      : 'button button-small'}
+                    type="button"
+                    aria-pressed={touchDrawMode}
+                    disabled={scanning}
+                    onclick={toggleTouchDrawMode}
+                    title={t('Mit einem Finger den Scanbereich aufziehen; danach wieder verschieben und zoomen')}
+                  >
+                    <Icon name="scan" />
+                    {t('Bereich markieren')}
+                  </button>
+                {/if}
+                <ZoomControls
+                  zoom={keyPreviewZoom}
+                  onZoomIn={zoomInKeyPreview}
+                  onZoomOut={zoomOutKeyPreview}
+                  onReset={resetKeyPreviewZoom}
+                />
+              </div>
             </div>
             <div class="key-image-viewport">
               {#if keyImage.loading}
@@ -758,7 +801,7 @@
               <p class="error" role="alert">{scanError}</p>
             {/if}
             <p class="scan-hint">
-              {t('Im Bild zoomen mit den Zoom-Buttons, Mausrad oder Doppelklick; mit der rechten Maustaste bzw. zwei Fingern verschieben. Legendenbereich mit der linken Maustaste aufziehen.')}
+              {t('Im Bild zoomen mit den Zoom-Buttons, Mausrad, Doppelklick oder zwei Fingern; mit der rechten Maustaste oder einem Finger verschieben. Am PC den Legendenbereich mit der linken Maustaste aufziehen; auf Touch-Geräten „Bereich markieren“ aktivieren und mit einem Finger aufziehen.')}
             </p>
           </div>
         </div>
@@ -1394,6 +1437,25 @@
     color: var(--color-text-muted);
     font-size: 0.8rem;
     font-weight: 600;
+  }
+
+  .key-image-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .key-image-tools .active-toggle {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+
+  .key-image-tools .active-toggle:hover:not(:disabled) {
+    border-color: var(--color-accent-strong);
+    background: var(--color-accent-strong);
   }
 
   .key-image-viewport {

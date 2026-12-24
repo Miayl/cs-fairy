@@ -844,7 +844,13 @@ export function normalizeMajorLineIndexes(
     const rawDelta = rawGaps[index] ?? Number.NaN;
     let desired: number;
     if (index === 0) {
-      desired = Number.isFinite(raw) ? Math.round(raw) : 1;
+      const rounded = Number.isFinite(raw) ? Math.round(raw) : 1;
+      // A regular 10-cell block grid can drift slightly past a half cell near
+      // the left/top edge. An edge block is never wider than a full block, so
+      // keep it at 10 instead of shifting every later line by one cell (which
+      // would shrink the last block by one column).
+      desired =
+        snapTenSteps && rounded > MAJOR_GRID_LINE_INTERVAL ? MAJOR_GRID_LINE_INTERVAL : rounded;
     } else if (snapTenSteps) {
       let delta = Number.isFinite(rawDelta) ? Math.max(1, Math.round(rawDelta)) : 10;
       if (Number.isFinite(rawDelta)) {

@@ -27,6 +27,27 @@ export interface ImportProjectOptions {
   replaceExisting?: boolean;
 }
 
+export type TrashDeletionSource = 'local' | 'remote';
+
+export interface TrashProjectImage {
+  imageId: string;
+  blob: Blob;
+}
+
+export interface TrashProjectRecord {
+  id: string;
+  project: Project;
+  history: ProjectHistory;
+  images: TrashProjectImage[];
+  deletedAt: string;
+  source: TrashDeletionSource;
+}
+
+export interface DeleteProjectOptions {
+  archive?: boolean;
+  source?: TrashDeletionSource;
+}
+
 export class ProjectAlreadyExistsError extends Error {
   constructor(readonly projectId: string) {
     super(`Project ${projectId} already exists.`);
@@ -40,7 +61,10 @@ export interface ProjectRepository {
   getHistory(projectId: string): Promise<ProjectHistory | undefined>;
   saveEditorState(project: Project, history: ProjectHistory): Promise<void>;
   importProject(payload: ImportProjectPayload, options?: ImportProjectOptions): Promise<void>;
-  deleteProject(projectId: string): Promise<void>;
+  deleteProject(projectId: string, options?: DeleteProjectOptions): Promise<void>;
+  listTrash(): Promise<TrashProjectRecord[]>;
+  restoreTrashProject(trashId: string): Promise<Project>;
+  removeTrashEntry(trashId: string): Promise<void>;
   putImageBlob(imageId: string, projectId: string, blob: Blob): Promise<void>;
   getImageBlob(imageId: string): Promise<Blob | undefined>;
   deleteImageBlob(imageId: string): Promise<void>;

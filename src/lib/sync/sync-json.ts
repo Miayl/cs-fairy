@@ -120,7 +120,7 @@ export function restoreSyncAssets(value: unknown, assets: Record<string, string>
     if (!match?.[1]) return text;
     const dataUrl = assets[match[1]];
     if (typeof dataUrl !== 'string' || !INLINE_IMAGE_DATA_URL_PATTERN.test(dataUrl)) {
-      throw new Error('Verknüpftes Symbol-Asset fehlt in Supabase.');
+      throw new Error('Verknüpftes Symbol-Asset fehlt in Cloud.');
     }
     return dataUrl;
   });
@@ -139,7 +139,7 @@ export function decodeSyncAssets(bytes: Uint8Array): Record<string, string> {
     }
     return parsed as Record<string, string>;
   } catch (error) {
-    throw new Error('Symbol-Assets von Supabase konnten nicht gelesen werden.', {
+    throw new Error('Symbol-Assets von Cloud konnten nicht gelesen werden.', {
       cause: error,
     });
   }
@@ -170,7 +170,7 @@ export function decodeSyncJson(value: unknown): unknown {
       const base64 = value[COMPRESSED_KEY] ?? '';
       return JSON.parse(strFromU8(gunzipSync(base64ToBytes(base64))));
     } catch (error) {
-      throw new Error('Komprimierte Projektdaten von Supabase konnten nicht gelesen werden.', {
+      throw new Error('Komprimierte Projektdaten von Cloud konnten nicht gelesen werden.', {
         cause: error,
       });
     }

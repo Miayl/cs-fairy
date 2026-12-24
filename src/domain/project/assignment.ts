@@ -1,0 +1,68 @@
+import {
+  CELL_SPLIT_PARTS,
+  type CellPart,
+  type FlossAssignment,
+  type GridCellRef,
+  getCellPartSplit,
+  gridCellBaseKey,
+} from './model';
+
+/**
+ * Returns every grid cell that is not fully assigned across all flosses.
+ * Completely empty cells are returned as full cells; split cells missing one
+ * half return only that missing triangle.
+ */
+export function getUnassignedCells(
+  assignments: readonly Pick<FlossAssignment, 'cells'>[],
+  rows: number,
+  columns: number,
+): GridCellRef[] {
+  const rowCount = Math.max(0, Math.floor(rows));
+  const columnCount = Math.max(0, Math.floor(columns));
+  if (rowCount === 0 || columnCount === 0) return [];
+
+  const byBase = new Map<string, { hasFull: boolean; parts: Set<CellPart> }>();
+  for (const assignment of assignments) {
+    for (const cell of assignment.cells) {
+      if (cell.row < 0 || cell.row >= rowCount || cell.column < 0 || cell.column >= columnCount) {
+        continue;
+      }
+      const key = gridCellBaseKey(cell);
+      const entry = byBase.get(key) ?? { hasFull: false, parts: new Set<CellPart>() };
+      if (cell.part) entry.parts.add(cell.part);
+      else entry.hasFull = true;
+      byBase.set(key, entry);
+    }
+  }
+
+  const missing: GridCellRef[] = [];
+  for (let row = 0; row < rowCount; row += 1) {
+    for (let column = 0; column < columnCount; column += 1) {
+      const entry = byBase.get(`${row}:${column}`);
+      if (!entry) {
+        missing.push({ row, column });
+        continue;
+      }
+      if (entry.hasFull) continue;
+      const isSplitComplete = (parts: readonly [CellPart, CellPart]): boolean =>
+        parts.every((part) => entry.parts.has(part));
+      if (isSplitComplete(CELL_SPLIT_PARTS.backslash) || isSplitComplete(CELL_SPLIT_PARTS.slash)) {
+        continue;
+      }
+      if (entry.parts.size === 1) {
+        const [present] = entry.parts;
+        if (present) {
+          const missingPart = CELL_SPLIT_PARTS[getCellPartSplit(present)].find(
+            (part) => part !== present,
+          );
+          if (missingPart) {
+            missing.push({ row, column, part: missingPart });
+            continue;
+          }
+        }
+      }
+      missing.push({ row, column });
+    }
+  }
+  return missing;
+}
