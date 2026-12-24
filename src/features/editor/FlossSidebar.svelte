@@ -277,6 +277,47 @@
   }
 </script>
 
+{#snippet flossActionButtons(floss: Floss, labelled: boolean)}
+  <button
+    class={labelled ? 'button button-small' : 'button button-ghost button-small icon-button'}
+    type="button"
+    onclick={() => openIconEditor(floss)}
+    aria-label={t('Icon von {floss} bearbeiten', {
+      floss: getFlossActionName(floss),
+    })}
+    title={t('Icon bearbeiten')}
+  >
+    <Icon name="shapes" />
+    {#if labelled}{t('Icon bearbeiten')}{/if}
+  </button>
+  <button
+    class={labelled ? 'button button-small' : 'button button-ghost button-small icon-button'}
+    type="button"
+    onclick={() => startEdit(floss)}
+    aria-label={t('Garn {floss} bearbeiten', {
+      floss: getStitchTypeLabel(floss.stitchType),
+    })}
+    title={t('Bearbeiten')}
+  >
+    <Icon name="pencil" />
+    {#if labelled}{t('Bearbeiten')}{/if}
+  </button>
+  <button
+    class={labelled
+      ? 'button button-small danger-text'
+      : 'button button-ghost button-small icon-button danger-text'}
+    type="button"
+    onclick={() => requestRemoveFloss(floss)}
+    aria-label={t('Garn {floss} entfernen', {
+      floss: getStitchTypeLabel(floss.stitchType),
+    })}
+    title={t('Löschen')}
+  >
+    <Icon name="trash" />
+    {#if labelled}{t('Löschen')}{/if}
+  </button>
+{/snippet}
+
 <aside class="floss-sidebar" aria-labelledby="floss-heading">
   <div class="sidebar-header">
     <h2 id="floss-heading">{t('Garne')}</h2>
@@ -529,76 +570,12 @@
                   <span aria-hidden="true">⋯</span>
                 </summary>
                 <div class="floss-menu-panel">
-                  <button
-                    class="button button-small"
-                    type="button"
-                    onclick={() => openIconEditor(floss)}
-                    aria-label={t('Icon von {floss} bearbeiten', {
-                      floss: getFlossActionName(floss),
-                    })}
-                  >
-                    <Icon name="shapes" />
-                    {t('Icon bearbeiten')}
-                  </button>
-                  <button
-                    class="button button-small"
-                    type="button"
-                    onclick={() => startEdit(floss)}
-                    aria-label={t('Garn {floss} bearbeiten', {
-                      floss: getStitchTypeLabel(floss.stitchType),
-                    })}
-                  >
-                    <Icon name="pencil" />
-                    {t('Bearbeiten')}
-                  </button>
-                  <button
-                    class="button button-small danger-text"
-                    type="button"
-                    onclick={() => requestRemoveFloss(floss)}
-                    aria-label={t('Garn {floss} entfernen', {
-                      floss: getStitchTypeLabel(floss.stitchType),
-                    })}
-                  >
-                    <Icon name="trash" />
-                    {t('Löschen')}
-                  </button>
+                  {@render flossActionButtons(floss, true)}
                 </div>
               </details>
             {:else}
               <div class="floss-actions">
-                <button
-                  class="button button-ghost button-small icon-button"
-                  type="button"
-                  onclick={() => openIconEditor(floss)}
-                  aria-label={t('Icon von {floss} bearbeiten', {
-                    floss: getFlossActionName(floss),
-                  })}
-                  title={t('Icon bearbeiten')}
-                >
-                  <Icon name="shapes" />
-                </button>
-                <button
-                  class="button button-ghost button-small icon-button"
-                  type="button"
-                  onclick={() => startEdit(floss)}
-                  aria-label={t('Garn {floss} bearbeiten', {
-                    floss: getStitchTypeLabel(floss.stitchType),
-                  })}
-                  title={t('Bearbeiten')}
-                >
-                  <Icon name="pencil" />
-                </button>
-                <button
-                  class="button button-ghost button-small icon-button danger-text"
-                  type="button"
-                  onclick={() => requestRemoveFloss(floss)}
-                  aria-label={t('Garn {floss} entfernen', {
-                    floss: getStitchTypeLabel(floss.stitchType),
-                  })}
-                  title={t('Löschen')}
-                >
-                  <Icon name="trash" />
-                </button>
+                {@render flossActionButtons(floss, false)}
               </div>
             {/if}
           {/if}

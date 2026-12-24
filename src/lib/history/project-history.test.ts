@@ -141,6 +141,7 @@ describe('project history', () => {
     const floss: Floss = {
       id: 'floss-1',
       stitchType: 'cross',
+      count: 2,
       brand: 'dmc',
       number: '310',
       createdAt: '2026-01-01T00:00:00.000Z',
