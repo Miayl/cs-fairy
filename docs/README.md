@@ -2,6 +2,8 @@
 
 Local-first browser app for digitizing paper cross-stitch charts.
 
+**Local-only version (GitHub Pages):** <https://miayl.github.io/cs-fairy/> — runs without cloud sync; projects are stored locally in the browser.
+
 ## Quick start
 
 Requires Node.js ≥ 22 and Yarn 1.22.
@@ -92,6 +94,14 @@ Behavior:
 `dist/` is static; serve it from any HTTPS host (Cloudflare Pages, Netlify,
 Vercel, GitHub Pages, nginx, Caddy, …). No rewrite rules are needed. Web Crypto
 (`crypto.subtle`) and sync asset hashing require HTTPS.
+
+The official deployment is <https://miayl.github.io/cs-fairy/>, published from
+`main` by `.github/workflows/deploy-pages.yml` (GitHub Pages source: GitHub
+Actions; repository must be public or on a plan with private Pages). The
+workflow builds with `BASE_PATH=/cs-fairy/` and without Supabase configuration,
+so the deployed app is local-only; local dev and `yarn preview` stay at `/`.
+GitHub Pages deploys no longer wait for a separate release; tags only create
+GitHub Releases with the static ZIP.
 
 Each origin has its own IndexedDB. Move projects between origins via `.csfairy`
 export/import or Supabase sync. Plain `http://<LAN-IP>` is unsuitable for sync.
