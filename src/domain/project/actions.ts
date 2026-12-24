@@ -69,6 +69,7 @@ import {
   resolveFlossBrand,
   type StitchTypeId,
 } from './model';
+import { countMarkedBaseCells, getLocalDateKey, recordMarkingActivityDelta } from './statistics';
 
 enablePatches();
 
@@ -121,6 +122,12 @@ function ensureMarking(draft: Draft<Project>, imageId: string): Draft<ImageMarki
     marking = draft.markings[draft.markings.length - 1];
   }
   return marking;
+}
+
+function recordMarkingActivity(draft: Draft<Project>, date: string, delta: number): void {
+  if (delta === 0) return;
+  const current = Array.isArray(draft.markingActivity) ? draft.markingActivity : [];
+  draft.markingActivity = recordMarkingActivityDelta(current, date, delta);
 }
 
 function removeConflictingCellRefs(
@@ -474,7 +481,11 @@ export interface ProjectTransition {
   inversePatches: Patch[];
 }
 
-export function applyProjectAction(draft: Draft<Project>, action: ProjectAction): void {
+export function applyProjectAction(
+  draft: Draft<Project>,
+  action: ProjectAction,
+  dateKey: string = getLocalDateKey(),
+): void {
   switch (action.type) {
     case 'renameProject': {
       const name = normalizeProjectName(action.name);
@@ -683,6 +694,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       if (!cell) return;
       const marking = ensureMarking(draft, action.imageId);
       if (!marking) return;
+      const beforeCount = countMarkedBaseCells(marking.cells);
       const key = gridCellKey(cell);
       const index = marking.cells.findIndex((candidate) => gridCellKey(candidate) === key);
       if (index >= 0) {
@@ -693,9 +705,11 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         );
         marking.cells.push(cell);
       }
+      const afterCount = countMarkedBaseCells(marking.cells);
       if (marking.cells.length === 0) {
         draft.markings = draft.markings.filter((candidate) => candidate.imageId !== action.imageId);
       }
+      recordMarkingActivity(draft, dateKey, afterCount - beforeCount);
       break;
     }
     case 'markGridCells': {
@@ -706,6 +720,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       if (existingImage?.kind !== 'chart') return;
       let marking = draft.markings.find((candidate) => candidate.imageId === action.imageId);
       const existing = marking?.cells ?? [];
+      const beforeCount = countMarkedBaseCells(existing);
       const existingKeys = new Set(existing.map((cell) => gridCellKey(cell)));
       const newCells = cells.filter((cell) => !existingKeys.has(gridCellKey(cell)));
       const kept = existing.filter((existingCell) =>
@@ -719,8 +734,11 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       if (!marking) {
         draft.markings.push({ imageId: action.imageId, cells: [] });
         marking = draft.markings[draft.markings.length - 1];
+        if (!marking) return;
       }
       marking.cells = [...kept, ...newCells];
+      const afterCount = countMarkedBaseCells(marking.cells);
+      recordMarkingActivity(draft, dateKey, afterCount - beforeCount);
       break;
     }
     case 'unmarkGridCells': {
@@ -729,6 +747,7 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       if (cells.length === 0) return;
       const marking = draft.markings.find((candidate) => candidate.imageId === action.imageId);
       if (!marking) return;
+      const beforeCount = countMarkedBaseCells(marking.cells);
       const removeKeys = new Set(cells.map((cell) => gridCellKey(cell)));
       const removeBaseKeys = new Set(
         cells.filter((cell) => !cell.part).map((cell) => gridCellBaseKey(cell)),
@@ -737,9 +756,11 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
         if (removeKeys.has(gridCellKey(cell))) return false;
         return !removeBaseKeys.has(gridCellBaseKey(cell));
       });
+      const afterCount = countMarkedBaseCells(marking.cells);
       if (marking.cells.length === 0) {
         draft.markings = draft.markings.filter((candidate) => candidate.imageId !== action.imageId);
       }
+      recordMarkingActivity(draft, dateKey, afterCount - beforeCount);
       break;
     }
     case 'setSymbolThreshold': {
@@ -1524,9 +1545,14 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
   }
 }
 
-export function transitionProject(project: Project, action: ProjectAction): ProjectTransition {
+export function transitionProject(
+  project: Project,
+  action: ProjectAction,
+  now: Date = new Date(),
+): ProjectTransition {
+  const dateKey = getLocalDateKey(now);
   const [nextProject, patches, inversePatches] = produceWithPatches(project, (draft) => {
-    applyProjectAction(draft, action);
+    applyProjectAction(draft, action, dateKey);
   });
 
   return {

@@ -335,6 +335,7 @@ describe('IndexedDbProjectRepository', () => {
     };
     delete (legacy as Partial<Project>).grids;
     delete (legacy as Partial<Project>).flosses;
+    delete (legacy as Partial<Project>).markingActivity;
     legacy.threads = [legacyFloss];
 
     await repository.saveEditorState(legacy, createEmptyHistory(legacy.id));
@@ -344,6 +345,7 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded?.flosses).toEqual([{ ...legacyFloss, count: 2 }]);
     expect(loaded?.assignments).toEqual([]);
     expect(loaded?.markings).toEqual([]);
+    expect(loaded?.markingActivity).toEqual([]);
     expect(loaded?.keyFlossCandidates).toEqual([]);
     expect(loaded?.keyFlossDiscards).toEqual([]);
     expect(loaded?.symbolThreshold).toBe(0.8);
@@ -380,6 +382,25 @@ describe('IndexedDbProjectRepository', () => {
           { row: 3, column: 4 },
         ],
       },
+    ]);
+  });
+
+  it('normalizes marking activity days sorted by date', async () => {
+    const repository = createRepository();
+    const project = createProject('Activity', { id: 'activity-test' });
+    project.markingActivity = [
+      { date: '2026-01-03', marked: 2, unmarked: 1 },
+      { date: '2026-01-02', marked: 1, unmarked: 0 },
+      { date: 'invalid', marked: 1, unmarked: 0 },
+      { date: '2026-01-02', marked: 2, unmarked: 1 },
+      { date: '2026-01-04', marked: -1, unmarked: 0 },
+    ];
+
+    await repository.saveEditorState(project, createEmptyHistory(project.id));
+    const loaded = await repository.getProject(project.id);
+    expect(loaded?.markingActivity).toEqual([
+      { date: '2026-01-02', marked: 3, unmarked: 1 },
+      { date: '2026-01-03', marked: 2, unmarked: 1 },
     ]);
   });
 

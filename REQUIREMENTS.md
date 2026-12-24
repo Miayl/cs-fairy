@@ -9,7 +9,7 @@ initially on Firefox.
 ## Basic model
 
 - Users can create **projects**.
-- A project goes through the steps **Images → Grid → Assignment → Marking**.
+- A project goes through the steps **Images → Grid → Assignment → Marking → Statistics**.
 - Every process step can be repeated (steps can be run or entered again). Switching
   between steps is pure local navigation: it creates no undo action, changes neither
   `updatedAt` nor `revision`, is not queued in the sync outbox, and does not trigger a
@@ -314,6 +314,26 @@ step 2).
   swept cells are marked as finished (dragging with the mouse button held).
   Sweeping a full cell replaces conflicting split-triangle marks in that cell.
 
+## 5. Statistics
+
+- The **Statistics** step summarizes all chart images with a complete grid:
+  marked stitches, remaining stitches, total stitches, completion percentage,
+  a progress bar and progress per chart image when there are several.
+- Marking activity is recorded per local calendar date with newly marked and
+  removed stitch counts. Statistics show today's marked stitches, a bar chart
+  switchable between days, months and years, custom start/end ranges per scale
+  and all recorded days as a list. The standard ranges span at most the last
+  14 days, 12 months or 5 years, but never start before the first marked
+  stitch; custom ranges can cover any period from the first marked stitch to
+  the current date; the end selection may extend up to the current day + 14
+  days, the current month + 12 months or the current year + 5 years.
+- Additional metrics: active days (days with newly marked stitches), average
+  marked stitches per active day, current and longest streak, best day and an
+  estimate of remaining active days at the current average.
+- Undo/redo reverts marking actions together with their daily activity.
+  Projects created before statistics tracking still show totals and progress
+  from their stored markings; daily history starts with new marking actions.
+
 ## Open points
 
 - **Grid:** Handling of clipped edge cells/partial cells.
@@ -493,6 +513,13 @@ step 2).
   Marks are saved locally,
   support undo/redo and are transferred with the project state via `.csfairy` and Supabase.
   When removing or converting a chart image, the associated marks are cleaned up.
+- **Statistics:** Dedicated project tab with overall marked/remaining/total
+  stitches and progress, per-day marking activity (last 14 days and recorded
+  history), active days, average per active day, streaks, best day,
+  remaining-active-days estimate and per-chart progress. Daily activity is
+  stored compactly in `Project.markingActivity` (sorted `{date, marked,
+  unmarked}` entries per active local date), normalized on load, included in
+  undo/redo and transferred with project sync/export/import.
 
 ### Still open
 
