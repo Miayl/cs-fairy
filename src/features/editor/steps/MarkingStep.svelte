@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ImageGrid } from '../../../domain/gridding/model';
   import type {
+    Floss,
     FlossAssignment,
     GridCellRef,
     ImageMarking,
@@ -12,6 +13,7 @@
   interface Props {
     images: ProjectImage[];
     grids: ImageGrid[];
+    flosses: Floss[];
     assignments: FlossAssignment[];
     markings: ImageMarking[];
     activeFlossId: string | null;
@@ -25,6 +27,7 @@
   let {
     images,
     grids,
+    flosses,
     assignments,
     markings,
     activeFlossId,
@@ -40,6 +43,7 @@
   <ChartOverlayViewer
     {images}
     {grids}
+    {flosses}
     {assignments}
     {markings}
     {activeFlossId}

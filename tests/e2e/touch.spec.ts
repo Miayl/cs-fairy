@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 
+const chartFixture = fileURLToPath(new URL('./fixtures/chart.svg', import.meta.url));
 const gridChartFixture = fileURLToPath(new URL('./fixtures/chart-grid.svg', import.meta.url));
 const keyLegendFixture = fileURLToPath(new URL('./fixtures/key-legend.svg', import.meta.url));
 
@@ -439,4 +440,168 @@ test('keeps all workflow steps visible without horizontal scrolling on iPad', as
 
   await page.setViewportSize({ width: 744, height: 1133 });
   await assertStepsFit();
+});
+
+test('bundles language and theme controls in a touch-friendly menu', async ({ page }) => {
+  await page.goto('/');
+  const menu = page.locator('.display-menu');
+  const toggle = menu.locator('summary');
+  await expect(toggle).toBeVisible();
+  await expect(menu.locator('.display-menu-panel')).not.toBeVisible();
+  const toggleBox = await toggle.boundingBox();
+  expect(toggleBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+
+  await toggle.click();
+  const language = menu.getByRole('group', { name: 'Language', exact: true });
+  await expect(language).toBeVisible();
+  const german = language.getByRole('button', { name: 'Deutsch', exact: true });
+  const germanBox = await german.boundingBox();
+  expect(germanBox?.width ?? 0).toBeGreaterThanOrEqual(43);
+  expect(germanBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await german.click();
+  await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).toBeVisible();
+
+  const theme = menu.getByRole('group', { name: 'Farbschema', exact: true });
+  const light = theme.getByRole('button', { name: 'Hell', exact: true });
+  const lightBox = await light.boundingBox();
+  expect(lightBox?.width ?? 0).toBeGreaterThanOrEqual(43);
+  expect(lightBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+
+  await page.locator('.projects-page h1').click();
+  await expect(menu.locator('.display-menu-panel')).not.toBeVisible();
+});
+
+test('collapses and restores the floss sidebar on iPad portrait', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchSidebar');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const sidebar = page.locator('.floss-sidebar');
+  const toggle = page.getByRole('button', { name: 'Garne', exact: true });
+  await expect(sidebar).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const toggleBox = await toggle.boundingBox();
+  expect(toggleBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+
+  await toggle.click();
+  await expect(sidebar).toHaveCount(0);
+  await expect(page.locator('.editor-body')).toHaveClass(/single-column/);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('cs-fairy.show-floss-sidebar')))
+    .toBe('false');
+
+  await toggle.click();
+  await expect(sidebar).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('cs-fairy.show-floss-sidebar')))
+    .toBe('true');
+});
+
+test('keeps editor toolbars sticky and hints collapsible on touch', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchToolbars');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles(gridChartFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  expect(
+    await page.locator('.controls-panel').evaluate((element) => getComputedStyle(element).position),
+  ).toBe('sticky');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  expect(
+    await page
+      .locator('.assignment-toolbar')
+      .evaluate((element) => getComputedStyle(element).position),
+  ).toBe('sticky');
+  await expect(page.locator('.assignment-hint')).not.toBeVisible();
+  await page.locator('.assignment-toolbar .toolbar-help summary').click();
+  await expect(page.locator('.assignment-hint')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  expect(
+    await page
+      .locator('.marking-toolbar')
+      .evaluate((element) => getComputedStyle(element).position),
+  ).toBe('sticky');
+  await expect(page.locator('.marking-active-floss')).toBeVisible();
+  await expect(page.locator('.marking-hint')).not.toBeVisible();
+  await page.locator('.marking-toolbar .toolbar-help summary').click();
+  await expect(page.locator('.marking-hint')).toBeVisible();
+});
+
+test('opens projects from the card and deletes with a custom dialog', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchDelete');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+  const card = page.locator('.project-card');
+  await expect(card).toHaveCount(1);
+  const cardBox = await card.boundingBox();
+  expect(cardBox).not.toBeNull();
+  if (!cardBox) return;
+  await touchTap(page, cardBox.x + 15, cardBox.y + 15);
+  await expect(page.getByRole('heading', { name: 'E2E-TouchDelete' })).toBeVisible();
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Projekt E2E-TouchDelete löschen', exact: true }).click();
+  const deleteDialog = page.locator('dialog.delete-dialog');
+  await expect(deleteDialog).toBeVisible();
+  await expect(deleteDialog).toContainText('Papierkorb');
+  await deleteDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(deleteDialog).not.toBeVisible();
+  await expect(card).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Projekt E2E-TouchDelete löschen', exact: true }).click();
+  await deleteDialog.getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('section.trash-section')).toContainText('E2E-TouchDelete');
+  await expect(page.locator('.status-message')).toContainText('Papierkorb');
+});
+
+test('fits the XSD layout dialog on iPad and keeps actions reachable', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchLayout');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles([gridChartFixture, chartFixture]);
+  await expect(page.getByText('2 Bilder importiert.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Layout ändern', exact: true }).click();
+  const dialog = page.locator('dialog.xsd-layout-dialog');
+  await expect(dialog).toBeVisible();
+  const dialogBox = await dialog.boundingBox();
+  expect(dialogBox).not.toBeNull();
+  if (!dialogBox) return;
+  expect(dialogBox.x).toBeGreaterThanOrEqual(0);
+  expect(dialogBox.y).toBeGreaterThanOrEqual(0);
+  expect(dialogBox.width).toBeLessThanOrEqual(820);
+  expect(dialogBox.height).toBeLessThanOrEqual(1180);
+  expect(
+    await dialog
+      .locator('.xsd-layout-board')
+      .evaluate((element) => getComputedStyle(element).overflow),
+  ).toBe('auto');
+
+  const footerButtons = dialog.locator('.xsd-layout-dialog-footer .button');
+  await expect(footerButtons).toHaveCount(2);
+  for (const index of [0, 1]) {
+    const button = footerButtons.nth(index);
+    await expect(button).toBeVisible();
+    const box = await button.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(43);
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(200);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(1180);
+  }
+  await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
 });

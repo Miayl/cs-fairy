@@ -36,8 +36,7 @@
   import { t } from '../../lib/i18n.svelte';
   import GitHubLink from '../../ui/GitHubLink.svelte';
   import Icon from '../../ui/Icon.svelte';
-  import LanguageControl from '../LanguageControl.svelte';
-  import ThemeControl from '../ThemeControl.svelte';
+  import DisplayMenu from '../../ui/DisplayMenu.svelte';
   import SyncControl from '../sync/SyncControl.svelte';
   import { ProjectEditorController } from './ProjectEditorController.svelte.ts';
   import { chartSelectionStorageKey } from './chart-selection-storage';
@@ -91,7 +90,7 @@
     activeStep = readStoredStep(current.id) ?? current.activeStep;
   });
 
-  const showFlossSidebar = $derived(
+  const canShowFlossSidebar = $derived(
     activeStep === 'tracing' || activeStep === 'marking',
   );
   let activeFlossId = $state<string | null>(null);
@@ -110,12 +109,16 @@
   let renameError = $state<string | null>(null);
   let showKeyExtraction = $state(false);
   const LEGEND_VISIBILITY_STORAGE_KEY = 'cs-fairy.show-legend-images';
+  const FLOSS_SIDEBAR_VISIBILITY_STORAGE_KEY = 'cs-fairy.show-floss-sidebar';
 
   function readLegendVisibility(): boolean {
     return readLocalStorage(LEGEND_VISIBILITY_STORAGE_KEY) === 'true';
   }
 
   let showLegendImages = $state(readLegendVisibility());
+  let flossSidebarOpen = $state(
+    readLocalStorage(FLOSS_SIDEBAR_VISIBILITY_STORAGE_KEY) !== 'false',
+  );
 
   const keyImages = $derived((project?.images ?? []).filter((image) => image.kind === 'key'));
   const canShowLegendImages = $derived(
@@ -137,6 +140,10 @@
 
   $effect(() => {
     writeLocalStorage(LEGEND_VISIBILITY_STORAGE_KEY, String(showLegendImages));
+  });
+
+  $effect(() => {
+    writeLocalStorage(FLOSS_SIDEBAR_VISIBILITY_STORAGE_KEY, String(flossSidebarOpen));
   });
 
   function toggleLegendImages(): void {
@@ -757,8 +764,7 @@
           {/if}
         </div>
 
-        <LanguageControl />
-        <ThemeControl />
+        <DisplayMenu />
         <SyncControl {syncService} />
 
         <div class="header-save-status">
@@ -781,18 +787,30 @@
         </nav>
 
         <div class="history-controls">
-          {#if canShowLegendImages}
+          {#if canShowFlossSidebar}
+            <button
+              class="button sidebar-toggle"
+              type="button"
+              aria-pressed={flossSidebarOpen}
+              aria-label={t('Garne')}
+              onclick={() => (flossSidebarOpen = !flossSidebarOpen)}
+              title={flossSidebarOpen
+                ? t('Garn-Seitenleiste ausblenden')
+                : t('Garn-Seitenleiste einblenden')}
+            >
+              <Icon name={flossSidebarOpen ? 'eye-off' : 'eye'} />
+              <span class="sidebar-toggle-label">{t('Garne')}</span>
+            </button>
+          {/if}
+          {#if canShowLegendImages && keyImages.length > 0}
             <button
               class="button legend-toggle"
               type="button"
               aria-pressed={legendImagesOpen}
-              disabled={keyImages.length === 0}
               onclick={toggleLegendImages}
-              title={keyImages.length === 0
-                ? t('Keine Legenden vorhanden')
-                : legendImagesOpen
-                  ? t('Legenden ausblenden')
-                  : t('Legenden einblenden')}
+              title={legendImagesOpen
+                ? t('Legenden ausblenden')
+                : t('Legenden einblenden')}
             >
               <Icon name={legendImagesOpen ? 'eye-off' : 'eye'} />
               {t('Legende')}
@@ -876,7 +894,7 @@
       <p class="remote-update-message" role="status">{remoteMessage}</p>
     {/if}
 
-    <div class={showFlossSidebar ? 'editor-body' : 'editor-body single-column'}>
+    <div class={canShowFlossSidebar && flossSidebarOpen ? 'editor-body' : 'editor-body single-column'}>
       <main class="step-content">
         <div class={legendImagesOpen ? 'step-workspace legend-open' : 'step-workspace'}>
           <div class="step-workspace-main">
@@ -937,6 +955,7 @@
               <MarkingStep
                 images={project.images}
                 grids={project.grids ?? []}
+                flosses={project.flosses}
                 assignments={project.assignments}
                 markings={project.markings ?? []}
                 activeFlossId={selectedFlossId}
@@ -967,7 +986,7 @@
         </div>
       </main>
 
-      {#if showFlossSidebar}
+      {#if canShowFlossSidebar && flossSidebarOpen}
         <FlossSidebar
           flosses={project.flosses}
           assignedCellCounts={assignedCellCounts}
@@ -1098,12 +1117,24 @@
     background: var(--color-surface);
   }
 
-  .legend-toggle {
+  .legend-toggle,
+  .sidebar-toggle {
     flex: 0 0 auto;
     height: 2.75rem;
     min-height: 2.75rem;
     padding: 0 0.7rem;
     white-space: nowrap;
+  }
+
+  @media (max-width: 900px) {
+    .sidebar-toggle {
+      width: 2.75rem;
+      padding: 0;
+    }
+
+    .sidebar-toggle-label {
+      display: none;
+    }
   }
 
   .history-button :global(svg) {
@@ -1225,6 +1256,12 @@
     min-width: 0;
   }
 
+  .step-content :global(.image-viewport),
+  .step-content :global(.image-stage),
+  .step-content :global(.image-stage img) {
+    scroll-margin-top: 12rem;
+  }
+
   .step-workspace.legend-open {
     grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
   }
@@ -1275,7 +1312,8 @@
       gap: 0.25rem;
     }
 
-    .legend-toggle {
+    .legend-toggle,
+    .sidebar-toggle {
       gap: 0.3rem;
       padding: 0 0.5rem;
       font-size: 0.9rem;
@@ -1292,7 +1330,8 @@
       font-size: 0.82rem;
     }
 
-    .legend-toggle {
+    .legend-toggle,
+    .sidebar-toggle {
       padding: 0 0.4rem;
       font-size: 0.82rem;
     }

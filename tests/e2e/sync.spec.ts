@@ -1139,8 +1139,10 @@ test('restores a locally deleted project from trash and revives it in the cloud'
   const projectId = [...backend.projects.keys()][0];
   if (!projectId) throw new Error('Remote project missing');
 
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Projekt Trash-Projekt löschen', exact: true }).click();
+  const deleteDialog = page.locator('dialog.delete-dialog');
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByRole('button', { name: 'Löschen', exact: true }).click();
   await expect(page.locator('.project-card')).toHaveCount(0);
   const trashSection = page.locator('section.trash-section');
   await expect(trashSection).toContainText('Trash-Projekt');
@@ -1189,8 +1191,10 @@ test('deleting a project during an in-flight sync does not make it reappear', as
   const gate = backend.holdNextProjectsList();
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await gate.requested;
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Projekt Race-Projekt löschen', exact: true }).click();
+  const deleteDialog = page.locator('dialog.delete-dialog');
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByRole('button', { name: 'Löschen', exact: true }).click();
   await expect(page.locator('.project-card')).toHaveCount(0);
   await expect(page.locator('section.trash-section')).toContainText('Race-Projekt');
 

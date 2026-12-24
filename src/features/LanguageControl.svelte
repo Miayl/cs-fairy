@@ -71,6 +71,13 @@
     outline-offset: 2px;
   }
 
+  @media (pointer: coarse) {
+    .language-button {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+  }
+
   .language-flag {
     display: block;
     width: 100%;

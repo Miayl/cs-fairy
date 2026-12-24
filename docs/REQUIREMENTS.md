@@ -43,9 +43,17 @@ initially on Firefox and Chromium-based browsers.
   horizontal overflow. Header controls and workflow step tabs use a compact
   layout so all steps remain visible without horizontal scrolling on iPad
   portrait and mini widths. In Assignment and Marking the floss sidebar remains
-  beside the canvas on tablet widths (including portrait); the add-floss control
-  sits at the top and the compact floss list keeps more flosses visible without
-  scrolling far down.
+  beside the canvas on tablet widths (including portrait) and can be collapsed
+  or restored via the **Garne** toggle (remembered locally under
+  `cs-fairy.show-floss-sidebar`); the active floss remains visible as a compact
+  status pill in the toolbars. Grid, Assignment and Marking keep their toolbars
+  sticky while editing long charts, with long hints (and legends) collapsible.
+  Language and theme controls are bundled in a touch-friendly **Anzeige** menu
+  with 44 px targets on coarse/narrow layouts. Project cards open from the
+  whole card area, and deletion asks in a dedicated dialog with trash/restore
+  information. The XSD layout dialog keeps header and actions fixed while only
+  its board scrolls. The add-floss control sits at the top and the compact floss
+  list keeps more flosses visible without scrolling far down.
 - **Every input is saved.**
 - **Unique project names:** Project names are trimmed and compared
   case-insensitively. Creating or renaming to an already used name is rejected with an

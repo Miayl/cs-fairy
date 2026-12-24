@@ -27,11 +27,13 @@
       -1,
     );
     const maxRow = initialPositions.reduce((max, position) => Math.max(max, position.row), -1);
+    const maxInitialColumns =
+      typeof window !== 'undefined' && window.innerWidth <= 900 ? 3 : 4;
     return {
       positions: initialPositions,
       columns: Math.min(
         MAX_XSD_LAYOUT_AXIS,
-        Math.max(2, Math.min(images.length, 4), maxColumn + 1),
+        Math.max(2, Math.min(images.length, maxInitialColumns), maxColumn + 1),
       ),
       rows: Math.min(MAX_XSD_LAYOUT_AXIS, Math.max(2, maxRow + 1)),
     };
@@ -247,6 +249,7 @@
 <style>
   .xsd-layout-dialog {
     width: min(calc(100vw - 1rem), 56rem);
+    max-width: calc(100vw - 1rem);
     max-height: calc(100dvh - 1rem);
     padding: 0;
     border: 1px solid var(--color-border);
@@ -261,15 +264,18 @@
   }
 
   .xsd-layout-dialog-content {
-    display: grid;
-    gap: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
     max-height: calc(100dvh - 1rem);
     padding: 1rem;
-    overflow: auto;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    overflow: hidden;
   }
 
   .xsd-layout-dialog-header {
     display: flex;
+    flex: 0 0 auto;
     align-items: flex-start;
     justify-content: space-between;
     gap: 0.75rem;
@@ -289,11 +295,13 @@
 
   .xsd-layout-board {
     display: grid;
-    grid-template-columns: repeat(var(--layout-columns), minmax(0, 1fr));
+    flex: 1 1 auto;
+    grid-template-columns: repeat(var(--layout-columns), minmax(5rem, 1fr));
     gap: 0.5rem;
-    max-height: min(55dvh, 32rem);
+    min-height: 0;
     padding: 0.15rem;
     overflow: auto;
+    overscroll-behavior: contain;
   }
 
   .xsd-layout-cell {
@@ -361,6 +369,7 @@
   }
 
   .xsd-layout-selection-status {
+    flex: 0 0 auto;
     margin: 0;
     padding: 0.4rem 0.55rem;
     border-radius: var(--radius-sm);
@@ -373,11 +382,22 @@
   .xsd-layout-board-actions,
   .xsd-layout-dialog-footer {
     display: flex;
+    flex: 0 0 auto;
     flex-wrap: wrap;
     gap: 0.5rem;
   }
 
   .xsd-layout-dialog-footer {
     justify-content: flex-end;
+  }
+
+  @media (max-width: 600px), (pointer: coarse) {
+    .xsd-layout-dialog-footer {
+      flex-direction: column-reverse;
+    }
+
+    .xsd-layout-dialog-footer .button {
+      width: 100%;
+    }
   }
 </style>

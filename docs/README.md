@@ -51,7 +51,8 @@ yarn preview   # serve dist/ locally
   symbols, filters and icon editor. Flosses can be activated and deactivated
   in both Assignment and Marking.
 - **Touch & iPad:** touch painting, one-finger pan, pinch zoom, coarse-pointer
-  targets and a responsive tablet layout.
+  targets, collapsible floss sidebar, sticky editor toolbars, touch-friendly
+  display menu and responsive tablet layout.
 - **Languages:** English (default) and German via header flag buttons.
 - **Appearance:** Dark (default) and light via header sun/moon buttons.
 - **Sync & backups:** optional Supabase sync with conflict resolution and
