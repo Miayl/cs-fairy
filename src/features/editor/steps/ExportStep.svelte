@@ -32,9 +32,6 @@
   const hasAssignments = $derived(
     project.assignments.some((assignment) => assignment.cells.length > 0),
   );
-  const xsdComplete = $derived(
-    summaries.length > 0 && summaries.every((summary) => summary.fullyAssigned),
-  );
 
   function formatNumber(value: number): string {
     return numberFormatter.format(value);
@@ -133,12 +130,6 @@
       {/if}
     </div>
 
-    {#if summaries.length > 0 && !xsdComplete}
-      <p class="export-warning" role="status">
-        {t('Die XSD ist unvollständig: Nicht jedes Chartbild hat ein vollständig zugeordnetes Raster.')}
-      </p>
-    {/if}
-
     {#if errorMessage}
       <p class="error" role="alert">{errorMessage}</p>
     {/if}
@@ -216,6 +207,11 @@
                     unassigned: formatNumber(summary.unassignedCells),
                     total: formatNumber(summary.totalCells),
                   })}
+                </p>
+              {/if}
+              {#if !summary.fullyAssigned}
+                <p class="export-item-hint export-xsd-warning">
+                  {t('Die XSD ist unvollständig: Dieses Chartbild hat noch kein vollständig zugeordnetes Raster.')}
                 </p>
               {/if}
             </div>
@@ -371,16 +367,6 @@
     flex: 0 0 auto;
     flex-wrap: wrap;
     gap: 0.5rem;
-  }
-
-  .export-warning {
-    margin: 0;
-    padding: 0.35rem 0.55rem;
-    border: 1px solid var(--color-warning, #b45309);
-    border-radius: var(--radius-sm);
-    color: var(--color-warning-text, inherit);
-    font-size: 0.88rem;
-    line-height: 1.4;
   }
 
   @media (max-width: 600px) {

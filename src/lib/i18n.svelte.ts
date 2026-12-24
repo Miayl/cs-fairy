@@ -717,8 +717,8 @@ const EN: Record<string, string> = {
   'XSD mit allen Chartbildern exportieren': 'Export XSD with all chart images',
   'Für den XSD-Export muss zuerst mindestens ein Kästchen zugeordnet werden.':
     'At least one cell must be assigned before exporting XSD.',
-  'Die XSD ist unvollständig: Nicht jedes Chartbild hat ein vollständig zugeordnetes Raster.':
-    'The XSD is incomplete: not every chart image has a fully assigned grid.',
+  'Die XSD ist unvollständig: Dieses Chartbild hat noch kein vollständig zugeordnetes Raster.':
+    'The XSD is incomplete: this chart image does not have a fully assigned grid yet.',
   'XSD exportieren': 'Export XSD',
   'XSD wird erstellt …': 'Creating XSD …',
   'XSD „{name}“ wurde exportiert.': 'XSD “{name}” was exported.',

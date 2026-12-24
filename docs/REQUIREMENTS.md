@@ -382,8 +382,8 @@ step 2).
   a deterministic generated colour/symbol), assigned full cells become full
   stitches and split 3/4 cells become quarter stitches; unassigned cells remain
   empty. The XSD button is only enabled once at least one cell has been
-  assigned. Unless every chart image has a complete, fully assigned grid, the
-  Export step shows a warning that the XSD is incomplete.
+  assigned. Each chart image that does not yet have a complete, fully assigned
+  grid shows a hint line that the XSD is incomplete.
 - If enough space remains for a readable grid (minimum cell size), **page 1
   contains the legend together with the first chart image**; otherwise the
   legend occupies page 1 alone. Remaining chart images follow on further pages.
@@ -602,8 +602,9 @@ step 2).
   back to Canvas 2D at 300 DPI. Chart images without a complete grid are
   skipped with a hint. The whole project can also be exported as one Pattern
   Maker XSD file (`.xsd`) with palette, symbols, full stitches and quarter
-  stitches; the button requires at least one assigned cell and warns while
-  not every chart image has a complete, fully assigned grid.
+  stitches; the button requires at least one assigned cell and each chart
+  image that is not yet complete and fully assigned shows an incomplete-XSD
+  hint.
 
 ### Still open
 

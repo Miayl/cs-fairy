@@ -3007,7 +3007,7 @@ test('exports the whole project as one XSD and warns when it is incomplete', asy
   const xsdButton = page.getByRole('button', { name: 'XSD exportieren', exact: true });
   await expect(xsdButton).toHaveCount(1);
   await expect(xsdButton).toBeDisabled();
-  await expect(page.locator('.export-warning')).toBeVisible();
+  await expect(page.locator('.export-xsd-warning')).toBeVisible();
 
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
@@ -3021,7 +3021,7 @@ test('exports the whole project as one XSD and warns when it is incomplete', asy
 
   await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
   await expect(xsdButton).toBeDisabled();
-  await expect(page.locator('.export-warning')).toBeVisible();
+  await expect(page.locator('.export-xsd-warning')).toBeVisible();
 
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   const assignmentImage = page.locator('.assignment-viewer .image-stage img');
@@ -3058,7 +3058,7 @@ test('exports the whole project as one XSD and warns when it is incomplete', asy
   );
 
   await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
-  await expect(page.locator('.export-warning')).toHaveCount(0);
+  await expect(page.locator('.export-xsd-warning')).toHaveCount(0);
   await expect(xsdButton).toBeEnabled();
   const downloadPromise = page.waitForEvent('download');
   await xsdButton.click();

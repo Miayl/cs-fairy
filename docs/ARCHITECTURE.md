@@ -191,8 +191,8 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   project in `src/lib/xsd/chart-xsd.ts` (floss brands/numbers/blends, symbols,
   all chart grids stacked vertically in image order, full cells and split
   quarter stitches; currently no joints such as backstitches/french knots).
-  The button is enabled after the first assigned cell; a warning appears while
-  any chart image lacks a complete, fully assigned grid.
+  The button is enabled after the first assigned cell; each chart image
+  without a complete, fully assigned grid shows an incomplete-XSD hint.
 
 ## Known limits / planned
 
