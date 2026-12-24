@@ -531,7 +531,10 @@ describe('buildProjectXsd', () => {
   it('arranges chart grids horizontally', () => {
     const { project, grid } = createXsdProject();
     addSecondChart(project, grid);
-    project.xsdLayout = 'horizontal';
+    project.xsdImagePositions = [
+      { imageId: 'chart-1', row: 0, column: 0 },
+      { imageId: 'chart-2', row: 0, column: 1 },
+    ];
 
     const result = buildProjectXsd({ project });
     expect(result.width).toBe(5);
@@ -577,8 +580,11 @@ describe('buildProjectXsd', () => {
       referenceCells: [],
       dismissedCandidates: [],
     });
-    project.xsdLayout = 'grid';
-    project.xsdGridColumns = 2;
+    project.xsdImagePositions = [
+      { imageId: 'chart-1', row: 0, column: 0 },
+      { imageId: 'chart-2', row: 0, column: 1 },
+      { imageId: 'chart-3', row: 1, column: 0 },
+    ];
 
     const result = buildProjectXsd({ project });
     expect(result.width).toBe(5);

@@ -34,13 +34,12 @@ import {
   normalizeFlossCount,
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
-  normalizeXsdGridColumns,
-  normalizeXsdLayout,
   type Project,
   type ProjectImage,
   resolveFlossBrand,
 } from '../../domain/project/model';
 import { normalizeMarkingActivity } from '../../domain/project/statistics';
+import { normalizeXsdImagePositions, sameXsdImagePositions } from '../../domain/project/xsd-layout';
 import { sanitizeInlineIconDataUrl } from '../security/validation';
 import { getStitchSymbolByCharacter, normalizeStitchSymbolId } from '../symbols/stitch-symbols';
 
@@ -612,12 +611,11 @@ export function normalizeProject(project: Project): Project {
   const storedThreshold = (stored as Partial<Project>).symbolThreshold;
   const symbolThreshold = normalizeSymbolThreshold(storedThreshold);
   const thresholdChanged = symbolThreshold !== storedThreshold;
-  const storedXsdLayout = (stored as Partial<Project>).xsdLayout;
-  const xsdLayout = normalizeXsdLayout(storedXsdLayout);
-  const xsdLayoutChanged = xsdLayout !== storedXsdLayout;
-  const storedXsdGridColumns = (stored as Partial<Project>).xsdGridColumns;
-  const xsdGridColumns = normalizeXsdGridColumns(storedXsdGridColumns);
-  const xsdGridColumnsChanged = xsdGridColumns !== storedXsdGridColumns;
+  const storedXsdImagePositions = (stored as Partial<Project>).xsdImagePositions;
+  const xsdImagePositions = normalizeXsdImagePositions(storedXsdImagePositions, images);
+  const xsdImagePositionsChanged =
+    !Array.isArray(storedXsdImagePositions) ||
+    !sameXsdImagePositions(storedXsdImagePositions, xsdImagePositions);
 
   if (
     !imagesChanged &&
@@ -630,8 +628,7 @@ export function normalizeProject(project: Project): Project {
     !keyFlossCandidatesChanged &&
     !keyFlossDiscardsChanged &&
     !thresholdChanged &&
-    !xsdLayoutChanged &&
-    !xsdGridColumnsChanged
+    !xsdImagePositionsChanged
   ) {
     return project;
   }
@@ -647,8 +644,7 @@ export function normalizeProject(project: Project): Project {
     keyFlossCandidates,
     keyFlossDiscards,
     symbolThreshold,
-    xsdLayout,
-    xsdGridColumns,
+    xsdImagePositions,
   };
   delete normalized.threads;
   return normalized;

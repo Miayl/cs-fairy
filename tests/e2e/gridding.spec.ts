@@ -526,47 +526,64 @@ test('remembers the selected chart image per step across tab switches and reload
   await expectSecondSelected();
 });
 
-test('configures the XSD arrangement of chart images in the Images tab', async ({ page }) => {
+test('arranges chart images in the visual XSD layout dialog', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-XsdLayout', chartFixture);
   await page.locator('input[type="file"][accept*="image"]').setInputFiles(gridChartFixture);
   await expect(page.locator('.image-card')).toHaveCount(2);
 
-  const layoutControls = page.locator('.xsd-layout-controls');
-  const verticalButton = layoutControls.getByRole('button', { name: 'Vertikal', exact: true });
-  const horizontalButton = layoutControls.getByRole('button', {
-    name: 'Horizontal',
+  await page.getByRole('button', { name: 'Layout ändern', exact: true }).click();
+  const dialog = page.locator('dialog.xsd-layout-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'XSD-Layout', exact: true })).toBeVisible();
+  const firstTile = dialog.getByRole('button', {
+    name: 'chart.svg, Zeile 1, Spalte 1',
     exact: true,
   });
-  const gridButton = layoutControls.getByRole('button', {
-    name: 'Rasteranordnung',
+  const secondTile = dialog.getByRole('button', {
+    name: 'chart-grid.svg, Zeile 2, Spalte 1',
     exact: true,
   });
-  await expect(verticalButton).toHaveAttribute('aria-pressed', 'true');
-  await expect(horizontalButton).toHaveAttribute('aria-pressed', 'false');
-  await expect(gridButton).toHaveAttribute('aria-pressed', 'false');
-  await expect(layoutControls.getByRole('spinbutton', { name: 'Spalten' })).toHaveCount(0);
+  await expect(firstTile).toBeVisible();
+  await expect(secondTile).toBeVisible();
+  await expect(dialog.locator('.xsd-layout-cell.occupied')).toHaveCount(2);
 
-  await horizontalButton.click();
-  await expect(horizontalButton).toHaveAttribute('aria-pressed', 'true');
-  await expect(verticalButton).toHaveAttribute('aria-pressed', 'false');
-  await expect(layoutControls.getByRole('spinbutton', { name: 'Spalten' })).toHaveCount(0);
+  await secondTile.click();
+  await expect(secondTile).toHaveAttribute('aria-pressed', 'true');
+  await dialog
+    .getByRole('button', { name: 'Leeres Kästchen, Zeile 1, Spalte 2', exact: true })
+    .click();
+  const movedSecondTile = dialog.getByRole('button', {
+    name: 'chart-grid.svg, Zeile 1, Spalte 2',
+    exact: true,
+  });
+  await expect(movedSecondTile).toBeVisible();
+  await expect(movedSecondTile).toHaveAttribute('aria-pressed', 'false');
 
-  await gridButton.click();
-  await expect(gridButton).toHaveAttribute('aria-pressed', 'true');
-  const columnsInput = layoutControls.getByRole('spinbutton', { name: 'Spalten' });
-  await expect(columnsInput).toBeVisible();
-  await expect(columnsInput).toHaveValue('2');
-  await layoutControls.getByRole('button', { name: 'Eine Spalte mehr', exact: true }).click();
-  await expect(columnsInput).toHaveValue('3');
+  await dialog.getByRole('button', { name: 'chart.svg, Zeile 1, Spalte 1', exact: true }).click();
+  await movedSecondTile.click();
+  await expect(
+    dialog.getByRole('button', { name: 'chart-grid.svg, Zeile 1, Spalte 1', exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'chart.svg, Zeile 1, Spalte 2', exact: true }),
+  ).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
   await expect(page.getByText('Gespeichert')).toBeVisible();
 
   await page.reload();
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
-  const reloadedControls = page.locator('.xsd-layout-controls');
+  await page.getByRole('button', { name: 'Layout ändern', exact: true }).click();
+  await expect(dialog).toBeVisible();
   await expect(
-    reloadedControls.getByRole('button', { name: 'Rasteranordnung', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
-  await expect(reloadedControls.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('3');
+    dialog.getByRole('button', { name: 'chart-grid.svg, Zeile 1, Spalte 1', exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'chart.svg, Zeile 1, Spalte 2', exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
 });
 
 test('exports a project as .csfairy and imports it back', async ({ page }) => {

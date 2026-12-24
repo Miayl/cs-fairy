@@ -103,27 +103,6 @@ export function getImageDisplayName(image: Pick<ProjectImage, 'displayName' | 'f
 
 export const DEFAULT_SYMBOL_THRESHOLD = 0.8;
 
-export const XSD_LAYOUTS = ['vertical', 'horizontal', 'grid'] as const;
-export type XsdLayout = (typeof XSD_LAYOUTS)[number];
-export const DEFAULT_XSD_LAYOUT: XsdLayout = 'vertical';
-export const DEFAULT_XSD_GRID_COLUMNS = 2;
-export const MAX_XSD_GRID_COLUMNS = 20;
-
-export function isXsdLayout(value: unknown): value is XsdLayout {
-  return typeof value === 'string' && (XSD_LAYOUTS as readonly string[]).includes(value);
-}
-
-export function normalizeXsdLayout(value: unknown): XsdLayout {
-  return isXsdLayout(value) ? value : DEFAULT_XSD_LAYOUT;
-}
-
-export function normalizeXsdGridColumns(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return DEFAULT_XSD_GRID_COLUMNS;
-  }
-  return Math.min(MAX_XSD_GRID_COLUMNS, Math.max(1, Math.floor(value)));
-}
-
 /** A right-angled triangular half of a cell, named by its corner. */
 export const CELL_PARTS = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'] as const;
 
@@ -309,6 +288,12 @@ export function formatFlossStrandCount(count: number): string {
   return `${count} ${count === 1 ? t('Faden') : t('Fäden')}`;
 }
 
+export interface XsdImagePosition {
+  imageId: string;
+  row: number;
+  column: number;
+}
+
 export interface Project {
   schemaVersion: 1;
   id: string;
@@ -326,8 +311,7 @@ export interface Project {
   keyFlossCandidates: KeyFlossCandidate[];
   keyFlossDiscards: KeyFlossDiscard[];
   symbolThreshold: number;
-  xsdLayout: XsdLayout;
-  xsdGridColumns: number;
+  xsdImagePositions: XsdImagePosition[];
 }
 
 export function normalizeProjectName(name: string): string {
@@ -402,8 +386,7 @@ export function createProject(name: string, options: CreateProjectOptions = {}):
     keyFlossCandidates: [],
     keyFlossDiscards: [],
     symbolThreshold: DEFAULT_SYMBOL_THRESHOLD,
-    xsdLayout: DEFAULT_XSD_LAYOUT,
-    xsdGridColumns: DEFAULT_XSD_GRID_COLUMNS,
+    xsdImagePositions: [],
   };
 }
 

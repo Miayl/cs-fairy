@@ -19,7 +19,7 @@
     type KeyFlossCandidate,
     type KeyFlossDiscard,
     type ProjectStep,
-    type XsdLayout,
+    type XsdImagePosition,
     createFloss,
     flossIdentityKey,
     getImageDisplayName,
@@ -380,12 +380,8 @@
     editor.dispatch({ type: 'setSymbolThreshold', threshold }, 'Set symbol threshold');
   }
 
-  function setXsdLayout(layout: XsdLayout): void {
-    editor.dispatch({ type: 'setXsdLayout', layout }, 'Set XSD layout');
-  }
-
-  function setXsdGridColumns(columns: number): void {
-    editor.dispatch({ type: 'setXsdGridColumns', columns }, 'Set XSD grid columns');
+  function setXsdImagePositions(positions: XsdImagePosition[]): void {
+    editor.dispatch({ type: 'setXsdImagePositions', positions }, 'Set XSD layout');
   }
 
   function toggleMarkedCell(imageId: string, cell: GridCellRef): void {
@@ -889,10 +885,8 @@
             images={project.images}
             {repository}
             selectionStorageKey={chartSelectionStorageKey(project.id, 'images')}
-            xsdLayout={project.xsdLayout}
-            xsdGridColumns={project.xsdGridColumns}
-            onSetXsdLayout={setXsdLayout}
-            onSetXsdGridColumns={setXsdGridColumns}
+            xsdImagePositions={project.xsdImagePositions}
+            onSetXsdImagePositions={setXsdImagePositions}
             onImport={importImages}
             onRemoveImage={removeImage}
             onChangeImageKind={changeImageKind}

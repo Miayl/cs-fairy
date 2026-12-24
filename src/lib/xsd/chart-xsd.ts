@@ -11,12 +11,11 @@ import {
   getFlossIconText,
   getStitchTypeLabel,
   isCellPart,
-  normalizeXsdGridColumns,
-  normalizeXsdLayout,
   type Project,
   resolveFlossBrand,
-  type XsdLayout,
+  type XsdImagePosition,
 } from '../../domain/project/model';
+import { getEffectiveXsdImagePositions } from '../../domain/project/xsd-layout';
 import { getStitchSymbolById, type StitchSymbol } from '../symbols/stitch-symbols';
 import { getFlossColor } from './floss-colors';
 import { encodeXsdPattern, type XsdCell, type XsdColor, type XsdPaletteEntry } from './xsd-writer';
@@ -116,23 +115,21 @@ interface ChartGridLayout extends ChartGridItem {
 
 function arrangeChartGrids(
   items: readonly ChartGridItem[],
-  layout: XsdLayout,
-  gridColumns: number,
+  positions: readonly XsdImagePosition[],
 ): { layouts: ChartGridLayout[]; width: number; height: number } {
-  const columnCount =
-    layout === 'vertical'
-      ? 1
-      : layout === 'horizontal'
-        ? items.length
-        : Math.min(items.length, Math.max(1, gridColumns));
+  const positionByImage = new Map(positions.map((position) => [position.imageId, position]));
+  const resolved = items.map((item) => ({
+    item,
+    position: positionByImage.get(item.imageId) ?? { row: 0, column: 0 },
+  }));
+  const columnCount = resolved.reduce((max, entry) => Math.max(max, entry.position.column + 1), 0);
+  const rowCount = resolved.reduce((max, entry) => Math.max(max, entry.position.row + 1), 0);
   const columnWidths = new Array<number>(columnCount).fill(0);
-  const rowHeights: number[] = [];
-  items.forEach((item, index) => {
-    const columnIndex = index % columnCount;
-    const rowIndex = Math.floor(index / columnCount);
-    columnWidths[columnIndex] = Math.max(columnWidths[columnIndex] ?? 0, item.columns);
-    rowHeights[rowIndex] = Math.max(rowHeights[rowIndex] ?? 0, item.rows);
-  });
+  const rowHeights = new Array<number>(rowCount).fill(0);
+  for (const { item, position } of resolved) {
+    columnWidths[position.column] = Math.max(columnWidths[position.column] ?? 0, item.columns);
+    rowHeights[position.row] = Math.max(rowHeights[position.row] ?? 0, item.rows);
+  }
   const columnOffsets: number[] = [];
   let width = 0;
   for (const columnWidth of columnWidths) {
@@ -145,10 +142,10 @@ function arrangeChartGrids(
     rowOffsets.push(height);
     height += rowHeight;
   }
-  const layouts = items.map((item, index) => ({
+  const layouts = resolved.map(({ item, position }) => ({
     ...item,
-    columnOffset: columnOffsets[index % columnCount] ?? 0,
-    rowOffset: rowOffsets[Math.floor(index / columnCount)] ?? 0,
+    columnOffset: columnOffsets[position.column] ?? 0,
+    rowOffset: rowOffsets[position.row] ?? 0,
   }));
   return { layouts, width, height };
 }
@@ -232,11 +229,11 @@ export function buildProjectXsd(input: BuildProjectXsdInput): BuiltProjectXsd {
     throw new Error('Für den XSD-Export wird mindestens ein Raster benötigt.');
   }
 
-  const { layouts, width, height } = arrangeChartGrids(
-    items,
-    normalizeXsdLayout(input.project.xsdLayout),
-    normalizeXsdGridColumns(input.project.xsdGridColumns),
+  const effectivePositions = getEffectiveXsdImagePositions(
+    input.project.images,
+    input.project.xsdImagePositions ?? [],
   );
+  const { layouts, width, height } = arrangeChartGrids(items, effectivePositions);
   const { palette, indices } = buildPalette(input.project.flosses);
   const cells = buildCells(width, height, layouts, input.project.assignments, indices);
   const notes = summaries

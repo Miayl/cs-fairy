@@ -192,10 +192,12 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   file built by `src/lib/xsd/xsd-writer.ts` (binary layout,
   palette/formats/settings and XOR-encoded stitches) and mapped from the
   project in `src/lib/xsd/chart-xsd.ts` (floss brands/numbers/blends, symbols,
-  all chart grids arranged according to the project's Images-tab `xsdLayout`
-  setting: `vertical`, `horizontal` or `grid` with `xsdGridColumns`, full cells
-  and split quarter stitches; currently no joints such as backstitches/french
-  knots).
+  all chart grids arranged according to the project's saved
+  `xsdImagePositions` (free row/column placements edited in the Images-tab
+  layout dialog; missing images append below), full cells and split quarter
+  stitches; currently no joints such as backstitches/french knots).
+  `src/domain/project/xsd-layout.ts` validates placements, resolves effective
+  positions and is also used by project normalization and actions.
   `src/lib/xsd/floss-colors.ts` maps numeric DMC and Anchor floss numbers to
   their published thread colours/names (DMC data from MakeBead's CC BY 4.0
   chart; Anchor data from Stitchmate's public Anchor color chart); unknown

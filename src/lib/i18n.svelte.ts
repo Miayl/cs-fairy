@@ -717,14 +717,18 @@ const EN: Record<string, string> = {
   'Die XSD fasst alle Chartbilder des Projekts in einer Datei zusammen.':
     'The XSD combines all chart images of the project into one file.',
   'XSD-Anordnung': 'XSD layout',
-  Rasteranordnung: 'Grid layout',
-  'Reihenfolge der Stickvorlagen in der exportierten XSD.':
-    'Order of chart images in the exported XSD.',
-  'Stickvorlagen untereinander anordnen': 'Arrange chart images vertically',
-  'Stickvorlagen nebeneinander anordnen': 'Arrange chart images horizontally',
-  'Stickvorlagen in einem Raster anordnen': 'Arrange chart images in a grid',
-  'Eine Spalte weniger': 'One column less',
-  'Eine Spalte mehr': 'One column more',
+  'Bestimmt die Anordnung der Stickvorlagen in der exportierten XSD.':
+    'Determines how the chart images are arranged in the exported XSD.',
+  'Layout ändern': 'Change layout',
+  'XSD-Layout': 'XSD layout',
+  'Tippe ein Bild an und danach auf ein Kästchen, um es zu verschieben. Tippst du auf ein belegtes Kästchen, werden die Plätze getauscht.':
+    'Tap an image and then a cell to move it. Tapping another occupied cell swaps their positions.',
+  'Spalte hinzufügen': 'Add column',
+  'Zeile hinzufügen': 'Add row',
+  '{name}, Zeile {row}, Spalte {column}': '{name}, row {row}, column {column}',
+  'Leeres Kästchen, Zeile {row}, Spalte {column}': 'Empty cell, row {row}, column {column}',
+  'Ausgewählt: {name}. Jetzt ein Zielkästchen antippen.':
+    'Selected: {name}. Now tap a target cell.',
   'XSD mit allen Chartbildern exportieren': 'Export XSD with all chart images',
   'Für den XSD-Export muss zuerst mindestens ein Kästchen zugeordnet werden.':
     'At least one cell must be assigned before exporting XSD.',

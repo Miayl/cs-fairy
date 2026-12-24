@@ -16,8 +16,6 @@ import {
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
   normalizeSymbolId,
-  normalizeXsdGridColumns,
-  normalizeXsdLayout,
   resolveFlossBrand,
 } from './model';
 
@@ -76,26 +74,12 @@ describe('createProject', () => {
       keyFlossCandidates: [],
       keyFlossDiscards: [],
       symbolThreshold: 0.8,
-      xsdLayout: 'vertical',
-      xsdGridColumns: 2,
+      xsdImagePositions: [],
     });
   });
 
   it('rejects an empty name', () => {
     expect(() => createProject('   ')).toThrow('Project name must not be empty.');
-  });
-});
-
-describe('XSD layout settings', () => {
-  it('normalizes layout modes and grid columns', () => {
-    expect(normalizeXsdLayout('horizontal')).toBe('horizontal');
-    expect(normalizeXsdLayout('grid')).toBe('grid');
-    expect(normalizeXsdLayout('invalid')).toBe('vertical');
-    expect(normalizeXsdGridColumns(3)).toBe(3);
-    expect(normalizeXsdGridColumns(0)).toBe(1);
-    expect(normalizeXsdGridColumns(999)).toBe(20);
-    expect(normalizeXsdGridColumns(Number.NaN)).toBe(2);
-    expect(normalizeXsdGridColumns('5')).toBe(2);
   });
 });
 

@@ -56,7 +56,6 @@ import {
   type ImageMarking,
   isCellPart,
   isStitchTypeId,
-  isXsdLayout,
   type KeyFlossCandidate,
   type KeyFlossDiscard,
   normalizeFlossCount,
@@ -64,15 +63,15 @@ import {
   normalizeKeyFlossDiscardReason,
   normalizeProjectName,
   normalizeSymbolId,
-  normalizeXsdGridColumns,
   type Project,
   type ProjectImage,
   type ProjectStep,
   resolveFlossBrand,
   type StitchTypeId,
-  type XsdLayout,
+  type XsdImagePosition,
 } from './model';
 import { countMarkedBaseCells, getLocalDateKey, recordMarkingActivityDelta } from './statistics';
+import { normalizeXsdImagePositions, sameXsdImagePositions } from './xsd-layout';
 
 enablePatches();
 
@@ -382,8 +381,7 @@ export type ProjectAction =
   | { type: 'markGridCells'; imageId: string; cells: GridCellRef[] }
   | { type: 'unmarkGridCells'; imageId: string; cells: GridCellRef[] }
   | { type: 'setSymbolThreshold'; threshold: number }
-  | { type: 'setXsdLayout'; layout: XsdLayout }
-  | { type: 'setXsdGridColumns'; columns: number }
+  | { type: 'setXsdImagePositions'; positions: XsdImagePosition[] }
   | {
       type: 'setKeyFlossCandidates';
       keyImageId: string;
@@ -795,15 +793,10 @@ export function applyProjectAction(
       draft.symbolThreshold = threshold;
       break;
     }
-    case 'setXsdLayout': {
-      if (!isXsdLayout(action.layout) || action.layout === draft.xsdLayout) return;
-      draft.xsdLayout = action.layout;
-      break;
-    }
-    case 'setXsdGridColumns': {
-      const columns = normalizeXsdGridColumns(action.columns);
-      if (columns === draft.xsdGridColumns) return;
-      draft.xsdGridColumns = columns;
+    case 'setXsdImagePositions': {
+      const positions = normalizeXsdImagePositions(action.positions, draft.images);
+      if (sameXsdImagePositions(positions, draft.xsdImagePositions)) return;
+      draft.xsdImagePositions = positions;
       break;
     }
     case 'setKeyFlossCandidates': {
@@ -1005,6 +998,9 @@ export function applyProjectAction(
         (discard) => discard.keyImageId !== action.imageId,
       );
       draft.markings = draft.markings.filter((marking) => marking.imageId !== action.imageId);
+      draft.xsdImagePositions = draft.xsdImagePositions.filter(
+        (position) => position.imageId !== action.imageId,
+      );
       break;
     }
     case 'setImageKind': {
@@ -1021,6 +1017,9 @@ export function applyProjectAction(
       }
       if (action.kind !== 'chart') {
         draft.markings = draft.markings.filter((marking) => marking.imageId !== action.imageId);
+        draft.xsdImagePositions = draft.xsdImagePositions.filter(
+          (position) => position.imageId !== action.imageId,
+        );
       }
       break;
     }
