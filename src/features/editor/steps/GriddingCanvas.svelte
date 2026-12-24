@@ -702,6 +702,13 @@
       ? formatStagePoints(addLinePreview.points, stageViewWidth, stageViewHeight)
       : '',
   );
+  const cellPixelWidth = $derived(stageViewWidth / Math.max(1, assignmentColumns ?? 1));
+  const cellPixelHeight = $derived(stageViewHeight / Math.max(1, assignmentRows ?? 1));
+  const cellPatternWidth = $derived(Math.max(0.5, cellPixelWidth / 2));
+  const cellPatternHeight = $derived(Math.max(0.5, cellPixelHeight / 2));
+  const cellPatternStroke = $derived(
+    Math.max(0.75, Math.min(cellPixelWidth, cellPixelHeight) * 0.08),
+  );
   const waveHandles = $derived.by(() => {
     if (
       !warpMode ||
@@ -1219,10 +1226,13 @@
     };
   }
 
-  function cellPartPolygonPoints(cell: GridCellRef): string {
+  function cellPartPolygonPoints(cell: GridCellRef, cellWidth: number, cellHeight: number): string {
     if (!cell.part) return '';
     return CELL_PART_CORNERS[cell.part]
-      .map(([x, y]) => `${cell.column + x},${cell.row + y}`)
+      .map(
+        ([x, y]) =>
+          `${(cell.column + x) * cellWidth},${(cell.row + y) * cellHeight}`,
+      )
       .join(' ');
   }
 
@@ -2522,18 +2532,16 @@
       <polygon
         class={className}
         fill={fill}
-        points={cellPartPolygonPoints(cell)}
-        vector-effect="non-scaling-stroke"
+        points={cellPartPolygonPoints(cell, cellPixelWidth, cellPixelHeight)}
       />
     {:else}
       <rect
         class={className}
         fill={fill}
-        x={cell.column}
-        y={cell.row}
-        width="1"
-        height="1"
-        vector-effect="non-scaling-stroke"
+        x={cell.column * cellPixelWidth}
+        y={cell.row * cellPixelHeight}
+        width={cellPixelWidth}
+        height={cellPixelHeight}
       />
     {/if}
   {/each}
@@ -2547,32 +2555,44 @@
     {#if assignmentRows && assignmentColumns && (assignedCells.length > 0 || otherAssignedCells.length > 0 || candidateCells.length > 0 || unassignedCells.length > 0 || markedCells.length > 0 || highlightedCells.length > 0)}
       <svg
         class="cell-assignment-layer"
-        viewBox={`0 0 ${assignmentColumns} ${assignmentRows}`}
-        preserveAspectRatio="none"
+        viewBox={`0 0 ${stageViewWidth} ${stageViewHeight}`}
         aria-hidden="true"
       >
         <defs>
           <pattern
             id={markedCellPatternId}
-            width="0.5"
-            height="0.5"
+            width={cellPatternWidth}
+            height={cellPatternHeight}
             patternUnits="userSpaceOnUse"
           >
-            <rect width="0.5" height="0.5" fill="rgb(0 114 178 / 24%)" />
-            <path d="M0 0.5 L0.5 0" stroke="#005a8f" stroke-width="0.08" fill="none" />
+            <rect
+              width={cellPatternWidth}
+              height={cellPatternHeight}
+              fill="rgb(0 114 178 / 24%)"
+            />
+            <path
+              d={`M0 ${cellPatternHeight} L${cellPatternWidth} 0`}
+              stroke="#005a8f"
+              stroke-width={cellPatternStroke}
+              fill="none"
+            />
           </pattern>
           {#if unassignedCells.length > 0}
             <pattern
               id={unassignedCellPatternId}
-              width="0.5"
-              height="0.5"
+              width={cellPatternWidth}
+              height={cellPatternHeight}
               patternUnits="userSpaceOnUse"
             >
-              <rect width="0.5" height="0.5" fill="rgb(240 228 66 / 34%)" />
+              <rect
+                width={cellPatternWidth}
+                height={cellPatternHeight}
+                fill="rgb(240 228 66 / 34%)"
+              />
               <path
-                d="M0 0.5 L0.5 0 M0 0 L0.5 0.5"
+                d={`M0 ${cellPatternHeight} L${cellPatternWidth} 0 M0 0 L${cellPatternWidth} ${cellPatternHeight}`}
                 stroke="#8a6d00"
-                stroke-width="0.07"
+                stroke-width={cellPatternStroke}
                 fill="none"
               />
             </pattern>
