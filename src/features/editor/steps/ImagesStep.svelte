@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import {
     getImageDisplayName,
     type ImageKind,
@@ -47,7 +48,9 @@
 
   const chartImages = $derived(images.filter((image) => image.kind === 'chart'));
   const keyImages = $derived(images.filter((image) => image.kind === 'key'));
-  let rememberedChartImageId = $state<string | null>(readChartSelection(selectionStorageKey));
+  let rememberedChartImageId = $state<string | null>(
+    untrack(() => readChartSelection(selectionStorageKey)),
+  );
 
   $effect(() => {
     rememberedChartImageId = readChartSelection(selectionStorageKey);

@@ -55,6 +55,13 @@
   Supabase payloads? Should it live in blob/storage instead? Does it need
   compression, pagination, a timeout, or cleanup logic?
 
+## Build & Warnings
+
+- Run `yarn build` after changes and check its output for warnings.
+- Avoid build warnings where possible; resolve new Svelte/Vite warnings instead
+  of ignoring them. The known Vite chunk-size warning must not hide new
+  warnings.
+
 ## UI
 
 - Use icons for buttons where common and sensible (e.g. close, delete,
