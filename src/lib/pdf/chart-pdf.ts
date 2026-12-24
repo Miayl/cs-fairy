@@ -1,8 +1,10 @@
 import type { ImageGrid } from '../../domain/gridding/model';
 import {
   buildProjectPdfFileName,
+  type ChartExportMode,
   getChartExportSummaries,
   groupFlossesForLegend,
+  resolveChartExportMode,
   sortFlossesForLegend,
 } from '../../domain/project/export';
 import {
@@ -44,7 +46,7 @@ const GRID_DIAGONAL = '#6b7280';
 const MAJOR_LINE = '#111827';
 const MUTED_TEXT = '#4b5563';
 
-export type ChartPdfMode = 'image' | 'grid';
+export type ChartPdfMode = ChartExportMode;
 
 export interface BuildChartPdfInput {
   project: Project;
@@ -56,6 +58,7 @@ export interface BuildChartPdfInput {
 export interface BuildProjectPdfInput {
   project: Project;
   repository: ProjectRepository;
+  modes?: Readonly<Record<string, ChartExportMode>>;
 }
 
 export interface BuiltProjectPdf {
@@ -555,7 +558,7 @@ function renderGeneratedGridPage(
 }
 
 export async function buildProjectPdf(input: BuildProjectPdfInput): Promise<BuiltProjectPdf> {
-  const { project, repository } = input;
+  const { project, repository, modes: requestedModes = {} } = input;
   const exportable = getChartExportSummaries(project).filter(
     (summary): summary is typeof summary & { grid: ImageGrid } =>
       summary.completeGrid && summary.grid !== undefined,
@@ -576,13 +579,13 @@ export async function buildProjectPdf(input: BuildProjectPdfInput): Promise<Buil
       grid: summary.grid,
       repository,
     };
-    if (summary.fullyAssigned) {
+    const mode = resolveChartExportMode(summary, requestedModes[summary.image.id]);
+    if (mode === 'grid') {
       pages.push(renderGeneratedGridPage(chartInput, iconImages));
-      modes[summary.image.id] = 'grid';
     } else {
       pages.push(await renderRectifiedChartPage(chartInput));
-      modes[summary.image.id] = 'image';
     }
+    modes[summary.image.id] = mode;
   }
 
   const bytes = buildPdfFromImagePages(pages, {

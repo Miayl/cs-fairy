@@ -4,6 +4,7 @@ import {
   buildProjectPdfFileName,
   getChartExportSummaries,
   groupFlossesForLegend,
+  resolveChartExportMode,
   sortFlossesForLegend,
 } from './export';
 import { createProject, type Floss, type ProjectImage } from './model';
@@ -162,6 +163,24 @@ describe('getChartExportSummaries', () => {
       completeGrid: false,
       fullyAssigned: false,
     });
+  });
+});
+
+describe('resolveChartExportMode', () => {
+  const fullyAssigned = { completeGrid: true, fullyAssigned: true };
+  const partial = { completeGrid: true, fullyAssigned: false };
+  const incomplete = { completeGrid: false, fullyAssigned: false };
+
+  it('uses the generated grid by default for fully assigned charts and allows choosing the straightened image', () => {
+    expect(resolveChartExportMode(fullyAssigned)).toBe('grid');
+    expect(resolveChartExportMode(fullyAssigned, 'grid')).toBe('grid');
+    expect(resolveChartExportMode(fullyAssigned, 'image')).toBe('image');
+  });
+
+  it('always uses the straightened image when assignment or grid is incomplete', () => {
+    expect(resolveChartExportMode(partial)).toBe('image');
+    expect(resolveChartExportMode(partial, 'grid')).toBe('image');
+    expect(resolveChartExportMode(incomplete, 'grid')).toBe('image');
   });
 });
 

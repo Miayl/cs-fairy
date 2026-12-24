@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { getChartExportSummaries } from '../../../domain/project/export';
+  import {
+    type ChartExportMode,
+    type ChartExportSummary,
+    getChartExportSummaries,
+    resolveChartExportMode,
+  } from '../../../domain/project/export';
   import type { Project } from '../../../domain/project/model';
   import { getLocale, t } from '../../../lib/i18n.svelte';
   import { buildProjectPdf, downloadProjectPdf } from '../../../lib/pdf/chart-pdf';
@@ -20,10 +25,19 @@
   let exporting = $state(false);
   let statusMessage = $state<string | null>(null);
   let errorMessage = $state<string | null>(null);
+  let imageModes = $state<Record<string, ChartExportMode>>({});
   const exportableCount = $derived(summaries.filter((summary) => summary.completeGrid).length);
 
   function formatNumber(value: number): string {
     return numberFormatter.format(value);
+  }
+
+  function imageMode(summary: ChartExportSummary): ChartExportMode {
+    return resolveChartExportMode(summary, imageModes[summary.image.id]);
+  }
+
+  function setImageMode(imageId: string, mode: ChartExportMode): void {
+    imageModes = { ...imageModes, [imageId]: mode };
   }
 
   async function exportPdf(): Promise<void> {
@@ -32,7 +46,11 @@
     statusMessage = null;
     errorMessage = null;
     try {
-      const pdf = await buildProjectPdf({ project, repository });
+      const pdf = await buildProjectPdf({
+        project,
+        repository,
+        modes: imageModes,
+      });
       downloadProjectPdf(pdf.bytes, pdf.fileName);
       statusMessage = t('PDF „{name}“ wurde exportiert.', {
         name: pdf.fileName,
@@ -84,11 +102,7 @@
         {#each summaries as summary (summary.image.id)}
           <li
             class="export-item"
-            data-mode={!summary.completeGrid
-              ? 'missing'
-              : summary.fullyAssigned
-                ? 'grid'
-                : 'image'}
+            data-mode={!summary.completeGrid ? 'missing' : imageMode(summary)}
           >
             <div class="export-item-info">
               <div class="export-item-title">
@@ -108,10 +122,40 @@
                   {t('Für den PDF-Export wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt; dieses Bild wird nicht exportiert.')}
                 </p>
               {:else if summary.fullyAssigned}
-                <span class="export-badge grid">{t('Sauberes Raster')}</span>
-                <p class="export-item-hint">
-                  {t('Alle Kästchen sind zugeordnet – das PDF enthält ein erzeugtes Raster mit Symbolen.')}
-                </p>
+                <div
+                  class="export-mode-choice"
+                  role="group"
+                  aria-label={t('Darstellung für {name}', { name: summary.image.fileName })}
+                >
+                  <span class="export-mode-label">{t('Exportieren als:')}</span>
+                  <div class="export-mode-buttons">
+                    <button
+                      class={imageMode(summary) === 'grid'
+                        ? 'button button-small active-toggle'
+                        : 'button button-small'}
+                      type="button"
+                      aria-pressed={imageMode(summary) === 'grid'}
+                      onclick={() => setImageMode(summary.image.id, 'grid')}
+                    >
+                      {t('Sauberes Raster')}
+                    </button>
+                    <button
+                      class={imageMode(summary) === 'image'
+                        ? 'button button-small active-toggle'
+                        : 'button button-small'}
+                      type="button"
+                      aria-pressed={imageMode(summary) === 'image'}
+                      onclick={() => setImageMode(summary.image.id, 'image')}
+                    >
+                      {t('Begradigtes Bild')}
+                    </button>
+                  </div>
+                  <p class="export-item-hint">
+                    {imageMode(summary) === 'grid'
+                      ? t('Alle Kästchen sind zugeordnet – das PDF enthält ein erzeugtes Raster mit Symbolen.')
+                      : t('Alle Kästchen sind zugeordnet – für dieses Chartbild wird stattdessen das begradigte Bild exportiert.')}
+                  </p>
+                </div>
               {:else}
                 <span class="export-badge image">{t('Begradigtes Bild')}</span>
                 <p class="export-item-hint">
@@ -242,11 +286,6 @@
     font-weight: 700;
   }
 
-  .export-badge.grid {
-    border-style: solid;
-    color: var(--color-accent);
-  }
-
   .export-badge.image {
     border-style: dashed;
     color: var(--color-text);
@@ -255,6 +294,23 @@
   .export-badge.missing {
     border-style: dotted;
     color: var(--color-danger);
+  }
+
+  .export-mode-choice {
+    display: grid;
+    gap: 0.35rem;
+    justify-items: start;
+  }
+
+  .export-mode-label {
+    color: var(--color-text-muted);
+    font-size: 0.82rem;
+  }
+
+  .export-mode-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
   }
 
   @media (max-width: 600px) {

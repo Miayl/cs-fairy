@@ -674,6 +674,8 @@ const EN: Record<string, string> = {
   'Alle Stickvorlagen werden in einer gemeinsamen PDF zusammengeführt: Seite 1 enthält die Legende, danach folgt je ein Chartbild als eigene Seite. Bei vollständiger Zuordnung wird ein sauberes Raster mit Symbolen generiert, sonst wird das begradigte Bild verwendet.':
     'All chart images are combined into one PDF: page 1 contains the legend, followed by one page per chart image. When assignment is complete, a clean grid with symbols is generated; otherwise the straightened image is used.',
   'PDF mit allen Chartbildern exportieren': 'Export PDF with all chart images',
+  'Darstellung für {name}': 'Display for {name}',
+  'Exportieren als:': 'Export as:',
   'Für den Export wird zuerst eine Stickvorlage benötigt.':
     'A chart image is required for export first.',
   '{columns} × {rows} Kästchen': '{columns} × {rows} cells',
@@ -683,6 +685,8 @@ const EN: Record<string, string> = {
   'Sauberes Raster': 'Clean grid',
   'Alle Kästchen sind zugeordnet – das PDF enthält ein erzeugtes Raster mit Symbolen.':
     'All cells are assigned – the PDF contains a generated grid with symbols.',
+  'Alle Kästchen sind zugeordnet – für dieses Chartbild wird stattdessen das begradigte Bild exportiert.':
+    'All cells are assigned – the straightened image is exported for this chart image instead.',
   'Begradigtes Bild': 'Straightened image',
   'Noch {unassigned} von {total} Kästchen sind nicht zugeordnet – das PDF enthält das begradigte Bild.':
     '{unassigned} of {total} cells are not assigned yet – the PDF contains the straightened image.',

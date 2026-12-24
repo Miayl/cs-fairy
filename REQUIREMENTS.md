@@ -346,10 +346,11 @@ step 2).
   Icons use the assigned vector symbol first, otherwise the extracted symbol
   image, otherwise the floss text fallback.
 - For each chart page: if the chart image has a complete grid and **every cell
-  is assigned** (full cells or complementary 3/4-stitch halves), the page
-  contains a generated clean grid with major grid lines and the assigned
-  symbols/triangles. Otherwise the page contains the **straightened
-  (rectified) chart image**.
+  is assigned** (full cells or complementary 3/4-stitch halves), the chart
+  defaults to a generated clean grid with major grid lines and the assigned
+  symbols/triangles; per chart image the user can alternatively choose the
+  **straightened (rectified) image** in the Export step. If assignment is
+  incomplete, the page contains the straightened image.
 - Chart images without a complete grid are skipped in the Export step with a
   hint to finish the grid first.
 
@@ -543,8 +544,9 @@ step 2).
   page 1 is the legend (all project flosses grouped into separate stitch-type
   categories with up to 4 entries per row; vector symbol > extracted icon image
   > text fallback), followed by one chart page per exportable chart image: a
-  generated clean grid when all cells are assigned (including 3/4 split
-  triangles), or the straightened image otherwise. Pages are rendered with
+  generated clean grid when all cells are assigned (default, or straightened
+  image per chart choice; including 3/4 split triangles), or the straightened
+  image otherwise. Pages are rendered with
   Canvas 2D and embedded as lossless Flate-compressed RGB images in a
   lightweight PDF builder; chart images without a complete grid are skipped
   with a hint.

@@ -17,6 +17,16 @@ export interface ChartExportSummary {
   fullyAssigned: boolean;
 }
 
+export type ChartExportMode = 'grid' | 'image';
+
+export function resolveChartExportMode(
+  summary: Pick<ChartExportSummary, 'completeGrid' | 'fullyAssigned'>,
+  requested?: ChartExportMode,
+): ChartExportMode {
+  if (!summary.completeGrid || !summary.fullyAssigned) return 'image';
+  return requested === 'image' ? 'image' : 'grid';
+}
+
 export function getChartExportSummaries(project: Project): ChartExportSummary[] {
   const gridsByImage = new Map(project.grids.map((grid) => [grid.imageId, grid]));
   const assignmentsByImage = new Map<string, typeof project.assignments>();
