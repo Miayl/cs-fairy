@@ -242,6 +242,7 @@ test('defaults to English and switches between English and German', async ({ pag
     sessionStorage.setItem('e2e-language-touched', '1');
   });
   await page.goto('/');
+  await expect(page).toHaveTitle('Cross Stitch Fairy');
   await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create project', exact: true })).toBeVisible();
   const language = page.getByRole('group', { name: 'Language', exact: true });
