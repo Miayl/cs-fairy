@@ -85,6 +85,41 @@
   }
 </script>
 
+{#snippet imageSecondaryActions(labelled: boolean)}
+  <button
+    class={labelled ? 'button button-small' : 'button button-small icon-button'}
+    type="button"
+    onclick={() => onMove(image.id, 'up')}
+    disabled={!canMoveUp}
+    aria-label={t('{name} nach oben verschieben', { name: displayName })}
+    title={t('Nach oben')}
+  >
+    <Icon name="arrow-up" />
+    {#if labelled}{t('Nach oben')}{/if}
+  </button>
+  <button
+    class={labelled ? 'button button-small' : 'button button-small icon-button'}
+    type="button"
+    onclick={() => onMove(image.id, 'down')}
+    disabled={!canMoveDown}
+    aria-label={t('{name} nach unten verschieben', { name: displayName })}
+    title={t('Nach unten')}
+  >
+    <Icon name="arrow-down" />
+    {#if labelled}{t('Nach unten')}{/if}
+  </button>
+  <button
+    class={labelled ? 'button button-small danger-text' : 'button button-small icon-button danger-text'}
+    type="button"
+    onclick={() => onRemove(image.id)}
+    aria-label={t('{name} entfernen', { name: displayName })}
+    title={t('Entfernen')}
+  >
+    <Icon name="trash" />
+    {#if labelled}{t('Entfernen')}{/if}
+  </button>
+{/snippet}
+
 <article class={selected ? 'image-card selected' : 'image-card'}>
   <button
     class="preview-button"
@@ -147,67 +182,11 @@
             <span aria-hidden="true">⋯</span>
           </summary>
           <div class="image-more-panel">
-            <button
-              class="button button-small"
-              type="button"
-              onclick={() => onMove(image.id, 'up')}
-              disabled={!canMoveUp}
-              aria-label={t('{name} nach oben verschieben', { name: displayName })}
-            >
-              <Icon name="arrow-up" />
-              {t('Nach oben')}
-            </button>
-            <button
-              class="button button-small"
-              type="button"
-              onclick={() => onMove(image.id, 'down')}
-              disabled={!canMoveDown}
-              aria-label={t('{name} nach unten verschieben', { name: displayName })}
-            >
-              <Icon name="arrow-down" />
-              {t('Nach unten')}
-            </button>
-            <button
-              class="button button-small danger-text"
-              type="button"
-              onclick={() => onRemove(image.id)}
-              aria-label={t('{name} entfernen', { name: displayName })}
-            >
-              <Icon name="trash" />
-              {t('Entfernen')}
-            </button>
+            {@render imageSecondaryActions(true)}
           </div>
         </details>
       {:else}
-        <button
-          class="button button-small icon-button"
-          type="button"
-          onclick={() => onMove(image.id, 'up')}
-          disabled={!canMoveUp}
-          aria-label={t('{name} nach oben verschieben', { name: displayName })}
-          title={t('Nach oben')}
-        >
-          <Icon name="arrow-up" />
-        </button>
-        <button
-          class="button button-small icon-button"
-          type="button"
-          onclick={() => onMove(image.id, 'down')}
-          disabled={!canMoveDown}
-          aria-label={t('{name} nach unten verschieben', { name: displayName })}
-          title={t('Nach unten')}
-        >
-          <Icon name="arrow-down" />
-        </button>
-        <button
-          class="button button-small icon-button danger-text"
-          type="button"
-          onclick={() => onRemove(image.id)}
-          aria-label={t('{name} entfernen', { name: displayName })}
-          title={t('Entfernen')}
-        >
-          <Icon name="trash" />
-        </button>
+        {@render imageSecondaryActions(false)}
       {/if}
     </div>
   </div>

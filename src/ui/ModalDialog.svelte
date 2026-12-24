@@ -2,6 +2,7 @@
   import { onMount, type Snippet } from 'svelte';
   import { t } from '../lib/i18n.svelte';
   import Icon from './Icon.svelte';
+  import { captureFocus, restoreFocus as restoreElementFocus } from './focus-return';
 
   interface Props {
     title: string;
@@ -31,9 +32,7 @@
   let closing = false;
 
   function restoreFocus(): void {
-    if (returnFocus?.isConnected) {
-      returnFocus.focus({ preventScroll: true });
-    }
+    restoreElementFocus(returnFocus);
     returnFocus = null;
   }
 
@@ -63,8 +62,7 @@
   }
 
   onMount(() => {
-    returnFocus =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    returnFocus = captureFocus();
     dialog?.showModal();
     if (dialog) {
       const target =

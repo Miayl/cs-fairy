@@ -2,11 +2,7 @@ import { isGridComplete } from '../../domain/gridding/model';
 import type { Project } from '../../domain/project/model';
 import { getRectificationKey } from '../image/rectify';
 import type { ProjectRepository } from '../storage/project-repository';
-import {
-  type BuildProjectArchiveInput,
-  buildProjectArchive,
-  buildProjectArchiveFileName,
-} from './project-archive';
+import { buildProjectArchive, buildProjectArchiveFileName } from './project-archive';
 
 export interface ExportedProjectArchive {
   fileName: string;
@@ -18,8 +14,8 @@ export async function exportProjectToArchive(
   project: Project,
   now: Date = new Date(),
 ): Promise<ExportedProjectArchive> {
-  const images: BuildProjectArchiveInput['images'] = [];
-  const rectifiedImages: NonNullable<BuildProjectArchiveInput['rectifiedImages']> = [];
+  const images: Array<{ imageId: string; blob: Blob }> = [];
+  const rectifiedImages: Array<{ imageId: string; gridKey: string; blob: Blob }> = [];
   const gridsByImage = new Map(project.grids.map((grid) => [grid.imageId, grid]));
   for (const image of project.images) {
     const blob = await repository.getImageBlob(image.id);
@@ -52,7 +48,7 @@ export async function exportProjectToArchive(
 }
 
 export function downloadProjectArchive(bytes: Uint8Array, fileName: string): void {
-  const blob = new Blob([bytes], { type: 'application/zip' });
+  const blob = new Blob([bytes as BlobPart], { type: 'application/zip' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

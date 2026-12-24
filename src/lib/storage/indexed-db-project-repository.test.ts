@@ -412,6 +412,7 @@ describe('IndexedDbProjectRepository', () => {
       {
         id: 'floss-1',
         stitchType: 'cross',
+        count: 2,
         brand: 'anchor',
         number: '310',
         symbolIcon: 'data:image/png;base64,AAA',
@@ -537,6 +538,7 @@ describe('IndexedDbProjectRepository', () => {
         keyImageId: 'key-image-1',
         brand: 'unknown-brand' as 'dmc',
         stitchType: 'invalid' as 'cross',
+        count: 2,
         number: 'DMC 5200',
         ocrConfidence: 3,
       },
@@ -611,6 +613,7 @@ describe('IndexedDbProjectRepository', () => {
       {
         id: 'floss-1',
         stitchType: 'cross',
+        count: 2,
         brand: 'anchor',
         createdAt: '2026-01-01T00:00:00.000Z',
       },

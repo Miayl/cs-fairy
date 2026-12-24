@@ -111,9 +111,7 @@ export function recordMarkingActivityDelta(
   );
 }
 
-export function countMarkedBaseCells(
-  cells: readonly Pick<GridCellRef, 'row' | 'column'>[],
-): number {
+export function countMarkedBaseCells(cells: readonly GridCellRef[]): number {
   return new Set(cells.map((cell) => gridCellBaseKey(cell))).size;
 }
 

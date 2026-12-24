@@ -353,6 +353,7 @@ export class SupabaseSyncService {
   private syncQueued = false;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private configGeneration = 0;
+  private lifecycleCleanup: Array<() => void> = [];
 
   constructor(
     private readonly repository: ProjectRepository,
@@ -558,26 +559,33 @@ export class SupabaseSyncService {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
     }
+    for (const cleanup of this.lifecycleCleanup.splice(0)) {
+      cleanup();
+    }
   }
 
   private async initialize(): Promise<void> {
     await this.refreshPendingCount();
     if (typeof window !== 'undefined') {
-      window.addEventListener('online', () => {
+      const listen = (target: EventTarget, type: string, listener: EventListener): void => {
+        target.addEventListener(type, listener);
+        this.lifecycleCleanup.push(() => target.removeEventListener(type, listener));
+      };
+      listen(window, 'online', () => {
         this.offline = false;
         this.nextRetryAt = 0;
         this.requestSync(true);
       });
-      window.addEventListener('offline', () => {
+      listen(window, 'offline', () => {
         this.offline = true;
       });
-      document.addEventListener('visibilitychange', () => {
+      listen(document, 'visibilitychange', () => {
         if (document.visibilityState === 'visible') this.requestSync();
       });
-      window.addEventListener('focus', () => {
+      listen(window, 'focus', () => {
         if (document.visibilityState === 'visible') this.requestSync();
       });
-      window.addEventListener('pageshow', () => {
+      listen(window, 'pageshow', () => {
         this.requestSync();
       });
     }
@@ -943,7 +951,7 @@ export class SupabaseSyncService {
       xhr.onabort = () => {
         settle(() => reject(new DOMException('Upload aborted', 'AbortError')));
       };
-      xhr.send(bytes);
+      xhr.send(bytes as unknown as XMLHttpRequestBodyInit);
     });
   }
 

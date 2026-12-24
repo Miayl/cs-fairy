@@ -1270,7 +1270,7 @@ async function scanBoxedSymbols(
   const scale = 1.5;
   const sheetPadding = 12;
   const rowGap = 20;
-  const maxScaledWidth = Math.max(...crops.map((crop) => crop.canvas.width * scale));
+  const maxScaledWidth = crops.reduce((max, crop) => Math.max(max, crop.canvas.width * scale), 0);
   let cursor = sheetPadding;
   for (const crop of crops) {
     const scaledHeight = crop.canvas.height * scale;
@@ -1282,7 +1282,7 @@ async function scanBoxedSymbols(
   sheet.width = Math.max(640, Math.ceil((maxScaledWidth + sheetPadding * 2) / 64) * 64);
   sheet.height = cursor + sheetPadding - rowGap + sheetPadding;
   const sheetContext = sheet.getContext('2d');
-  if (!sheetContext) return [];
+  if (!sheetContext) return { entries: [], discarded: [] };
   sheetContext.fillStyle = '#ffffff';
   sheetContext.fillRect(0, 0, sheet.width, sheet.height);
   sheetContext.imageSmoothingEnabled = false;

@@ -4,27 +4,15 @@
   import Icon from './Icon.svelte';
   import LanguageControl from '../features/LanguageControl.svelte';
   import ThemeControl from '../features/ThemeControl.svelte';
+  import { createMediaQuery } from './media-query.svelte.ts';
 
-  function isCompactHeader(): boolean {
-    return (
-      typeof window !== 'undefined' &&
-      window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
-    );
-  }
-
+  const compactQuery = createMediaQuery('(max-width: 900px), (pointer: coarse)');
+  const compact = $derived(compactQuery.current);
   let menu = $state<HTMLDetailsElement>();
-  let compact = $state(untrack(() => isCompactHeader()));
-  let open = $state(untrack(() => !isCompactHeader()));
+  let open = $state(untrack(() => !compactQuery.current));
 
   $effect(() => {
-    const query = window.matchMedia('(max-width: 900px), (pointer: coarse)');
-    const update = () => {
-      const nextCompact = query.matches;
-      if (compact && !nextCompact) open = true;
-      compact = nextCompact;
-    };
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
+    if (!compact) open = true;
   });
 
   $effect(() => {

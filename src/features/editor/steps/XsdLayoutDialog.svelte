@@ -8,6 +8,7 @@
   import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
+  import { captureFocus, restoreFocus as restoreElementFocus } from '../../../ui/focus-return';
   import XsdLayoutThumb from './XsdLayoutThumb.svelte';
 
   interface Props {
@@ -49,9 +50,7 @@
   let returnFocus: HTMLElement | null = null;
 
   function restoreFocus(): void {
-    if (returnFocus?.isConnected) {
-      returnFocus.focus({ preventScroll: true });
-    }
+    restoreElementFocus(returnFocus);
     returnFocus = null;
   }
 
@@ -83,8 +82,7 @@
   });
 
   onMount(() => {
-    returnFocus =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    returnFocus = captureFocus();
     layoutDialog?.showModal();
     requestAnimationFrame(() => {
       const firstCell = layoutDialog?.querySelector<HTMLButtonElement>(
@@ -162,6 +160,7 @@
   bind:this={layoutDialog}
   class="xsd-layout-dialog"
   aria-labelledby="xsd-layout-heading"
+  tabindex="-1"
   oncancel={handleCancel}
   onclick={handleBackdropClick}
 >
