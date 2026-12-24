@@ -711,6 +711,13 @@ const EN: Record<string, string> = {
   'PDF exportieren': 'Export PDF',
   'PDF „{name}“ wurde exportiert.': 'PDF “{name}” was exported.',
   'PDF konnte nicht erstellt werden.': 'PDF could not be created.',
+  'Zusätzlich kann jedes Chart mit vollständigem Raster als XSD-Datei exportiert werden.':
+    'Each chart with a complete grid can also be exported as an XSD file.',
+  'XSD exportieren': 'Export XSD',
+  'XSD für {name} exportieren': 'Export XSD for {name}',
+  'XSD wird erstellt …': 'Creating XSD …',
+  'XSD „{name}“ wurde exportiert.': 'XSD “{name}” was exported.',
+  'XSD konnte nicht erstellt werden.': 'XSD could not be created.',
   'Bilddatei für „{name}“ wurde nicht gefunden.': 'Image file for “{name}” was not found.',
 };
 

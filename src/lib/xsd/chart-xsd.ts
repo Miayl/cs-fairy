@@ -1,0 +1,191 @@
+import type { ImageGrid } from '../../domain/gridding/model';
+import { buildProjectXsdFileName, sortFlossesForLegend } from '../../domain/project/export';
+import {
+  type CellPart,
+  type Floss,
+  type FlossAssignment,
+  type FlossBrandId,
+  getFlossIconText,
+  getImageDisplayName,
+  getStitchTypeLabel,
+  isCellPart,
+  type Project,
+  type ProjectImage,
+  resolveFlossBrand,
+} from '../../domain/project/model';
+import { getStitchSymbolById, type StitchSymbol } from '../symbols/stitch-symbols';
+import { encodeXsdPattern, type XsdCell, type XsdColor, type XsdPaletteEntry } from './xsd-writer';
+
+const XSD_BRAND_IDS: Record<FlossBrandId, number> = {
+  anchor: 1,
+  dmc: 0,
+  riolis: 11,
+  other: 253,
+};
+
+export interface BuildChartXsdInput {
+  project: Project;
+  image: ProjectImage;
+  grid: ImageGrid;
+  includeImageName?: boolean;
+}
+
+export interface BuiltChartXsd {
+  bytes: Uint8Array;
+  fileName: string;
+  width: number;
+  height: number;
+  paletteSize: number;
+}
+
+function hslToRgb(hue: number, saturation: number, lightness: number): XsdColor {
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const hueSection = hue / 60;
+  const x = chroma * (1 - Math.abs((hueSection % 2) - 1));
+  let red = 0;
+  let green = 0;
+  let blue = 0;
+  if (hueSection < 1) [red, green, blue] = [chroma, x, 0];
+  else if (hueSection < 2) [red, green, blue] = [x, chroma, 0];
+  else if (hueSection < 3) [red, green, blue] = [0, chroma, x];
+  else if (hueSection < 4) [red, green, blue] = [0, x, chroma];
+  else if (hueSection < 5) [red, green, blue] = [x, 0, chroma];
+  else [red, green, blue] = [chroma, 0, x];
+  const match = lightness - chroma / 2;
+  return {
+    r: Math.round((red + match) * 255),
+    g: Math.round((green + match) * 255),
+    b: Math.round((blue + match) * 255),
+  };
+}
+
+function flossColor(index: number): XsdColor {
+  return hslToRgb((index * 137.508) % 360, 0.58, 0.46);
+}
+
+function flossSymbolCode(floss: Floss, symbol: StitchSymbol | undefined): number {
+  for (const source of [symbol?.character, getFlossIconText(floss)]) {
+    const code = source?.codePointAt(0);
+    if (code !== undefined && code > 0 && code <= 0xffff) return code;
+  }
+  return 0x3f;
+}
+
+function buildPalette(flosses: readonly Floss[]): {
+  palette: XsdPaletteEntry[];
+  indices: Map<string, number>;
+} {
+  const sorted = sortFlossesForLegend(flosses);
+  const indices = new Map<string, number>();
+  const palette = sorted.map((floss, index) => {
+    indices.set(floss.id, index);
+    const brandId = XSD_BRAND_IDS[resolveFlossBrand(floss.brand)] ?? 253;
+    const strands = Math.max(1, Math.min(255, Math.floor(floss.count)));
+    const symbol = getStitchSymbolById(floss.symbolId);
+    const entry: XsdPaletteEntry = {
+      brandId,
+      number: floss.number ?? '',
+      name: symbol?.name ?? getStitchTypeLabel(floss.stitchType),
+      color: flossColor(index),
+      strands,
+      symbol: flossSymbolCode(floss, symbol),
+    };
+    if (floss.number2) {
+      entry.blend = { brandId, number: floss.number2, strands };
+    }
+    return entry;
+  });
+  return { palette, indices };
+}
+
+function buildCells(
+  rows: number,
+  columns: number,
+  assignments: readonly FlossAssignment[],
+  imageId: string,
+  flossIndices: ReadonlyMap<string, number>,
+): XsdCell[] {
+  const fullCells = new Map<number, number>();
+  const partCells = new Map<number, Partial<Record<CellPart, number>>>();
+
+  for (const assignment of assignments) {
+    if (assignment.imageId !== imageId) continue;
+    const paletteIndex = flossIndices.get(assignment.flossId);
+    if (paletteIndex === undefined) continue;
+    for (const cell of assignment.cells) {
+      if (
+        !Number.isInteger(cell.row) ||
+        !Number.isInteger(cell.column) ||
+        cell.row < 0 ||
+        cell.row >= rows ||
+        cell.column < 0 ||
+        cell.column >= columns
+      ) {
+        continue;
+      }
+      const cellIndex = cell.row * columns + cell.column;
+      if (!cell.part) {
+        fullCells.set(cellIndex, paletteIndex);
+        continue;
+      }
+      if (!isCellPart(cell.part)) continue;
+      const parts = partCells.get(cellIndex) ?? {};
+      parts[cell.part] = paletteIndex;
+      partCells.set(cellIndex, parts);
+    }
+  }
+
+  const cells: XsdCell[] = new Array(rows * columns);
+  for (let cellIndex = 0; cellIndex < cells.length; cellIndex += 1) {
+    const full = fullCells.get(cellIndex);
+    if (full !== undefined) {
+      cells[cellIndex] = { full };
+      continue;
+    }
+    const parts = partCells.get(cellIndex);
+    cells[cellIndex] = parts ? { parts } : {};
+  }
+  return cells;
+}
+
+export function buildChartXsd(input: BuildChartXsdInput): BuiltChartXsd {
+  const width = Math.floor(input.grid.columns);
+  const height = Math.floor(input.grid.rows);
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0) {
+    throw new Error('Für den XSD-Export wird ein vollständiges Raster benötigt.');
+  }
+  const { palette, indices } = buildPalette(input.project.flosses);
+  const cells = buildCells(height, width, input.project.assignments, input.image.id, indices);
+  const imageName = getImageDisplayName(input.image);
+  const title = input.includeImageName
+    ? `${input.project.name} – ${imageName}`
+    : input.project.name;
+  const bytes = encodeXsdPattern({
+    width,
+    height,
+    title,
+    notes: input.image.description ?? '',
+    palette,
+    cells,
+  });
+  return {
+    bytes,
+    fileName: buildProjectXsdFileName(
+      input.project.name,
+      input.includeImageName ? imageName : undefined,
+    ),
+    width,
+    height,
+    paletteSize: palette.length,
+  };
+}
+
+export function downloadChartXsd(bytes: Uint8Array, fileName: string): void {
+  const blob = new Blob([bytes as BlobPart], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}

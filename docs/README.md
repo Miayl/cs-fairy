@@ -40,6 +40,9 @@ yarn preview   # serve dist/ locally
   symbol/extracted icons) that shares page 1 with the first chart when space
   allows, and one page per chart image: vector generated clean symbol grid (or
   straightened image as per-chart choice) or straightened image.
+- **XSD export:** each chart image with a complete grid can be exported as a
+  Pattern Maker XSD file (palette with flosses, symbols, full and split
+  stitches).
 - **Assignment & Flosses:** 3/4 stitches, symbol matching with candidates,
   unassigned-cell count and highlight, OCR legend extraction, 247 vector
   symbols, filters and icon editor. Flosses can be activated and deactivated

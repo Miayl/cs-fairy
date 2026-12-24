@@ -374,8 +374,12 @@ step 2).
 
 ## 6. Export
 
-- The **Export** step exports all chart images as **one PDF** (planned later:
-  further formats such as XSD).
+- The **Export** step exports all chart images as **one PDF**. Additionally,
+  each chart image with a complete grid can be exported individually as a
+  **Pattern Maker XSD file** (`.xsd`): the project flosses become the palette
+  (brand, number, optional blend number, strands and a deterministic generated
+  colour/symbol), assigned full cells become full stitches and split 3/4 cells
+  become quarter stitches; unassigned cells remain empty.
 - If enough space remains for a readable grid (minimum cell size), **page 1
   contains the legend together with the first chart image**; otherwise the
   legend occupies page 1 alone. Remaining chart images follow on further pages.
@@ -592,7 +596,9 @@ step 2).
   with Canvas 2D at 200 DPI. If vector text cannot be encoded (for example
   unsupported Unicode characters), the affected generated-grid page falls
   back to Canvas 2D at 300 DPI. Chart images without a complete grid are
-  skipped with a hint.
+  skipped with a hint. Each chart image with a complete grid can also be
+  exported as an individual Pattern Maker XSD file (`.xsd`) with palette,
+  symbols, full stitches and quarter stitches for split cells.
 
 ### Still open
 

@@ -8,6 +8,7 @@
   import { getImageDisplayName, type Project } from '../../../domain/project/model';
   import { getLocale, t } from '../../../lib/i18n.svelte';
   import { buildProjectPdf, downloadProjectPdf } from '../../../lib/pdf/chart-pdf';
+  import { buildChartXsd, downloadChartXsd } from '../../../lib/xsd/chart-xsd';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
 
@@ -23,6 +24,7 @@
   const numberFormatter = $derived(new Intl.NumberFormat(locale));
 
   let exporting = $state(false);
+  let exportingXsdId = $state<string | null>(null);
   let statusMessage = $state<string | null>(null);
   let errorMessage = $state<string | null>(null);
   let imageModes = $state<Record<string, ChartExportMode>>({});
@@ -38,6 +40,31 @@
 
   function setImageMode(imageId: string, mode: ChartExportMode): void {
     imageModes = { ...imageModes, [imageId]: mode };
+  }
+
+  function exportXsd(summary: ChartExportSummary): void {
+    if (!summary.completeGrid || !summary.grid || exportingXsdId) return;
+    exportingXsdId = summary.image.id;
+    statusMessage = null;
+    errorMessage = null;
+    try {
+      const xsd = buildChartXsd({
+        project,
+        image: summary.image,
+        grid: summary.grid,
+        includeImageName: exportableCount > 1,
+      });
+      downloadChartXsd(xsd.bytes, xsd.fileName);
+      statusMessage = t('XSD „{name}“ wurde exportiert.', {
+        name: xsd.fileName,
+      });
+    } catch (error) {
+      console.error('Failed to export chart XSD', error);
+      const detail = error instanceof Error && error.message ? ` ${error.message}` : '';
+      errorMessage = `${t('XSD konnte nicht erstellt werden.')}${detail}`;
+    } finally {
+      exportingXsdId = null;
+    }
   }
 
   async function exportPdf(): Promise<void> {
@@ -72,6 +99,9 @@
         <h2 id="export-heading">{t('PDF-Export')}</h2>
         <p class="export-hint">
           {t('Alle Stickvorlagen kommen in eine PDF. Passen Legende und erstes Chart gemeinsam auf Seite 1, teilen sie sich diese; sonst bleibt die Legende allein. Vollständig zugeordnete Charts werden als sauberes Symbolraster exportiert, sonst als begradigtes Bild.')}
+        </p>
+        <p class="export-hint">
+          {t('Zusätzlich kann jedes Chart mit vollständigem Raster als XSD-Datei exportiert werden.')}
         </p>
       </div>
       {#if summaries.length > 0}
@@ -168,6 +198,22 @@
                 </p>
               {/if}
             </div>
+            {#if summary.completeGrid && summary.grid}
+              <button
+                class="button button-small export-xsd-button"
+                type="button"
+                onclick={() => exportXsd(summary)}
+                disabled={exportingXsdId !== null}
+                title={t('XSD für {name} exportieren', {
+                  name: getImageDisplayName(summary.image),
+                })}
+              >
+                <Icon name="download" />
+                {exportingXsdId === summary.image.id
+                  ? t('XSD wird erstellt …')
+                  : t('XSD exportieren')}
+              </button>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -313,6 +359,10 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
+  }
+
+  .export-xsd-button {
+    flex: 0 0 auto;
   }
 
   @media (max-width: 600px) {

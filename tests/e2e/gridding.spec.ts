@@ -2999,6 +2999,45 @@ test('exports all chart images in one PDF and mixes straightened images with gen
   expect(fullBytes.equals(partialBytes)).toBe(false);
 });
 
+test('exports a chart with a complete grid as XSD', async ({ page }) => {
+  const projectName = 'E2E-XsdExport';
+  await createProjectWithImage(page, projectName, gridChartFixture);
+  await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  await expect(page.locator('.export-item')).toHaveCount(1);
+  await expect(
+    page.locator('.export-item').getByRole('button', { name: 'XSD exportieren', exact: true }),
+  ).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('2');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('2');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  const xsdButton = page
+    .locator('.export-item')
+    .getByRole('button', { name: 'XSD exportieren', exact: true });
+  await expect(xsdButton).toBeVisible();
+  const downloadPromise = page.waitForEvent('download');
+  await xsdButton.click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe(`${projectName}.xsd`);
+  const downloadPath = await download.path();
+  expect(downloadPath).not.toBeNull();
+  if (!downloadPath) return;
+  const bytes = readFileSync(downloadPath);
+  expect(bytes.subarray(0, 2)).toEqual(Buffer.from([0x10, 0x05]));
+  expect(bytes.readUInt16LE(0x2e5)).toBe(2);
+  expect(bytes.readUInt16LE(0x2e7)).toBe(2);
+  expect(bytes.readUInt16LE(0x2f9)).toBe(0);
+  await expect(page.getByText(`XSD „${projectName}.xsd“ wurde exportiert.`)).toBeVisible();
+});
+
 test('exports generated grids as vector PDF content with symbols and split stitches', async ({
   page,
 }) => {

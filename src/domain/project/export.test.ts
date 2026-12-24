@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createImageGrid } from '../gridding/model';
 import {
   buildProjectPdfFileName,
+  buildProjectXsdFileName,
   getChartExportSummaries,
   groupFlossesForLegend,
   resolveChartExportMode,
@@ -189,5 +190,13 @@ describe('buildProjectPdfFileName', () => {
     expect(buildProjectPdfFileName('Mein Projekt')).toBe('Mein Projekt.pdf');
     expect(buildProjectPdfFileName('A/B: C?')).toBe('A_B_ C_.pdf');
     expect(buildProjectPdfFileName('   ')).toBe('chart.pdf');
+  });
+});
+
+describe('buildProjectXsdFileName', () => {
+  it('sanitizes project and optional chart names', () => {
+    expect(buildProjectXsdFileName('Mein Projekt')).toBe('Mein Projekt.xsd');
+    expect(buildProjectXsdFileName('A/B: C?', 'Chart 1/2')).toBe('A_B_ C_ - Chart 1_2.xsd');
+    expect(buildProjectXsdFileName('   ')).toBe('chart.xsd');
   });
 });
