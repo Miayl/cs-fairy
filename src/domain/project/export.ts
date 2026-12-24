@@ -131,3 +131,7 @@ function sanitizeFileNamePart(value: string): string {
 export function buildProjectPdfFileName(projectName: string): string {
   return `${sanitizeFileNamePart(projectName)}.pdf`;
 }
+
+export function buildProjectXsdFileName(projectName: string): string {
+  return `${sanitizeFileNamePart(projectName)}.xsd`;
+}

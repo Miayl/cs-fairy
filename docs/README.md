@@ -40,6 +40,11 @@ yarn preview   # serve dist/ locally
   symbol/extracted icons) that shares page 1 with the first chart when space
   allows, and one page per chart image: vector generated clean symbol grid (or
   straightened image as per-chart choice) or straightened image.
+- **XSD export:** the whole project can be exported as one Pattern Maker XSD
+  file (all chart grids stacked vertically in image order; palette with actual
+  Anchor/DMC thread colours when known, symbols, full and split stitches).
+  Enabled after the first assignment; each chart image not yet fully assigned
+  shows an incomplete-XSD hint.
 - **Assignment & Flosses:** 3/4 stitches, symbol matching with candidates,
   unassigned-cell count and highlight, OCR legend extraction, 247 vector
   symbols, filters and icon editor. Flosses can be activated and deactivated
@@ -51,7 +56,7 @@ yarn preview   # serve dist/ locally
 - **Sync & backups:** optional Supabase sync with conflict resolution and
   `.csfairy` export/import.
 
-Planned: partial edge cells and a PWA/offline app shell.
+Planned: a PWA/offline app shell.
 
 ## Supabase sync (optional)
 

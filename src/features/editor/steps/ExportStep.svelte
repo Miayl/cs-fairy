@@ -8,6 +8,7 @@
   import { getImageDisplayName, type Project } from '../../../domain/project/model';
   import { getLocale, t } from '../../../lib/i18n.svelte';
   import { buildProjectPdf, downloadProjectPdf } from '../../../lib/pdf/chart-pdf';
+  import { buildProjectXsd, downloadProjectXsd } from '../../../lib/xsd/chart-xsd';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
 
@@ -23,10 +24,14 @@
   const numberFormatter = $derived(new Intl.NumberFormat(locale));
 
   let exporting = $state(false);
+  let exportingXsd = $state(false);
   let statusMessage = $state<string | null>(null);
   let errorMessage = $state<string | null>(null);
   let imageModes = $state<Record<string, ChartExportMode>>({});
   const exportableCount = $derived(summaries.filter((summary) => summary.completeGrid).length);
+  const hasAssignments = $derived(
+    project.assignments.some((assignment) => assignment.cells.length > 0),
+  );
 
   function formatNumber(value: number): string {
     return numberFormatter.format(value);
@@ -40,8 +45,32 @@
     imageModes = { ...imageModes, [imageId]: mode };
   }
 
+  function exportErrorMessage(error: unknown, messageKey: string): string {
+    const detail = error instanceof Error && error.message ? ` ${error.message}` : '';
+    return `${t(messageKey)}${detail}`;
+  }
+
+  function exportXsd(): void {
+    if (!hasAssignments || exporting || exportingXsd) return;
+    exportingXsd = true;
+    statusMessage = null;
+    errorMessage = null;
+    try {
+      const xsd = buildProjectXsd({ project });
+      downloadProjectXsd(xsd.bytes, xsd.fileName);
+      statusMessage = t('XSD „{name}“ wurde exportiert.', {
+        name: xsd.fileName,
+      });
+    } catch (error) {
+      console.error('Failed to export project XSD', error);
+      errorMessage = exportErrorMessage(error, 'XSD konnte nicht erstellt werden.');
+    } finally {
+      exportingXsd = false;
+    }
+  }
+
   async function exportPdf(): Promise<void> {
-    if (exportableCount === 0 || exporting) return;
+    if (exportableCount === 0 || exporting || exportingXsd) return;
     exporting = true;
     statusMessage = null;
     errorMessage = null;
@@ -57,8 +86,7 @@
       });
     } catch (error) {
       console.error('Failed to export chart PDF', error);
-      const detail = error instanceof Error && error.message ? ` ${error.message}` : '';
-      errorMessage = `${t('PDF konnte nicht erstellt werden.')}${detail}`;
+      errorMessage = exportErrorMessage(error, 'PDF konnte nicht erstellt werden.');
     } finally {
       exporting = false;
     }
@@ -69,22 +97,39 @@
   <section class="export-panel" aria-labelledby="export-heading">
     <div class="export-panel-header">
       <div>
-        <h2 id="export-heading">{t('PDF-Export')}</h2>
+        <h2 id="export-heading">{t('Export')}</h2>
         <p class="export-hint">
           {t('Alle Stickvorlagen kommen in eine PDF. Passen Legende und erstes Chart gemeinsam auf Seite 1, teilen sie sich diese; sonst bleibt die Legende allein. Vollständig zugeordnete Charts werden als sauberes Symbolraster exportiert, sonst als begradigtes Bild.')}
         </p>
+        <p class="export-hint">
+          {t('Die XSD fasst alle Chartbilder des Projekts in einer Datei zusammen.')}
+        </p>
       </div>
       {#if summaries.length > 0}
-        <button
-          class="button button-primary export-all-button"
-          type="button"
-          onclick={exportPdf}
-          disabled={exportableCount === 0 || exporting}
-          title={t('PDF mit allen Chartbildern exportieren')}
-        >
-          <Icon name="download" />
-          {exporting ? t('PDF wird erstellt …') : t('PDF exportieren')}
-        </button>
+        <div class="export-actions">
+          <button
+            class="button button-primary export-all-button"
+            type="button"
+            onclick={exportPdf}
+            disabled={exportableCount === 0 || exporting || exportingXsd}
+            title={t('PDF mit allen Chartbildern exportieren')}
+          >
+            <Icon name="download" />
+            {exporting ? t('PDF wird erstellt …') : t('PDF exportieren')}
+          </button>
+          <button
+            class="button export-all-button"
+            type="button"
+            onclick={exportXsd}
+            disabled={!hasAssignments || exporting || exportingXsd}
+            title={hasAssignments
+              ? t('XSD mit allen Chartbildern exportieren')
+              : t('Für den XSD-Export muss zuerst mindestens ein Kästchen zugeordnet werden.')}
+          >
+            <Icon name="download" />
+            {exportingXsd ? t('XSD wird erstellt …') : t('XSD exportieren')}
+          </button>
+        </div>
       {/if}
     </div>
 
@@ -118,8 +163,8 @@
               </div>
               {#if !summary.completeGrid}
                 <span class="export-badge missing">{t('Raster unvollständig')}</span>
-                <p class="export-item-hint">
-                  {t('Für den PDF-Export wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt; dieses Bild wird nicht exportiert.')}
+                <p class="export-item-hint export-xsd-warning">
+                  {t('Für den PDF-Export wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt; dieses Bild wird nicht exportiert und die XSD bleibt unvollständig.')}
                 </p>
               {:else if summary.fullyAssigned}
                 <div
@@ -155,13 +200,13 @@
                   <p class="export-item-hint">
                     {imageMode(summary) === 'grid'
                       ? t('Alle Kästchen sind zugeordnet – das PDF enthält ein erzeugtes Raster mit Symbolen.')
-                      : t('Alle Kästchen sind zugeordnet – für dieses Chartbild wird stattdessen das begradigte Bild exportiert.')}
+                      : t('Alle Kästchen sind zugeordnet – das PDF enthält das begradigte Bild.')}
                   </p>
                 </div>
               {:else}
                 <span class="export-badge image">{t('Begradigtes Bild')}</span>
-                <p class="export-item-hint">
-                  {t('Noch {unassigned} von {total} Kästchen sind nicht zugeordnet – das PDF enthält das begradigte Bild.', {
+                <p class="export-item-hint export-xsd-warning">
+                  {t('Noch {unassigned} von {total} Kästchen sind nicht zugeordnet – das PDF enthält das begradigte Bild und die XSD ist unvollständig.', {
                     unassigned: formatNumber(summary.unassignedCells),
                     total: formatNumber(summary.totalCells),
                   })}
@@ -199,7 +244,7 @@
     gap: 0.75rem;
   }
 
-  .export-panel-header > div {
+  .export-panel-header > div:first-child {
     flex: 1 1 20rem;
     min-width: 0;
   }
@@ -216,6 +261,7 @@
 
   .export-hint,
   .export-item-hint,
+  .export-xsd-warning,
   .export-empty,
   .export-status {
     margin: 0.3rem 0 0;
@@ -313,6 +359,15 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
+  }
+
+  .export-actions {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-left: auto;
   }
 
   @media (max-width: 600px) {

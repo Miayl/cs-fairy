@@ -42,6 +42,7 @@
     gridCellKey,
   } from '../../../domain/project/model';
   import { t } from '../../../lib/i18n.svelte';
+  import { readLocalStorage, writeLocalStorage } from '../../../lib/storage/local-storage';
   import Icon from '../../../ui/Icon.svelte';
   import ImageViewport from '../../../ui/ImageViewport.svelte';
   import ZoomControls from '../../../ui/ZoomControls.svelte';
@@ -172,23 +173,11 @@
   ];
 
   function loadLastWarpLayer(): WarpLayer {
-    try {
-      if (typeof localStorage === 'undefined') return 'warp';
-      const stored = localStorage.getItem(WARP_LAYER_STORAGE_KEY);
-      if (stored === 'warp' || stored === 'intersections') return stored;
-    } catch {
-      return 'warp';
-    }
-    return 'warp';
+    return readLocalStorage(WARP_LAYER_STORAGE_KEY) === 'intersections' ? 'intersections' : 'warp';
   }
 
   function saveLastWarpLayer(layer: WarpLayer): void {
-    try {
-      if (typeof localStorage === 'undefined') return;
-      localStorage.setItem(WARP_LAYER_STORAGE_KEY, layer);
-    } catch {
-      return;
-    }
+    writeLocalStorage(WARP_LAYER_STORAGE_KEY, layer);
   }
 
   const LOUPE_SIZE = 144;
