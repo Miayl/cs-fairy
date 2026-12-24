@@ -249,13 +249,24 @@ const EN: Record<string, string> = {
   Lokal: 'Local',
   'Nur lokal': 'Local only',
   'Prüfe Anmeldung …': 'Checking sign-in …',
+  'Verbinde …': 'Connecting …',
   'Cloud: abgemeldet': 'Cloud: signed out',
+  Abgemeldet: 'Signed out',
   'Läuft …': 'Running …',
   'Offline · {count} ausstehend': 'Offline · {count} pending',
+  'Offline · {count}': 'Offline · {count}',
   Offline: 'Offline',
   'Sync-Fehler': 'Sync error',
   '{count} ausstehend': '{count} pending',
   Aktuell: 'Up to date',
+  Synchronisiert: 'Synchronized',
+  Konflikt: 'Conflict',
+  Fehler: 'Error',
+  Bildübertragungen: 'Image transfers',
+  'Bild wird hochgeladen': 'Uploading image',
+  'Bild wird heruntergeladen': 'Downloading image',
+  Upload: 'Upload',
+  Download: 'Download',
   'noch nie': 'never',
   'Lokaler Modus aktiv – Änderungen werden nur lokal gespeichert.':
     'Local mode active – changes are stored locally only.',
@@ -288,7 +299,7 @@ const EN: Record<string, string> = {
     'In local mode changes are stored and queued locally. They are transferred when switching to Cloud.',
   'Ausstehende Änderungen werden automatisch nachgeholt, sobald Cloud erreichbar ist.':
     'Pending changes are retried automatically once Cloud is reachable.',
-  'Jetzt synchronisieren': 'Sync now',
+  Synchronisieren: 'Sync',
   Abmelden: 'Sign out',
   Anmeldung: 'Sign in',
   'Du bist als': 'You are signed in as',
@@ -343,10 +354,10 @@ const EN: Record<string, string> = {
   'Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben':
     'Double-click to zoom · right-click drag or two fingers to pan',
   'Overlay ist ausgeblendet.': 'Overlay is hidden.',
-  'Wellenmodus · Kreuzungen: orange Knoten ziehen (Esc beendet).':
-    'Wave mode · intersections: drag orange nodes (Esc exits).',
-  'Wellenmodus · dicke Linie oder Rahmen anklicken, um einen blauen Punkt zu setzen; Punkte ziehen (Doppelklick löscht, Esc beendet).':
-    'Wave mode · click a thick line or border to add a blue point; drag points (double-click deletes, Esc exits).',
+  'Wellenmodus · Kreuzungen: Punkt auswählen, dann ziehen (Esc beendet).':
+    'Wave mode · intersections: select a point, then drag (Esc exits).',
+  'Wellenmodus · dicke Linie oder Rahmen anklicken, um einen blauen Punkt zu setzen; Punkt auswählen, dann ziehen (Doppelklick löscht, Esc beendet).':
+    'Wave mode · click a thick line or border to add a blue point; select the point, then drag (double-click deletes, Esc exits).',
   'Dicke Linie zum Löschen anklicken (Esc bricht ab).':
     'Click a thick line to delete it (Esc cancels).',
   '{axis} dicke Linie: Position im Bild anklicken (Esc bricht ab).':
@@ -358,10 +369,18 @@ const EN: Record<string, string> = {
     'No complete grid exists for this image yet.',
   'Ecke {index} von 4: {corner} im Bild anklicken.':
     'Corner {index} of 4: click {corner} in the image.',
-  'Alle 4 Ecken gesetzt – Ecken und dicke Linien können verschoben werden.':
-    'All 4 corners set – corners and thick lines can be moved.',
-  'Alle 4 Ecken gesetzt – Marker können verschoben werden.':
-    'All 4 corners set – markers can be moved.',
+  'Alle 4 Ecken gesetzt – zum Verschieben „Verschieben“ aktivieren.':
+    'All 4 corners set – activate “Move” to move corners or thick lines.',
+  Verschieben: 'Move',
+  'Ecken und dicke Linien auswählen und verschieben': 'Select and move corners and thick lines',
+  'Ecke oder dicke Linie antippen/anklicken, um sie auszuwählen.':
+    'Tap or click a corner or thick line to select it.',
+  'Ecke ausgewählt – ziehen zum Verschieben (Esc beendet).':
+    'Corner selected – drag to move (Esc exits).',
+  'Dicke Linie ausgewählt – ziehen oder Pfeiltasten zum Verschieben (Esc beendet).':
+    'Thick line selected – drag or use arrow keys to move (Esc exits).',
+  'Ecke {index} ({corner}) auswählen': 'Select corner {index} ({corner})',
+  'Ecke {index} auswählen': 'Select corner {index}',
   'Ecke {index} ({corner}) verschieben': 'Move corner {index} ({corner})',
   'Ecke {index} verschieben': 'Move corner {index}',
   'Horizontale dicke Linie hinzufügen': 'Add horizontal thick line',
@@ -426,6 +445,12 @@ const EN: Record<string, string> = {
   'Aktives Garn': 'Active floss',
   'Andere Garne': 'Other flosses',
   Kandidaten: 'Candidates',
+  'Nicht zugeordnet': 'Unassigned',
+  'Noch nicht zugeordnet: {count} von {total} Kästchen':
+    'Not yet assigned: {count} of {total} cells',
+  'Nicht zugeordnete hervorheben': 'Highlight unassigned',
+  'Hervorhebung ausblenden': 'Hide highlight',
+  'Kästchen ohne Zuordnung im Bild hervorheben': 'Highlight cells without assignment in the image',
   'Bild wird geladen …': 'Loading image …',
   'Bild wird begradigt …': 'Straightening image …',
   'Symbole werden analysiert …': 'Analyzing symbols …',
@@ -481,11 +506,11 @@ const EN: Record<string, string> = {
   Spalten: 'Columns',
   'Zeilen: Anzahl der waagerechten Reihen': 'Rows: number of horizontal lines',
   Zeilen: 'Rows',
-  'Begradigung deaktivieren (Originalbild bleibt erhalten)':
-    'Disable straightening (original image is preserved)',
+  'Begradigung zurücksetzen (Originalbild bleibt erhalten)':
+    'Reset straightening (original image is preserved)',
   'Bild anhand des Rasters nicht-destruktiv begradigen':
     'Straighten image non-destructively using the grid',
-  Begradigt: 'Straightened',
+  'Begradigung zurücksetzen': 'Reset straightening',
   Begradigen: 'Straighten',
   'Zur bearbeitbaren Originalansicht wechseln (Begradigung bleibt erhalten)':
     'Switch to editable original view (straightening is preserved)',
@@ -574,8 +599,11 @@ const EN: Record<string, string> = {
     'No floss numbers recognized. Choose a tighter region around the legend, check the symbol column and scan again.',
   'Legende konnte nicht gelesen werden. Bitte Bereich prüfen und erneut versuchen.':
     'Legend could not be read. Check the region and try again.',
-  'Im Bild zoomen mit den Zoom-Buttons, Mausrad oder Doppelklick; mit der rechten Maustaste bzw. zwei Fingern verschieben. Legendenbereich mit der linken Maustaste aufziehen.':
-    'Zoom with the zoom buttons, mouse wheel or double-click; pan with the right mouse button or two fingers. Drag with the left mouse button to select the legend region.',
+  'Im Bild zoomen mit den Zoom-Buttons, Mausrad, Doppelklick oder zwei Fingern; mit der rechten Maustaste oder einem Finger verschieben. Am PC den Legendenbereich mit der linken Maustaste aufziehen; auf Touch-Geräten „Bereich markieren“ aktivieren und mit einem Finger aufziehen.':
+    'Zoom with the zoom buttons, mouse wheel, double-click or two fingers; pan with the right mouse button or one finger. On desktop, drag with the left mouse button to select the legend region; on touch devices, enable “Mark region” and drag with one finger.',
+  'Bereich markieren': 'Mark region',
+  'Mit einem Finger den Scanbereich aufziehen; danach wieder verschieben und zoomen':
+    'Drag with one finger to draw the scan region; then pan and zoom again',
   'Noch keine Kandidaten für diese Legende. Markiere den Legendenbereich und starte „Legende scannen“.':
     'No candidates for this legend yet. Select the legend region and start “Scan legend”.',
   'Keinem bestehenden Garn zugeordnet. Nummern, Blend-Nummer und Stichart vor dem Übernehmen prüfen.':

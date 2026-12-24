@@ -21,11 +21,16 @@ yarn preview   # serve dist/ locally
   images and history and can be restored below the project list.
 - **Images & Grid:** import charts/legends (HEIC/HEIF converts to PNG); edit
   corners, columns/rows, thick lines, waves and intersections; automatic grid
-  suggestion.
+  suggestion. Corners and thick lines move only in explicit **Move** mode after
+  selecting them by tap/click; wave and intersection points also require
+  selection before dragging. Selecting any target shows the magnifier right
+  away.
 - **Straighten & Marking:** non-destructive rectification with cached PNGs;
   toggle, paint or erase finished cells and highlight the active floss.
 - **Assignment & Flosses:** 3/4 stitches, symbol matching with candidates,
-  OCR legend extraction, 259 vector symbols, filters and icon editor.
+  unassigned-cell count and highlight, OCR legend extraction, 259 vector
+  symbols, filters and icon editor. Flosses can be activated and deactivated
+  in both Assignment and Marking.
 - **Touch & iPad:** touch painting, one-finger pan, pinch zoom, coarse-pointer
   targets and a responsive tablet layout.
 - **Languages:** English (default) and German via header flag buttons.
@@ -58,6 +63,9 @@ Behavior:
 - Sync runs on start, login, focus, visibility changes, `pageshow`, manual
   **Sync now**, Supabase Realtime hints, and a 60 s visible-tab poll. Disable
   Realtime with `VITE_SUPABASE_REALTIME=off`; polling remains.
+- Project cards show sync badges (**Synchronized**, **N pending**, **Error**,
+  **Conflict**). Image uploads/downloads show file, progress and errors; the
+  editor header has a direct **Sync now** button.
 - Remote changes or deletions that collide with local edits pause the project
   and offer **Cloud version**, **Local version**, or **Keep both** (local copy).
   Remote deletions are archived in trash; restoring revives the cloud row.

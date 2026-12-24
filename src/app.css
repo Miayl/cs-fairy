@@ -44,6 +44,7 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  touch-action: pan-x pan-y;
 }
 
 body {
@@ -51,17 +52,29 @@ body {
   min-width: 320px;
   background: var(--color-bg);
   color: var(--color-text);
+  touch-action: pan-x pan-y;
 }
 
+/* Allow page panning/scrolling everywhere, but no browser pinch/double-tap
+   zoom. Image viewers handle their own zoom via touch-action: none. */
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
+  touch-action: pan-x pan-y;
+}
+
+/* Prevent iPadOS/iOS long-press callouts and image downloads/saving. */
+img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 button {
   cursor: pointer;
-  touch-action: manipulation;
 }
 
 button:disabled {

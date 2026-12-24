@@ -20,12 +20,21 @@
         return '';
     }
   }
+
+  const label = $derived(labelFor(status));
+  const widestLabel = $derived(
+    [t('Speichert …'), t('Gespeichert'), t('Speichern fehlgeschlagen')].reduce(
+      (longest, candidate) => (candidate.length > longest.length ? candidate : longest),
+    ),
+  );
 </script>
 
-{#if labelFor(status)}
+{#if label}
   <span class="save-status" data-status={status} role="status" aria-live="polite">
     <span class="dot" aria-hidden="true"></span>
-    {labelFor(status)}
+    <span class="save-status-text" data-sizer={widestLabel}>
+      <span>{label}</span>
+    </span>
   </span>
 {/if}
 
@@ -37,6 +46,20 @@
     color: var(--color-text-muted);
     font-size: 0.88rem;
     white-space: nowrap;
+  }
+
+  .save-status-text {
+    display: grid;
+  }
+
+  .save-status-text::before {
+    grid-area: 1 / 1;
+    content: attr(data-sizer);
+    visibility: hidden;
+  }
+
+  .save-status-text > span {
+    grid-area: 1 / 1;
   }
 
   .dot {

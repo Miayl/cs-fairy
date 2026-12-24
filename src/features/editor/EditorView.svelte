@@ -92,12 +92,13 @@
     activeStep === 'tracing' || activeStep === 'marking',
   );
   let activeFlossId = $state<string | null>(null);
+  let flossDeselected = $state(false);
   const selectedFlossId = $derived.by(() => {
     const flosses = project?.flosses ?? [];
     if (activeFlossId && flosses.some((floss) => floss.id === activeFlossId)) {
       return activeFlossId;
     }
-    if (activeStep === 'marking') return null;
+    if (activeStep === 'marking' || flossDeselected) return null;
     return flosses[0]?.id ?? null;
   });
 
@@ -298,6 +299,7 @@
     const floss = createFloss(input);
     if (editor.dispatch({ type: 'addFloss', floss }, 'Add floss')) {
       activeFlossId = floss.id;
+      flossDeselected = false;
     }
   }
 
@@ -307,15 +309,20 @@
 
   function removeFloss(flossId: string): void {
     editor.dispatch({ type: 'removeFloss', flossId }, 'Remove floss');
-    if (activeFlossId === flossId) activeFlossId = null;
+    if (activeFlossId === flossId) {
+      activeFlossId = null;
+      flossDeselected = false;
+    }
   }
 
   function selectFloss(flossId: string): void {
-    if (activeStep === 'marking' && activeFlossId === flossId) {
+    if (selectedFlossId === flossId) {
       activeFlossId = null;
+      flossDeselected = true;
       return;
     }
     activeFlossId = flossId;
+    flossDeselected = false;
   }
 
   function assignGridCells(input: {
@@ -341,6 +348,7 @@
     const label = input.newFloss ? 'Create floss from cell' : 'Assign cells to floss';
     if (editor.dispatch({ type: 'assignGridCells', ...payload }, label) && input.newFloss) {
       activeFlossId = payload.flossId;
+      flossDeselected = false;
     }
   }
 
@@ -427,7 +435,10 @@
     if (!changed) return;
     const added = (editor.project?.flosses ?? []).filter((floss) => !existingIds.has(floss.id));
     const newest = added.at(-1);
-    if (newest) activeFlossId = newest.id;
+    if (newest) {
+      activeFlossId = newest.id;
+      flossDeselected = false;
+    }
   }
 
   function mergeKeyFlossCandidate(
@@ -734,61 +745,67 @@
         <LanguageControl />
         <SyncControl {syncService} />
 
-        {#if canShowLegendImages}
-          <button
-            class="button legend-toggle"
-            type="button"
-            aria-pressed={legendImagesOpen}
-            disabled={keyImages.length === 0}
-            onclick={toggleLegendImages}
-            title={keyImages.length === 0
-              ? t('Keine Legenden vorhanden')
-              : legendImagesOpen
-                ? t('Legenden ausblenden')
-                : t('Legenden einblenden')}
-          >
-            <Icon name={legendImagesOpen ? 'eye-off' : 'eye'} />
-            {legendImagesOpen ? t('Legenden ausblenden') : t('Legenden einblenden')}
-          </button>
-        {/if}
+        <div class="header-save-status">
+          <SaveStatus status={editor.saveStatus} />
+        </div>
+      </div>
+
+      <div class="step-nav-row">
+        <nav class="step-nav" aria-label={t('Prozessschritte')}>
+          {#each PROJECT_STEPS as step (step)}
+            <button
+              class={activeStep === step ? 'step-button active' : 'step-button'}
+              type="button"
+              aria-current={activeStep === step ? 'step' : undefined}
+              onclick={() => selectStep(step)}
+            >
+              {getProjectStepLabel(step)}
+            </button>
+          {/each}
+        </nav>
 
         <div class="history-controls">
+          {#if canShowLegendImages}
+            <button
+              class="button legend-toggle"
+              type="button"
+              aria-pressed={legendImagesOpen}
+              disabled={keyImages.length === 0}
+              onclick={toggleLegendImages}
+              title={keyImages.length === 0
+                ? t('Keine Legenden vorhanden')
+                : legendImagesOpen
+                  ? t('Legenden ausblenden')
+                  : t('Legenden einblenden')}
+            >
+              <Icon name={legendImagesOpen ? 'eye-off' : 'eye'} />
+              {t('Legende')}
+            </button>
+          {/if}
           <button
-            class="button"
+            class="button icon-button history-button"
             type="button"
             onclick={() => editor.undo()}
             disabled={!editor.canUndo}
             title={t('Rückgängig (Strg+Z)')}
             aria-label={t('Rückgängig')}
+            aria-keyshortcuts="Control+Z Meta+Z"
           >
             <Icon name="undo" />
           </button>
           <button
-            class="button"
+            class="button icon-button history-button"
             type="button"
             onclick={() => editor.redo()}
             disabled={!editor.canRedo}
             title={t('Wiederholen (Strg+Shift+Z)')}
             aria-label={t('Wiederholen')}
+            aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y"
           >
             <Icon name="redo" />
           </button>
-          <SaveStatus status={editor.saveStatus} />
         </div>
       </div>
-
-      <nav class="step-nav" aria-label={t('Prozessschritte')}>
-        {#each PROJECT_STEPS as step (step)}
-          <button
-            class={activeStep === step ? 'step-button active' : 'step-button'}
-            type="button"
-            aria-current={activeStep === step ? 'step' : undefined}
-            onclick={() => selectStep(step)}
-          >
-            {getProjectStepLabel(step)}
-          </button>
-        {/each}
-      </nav>
     </header>
 
     {#if remoteUpdate}
@@ -926,7 +943,7 @@
           onAdd={addFloss}
           onUpdate={updateFloss}
           onRemove={removeFloss}
-          allowDeselect={activeStep === 'marking'}
+          allowDeselect={activeStep === 'tracing' || activeStep === 'marking'}
           keyExtractionCount={pendingKeyFlossCount}
           onOpenKeyExtraction={() => (showKeyExtraction = true)}
         />
@@ -1021,15 +1038,57 @@
 
   .history-controls {
     display: flex;
-    flex-wrap: wrap;
+    flex: 0 0 auto;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.35rem;
     margin-left: auto;
+  }
+
+  .history-button {
+    width: 2.75rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    background: var(--color-surface);
+  }
+
+  .legend-toggle {
+    flex: 0 0 auto;
+    height: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0 0.7rem;
+    white-space: nowrap;
+  }
+
+  .history-button :global(svg) {
+    width: 20px;
+    height: 20px;
+  }
+
+  .history-button:not(:disabled) {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .header-save-status {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+  }
+
+  .step-nav-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
   }
 
   .step-nav {
     display: flex;
+    flex: 1 1 auto;
     gap: 0.35rem;
+    min-width: 0;
     overflow-x: auto;
     padding-bottom: 0.15rem;
   }
@@ -1151,8 +1210,8 @@
       grid-template-columns: 1fr;
     }
 
-    .history-controls {
-      margin-left: 0;
+    .step-nav-row {
+      gap: 0.45rem;
     }
   }
 </style>

@@ -148,12 +148,22 @@ The grid consists of several sub-steps:
 
 1. **Choose grid corners:** Select the corners of the grid on an image.
 2. **Create grid:** Specify the number of rows and columns. Image detection
-   provides an initial suggestion that can be adjusted.
+   provides an initial suggestion that is applied automatically to an untouched
+   grid. A manual size change dismisses the **Apply suggestion** button until
+   the corners change or are reset.
 3. **Move thick lines:** Chart images consist of 10×10 blocks that are
    separated by thick lines. The thick lines of the suggestion can be
    moved.
 4. **Wave lines:** Since images may be warped, the lines can be
-   bent/waved.
+   bent/waved. In wave mode, wave points and intersection points must be
+   selected by tap/click before they can be dragged.
+
+Moving grid corners and thick lines requires activating **Move**; the target
+must then be selected by tap/click before dragging (keyboard arrow movement
+also requires Move mode and a selected line). The magnifier appears as soon as
+a corner, thick line, wave point or intersection point is selected. Hiding the
+overlay keeps the selected mode and selection, so showing it again resumes the
+same state.
 
 Straightening: Depending on image quality, straightening the image in several
 steps is necessary. After steps 1, 3 and 4 the image is straightened (not after
@@ -178,6 +188,12 @@ step 2).
   - Incorrect candidates can be removed.
   - Accepted candidates are marked as associated cells.
 - **Manual assignment:** Cells can also be added manually.
+- **Floss selection:** Clicking a floss in the sidebar activates it for assignment
+  and marking; clicking the active floss again deactivates it (also after
+  reloading a project).
+- **Unassigned overview:** Assignment shows how many cells are not yet fully
+  assigned. A toggle highlights those cells in the image; for split cells only
+  the missing triangle half is highlighted.
 - **3/4 stitches (split cells):** Dedicated **3/4 stitch** mode with selectable
   diagonal (from top-left to bottom-right or from top-right to bottom-
   left). A click assigns the clicked triangle half to the active floss;
@@ -195,8 +211,10 @@ step 2).
   - Drag a legend area rectangle in the legend (also for photographed,
     slightly skewed legends; automatic skew correction and
     table line removal before detection). Legend preview with zoom
-    (buttons, mouse wheel, double-click) and panning (right-click drag or
-    two fingers).
+    (buttons, mouse wheel, double-click) and panning (right-click drag, one
+    finger, or two fingers). On touch devices one-finger panning never draws a
+    scan region; activate **Mark region** first to draw the scan rectangle, after
+    which panning resumes automatically.
   - One brand per scan; stitch type defaults to Cross and is editable
     per candidate before applying. Symbol column selectable left or right.
   - OCR runs locally in the browser in a Web Worker; the library is loaded lazily,
@@ -310,7 +328,9 @@ step 2).
     from `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` at startup (not
     editable in the UI); email/password sign-in and registration; status
     display in project overview and editor; local IndexedDB + persistent
-    outbox with consolidation and backoff; push/pull of project state (without
+    outbox with consolidation and backoff; per-project sync badges (synchronized,
+    pending count, error, conflict) and image upload/download progress/errors;
+    direct “Sync now” button in the editor; push/pull of project state (without
     history) and images via `public.projects`, `public.project_images` and the
     private bucket `project-images`; RLS policies and schema in
     `supabase/schema.sql`; tombstones, unique names, and a conflict dialog

@@ -86,6 +86,12 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   locks mutations and shows **Reload** (re-read local IndexedDB) or **Save as
   copy** (new IDs, queued upload, then reload original); remote deletions offer
   back to projects. No extra cloud requests.
+- **Status & image transfers:** `projectSyncStates` is derived from outbox
+  items (pending count/errors); `imageTransfers` tracks original image uploads
+  (XHR upload progress) and downloads (streamed `fetch`) with bytes, progress
+  and errors. Project cards show sync badges and active/error transfer lines;
+  `SyncControl` lists detailed progress; `EditorView` includes a direct
+  **Sync now** button next to the status control.
 - **UI:** `SyncControl` shows status/mode/auth/manual sync; global
   `SyncConflictDialog` handles conflicts and unresolved banners; ProjectsView
   shows trash below the project list. Connection settings are not shown.
@@ -120,9 +126,19 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 
 ## UI, touch & accessibility
 
+- **Raster move mode:** corners and thick lines are non-interactive by default.
+  Activating **Move** enables selection; first tap/click selects a corner or
+  thick line, only the selected target can then be dragged (or moved with
+  arrow keys). In wave mode, wave points, boundary wave points, intersections
+  and boundary intersections likewise require selection before dragging. The
+  magnifier appears immediately on selection for all of these targets. Hiding
+  the overlay preserves the active mode and selection. Add/delete modes,
+  Escape and layer changes clear the active selection or mode.
 - `ImageViewport` supports mouse/right-drag pan, wheel/button zoom, and touch:
   one-finger pan, two-finger pinch zoom, and touch sweeps for marking modes.
-  Grid touch handles use larger hit tolerances (22 px).
+  Grid touch handles use larger hit tolerances (22 px). Browser page pinch and
+  double-tap zoom are disabled outside image views; only `ImageViewport`
+  handles pinch zoom.
 - Responsive two-column tablet layout for Assignment/Marking down to ~700 px;
   coarse-pointer media queries enlarge controls and use 16 px inputs to avoid
   iOS zoom.
