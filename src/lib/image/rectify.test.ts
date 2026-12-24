@@ -8,6 +8,7 @@ import {
   createImageGrid,
   evaluateMajorLineCurve,
   mapGridPoint,
+  normalizeMajorLineIndexes,
 } from '../../domain/gridding/model';
 import {
   computeRectifiedSize,
@@ -97,5 +98,25 @@ describe('image rectification', () => {
     expect(getRectificationKey(grid)).toBe(key);
     grid.verticalMajorWaves = [[{ segmentIndex: 0, position: 0.5, offset: 0.12 }]];
     expect(getRectificationKey(grid)).not.toBe(key);
+  });
+
+  it('keeps an 8-cell edge block aligned when the first thick line drifts', () => {
+    const grid = createImageGrid('image-1');
+    grid.corners = tiltedCorners;
+    grid.rows = 25;
+    grid.columns = 88;
+    grid.verticalMajorPositions = Array.from({ length: 8 }, (_, line) => (10.65 + line * 10) / 88);
+    grid.verticalMajorIndexes = normalizeMajorLineIndexes(
+      undefined,
+      grid.verticalMajorPositions,
+      88,
+    );
+    grid.horizontalMajorPositions = [];
+    grid.horizontalMajorIndexes = [];
+
+    expect(grid.verticalMajorIndexes).toEqual([10, 20, 30, 40, 50, 60, 70, 80]);
+    expect(mapRectifiedPointToSource(grid, 80 / 88, 0.5)).toEqual(
+      mapGridPoint(tiltedCorners, grid.verticalMajorPositions[7] ?? 0, 0.5),
+    );
   });
 });

@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 
 const gridChartFixture = fileURLToPath(new URL('./fixtures/chart-grid.svg', import.meta.url));
+const keyLegendFixture = fileURLToPath(new URL('./fixtures/key-legend.svg', import.meta.url));
 
 test.use({ hasTouch: true, viewport: { width: 820, height: 1180 } });
 
@@ -23,6 +24,22 @@ test('supports touch taps for workflow controls, grid corners, assignment and ma
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
 
+  const zoomPolicy = await page.evaluate(() => {
+    const gesture = new Event('gesturestart', { bubbles: true, cancelable: true });
+    document.body.dispatchEvent(gesture);
+    return {
+      meta: document.querySelector('meta[name="viewport"]')?.getAttribute('content') ?? '',
+      html: getComputedStyle(document.documentElement).touchAction,
+      body: getComputedStyle(document.body).touchAction,
+      gestureBlocked: gesture.defaultPrevented,
+    };
+  });
+  expect(zoomPolicy.meta).toContain('maximum-scale=1.0');
+  expect(zoomPolicy.meta).toContain('user-scalable=no');
+  expect(zoomPolicy.html).toBe('pan-x pan-y');
+  expect(zoomPolicy.body).toBe('pan-x pan-y');
+  expect(zoomPolicy.gestureBlocked).toBe(true);
+
   const coarse = await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches);
   if (coarse) {
     const buttonBox = await page.getByRole('button', { name: 'Create project' }).boundingBox();
@@ -34,6 +51,20 @@ test('supports touch taps for workflow controls, grid corners, assignment and ma
   await expect(page.getByRole('heading', { name: 'E2E-Touch' })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles(gridChartFixture);
   await expect(page.getByText('1 image imported.')).toBeVisible();
+  const imageProtection = await page.evaluate(() => {
+    const image = document.querySelector('.image-card img');
+    if (!(image instanceof HTMLImageElement)) return null;
+    const contextMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    image.dispatchEvent(contextMenu);
+    const dragStart = new Event('dragstart', { bubbles: true, cancelable: true });
+    image.dispatchEvent(dragStart);
+    return {
+      contextMenu: contextMenu.defaultPrevented,
+      dragStart: dragStart.defaultPrevented,
+      userSelect: getComputedStyle(image).userSelect,
+    };
+  });
+  expect(imageProtection).toEqual({ contextMenu: true, dragStart: true, userSelect: 'none' });
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
   ).toBe(true);
@@ -45,6 +76,18 @@ test('supports touch taps for workflow controls, grid corners, assignment and ma
   const gridBox = await gridImage.boundingBox();
   expect(gridBox).not.toBeNull();
   if (!gridBox) return;
+  const imageZoomPolicy = await page.evaluate(() => {
+    const viewport = document.querySelector('.image-viewport');
+    const target =
+      document.querySelector('.image-viewport img') ?? document.querySelector('.image-viewport');
+    const nativeGesture = new Event('gesturestart', { bubbles: true, cancelable: true });
+    target?.dispatchEvent(nativeGesture);
+    return {
+      touchAction: viewport ? getComputedStyle(viewport).touchAction : null,
+      nativeGestureBlocked: nativeGesture.defaultPrevented,
+    };
+  });
+  expect(imageZoomPolicy).toEqual({ touchAction: 'none', nativeGestureBlocked: true });
   for (const [nx, ny] of [
     [0.1, 0.125],
     [0.9, 0.125],
@@ -164,6 +207,85 @@ test('supports touch taps for workflow controls, grid corners, assignment and ma
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
   ).toBe(true);
+});
+
+test('pans the legend preview on touch and draws the scan region only in mark mode', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchLegend');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.locator('input[type="file"]').waitFor({ state: 'attached' });
+  await page.getByLabel('Bildtyp').selectOption('key');
+  await page.locator('input[type="file"]').setInputFiles(keyLegendFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.key-image-viewport .image-stage img')).toBeVisible();
+
+  const readout = dialog.locator('.region-readout');
+  await expect(readout).toContainText('Bereich: 0 % / 0 % · 100 % × 100 %');
+  const markButton = dialog.getByRole('button', { name: 'Bereich markieren', exact: true });
+  await expect(markButton).toBeVisible();
+  await expect(markButton).toHaveAttribute('aria-pressed', 'false');
+
+  const touchDrag = (fromX: number, fromY: number, toX: number, toY: number) =>
+    page.evaluate(
+      ({ fromX: fx, fromY: fy, toX: tx, toY: ty }) => {
+        const layer = document.querySelector('.key-region-layer');
+        if (!layer) throw new Error('Region layer missing');
+        const rect = layer.getBoundingClientRect();
+        const point = (x: number, y: number) => ({
+          x: rect.left + rect.width * x,
+          y: rect.top + rect.height * y,
+        });
+        const start = point(fx, fy);
+        const end = point(tx, ty);
+        const fire = (target: EventTarget, type: string, x: number, y: number, buttons: number) => {
+          target.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              pointerId: 23,
+              pointerType: 'touch',
+              isPrimary: true,
+              button: 0,
+              buttons,
+              clientX: x,
+              clientY: y,
+            }),
+          );
+        };
+        fire(layer, 'pointerdown', start.x, start.y, 1);
+        fire(layer, 'pointermove', end.x, end.y, 1);
+        fire(layer, 'pointerup', end.x, end.y, 0);
+      },
+      { fromX, fromY, toX, toY },
+    );
+
+  // A normal one-finger drag pans the preview without changing the scan region.
+  await touchDrag(0.2, 0.2, 0.6, 0.5);
+  await expect(readout).toContainText('Bereich: 0 % / 0 % · 100 % × 100 %');
+
+  const inactiveBackground = await markButton.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+  await markButton.click();
+  await expect(markButton).toHaveAttribute('aria-pressed', 'true');
+  await expect
+    .poll(() => markButton.evaluate((element) => getComputedStyle(element).backgroundColor))
+    .not.toBe(inactiveBackground);
+  await touchDrag(0.2, 0.2, 0.6, 0.5);
+  await expect(readout).toContainText('Bereich: 20 % / 20 % · 40 % × 30 %');
+  await expect(markButton).toHaveAttribute('aria-pressed', 'false');
+
+  await touchDrag(0.5, 0.5, 0.3, 0.4);
+  await expect(readout).toContainText('Bereich: 20 % / 20 % · 40 % × 30 %');
 });
 
 test('shows the existing floss list in the sidebar at iPad portrait width', async ({ page }) => {

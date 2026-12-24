@@ -6,6 +6,7 @@
   } from '../../../domain/gridding/model';
   import {
     CELL_PARTS,
+    CELL_SPLIT_PARTS,
     type CellPart,
     type CellSplit,
     cellPartFromPoint,
@@ -13,6 +14,7 @@
     type Floss,
     type FlossAssignment,
     type GridCellRef,
+    getCellPartSplit,
     getFlossBrandLabel,
     getFlossIconText,
     getStitchTypeLabel,
@@ -141,6 +143,7 @@
   let removeMode = $state(false);
   let splitMode = $state(false);
   let splitDiagonal = $state<CellSplit>('backslash');
+  let highlightUnassigned = $state(false);
   let thresholdPercent = $state(80);
   let candidateDialog = $state<HTMLDialogElement>();
   let acceptCandidatesButton = $state<HTMLButtonElement>();
@@ -174,6 +177,54 @@
       .filter((assignment) => assignment.flossId !== activeFloss?.id)
       .flatMap((assignment) => assignment.cells),
   );
+  const totalCells = $derived(grid ? grid.rows * grid.columns : 0);
+  const unassignedCells = $derived.by<GridCellRef[]>(() => {
+    if (!grid || !isGridComplete(grid.corners)) return [];
+    const byBase = new Map<string, { hasFull: boolean; parts: Set<CellPart> }>();
+    for (const assignment of imageAssignments) {
+      for (const cell of assignment.cells) {
+        if (cell.row < 0 || cell.row >= grid.rows || cell.column < 0 || cell.column >= grid.columns) {
+          continue;
+        }
+        const key = `${cell.row}:${cell.column}`;
+        const entry = byBase.get(key) ?? { hasFull: false, parts: new Set<CellPart>() };
+        if (cell.part) entry.parts.add(cell.part);
+        else entry.hasFull = true;
+        byBase.set(key, entry);
+      }
+    }
+
+    const missing: GridCellRef[] = [];
+    for (let row = 0; row < grid.rows; row += 1) {
+      for (let column = 0; column < grid.columns; column += 1) {
+        const entry = byBase.get(`${row}:${column}`);
+        if (!entry) {
+          missing.push({ row, column });
+          continue;
+        }
+        if (entry.hasFull) continue;
+        const backslashComplete = CELL_SPLIT_PARTS.backslash.every((part) =>
+          entry.parts.has(part),
+        );
+        const slashComplete = CELL_SPLIT_PARTS.slash.every((part) => entry.parts.has(part));
+        if (backslashComplete || slashComplete) continue;
+        if (entry.parts.size === 1) {
+          const [present] = entry.parts;
+          if (present) {
+            const split = getCellPartSplit(present);
+            const missingPart = CELL_SPLIT_PARTS[split].find((part) => part !== present);
+            if (missingPart) {
+              missing.push({ row, column, part: missingPart });
+              continue;
+            }
+          }
+        }
+        missing.push({ row, column });
+      }
+    }
+    return missing;
+  });
+  const showUnassignedHighlight = $derived(highlightUnassigned && unassignedCells.length > 0);
   const recognitionReferences = $derived.by<GridCellRef[]>(() => {
     if (!activeAssignment) return [];
     if (activeAssignment.referenceCells.length > 0) return activeAssignment.referenceCells;
@@ -272,6 +323,12 @@
   function handleImageSelect(event: Event): void {
     chartView.selectImage(event);
     removeMode = false;
+    highlightUnassigned = false;
+  }
+
+  function toggleUnassignedHighlight(): void {
+    if (unassignedCells.length === 0) return;
+    highlightUnassigned = !highlightUnassigned;
   }
 
   function toggleRemoveMode(): void {
@@ -502,6 +559,32 @@
       </div>
     </div>
 
+    {#if grid && isGridComplete(grid.corners)}
+      <div class="assignment-progress">
+        <span class="unassigned-count" role="status">
+          {t('Noch nicht zugeordnet: {count} von {total} Kästchen', {
+            count: unassignedCells.length,
+            total: totalCells,
+          })}
+        </span>
+        <button
+          class={showUnassignedHighlight
+            ? 'button button-small active-toggle'
+            : 'button button-small'}
+          type="button"
+          aria-pressed={showUnassignedHighlight}
+          disabled={unassignedCells.length === 0}
+          onclick={toggleUnassignedHighlight}
+          title={t('Kästchen ohne Zuordnung im Bild hervorheben')}
+        >
+          <Icon name={showUnassignedHighlight ? 'eye-off' : 'eye'} />
+          {showUnassignedHighlight
+            ? t('Hervorhebung ausblenden')
+            : t('Nicht zugeordnete hervorheben')}
+        </button>
+      </div>
+    {/if}
+
     <div class="assignment-hint-row">
       <p class="assignment-hint">
         {#if removeMode && activeFloss}
@@ -590,6 +673,10 @@
         <span class="legend-swatch legend-candidate" aria-hidden="true"></span>
         {t('Kandidaten')}
       </span>
+      <span class="legend-item">
+        <span class="legend-swatch legend-unassigned" aria-hidden="true"></span>
+        {t('Nicht zugeordnet')}
+      </span>
     </div>
 
     {#if chartView.imageLoading}
@@ -617,6 +704,7 @@
             assignedCells={activeAssignment?.cells ?? []}
             {otherAssignedCells}
             {candidateCells}
+            unassignedCells={showUnassignedHighlight ? unassignedCells : []}
             onCellClick={handleCellClick}
             onCellRightClick={handleCellRightClick}
           />
@@ -866,6 +954,21 @@
     gap: 0.5rem;
   }
 
+  .assignment-progress {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .unassigned-count {
+    color: var(--color-text);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
   .assignment-hint {
     margin: 0;
     color: var(--color-text-muted);
@@ -908,6 +1011,16 @@
   .legend-candidate {
     border: 1px dashed #d55e00;
     background: rgb(213 94 0 / 20%);
+  }
+
+  .legend-unassigned {
+    border: 1px solid #8a6d00;
+    background:
+      repeating-linear-gradient(
+        135deg,
+        rgb(240 228 66 / 45%) 0 2px,
+        rgb(138 109 0 / 45%) 2px 3px
+      );
   }
 
   .candidate-actions {
