@@ -44,10 +44,9 @@ initially on Firefox and Chromium-based browsers.
   layout so all steps remain visible without horizontal scrolling on iPad
   portrait and mini widths. In Assignment and Marking the floss sidebar remains
   beside the canvas on tablet widths (including portrait) and can be collapsed
-  via the arrow button in its header; a **Garne einblenden** button above the
-  step content and an accent-colored **Garne** edge handle restore it. The
-  state is remembered locally under `cs-fairy.show-floss-sidebar`; the active
-  floss remains visible as a compact
+  via the arrow button in its header; an accent-colored **Garne** edge handle
+  restores it. The state is remembered locally under
+  `cs-fairy.show-floss-sidebar`; the active floss remains visible as a compact
   status pill in the toolbars. Grid, Assignment and Marking keep their toolbars
   sticky while editing long charts, with long hints (and legends) collapsible.
   Language and theme controls are bundled in a touch-friendly **Anzeige** menu

@@ -2243,7 +2243,9 @@ test('shows and highlights unassigned cells during assignment', async ({ page })
   );
   await expect(page.locator('.cell-unassigned')).toHaveCount(0);
 
-  const toggle = page.locator('.assignment-progress button');
+  const toggle = page.locator(
+    '.candidate-actions button[title="Kästchen ohne Zuordnung im Bild hervorheben"]',
+  );
   await expect(toggle).toContainText('Nicht zugeordnete hervorheben');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');

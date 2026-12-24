@@ -174,7 +174,6 @@ const EN: Record<string, string> = {
   'Garn-Seitenleiste einblenden': 'Show floss sidebar',
   'Garn-Seitenleiste einklappen': 'Collapse floss sidebar',
   Einklappen: 'Collapse',
-  'Garne einblenden': 'Show flosses',
   Hinweis: 'Hint',
   Anzeige: 'Display',
   'Sprache und Farbschema': 'Language and color scheme',
