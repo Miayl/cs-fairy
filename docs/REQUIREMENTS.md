@@ -297,7 +297,7 @@ step 2).
   scrolling at the end of the list does not jump to the whole page.
 - **Edit icon:** Via the “Edit icon” button on the floss entry, the displayed
   symbol can be replaced. A dialog shows the 5 most similar symbol
-  suggestions from a bundled vector symbol library with 258
+  suggestions from a bundled vector symbol library with 252
   symbols (common cross-stitch characters as well as digits 0–9, uppercase letters A–Z
   and bold uppercase letters as chart symbols; matching against the extracted icon, including
   similarity value) and a searchable symbol overview grouped by categories.
@@ -506,7 +506,7 @@ step 2).
     legend extraction, an existing matching floss is used instead or no duplicate is
     created.
   - **Icon editing & vector library:** “Edit icon” shows the 5
-    most similar suggestions from the bundled vector symbol library (258
+    most similar suggestions from the bundled vector symbol library (252
     symbols, incl. digits 0–9, uppercase letters A–Z and bold uppercase letters)
     and a searchable,
     category-grouped overview; the symbols are rendered as their own

@@ -91,6 +91,12 @@ describe('bundled stitch symbol library', () => {
       'Würfel 5',
       'Würfel 6',
       'Sechsstrahliger Stern leer',
+      'Stern dick',
+      'Stern schattiert',
+      'Stern mit Wirbel',
+      'Leerer Strahlenstern',
+      'Einfacher Strich',
+      'Doppelstrich',
     ];
     for (const name of removedNames) {
       expect(STITCH_SYMBOLS.some((symbol) => symbol.name === name)).toBe(false);
