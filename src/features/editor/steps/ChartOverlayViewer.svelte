@@ -394,12 +394,6 @@
     gap: 0.6rem;
   }
 
-  .marking-controls .active-toggle {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
-    color: var(--color-accent-contrast);
-  }
-
   .marking-count {
     color: var(--color-text-muted);
     font-size: 0.85rem;

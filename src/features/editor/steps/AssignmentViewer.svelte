@@ -810,12 +810,6 @@
     gap: 0.35rem;
   }
 
-  .active-toggle {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
-    color: var(--color-accent-contrast);
-  }
-
   .assignment-active {
     display: flex;
     flex: 1 1 16rem;

@@ -2234,9 +2234,27 @@ test('marks 3/4 stitch triangles in split mode and persists them', async ({ page
   };
 
   const splitButton = markingViewer.getByRole('button', { name: '3/4-Stich', exact: true });
+  const readBackground = (locator: ReturnType<typeof page.getByRole>) =>
+    locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const inactiveSplitBackground = await readBackground(splitButton);
   await expect(splitButton).toHaveAttribute('aria-pressed', 'false');
   await splitButton.click();
   await expect(splitButton).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => readBackground(splitButton)).not.toBe(inactiveSplitBackground);
+  await expect
+    .poll(() => splitButton.evaluate((element) => getComputedStyle(element).boxShadow))
+    .not.toBe('none');
+  const inactiveAreaBackground = await readBackground(
+    markingViewer.getByRole('button', { name: 'Flächenmodus', exact: true }),
+  );
+  await markingViewer.getByRole('button', { name: 'Flächenmodus', exact: true }).click();
+  await expect(splitButton).toHaveAttribute('aria-pressed', 'false');
+  await expect
+    .poll(() =>
+      readBackground(markingViewer.getByRole('button', { name: 'Flächenmodus', exact: true })),
+    )
+    .not.toBe(inactiveAreaBackground);
+  await markingViewer.getByRole('button', { name: '3/4-Stich', exact: true }).click();
   await expect(markingViewer.locator('.marking-hint')).toHaveText(
     'In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.',
   );

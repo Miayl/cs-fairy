@@ -3053,12 +3053,6 @@
     background: #d55e00;
   }
 
-  .active-toggle {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
-    color: var(--color-accent-contrast);
-  }
-
   .canvas-hint {
     margin: 0;
     color: var(--color-text-muted);
