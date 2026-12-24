@@ -490,6 +490,8 @@ export async function decodeProjectArchive(
       typeof image.id !== 'string' ||
       image.id.length === 0 ||
       typeof image.fileName !== 'string' ||
+      (image.displayName !== undefined && typeof image.displayName !== 'string') ||
+      (image.description !== undefined && typeof image.description !== 'string') ||
       typeof image.mimeType !== 'string' ||
       typeof image.size !== 'number' ||
       typeof image.width !== 'number' ||

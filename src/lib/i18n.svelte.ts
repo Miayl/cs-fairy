@@ -290,6 +290,10 @@ const EN: Record<string, string> = {
   Speichermodus: 'Storage mode',
   'Mit Cloud synchronisieren': 'Synchronize with Cloud',
   'Cloud ist nicht konfiguriert (siehe .env.local).': 'Cloud is not configured (see .env.local).',
+  'Bild bearbeiten': 'Edit image',
+  'Originaldatei: {name}': 'Original file: {name}',
+  'Anzeigename (optional)': 'Display name (optional)',
+  'Beschreibung / Kommentar (optional)': 'Description / comment (optional)',
   'Cloud-Sync wird auf GitHub Pages nicht unterstützt.':
     'Cloud sync is not supported on GitHub Pages.',
   'Auf GitHub Pages werden Projekte nur lokal in diesem Browser gespeichert.':
@@ -427,10 +431,10 @@ const EN: Record<string, string> = {
     'A chart image is required for assignment first.',
   Erkennungsschwelle: 'Detection threshold',
   'Aktives Garn:': 'Active floss:',
-  'Noch kein Garn ausgewählt – Klick in die Ecke eines Kästchens legt ein neues Garn an.':
-    'No floss selected – click a corner area of a cell to create a new floss.',
-  'Noch kein Garn ausgewählt – Klick auf ein Kästchen legt ein neues Garn an.':
-    'No floss selected – click a cell to create a new floss.',
+  'Noch kein Garn ausgewählt – bereits zugeordnete Kästchen oder Dreiecke aktivieren ihr Garn, andere Klicks in eine Ecke legen ein neues Garn an.':
+    'No floss selected – clicking an assigned cell or triangle activates its floss; other corner clicks create a new floss.',
+  'Noch kein Garn ausgewählt – bereits zugeordnete Kästchen aktivieren ihr Garn, andere Klicks legen ein neues Garn an.':
+    'No floss selected – clicking an assigned cell activates its floss; other clicks create a new floss.',
   'Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen. Rechtsklick entfernt eine Zuordnung.':
     'Click assigned cells or triangles in the image to remove them from the active floss. Right-click removes an assignment.',
   'In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.':

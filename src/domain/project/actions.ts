@@ -388,6 +388,12 @@ export type ProjectAction =
   | { type: 'addImage'; image: ProjectImage }
   | { type: 'removeImage'; imageId: string }
   | { type: 'setImageKind'; imageId: string; kind: ImageKind }
+  | {
+      type: 'updateImageDetails';
+      imageId: string;
+      displayName?: string;
+      description?: string;
+    }
   | { type: 'moveImage'; imageId: string; toIndex: number }
   | { type: 'setGridCorner'; imageId: string; corner: GridCornerId; point: NormalizedPoint }
   | { type: 'resetGridCorners'; imageId: string }
@@ -985,6 +991,21 @@ export function applyProjectAction(
       }
       if (action.kind !== 'chart') {
         draft.markings = draft.markings.filter((marking) => marking.imageId !== action.imageId);
+      }
+      break;
+    }
+    case 'updateImageDetails': {
+      const image = draft.images.find((candidate) => candidate.id === action.imageId);
+      if (!image) return;
+      if (action.displayName !== undefined) {
+        const displayName = action.displayName.trim();
+        if (displayName) image.displayName = displayName;
+        else delete image.displayName;
+      }
+      if (action.description !== undefined) {
+        const description = action.description.trim();
+        if (description) image.description = description;
+        else delete image.description;
       }
       break;
     }

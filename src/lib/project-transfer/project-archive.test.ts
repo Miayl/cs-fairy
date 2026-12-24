@@ -104,6 +104,37 @@ async function rewriteArchive(
 }
 
 describe('project archive', () => {
+  it('preserves optional image display names and descriptions', async () => {
+    const { project, images } = createFixture();
+    project.images[0].displayName = 'Cover chart';
+    project.images[0].description = 'Front page\nCheck colors';
+
+    const bytes = await buildProjectArchive({ project, images });
+    const decoded = await decodeProjectArchive(bytes);
+
+    expect(decoded.project.images[0]).toMatchObject({
+      fileName: 'chart.png',
+      displayName: 'Cover chart',
+      description: 'Front page\nCheck colors',
+    });
+  });
+
+  it('rejects invalid optional image display names or descriptions', async () => {
+    const { project, images } = createFixture();
+    const bytes = await buildProjectArchive({ project, images });
+    const tampered = await rewriteArchive(bytes, (entries) => {
+      const projectEntry = entries['project.json'];
+      const projectJson = projectEntry ? JSON.parse(strFromU8(projectEntry)) : null;
+      if (!projectJson) throw new Error('Missing project.json');
+      projectJson.images[0].displayName = 42;
+      entries['project.json'] = strToU8(JSON.stringify(projectJson));
+    });
+
+    await expect(decodeProjectArchive(tampered)).rejects.toThrow(
+      'Die Bildangaben im Projektzustand sind ungültig.',
+    );
+  });
+
   it('builds and decodes a versioned archive with project and images', async () => {
     const { project, images } = createFixture();
     const now = new Date('2026-02-03T04:05:06.000Z');

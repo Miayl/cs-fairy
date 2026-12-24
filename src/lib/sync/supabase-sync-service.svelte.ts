@@ -1,5 +1,5 @@
 import type { RealtimeChannel, Session, SupabaseClient } from '@supabase/supabase-js';
-import type { Project } from '../../domain/project/model';
+import { getImageDisplayName, type Project } from '../../domain/project/model';
 import { makeUniqueProjectName } from '../../domain/project/project-name';
 import { sha256Hex } from '../crypto/sha256';
 import { createEmptyHistory } from '../history/project-history';
@@ -1104,7 +1104,7 @@ export class SupabaseSyncService {
       projectId: item.projectId,
       projectName: project.name,
       imageId: item.imageId,
-      fileName: projectImage.fileName,
+      fileName: getImageDisplayName(projectImage),
       direction: 'upload',
       totalBytes: blob.size,
     });
@@ -1359,7 +1359,9 @@ export class SupabaseSyncService {
       const blob = await this.repository.getImageBlob(image.id);
       if (!blob) {
         throw new Error(
-          t('Lokale Bilddatei für „{name}“ wurde nicht gefunden.', { name: image.fileName }),
+          t('Lokale Bilddatei für „{name}“ wurde nicht gefunden.', {
+            name: getImageDisplayName(image),
+          }),
         );
       }
       images.push({ imageId: image.id, blob });
@@ -1521,7 +1523,7 @@ export class SupabaseSyncService {
         projectId: project.id,
         projectName: project.name,
         imageId: image.id,
-        fileName: image.fileName,
+        fileName: getImageDisplayName(image),
         direction: 'download',
         totalBytes: remote.size,
       });
@@ -1529,7 +1531,7 @@ export class SupabaseSyncService {
         const downloaded = await this.downloadStorageFile(
           remote.storage_path,
           remote.size,
-          image.fileName,
+          getImageDisplayName(image),
           (loaded, total) => this.updateImageTransfer(transferId, loaded, total),
           client,
         );

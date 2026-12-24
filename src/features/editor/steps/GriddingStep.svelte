@@ -24,7 +24,7 @@
     detectGridSizeFromBlob,
     type GridSizeSuggestion,
   } from '../../../lib/image/grid-detection';
-  import type { ProjectImage } from '../../../domain/project/model';
+  import { getImageDisplayName, type ProjectImage } from '../../../domain/project/model';
   import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
@@ -419,7 +419,7 @@
         {t('Stickvorlage')}
         <select class="input" value={selectedImage?.id ?? ''} onchange={chartView.selectImage}>
           {#each chartImages as image (image.id)}
-            <option value={image.id}>{image.fileName}</option>
+            <option value={image.id}>{getImageDisplayName(image)}</option>
           {/each}
         </select>
       </label>
@@ -537,7 +537,7 @@
         {:else}
           <GriddingCanvas
             src={chartView.displayedRectifiedUrl}
-            fileName={selectedImage.fileName}
+            fileName={getImageDisplayName(selectedImage)}
             grid={createStraightenedGrid(grid)}
             readOnly
           />
@@ -545,7 +545,7 @@
       {:else}
         <GriddingCanvas
           src={chartView.imageUrl}
-          fileName={selectedImage.fileName}
+          fileName={getImageDisplayName(selectedImage)}
           {grid}
           onSetCorner={handleSetCorner}
           onMoveMajorLine={handleMoveMajorLine}
