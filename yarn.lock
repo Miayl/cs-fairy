@@ -272,6 +272,11 @@
     obug "^3.0.0"
     vitefu "^1.1.2"
 
+"@tesseract.js-data/eng@1.0.0":
+  version "1.0.0"
+  resolved "https://registry.yarnpkg.com/@tesseract.js-data/eng/-/eng-1.0.0.tgz#285a3f1fb419e8e67bdee93ce288b02bb9097f0a"
+  integrity sha512-mbTumm6KQPUHyzTPQaF3ObXYnx0SqqfV2nabqFVQBwD6Kl7PhGSLSzOlfFTWy0P3BjghaSKA2W9GB19Jk+ZcTg==
+
 "@types/chai@^5.2.2":
   version "5.2.3"
   resolved "https://registry.yarnpkg.com/@types/chai/-/chai-5.2.3.tgz#8e9cd9e1c3581fa6b341a5aed5588eb285be0b4a"

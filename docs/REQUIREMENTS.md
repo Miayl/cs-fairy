@@ -242,8 +242,10 @@ step 2).
     which panning resumes automatically.
   - One brand per scan; stitch type defaults to Cross and is editable
     per candidate before applying. Symbol column selectable left or right.
-  - OCR runs locally in the browser in a Web Worker; the library is loaded lazily,
-    the recognition model on the first scan.
+  - OCR runs locally in the browser in a Web Worker; the library, WASM core
+    and recognition model are bundled with the app and served from the same
+    origin (no third-party CDN requests; the app enforces a Content-Security
+    Policy).
   - For each recognized row, number, optional blend number and a
     symbol crop are suggested as a candidate. Photographed legends with multiple
     columns/boxes and framed symbols are also recognized: symbol boxes are found

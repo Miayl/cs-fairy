@@ -243,7 +243,15 @@ async function getOcrWorker(kind: OcrWorkerKind): Promise<TesseractWorkerLike> {
     const createWorker = module.createWorker ?? module.default?.createWorker;
     const oem = module.OEM ?? module.default?.OEM;
     if (!createWorker) throw new Error('OCR-Bibliothek konnte nicht geladen werden.');
+    const base = import.meta.env.BASE_URL.endsWith('/')
+      ? import.meta.env.BASE_URL
+      : `${import.meta.env.BASE_URL}/`;
+    const ocrBase = `${base}ocr`;
     const worker = (await createWorker('eng', oem?.LSTM_ONLY ?? 1, {
+      workerPath: `${ocrBase}/worker.min.js`,
+      corePath: `${ocrBase}/core`,
+      langPath: ocrBase,
+      workerBlobURL: false,
       logger: (message: { progress?: number; status?: string }) => {
         if (typeof message.progress === 'number') {
           activeProgressHandler?.(message.progress, message.status ?? '');
