@@ -222,6 +222,12 @@
         {t('Auf GitHub Pages werden Projekte nur lokal in diesem Browser gespeichert.')}
       </p>
     {/if}
+    {#if !cloudAvailable || syncService.mode === 'local'}
+      <p class="sync-notice sync-backup-notice" role="note">
+        <strong>{t('Lokale Daten sichern')}</strong>
+        {t('Projekte liegen nur in diesem Browserprofil auf dieser Adresse. Durch Löschen der Browserdaten, private Fenster, einen anderen Browser, ein anderes Gerät oder eine andere Adresse gehen sie verloren. Exportiere Projekte regelmäßig als .csfairy-Datei (Projektliste → Exportieren) und bewahre die Datei außerhalb des Browsers auf; importieren kannst du sie über „Projekt importieren“.')}
+      </p>
+    {/if}
     {#if error}
       <p class="error sync-message" role="alert">{error}</p>
     {/if}

@@ -4,6 +4,8 @@ Local-first browser app for digitizing paper cross-stitch charts.
 
 **Local-only version (GitHub Pages):** <https://miayl.github.io/cs-fairy/> — runs without cloud sync; projects are stored locally in the browser.
 
+> **Keep local data safe:** Projects live only in this browser profile at this origin (IndexedDB); there is no automatic cloud backup. Clearing site data or browser storage, private/incognito windows, another browser, another device, or a different origin/URL loses access. Export projects regularly as `.csfairy` files from the project list (**Export**) and keep the files outside the browser; restore them with **Import project**.
+
 ## Quick start
 
 Requires Node.js ≥ 22 and Yarn 1.22.

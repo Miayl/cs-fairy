@@ -294,6 +294,9 @@ const EN: Record<string, string> = {
     'Cloud sync is not supported on GitHub Pages.',
   'Auf GitHub Pages werden Projekte nur lokal in diesem Browser gespeichert.':
     'On GitHub Pages, projects are stored only locally in this browser.',
+  'Lokale Daten sichern': 'Keep local data safe',
+  'Projekte liegen nur in diesem Browserprofil auf dieser Adresse. Durch Löschen der Browserdaten, private Fenster, einen anderen Browser, ein anderes Gerät oder eine andere Adresse gehen sie verloren. Exportiere Projekte regelmäßig als .csfairy-Datei (Projektliste → Exportieren) und bewahre die Datei außerhalb des Browsers auf; importieren kannst du sie über „Projekt importieren“.':
+    'Projects live only in this browser profile at this address. Clearing browser data, private windows, another browser, another device or a different address loses access. Export projects regularly as .csfairy files (project list → Export) and keep the file outside the browser; restore it via “Import project”.',
   'Cloud ist nicht konfiguriert. Setze VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY in .env.local und starte die App neu.':
     'Cloud is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local and restart the app.',
   'Angemeldet als': 'Signed in as',
