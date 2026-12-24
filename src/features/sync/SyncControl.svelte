@@ -1,6 +1,10 @@
 <script lang="ts">
+  import { formatBytes } from '../../lib/format-bytes';
   import type { SupabaseSyncMode } from '../../lib/sync/supabase-config';
-  import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
+  import type {
+    ImageTransfer,
+    SupabaseSyncService,
+  } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import { getLocale, t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
 
@@ -22,25 +26,38 @@
       case 'local-only':
         return syncService.config ? t('Lokal') : t('Nur lokal');
       case 'connecting':
-        return t('Prüfe Anmeldung …');
+        return t('Verbinde …');
       case 'signed-out':
-        return t('Cloud: abgemeldet');
+        return t('Abgemeldet');
       case 'syncing':
         return t('Läuft …');
       case 'conflict':
         return t('Konflikt ({count})', { count: syncService.conflicts.length });
       case 'offline':
         return syncService.pendingCount > 0
-          ? t('Offline · {count} ausstehend', { count: syncService.pendingCount })
+          ? t('Offline · {count}', { count: syncService.pendingCount })
           : t('Offline');
       case 'error':
-        return t('Sync-Fehler');
+        return t('Fehler');
       case 'pending':
         return t('{count} ausstehend', { count: syncService.pendingCount });
       case 'synced':
         return t('Aktuell');
     }
   });
+
+  const sizingLabel = $derived(
+    [
+      t('Verbinde …'),
+      t('Abgemeldet'),
+      t('Konflikt ({count})', { count: 99 }),
+      t('Offline · {count}', { count: 999 }),
+      t('Offline'),
+      t('Fehler'),
+      t('{count} ausstehend', { count: 999 }),
+      t('Aktuell'),
+    ].reduce((longest, candidate) => (candidate.length > longest.length ? candidate : longest)),
+  );
 
   const dateFormatter = $derived(
     new Intl.DateTimeFormat(getLocale() === 'de' ? 'de-DE' : 'en-US', {
@@ -51,6 +68,11 @@
 
   function formatDate(timestamp: string | null): string {
     return timestamp ? dateFormatter.format(new Date(timestamp)) : t('noch nie');
+  }
+
+  function transferPercent(transfer: ImageTransfer): number {
+    if (transfer.totalBytes <= 0) return 0;
+    return Math.min(100, Math.round((transfer.loadedBytes / transfer.totalBytes) * 100));
   }
 
   function openDialog(): void {
@@ -153,7 +175,9 @@
   title={t('Cloud-Synchronisation und Einstellungen')}
 >
   <span class={`sync-dot status-${syncService.status}`} aria-hidden="true"></span>
-  <span>Sync: {statusLabel}</span>
+  <span class="sync-status-text" data-sizer={`Sync: ${sizingLabel}`}>
+    <span>Sync: {statusLabel}</span>
+  </span>
 </button>
 
 <dialog
@@ -255,7 +279,7 @@
               disabled={busy || syncService.syncing || !syncService.userId}
             >
               <Icon name="rotate-ccw" />
-              {syncService.syncing ? t('Läuft …') : t('Jetzt synchronisieren')}
+              {syncService.syncing ? t('Läuft …') : t('Synchronisieren')}
             </button>
           {/if}
           {#if syncService.userEmail}
@@ -275,6 +299,46 @@
         </p>
       {/if}
     </section>
+
+    {#if syncService.imageTransfers.length > 0}
+      <section class="sync-section" aria-labelledby="sync-transfers-heading">
+        <h3 id="sync-transfers-heading">{t('Bildübertragungen')}</h3>
+        <ul class="sync-transfer-list">
+          {#each syncService.imageTransfers as transfer (transfer.id)}
+            <li
+              class={transfer.status === 'error'
+                ? 'sync-transfer transfer-error'
+                : 'sync-transfer'}
+            >
+              <div class="sync-transfer-head">
+                <span class="sync-transfer-name">{transfer.fileName}</span>
+                <span class="sync-transfer-percent">
+                  {transfer.status === 'error'
+                    ? t('Fehler')
+                    : `${transferPercent(transfer)} %`}
+                </span>
+              </div>
+              {#if transfer.status === 'error'}
+                <p class="error sync-transfer-error">{transfer.error ?? t('Fehler')}</p>
+                <p class="sync-meta">{transfer.projectName} · {transfer.direction === 'upload' ? t('Upload') : t('Download')}</p>
+              {:else}
+                <progress
+                  max={Math.max(transfer.totalBytes, 1)}
+                  value={transfer.loadedBytes}
+                  aria-label={transfer.fileName}
+                ></progress>
+                <p class="sync-meta">
+                  {transfer.direction === 'upload' ? t('Upload') : t('Download')} ·
+                  {formatBytes(transfer.loadedBytes)} / {transfer.totalBytes > 0
+                    ? formatBytes(transfer.totalBytes)
+                    : '?'} · {transfer.projectName}
+                </p>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
 
     {#if syncService.config}
       <section class="sync-section" aria-labelledby="sync-auth-heading">
@@ -330,7 +394,23 @@
 
 <style>
   .sync-status-button {
-    gap: 0.4rem;
+    flex: 0 0 auto;
+    justify-content: flex-start;
+  }
+
+  .sync-status-text {
+    display: grid;
+  }
+
+  .sync-status-text::before {
+    grid-area: 1 / 1;
+    content: attr(data-sizer);
+    visibility: hidden;
+    white-space: nowrap;
+  }
+
+  .sync-status-text > span {
+    grid-area: 1 / 1;
     white-space: nowrap;
   }
 
@@ -484,5 +564,57 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
+  }
+
+  .sync-transfer-list {
+    display: grid;
+    gap: 0.55rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .sync-transfer {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
+
+  .sync-transfer.transfer-error {
+    border-color: var(--color-danger);
+  }
+
+  .sync-transfer-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .sync-transfer-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+    font-size: 0.86rem;
+  }
+
+  .sync-transfer-percent {
+    flex: 0 0 auto;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+  }
+
+  .sync-transfer progress {
+    width: 100%;
+    height: 0.5rem;
+  }
+
+  .sync-transfer-error {
+    margin: 0;
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
   }
 </style>

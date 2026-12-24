@@ -82,6 +82,32 @@ describe('push conflict decisions', () => {
     ).toBe('push');
   });
 
+  it('treats cloud timestamptz formatting and local ISO timestamps as the same instant', () => {
+    const localAfterEdit = {
+      updatedAt: '2026-01-02T03:04:05.123Z',
+      revision: 3,
+    };
+    const remoteBase = {
+      updatedAt: '2026-01-02T03:04:05.123+00:00',
+      revision: 2,
+      deletedAt: null,
+    };
+    expect(
+      getPushDecision(
+        { updatedAt: '2026-01-02T03:04:05.123Z', revision: 2 },
+        localAfterEdit,
+        remoteBase,
+      ),
+    ).toBe('push');
+    expect(
+      getPushDecision(null, localAfterEdit, {
+        updatedAt: '2026-01-02T04:04:05.123+01:00',
+        revision: 3,
+        deletedAt: null,
+      }),
+    ).toBe('skip');
+  });
+
   it('reports a conflict when the remote changed since the last synced base', () => {
     expect(
       getPushDecision({ updatedAt: remote.updatedAt, revision: remote.revision }, local, {

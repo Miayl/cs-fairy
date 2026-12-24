@@ -48,11 +48,23 @@ export function clearSyncBase(userId: string, projectId: string): void {
   }
 }
 
+function timestampKey(value: string): string {
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? `t:${parsed}` : `s:${value}`;
+}
+
 function isSameVersion(
   left: { updatedAt: string; revision: number },
   right: { updatedAt: string; revision: number },
 ): boolean {
-  return left.updatedAt === right.updatedAt && left.revision === right.revision;
+  // The cloud returns timestamptz values in PostgreSQL's format
+  // (for example `...+00:00`), while local projects store ISO `...Z` strings.
+  // Compare instants, not raw strings, so the same version is not mistaken
+  // for a conflict.
+  return (
+    left.revision === right.revision &&
+    timestampKey(left.updatedAt) === timestampKey(right.updatedAt)
+  );
 }
 
 export function getPushDecision(

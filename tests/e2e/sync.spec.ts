@@ -34,15 +34,55 @@ interface MockImageRow {
 
 class MockSupabase {
   offline = false;
+  postgresTimestamps = false;
   readonly projects = new Map<string, MockProjectRow>();
   readonly images = new Map<string, MockImageRow>();
   readonly storage = new Map<string, Uint8Array>();
   projectUpserts = 0;
+  failStorageUpload = false;
+  private storageGate: {
+    kind: 'upload' | 'download';
+    promise: Promise<void>;
+    release: () => void;
+    markHit: () => void;
+  } | null = null;
   private projectsListGate: {
     promise: Promise<void>;
     release: () => void;
     markHit: () => void;
   } | null = null;
+
+  holdNextStorageUpload(): { requested: Promise<void>; release: () => void } {
+    return this.holdStorage('upload');
+  }
+
+  holdNextStorageDownload(): { requested: Promise<void>; release: () => void } {
+    return this.holdStorage('download');
+  }
+
+  private holdStorage(kind: 'upload' | 'download'): {
+    requested: Promise<void>;
+    release: () => void;
+  } {
+    let release!: () => void;
+    let markHit!: () => void;
+    const promise = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const requested = new Promise<void>((resolve) => {
+      markHit = resolve;
+    });
+    this.storageGate = { kind, promise, release, markHit };
+    return { requested, release };
+  }
+
+  private async waitForStorageGate(kind: 'upload' | 'download'): Promise<void> {
+    const gate = this.storageGate;
+    if (!gate || gate.kind !== kind) return;
+    this.storageGate = null;
+    gate.markHit();
+    await gate.promise;
+  }
 
   holdNextProjectsList(): { requested: Promise<void>; release: () => void } {
     let release!: () => void;
@@ -55,6 +95,13 @@ class MockSupabase {
     });
     this.projectsListGate = { promise, release, markHit };
     return { requested, release };
+  }
+
+  private storeTimestamp(value: string): string {
+    if (!this.postgresTimestamps) return value;
+    const timestamp = Date.parse(value);
+    if (!Number.isFinite(timestamp)) return value;
+    return new Date(timestamp).toISOString().replace(/Z$/, '+00:00');
   }
 
   async handle(route: Route): Promise<void> {
@@ -138,7 +185,7 @@ class MockSupabase {
           project_id: projectId,
           name: String(row.name),
           revision: Number(row.revision),
-          updated_at: String(row.updated_at),
+          updated_at: this.storeTimestamp(String(row.updated_at)),
           deleted_at: typeof row.deleted_at === 'string' ? row.deleted_at : null,
           project_json: row.project_json as Record<string, unknown>,
         });
@@ -152,7 +199,9 @@ class MockSupabase {
           const row = this.projects.get(filter.slice(3));
           if (row) {
             if (typeof patch.deleted_at === 'string') row.deleted_at = patch.deleted_at;
-            if (typeof patch.updated_at === 'string') row.updated_at = patch.updated_at;
+            if (typeof patch.updated_at === 'string') {
+              row.updated_at = this.storeTimestamp(patch.updated_at);
+            }
           }
         }
         await route.fulfill({ status: 204, body: '' });
@@ -191,6 +240,15 @@ class MockSupabase {
     if (path.startsWith(storagePrefix)) {
       const storagePath = decodeURIComponent(path.slice(storagePrefix.length));
       if (request.method() === 'POST' || request.method() === 'PUT') {
+        await this.waitForStorageGate('upload');
+        if (this.failStorageUpload) {
+          await route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ message: 'Mock upload failed' }),
+          });
+          return;
+        }
         const body = request.postDataBuffer();
         if (!body) {
           await route.fulfill({ status: 400, contentType: 'application/json', body: '{}' });
@@ -205,6 +263,7 @@ class MockSupabase {
         return;
       }
       if (request.method() === 'GET') {
+        await this.waitForStorageGate('download');
         const bytes = this.storage.get(storagePath);
         if (!bytes) {
           await route.fulfill({
@@ -478,6 +537,80 @@ test('switches between local and Supabase mode and syncs queued changes on retur
   await expect(syncButton).toContainText('Sync: Aktuell');
 });
 
+test('keeps the editor header stable when the sync status changes in Zuordnung', async ({
+  page,
+}) => {
+  const backend = new MockSupabase();
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+
+  await page.goto('/');
+  const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
+  await page.getByLabel('Projektname').fill('Layout-Projekt');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Layout-Projekt' })).toBeVisible();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(syncButton).toContainText('Sync: Aktuell');
+
+  const readLayout = () =>
+    page.evaluate(() => {
+      const header = document.querySelector('.editor-header');
+      const sync = document.querySelector('.sync-status-button');
+      const save = document.querySelector('.save-status');
+      const stepNav = document.querySelector('.step-nav');
+      if (!header || !sync || !save || !stepNav) throw new Error('Editor header missing');
+      return {
+        headerHeight: header.getBoundingClientRect().height,
+        syncWidth: sync.getBoundingClientRect().width,
+        saveWidth: save.getBoundingClientRect().width,
+        stepTop: stepNav.getBoundingClientRect().top,
+      };
+    });
+
+  const online = await readLayout();
+  expect(online.syncWidth).toBeLessThan(190);
+  const headerBox = await page.locator('.editor-header').boundingBox();
+  const navBox = await page.locator('.step-nav').boundingBox();
+  const undoBox = await page.getByRole('button', { name: 'Rückgängig', exact: true }).boundingBox();
+  const redoBox = await page
+    .getByRole('button', { name: 'Wiederholen', exact: true })
+    .boundingBox();
+  expect(headerBox).not.toBeNull();
+  expect(navBox).not.toBeNull();
+  expect(undoBox).not.toBeNull();
+  expect(redoBox).not.toBeNull();
+  if (headerBox && navBox && undoBox && redoBox) {
+    expect(undoBox.width).toBeGreaterThanOrEqual(43.5);
+    expect(undoBox.height).toBeGreaterThanOrEqual(43.5);
+    expect(redoBox.width).toBeGreaterThanOrEqual(43.5);
+    expect(redoBox.height).toBeGreaterThanOrEqual(43.5);
+    expect(undoBox.x).toBeGreaterThan(navBox.x + navBox.width);
+    expect(redoBox.x).toBeGreaterThan(undoBox.x);
+    expect(Math.abs(undoBox.y + undoBox.height / 2 - (navBox.y + navBox.height / 2))).toBeLessThan(
+      8,
+    );
+    expect(redoBox.x + redoBox.width).toBeGreaterThan(headerBox.x + headerBox.width - 4);
+  }
+  backend.offline = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(syncButton).toContainText('Sync: Offline', { timeout: 10_000 });
+  const offline = await readLayout();
+  expect(offline.syncWidth).toBeCloseTo(online.syncWidth, 1);
+  expect(offline.saveWidth).toBeCloseTo(online.saveWidth, 1);
+  expect(offline.headerHeight).toBeCloseTo(online.headerHeight, 1);
+  expect(offline.stepTop).toBeCloseTo(online.stepTop, 1);
+
+  backend.offline = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(syncButton).toContainText('Sync: Aktuell', { timeout: 10_000 });
+  const restored = await readLayout();
+  expect(restored.syncWidth).toBeCloseTo(online.syncWidth, 1);
+  expect(restored.saveWidth).toBeCloseTo(online.saveWidth, 1);
+  expect(restored.headerHeight).toBeCloseTo(online.headerHeight, 1);
+  expect(restored.stepTop).toBeCloseTo(online.stepTop, 1);
+});
+
 test('uses env-configured Supabase and signs in through the sync settings dialog', async ({
   page,
 }) => {
@@ -486,7 +619,7 @@ test('uses env-configured Supabase and signs in through the sync settings dialog
   await page.goto('/');
 
   const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
-  await expect(syncButton).toContainText('Sync: Cloud: abgemeldet');
+  await expect(syncButton).toContainText('Sync: Abgemeldet');
   await syncButton.click();
   const dialog = page.locator('dialog.sync-dialog');
   await expect(dialog).toBeVisible();
@@ -513,7 +646,7 @@ test('uses env-configured Supabase and signs in through the sync settings dialog
 
   await dialog.getByRole('button', { name: 'Abmelden', exact: true }).click();
   await expect(dialog.locator('.sync-message')).toContainText('Abgemeldet');
-  await expect(dialog.locator('.sync-status-line')).toContainText('Cloud: abgemeldet');
+  await expect(dialog.locator('.sync-status-line')).toContainText('Abgemeldet');
 });
 
 test('falls back to local mode and queues changes while Supabase is unreachable', async ({
@@ -537,7 +670,7 @@ test('falls back to local mode and queues changes while Supabase is unreachable'
 
   await page.getByLabel('Projektname').fill('E2E-Offline-Projekt');
   await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
-  await expect(syncButton).toContainText('1 ausstehend');
+  await expect(syncButton).toContainText('Sync: Offline · 1');
   await expect(page.getByRole('heading', { name: 'E2E-Offline-Projekt' })).toBeVisible();
 
   await syncButton.click();
@@ -549,7 +682,7 @@ test('falls back to local mode and queues changes while Supabase is unreachable'
   );
 
   backend.offline = false;
-  await dialog.getByRole('button', { name: 'Jetzt synchronisieren', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Synchronisieren', exact: true }).click();
   await expect(dialog.locator('.sync-success')).toContainText('Synchronisierung abgeschlossen');
   await expect(dialog).toContainText('Ausstehende Änderungen: 0');
   await expect
@@ -674,6 +807,56 @@ test('pulls and pushes projects and images through a mocked Supabase backend', a
   expect(decodeSyncJson(localRemote?.project_json)).toMatchObject({
     name: 'Lokales Sync-Projekt',
   });
+});
+
+test('does not report a conflict when only the timestamp format differs after a local edit', async ({
+  page,
+}) => {
+  const backend = new MockSupabase();
+  backend.postgresTimestamps = true;
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+
+  await page.goto('/');
+  const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
+  await page.getByLabel('Projektname').fill('Format-Projekt');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Format-Projekt' })).toBeVisible();
+  await expect.poll(() => backend.projects.size).toBe(1);
+  const remoteRow = [...backend.projects.values()][0];
+  const projectId = remoteRow.project_id;
+  await expect
+    .poll(() =>
+      page.evaluate(
+        ({ userId, projectId }) =>
+          localStorage.getItem(`cs-fairy.sync-base:${userId}:${projectId}`),
+        { userId: USER_ID, projectId },
+      ),
+    )
+    .toContain(remoteRow.updated_at);
+
+  const gate = backend.holdNextProjectsList();
+  await mutateLocalProjectAndQueue(page, projectId, {
+    name: 'Erste Änderung',
+    updatedAt: '2099-01-01T00:00:00.000Z',
+    revision: 2,
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await gate.requested;
+  await expect.poll(() => backend.projects.get(projectId)?.name).toBe('Erste Änderung');
+
+  // Edit again while the first sync is still pulling its final state.
+  await mutateLocalProjectAndQueue(page, projectId, {
+    name: 'Zweite Änderung',
+    updatedAt: '2099-01-01T00:01:00.000Z',
+    revision: 3,
+  });
+  gate.release();
+
+  await expect.poll(() => backend.projects.get(projectId)?.name).toBe('Zweite Änderung');
+  await expect(page.locator('dialog.conflict-dialog')).not.toBeVisible();
+  await expect(page.locator('.sync-conflict-banner')).toHaveCount(0);
+  await expect(syncButton).toContainText('Sync: Aktuell');
 });
 
 test('reads compressed project JSON pushed by another device', async ({ page }) => {
@@ -1061,6 +1244,174 @@ test('keeps a remotely deleted project in trash and restores it', async ({ page 
   );
 });
 
+test('shows per-project sync badges for pending, error and synchronized states', async ({
+  page,
+}) => {
+  const backend = new MockSupabase();
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: /^Synchronisation:/ })).toContainText(
+    'Sync: Aktuell',
+  );
+
+  const gate = backend.holdNextProjectsList();
+  await page.getByLabel('Projektname').fill('Status-Projekt');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Status-Projekt' })).toBeVisible();
+  await gate.requested;
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+  const pendingCard = page.locator('.project-card').filter({ hasText: 'Status-Projekt' });
+  await expect(pendingCard.locator('.project-sync-badge')).toHaveText('1 ausstehend');
+  gate.release();
+  await expect.poll(() => backend.projects.size).toBe(1);
+  await expect(pendingCard.locator('.project-sync-badge')).toHaveText('Synchronisiert');
+
+  backend.offline = true;
+  await page.getByLabel('Projektname').fill('Fehler-Projekt');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Fehler-Projekt' })).toBeVisible();
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+  const errorCard = page.locator('.project-card').filter({ hasText: 'Fehler-Projekt' });
+  await expect(errorCard.locator('.project-sync-badge')).toHaveText('Fehler', {
+    timeout: 10000,
+  });
+  await expect(pendingCard.locator('.project-sync-badge')).toHaveText('Synchronisiert');
+
+  backend.offline = false;
+  await page.getByRole('button', { name: /^Synchronisation:/ }).click();
+  const dialog = page.locator('dialog.sync-dialog');
+  await dialog.getByRole('button', { name: 'Synchronisieren', exact: true }).click();
+  await expect(errorCard.locator('.project-sync-badge')).toHaveText('Synchronisiert', {
+    timeout: 10000,
+  });
+  await expect.poll(() => backend.projects.size).toBe(2);
+});
+
+test('shows image upload progress and clears it after success', async ({ page }) => {
+  const backend = new MockSupabase();
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('Upload-Projekt');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Upload-Projekt' })).toBeVisible();
+  await expect.poll(() => backend.projects.size).toBe(1);
+
+  const gate = backend.holdNextStorageUpload();
+  await page.locator('input[type="file"]').setInputFiles(chartFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+  await gate.requested;
+  const card = page.locator('.project-card').filter({ hasText: 'Upload-Projekt' });
+  await expect(card).toContainText('Bild wird hochgeladen: chart.svg');
+  await expect(card).toContainText('%');
+  gate.release();
+  await expect.poll(() => backend.storage.size).toBe(1);
+  await expect(card).not.toContainText('Bild wird hochgeladen');
+  await expect(card.locator('.project-sync-badge')).toHaveText('Synchronisiert');
+});
+
+test('shows image upload errors and clears them after manual sync succeeds', async ({ page }) => {
+  const backend = new MockSupabase();
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('Fehler-Upload');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Fehler-Upload' })).toBeVisible();
+  await expect.poll(() => backend.projects.size).toBe(1);
+
+  backend.failStorageUpload = true;
+  await page.locator('input[type="file"]').setInputFiles(chartFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+  const card = page.locator('.project-card').filter({ hasText: 'Fehler-Upload' });
+  await expect(card.locator('.project-transfer.transfer-error')).toContainText(
+    'Fehler: chart.svg – Mock upload failed',
+    { timeout: 10000 },
+  );
+  await expect(card.locator('.project-sync-badge')).toHaveText('Fehler');
+
+  await page.getByRole('button', { name: /^Synchronisation:/ }).click();
+  const dialog = page.locator('dialog.sync-dialog');
+  await expect(dialog).toContainText('Bildübertragungen');
+  await expect(dialog).toContainText('Mock upload failed');
+  backend.failStorageUpload = false;
+  await dialog.getByRole('button', { name: 'Synchronisieren', exact: true }).click();
+  await expect.poll(() => backend.storage.size, { timeout: 10000 }).toBe(1);
+  await expect(card).not.toContainText('Bild wird hochgeladen');
+  await expect(card.locator('.project-transfer')).toHaveCount(0);
+  await expect(card.locator('.project-sync-badge')).toHaveText('Synchronisiert');
+});
+
+test('shows image download progress while pulling a remote image', async ({ page }) => {
+  const backend = new MockSupabase();
+  const chartBytes = new Uint8Array(readFileSync(chartFixture));
+  const projectId = '00000000-0000-4000-8000-000000000055';
+  const imageId = '00000000-0000-4000-8000-000000000056';
+  const initialTime = '2026-01-02T03:04:05.000Z';
+  const remoteTime = '2026-01-02T04:00:00.000Z';
+  const storagePath = `${USER_ID}/${imageId}.svg`;
+  setRemoteProject(
+    backend,
+    createRemoteProject(projectId, 'Bild-Projekt', initialTime, 1),
+    initialTime,
+    1,
+  );
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+  await page.goto('/');
+  const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
+  await expect(page.locator('.project-card h3')).toHaveText('Bild-Projekt');
+  await expect(syncButton).toContainText('Sync: Aktuell');
+
+  const updated = createRemoteProject(projectId, 'Bild-Projekt', remoteTime, 2);
+  updated.createdAt = initialTime;
+  updated.images = [
+    {
+      id: imageId,
+      kind: 'chart',
+      fileName: 'chart.svg',
+      mimeType: 'image/svg+xml',
+      size: chartBytes.byteLength,
+      width: 500,
+      height: 400,
+      createdAt: remoteTime,
+    },
+  ];
+  backend.projects.set(projectId, {
+    project_id: projectId,
+    name: 'Bild-Projekt',
+    revision: 2,
+    updated_at: remoteTime,
+    deleted_at: null,
+    project_json: updated,
+  });
+  backend.images.set(imageId, {
+    project_id: projectId,
+    image_id: imageId,
+    mime_type: 'image/svg+xml',
+    size: chartBytes.byteLength,
+    sha256: null,
+    storage_path: storagePath,
+  });
+  backend.storage.set(storagePath, chartBytes);
+
+  const gate = backend.holdNextStorageDownload();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await gate.requested;
+  const card = page.locator('.project-card').filter({ hasText: 'Bild-Projekt' });
+  await expect(card).toContainText('Bild wird heruntergeladen: chart.svg');
+  await expect(card).toContainText('%');
+  gate.release();
+  await expect(card).not.toContainText('Bild wird heruntergeladen');
+  await expect(card.locator('.project-sync-badge')).toHaveText('Synchronisiert');
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Bilder', exact: true }).click();
+  await expect(page.locator('.image-card img')).toBeVisible();
+});
+
 test('shows a remote update banner in an open editor and reloads safely', async ({ page }) => {
   const backend = new MockSupabase();
   const projectId = '00000000-0000-4000-8000-000000000051';
@@ -1076,13 +1427,21 @@ test('shows a remote update banner in an open editor and reloads safely', async 
   await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
   await page.goto('/');
   await expect(page.locator('.project-card h3')).toHaveText('Editor-Projekt');
+  await expect(page.locator('.project-sync-badge')).toHaveText('Synchronisiert');
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Editor-Projekt' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Synchronisieren', exact: true })).toHaveCount(0);
 
   const updated = createRemoteProject(projectId, 'Remote Neu', remoteTime, 2);
   updated.createdAt = initialTime;
   setRemoteProject(backend, updated, remoteTime, 2);
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.getByRole('button', { name: /^Synchronisation:/ }).click();
+  const dialog = page.locator('dialog.sync-dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Synchronisieren', exact: true }).click();
+  await expect(dialog.locator('.sync-success')).toContainText('Synchronisierung abgeschlossen');
+  await dialog.getByRole('button', { name: 'Synchronisations-Einstellungen schließen' }).click();
+  await expect(dialog).not.toBeVisible();
 
   await expect(
     page.getByText('Neuere Version von einem anderen Gerät verfügbar', { exact: true }),

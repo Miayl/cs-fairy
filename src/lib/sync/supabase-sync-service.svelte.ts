@@ -71,6 +71,28 @@ export interface SyncProjectConflict {
   detectedAt: string;
 }
 
+export type ProjectSyncBadgeStatus = 'synced' | 'pending' | 'error' | 'conflict';
+
+export interface ProjectSyncBadge {
+  status: ProjectSyncBadgeStatus;
+  pendingCount: number;
+}
+
+export type ImageTransferDirection = 'upload' | 'download';
+
+export interface ImageTransfer {
+  id: string;
+  projectId: string;
+  projectName: string;
+  imageId: string;
+  fileName: string;
+  direction: ImageTransferDirection;
+  loadedBytes: number;
+  totalBytes: number;
+  status: 'active' | 'error';
+  error?: string;
+}
+
 interface RemoteProjectMeta {
   project_id: string;
   name: string;
@@ -114,6 +136,18 @@ function errorMessage(error: unknown): string {
     if (typeof error.error === 'string' && error.error) return error.error;
   }
   return 'Unbekannter Fehler';
+}
+
+function storageHttpError(status: number, body: string): Error {
+  let message = body.trim();
+  try {
+    const parsed = JSON.parse(body) as { message?: unknown; error?: unknown };
+    if (typeof parsed.message === 'string' && parsed.message) message = parsed.message;
+    else if (typeof parsed.error === 'string' && parsed.error) message = parsed.error;
+  } catch {
+    // Keep the raw response text when it is not JSON.
+  }
+  return new Error(message || `Cloud storage request failed (HTTP ${status}).`);
 }
 
 function isNetworkError(error: unknown): boolean {
@@ -312,7 +346,10 @@ export class SupabaseSyncService {
   dataVersion = $state(0);
   remoteChangedProjectIds = $state<string[]>([]);
   conflicts = $state<SyncProjectConflict[]>([]);
+  projectSyncStates = $state<Record<string, { pendingCount: number; hasError: boolean }>>({});
+  imageTransfers = $state<ImageTransfer[]>([]);
 
+  private accessToken: string | null = null;
   private client: SupabaseClient | null = null;
   private realtimeChannel: RealtimeChannel | null = null;
   private realtimeUserId: string | null = null;
@@ -335,6 +372,34 @@ export class SupabaseSyncService {
 
   get syncEnabled(): boolean {
     return this.config !== null && this.mode === 'supabase';
+  }
+
+  getProjectSyncBadge(projectId: string): ProjectSyncBadge | null {
+    if (!this.config || this.mode !== 'supabase' || !this.userId) return null;
+    const state = this.projectSyncStates[projectId];
+    if (this.conflicts.some((conflict) => conflict.projectId === projectId)) {
+      return { status: 'conflict', pendingCount: state?.pendingCount ?? 0 };
+    }
+    const transferError = this.imageTransfers.some(
+      (transfer) => transfer.projectId === projectId && transfer.status === 'error',
+    );
+    if (state?.hasError || transferError || this.status === 'error') {
+      return { status: 'error', pendingCount: state?.pendingCount ?? 0 };
+    }
+    if (state && state.pendingCount > 0) {
+      return { status: 'pending', pendingCount: state.pendingCount };
+    }
+    return { status: 'synced', pendingCount: 0 };
+  }
+
+  getProjectImageTransfer(projectId: string): ImageTransfer | null {
+    return (
+      this.imageTransfers.find(
+        (transfer) => transfer.projectId === projectId && transfer.status === 'active',
+      ) ??
+      this.imageTransfers.find((transfer) => transfer.projectId === projectId) ??
+      null
+    );
   }
 
   get status(): SupabaseSyncStatus {
@@ -602,11 +667,13 @@ export class SupabaseSyncService {
     this.unsubscribeAuth?.();
     this.unsubscribeAuth = null;
     this.client = null;
+    this.accessToken = null;
   }
 
   private applySession(session: Session | null): void {
     this.userId = session?.user.id ?? null;
     this.userEmail = session?.user.email ?? null;
+    this.accessToken = session?.access_token ?? null;
     if (session) {
       this.subscribeRealtime(session.user.id);
     } else {
@@ -614,6 +681,7 @@ export class SupabaseSyncService {
       this.clearRetry();
       this.clearSyncDebounce();
       this.conflicts = [];
+      this.imageTransfers = [];
     }
   }
 
@@ -730,8 +798,212 @@ export class SupabaseSyncService {
     try {
       const items = await this.outbox.list();
       this.pendingCount = items.length;
+      const states: Record<string, { pendingCount: number; hasError: boolean }> = {};
+      for (const item of items) {
+        const state = states[item.projectId] ?? { pendingCount: 0, hasError: false };
+        state.pendingCount += 1;
+        if (item.lastError) state.hasError = true;
+        states[item.projectId] = state;
+      }
+      this.projectSyncStates = states;
     } catch (error) {
       console.error('Failed to read sync outbox', error);
+    }
+  }
+
+  private beginImageTransfer(input: {
+    projectId: string;
+    projectName: string;
+    imageId: string;
+    fileName: string;
+    direction: ImageTransferDirection;
+    totalBytes: number;
+  }): string {
+    const id = `${input.direction}:${input.projectId}:${input.imageId}`;
+    this.imageTransfers = [
+      ...this.imageTransfers.filter((transfer) => transfer.id !== id),
+      {
+        ...input,
+        id,
+        loadedBytes: 0,
+        totalBytes: Math.max(0, input.totalBytes),
+        status: 'active',
+      },
+    ];
+    return id;
+  }
+
+  private updateImageTransfer(id: string, loadedBytes: number, totalBytes?: number): void {
+    this.imageTransfers = this.imageTransfers.map((transfer) =>
+      transfer.id === id
+        ? {
+            ...transfer,
+            loadedBytes: Math.max(0, loadedBytes),
+            totalBytes: Math.max(0, totalBytes ?? transfer.totalBytes),
+          }
+        : transfer,
+    );
+  }
+
+  private failImageTransfer(id: string, error: unknown): void {
+    this.imageTransfers = this.imageTransfers.map((transfer) =>
+      transfer.id === id ? { ...transfer, status: 'error', error: errorMessage(error) } : transfer,
+    );
+  }
+
+  private finishImageTransfer(id: string): void {
+    this.imageTransfers = this.imageTransfers.filter((transfer) => transfer.id !== id);
+  }
+
+  private storageObjectUrl(storagePath: string): string {
+    const config = this.config;
+    if (!config) throw new Error(t('Cloud ist nicht konfiguriert (siehe .env.local).'));
+    const encodedPath = storagePath
+      .split('/')
+      .map((segment) => encodeURIComponent(segment))
+      .join('/');
+    return `${config.url.replace(/\/+$/, '')}/storage/v1/object/${STORAGE_BUCKET}/${encodedPath}`;
+  }
+
+  private async uploadStorageFile(
+    storagePath: string,
+    bytes: Uint8Array,
+    mimeType: string,
+    onProgress: (loaded: number, total: number) => void,
+    client: SupabaseClient,
+  ): Promise<void> {
+    const config = this.config;
+    const token = this.accessToken;
+    if (!config || !token || typeof XMLHttpRequest === 'undefined') {
+      const upload = await withTimeout(
+        client.storage.from(STORAGE_BUCKET).upload(storagePath, bytes, {
+          upsert: true,
+          contentType: mimeType,
+        }),
+        t('Bild-Upload zu Cloud dauert zu lange.'),
+        TRANSFER_TIMEOUT_MS,
+      );
+      if (upload.error) throw upload.error;
+      onProgress(bytes.byteLength, bytes.byteLength);
+      return;
+    }
+
+    const url = this.storageObjectUrl(storagePath);
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        xhr.abort();
+        reject(new Error(t('Bild-Upload zu Cloud dauert zu lange.')));
+      }, TRANSFER_TIMEOUT_MS);
+      const settle = (next: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        next();
+      };
+
+      xhr.open('POST', url, true);
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.setRequestHeader('apikey', config.anonKey);
+      xhr.setRequestHeader('x-upsert', 'true');
+      xhr.setRequestHeader('cache-control', 'max-age=3600');
+      xhr.setRequestHeader('Content-Type', mimeType);
+      xhr.upload.onprogress = (event) => {
+        const total = event.lengthComputable && event.total > 0 ? event.total : bytes.byteLength;
+        onProgress(Math.min(event.loaded, total), total);
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          onProgress(bytes.byteLength, bytes.byteLength);
+          settle(resolve);
+        } else {
+          settle(() => reject(storageHttpError(xhr.status, xhr.responseText)));
+        }
+      };
+      xhr.onerror = () => {
+        settle(() => reject(new TypeError('NetworkError when attempting to fetch resource.')));
+      };
+      xhr.onabort = () => {
+        settle(() => reject(new DOMException('Upload aborted', 'AbortError')));
+      };
+      xhr.send(bytes);
+    });
+  }
+
+  private async downloadStorageFile(
+    storagePath: string,
+    expectedBytes: number,
+    fileName: string,
+    onProgress: (loaded: number, total: number) => void,
+    client: SupabaseClient,
+  ): Promise<Blob> {
+    const config = this.config;
+    const token = this.accessToken;
+    if (!config || !token || typeof fetch === 'undefined') {
+      const result = await withTimeout(
+        client.storage.from(STORAGE_BUCKET).download(storagePath),
+        t('Bild-Download von Cloud dauert zu lange.'),
+        TRANSFER_TIMEOUT_MS,
+      );
+      if (result.error) throw result.error;
+      if (!result.data) {
+        throw new Error(
+          t('Bilddatei für „{name}“ konnte nicht heruntergeladen werden.', { name: fileName }),
+        );
+      }
+      onProgress(result.data.size, result.data.size || expectedBytes);
+      return result.data;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TRANSFER_TIMEOUT_MS);
+    try {
+      const response = await fetch(this.storageObjectUrl(storagePath), {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          apikey: config.anonKey,
+        },
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        const body = await response.text().catch(() => '');
+        throw storageHttpError(response.status, body);
+      }
+      const headerLength = Number(response.headers.get('content-length'));
+      const totalBytes =
+        Number.isFinite(headerLength) && headerLength > 0 ? headerLength : expectedBytes;
+      const contentType = response.headers.get('content-type') || 'application/octet-stream';
+      if (!response.body) {
+        const blob = await response.blob();
+        onProgress(blob.size, totalBytes || blob.size);
+        return new Blob([blob], { type: contentType });
+      }
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let loadedBytes = 0;
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value) continue;
+          chunks.push(value);
+          loadedBytes += value.byteLength;
+          onProgress(loadedBytes, totalBytes || loadedBytes);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      return new Blob(chunks as BlobPart[], { type: contentType });
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new Error(t('Bild-Download von Cloud dauert zu lange.'));
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -821,39 +1093,51 @@ export class SupabaseSyncService {
     if (!projectImage) return false;
     const blob = await this.repository.getImageBlob(item.imageId);
     if (!blob) return false;
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    const mimeType = projectImage.mimeType || blob.type || 'application/octet-stream';
-    const sha256 = await sha256Hex(bytes);
-    const storagePath = `${userId}/${item.imageId}.${extensionForMimeType(mimeType)}`;
+    const transferId = this.beginImageTransfer({
+      projectId: item.projectId,
+      projectName: project.name,
+      imageId: item.imageId,
+      fileName: projectImage.fileName,
+      direction: 'upload',
+      totalBytes: blob.size,
+    });
+    try {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const mimeType = projectImage.mimeType || blob.type || 'application/octet-stream';
+      const sha256 = await sha256Hex(bytes);
+      const storagePath = `${userId}/${item.imageId}.${extensionForMimeType(mimeType)}`;
 
-    const upload = await withTimeout(
-      client.storage.from(STORAGE_BUCKET).upload(storagePath, bytes, {
-        upsert: true,
-        contentType: mimeType,
-      }),
-      t('Bild-Upload zu Cloud dauert zu lange.'),
-      TRANSFER_TIMEOUT_MS,
-    );
-    if (upload.error) throw upload.error;
+      await this.uploadStorageFile(
+        storagePath,
+        bytes,
+        mimeType,
+        (loaded, total) => this.updateImageTransfer(transferId, loaded, total),
+        client,
+      );
 
-    const { error } = await withTimeout(
-      client.from('project_images').upsert(
-        {
-          user_id: userId,
-          project_id: item.projectId,
-          image_id: item.imageId,
-          mime_type: mimeType,
-          size: blob.size,
-          sha256: sha256 ?? null,
-          storage_path: storagePath,
-        },
-        { onConflict: 'user_id,image_id' },
-      ),
-      t('Bild-Metadaten konnten nicht zu Cloud übertragen werden.'),
-      TRANSFER_TIMEOUT_MS,
-    );
-    if (error) throw error;
-    return true;
+      const { error } = await withTimeout(
+        client.from('project_images').upsert(
+          {
+            user_id: userId,
+            project_id: item.projectId,
+            image_id: item.imageId,
+            mime_type: mimeType,
+            size: blob.size,
+            sha256: sha256 ?? null,
+            storage_path: storagePath,
+          },
+          { onConflict: 'user_id,image_id' },
+        ),
+        t('Bild-Metadaten konnten nicht zu Cloud übertragen werden.'),
+        TRANSFER_TIMEOUT_MS,
+      );
+      if (error) throw error;
+      this.finishImageTransfer(transferId);
+      return true;
+    } catch (error) {
+      this.failImageTransfer(transferId, error);
+      throw error;
+    }
   }
 
   private async pushProject(item: { projectId: string; restore?: boolean }): Promise<boolean> {
@@ -1226,26 +1510,33 @@ export class SupabaseSyncService {
       if (await this.repository.getImageBlob(image.id)) continue;
       const remote = remoteImages.get(image.id);
       if (!remote) continue;
-      const result = await withTimeout(
-        client.storage.from(STORAGE_BUCKET).download(remote.storage_path),
-        'Bild-Download von Cloud dauert zu lange.',
-        TRANSFER_TIMEOUT_MS,
-      );
-      if (result.error) throw result.error;
-      if (!result.data) {
-        throw new Error(
-          t('Bilddatei für „{name}“ konnte nicht heruntergeladen werden.', {
-            name: image.fileName,
-          }),
+      const transferId = this.beginImageTransfer({
+        projectId: project.id,
+        projectName: project.name,
+        imageId: image.id,
+        fileName: image.fileName,
+        direction: 'download',
+        totalBytes: remote.size,
+      });
+      try {
+        const downloaded = await this.downloadStorageFile(
+          remote.storage_path,
+          remote.size,
+          image.fileName,
+          (loaded, total) => this.updateImageTransfer(transferId, loaded, total),
+          client,
         );
+        const blob =
+          downloaded.type === image.mimeType
+            ? downloaded
+            : new Blob([await downloaded.arrayBuffer()], { type: image.mimeType });
+        await this.repository.putImageBlob(image.id, project.id, blob);
+        this.finishImageTransfer(transferId);
+        changed = true;
+      } catch (error) {
+        this.failImageTransfer(transferId, error);
+        throw error;
       }
-      const downloaded = result.data;
-      const blob =
-        downloaded.type === image.mimeType
-          ? downloaded
-          : new Blob([await downloaded.arrayBuffer()], { type: image.mimeType });
-      await this.repository.putImageBlob(image.id, project.id, blob);
-      changed = true;
     }
     return changed;
   }

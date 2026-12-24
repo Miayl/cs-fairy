@@ -18,7 +18,12 @@
     type ProjectRepository,
     type TrashProjectRecord,
   } from '../../lib/storage/project-repository';
-  import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
+  import { formatBytes } from '../../lib/format-bytes';
+  import {
+    type ImageTransfer,
+    type ProjectSyncBadge,
+    type SupabaseSyncService,
+  } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import { getLocale, t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
   import LanguageControl from '../LanguageControl.svelte';
@@ -54,6 +59,40 @@
       timeStyle: 'short',
     }),
   );
+  const projectCards = $derived(
+    projects.map((project) => ({
+      project,
+      syncBadge: syncService.getProjectSyncBadge(project.id),
+      transfer: syncService.getProjectImageTransfer(project.id),
+    })),
+  );
+
+  function projectSyncLabel(badge: ProjectSyncBadge): string {
+    switch (badge.status) {
+      case 'conflict':
+        return t('Konflikt');
+      case 'error':
+        return t('Fehler');
+      case 'pending':
+        return t('{count} ausstehend', { count: badge.pendingCount });
+      case 'synced':
+        return t('Synchronisiert');
+    }
+  }
+
+  function transferSummary(transfer: ImageTransfer): string {
+    if (transfer.status === 'error') {
+      return `${t('Fehler')}: ${transfer.fileName}${transfer.error ? ` – ${transfer.error}` : ''}`;
+    }
+    const percent =
+      transfer.totalBytes > 0
+        ? Math.min(100, Math.round((transfer.loadedBytes / transfer.totalBytes) * 100))
+        : 0;
+    const total = transfer.totalBytes > 0 ? formatBytes(transfer.totalBytes) : '?';
+    const action =
+      transfer.direction === 'upload' ? t('Bild wird hochgeladen') : t('Bild wird heruntergeladen');
+    return `${action}: ${transfer.fileName} · ${percent} % (${formatBytes(transfer.loadedBytes)} / ${total})`;
+  }
 
   onMount(() => {
     void loadProjects();
@@ -319,11 +358,28 @@
       <div class="empty-state">{t('Noch keine Projekte. Lege oben dein erstes Projekt an.')}</div>
     {:else}
       <ul class="project-grid">
-        {#each projects as project (project.id)}
+        {#each projectCards as { project, syncBadge, transfer } (project.id)}
           <li class="project-card">
             <div class="project-card-body">
               <h3>{project.name}</h3>
-              <p class="project-meta">{t('Zuletzt bearbeitet')}: {formatDate(project.updatedAt)}</p>
+              <p class="project-meta">
+                {t('Zuletzt bearbeitet')}: {formatDate(project.updatedAt)}
+                {#if syncBadge}
+                  <span class="project-sync-badge status-{syncBadge.status}">
+                    {projectSyncLabel(syncBadge)}
+                  </span>
+                {/if}
+              </p>
+              {#if transfer}
+                <p
+                  class={transfer.status === 'error'
+                    ? 'project-transfer transfer-error'
+                    : 'project-transfer'}
+                  role={transfer.status === 'error' ? 'alert' : 'status'}
+                >
+                  {transferSummary(transfer)}
+                </p>
+              {/if}
             </div>
             <div class="project-actions">
               <button
@@ -576,9 +632,60 @@
   }
 
   .project-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
     margin: 0.25rem 0 0;
     color: var(--color-text-muted);
     font-size: 0.9rem;
+  }
+
+  .project-sync-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.1rem 0.45rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-bg);
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  .project-sync-badge::before {
+    content: '';
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 999px;
+    background: currentColor;
+  }
+
+  .project-sync-badge.status-synced {
+    color: var(--color-success, #009e73);
+  }
+
+  .project-sync-badge.status-pending {
+    color: #8a5a00;
+  }
+
+  .project-sync-badge.status-error,
+  .project-sync-badge.status-conflict {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+  }
+
+  .project-transfer {
+    margin: 0.3rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.82rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .project-transfer.transfer-error {
+    color: var(--color-danger);
   }
 
   .project-actions {
