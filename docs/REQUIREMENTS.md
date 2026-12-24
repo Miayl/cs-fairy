@@ -15,6 +15,11 @@ initially on Firefox and Chromium-based browsers.
   `updatedAt` nor `revision`, is not queued in the sync outbox, and does not trigger a
   Supabase sync; the last selected step is remembered locally under
   `cs-fairy.active-step:<projectId>`.
+- The selected chart image is remembered locally per project and step for
+  **Images**, **Grid**, **Assignment** and **Marking** under
+  `cs-fairy.selected-chart:<projectId>:<step>`, so it survives switching tabs
+  and reloading without changing project state; in Images the last viewed
+  chart image is highlighted.
 - Paper charts can consist of **multiple images**.
 
 ## Storage & editing

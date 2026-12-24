@@ -97,12 +97,14 @@
     onResetGridWarp: (imageId: string) => void;
     onSetGridStraightening: (imageId: string, enabled: boolean) => void;
     onOpenImages: () => void;
+    selectionStorageKey: string;
   }
 
   let {
     images,
     grids,
     repository,
+    selectionStorageKey,
     onSetGridCorner,
     onResetGridCorners,
     onSetGridSize,
@@ -158,6 +160,7 @@
       imageLogLabel: 'grid image',
       rectificationLogLabel: 'grid image',
       rectifyWhen: () => rasterView === 'straightened',
+      selectionStorageKey,
     },
   );
   const chartImages = $derived(chartView.chartImages);

@@ -482,6 +482,50 @@ test('renames an image and stores a description with undo and persistence', asyn
   await expect(page.getByText('Gespeichert')).toBeVisible();
 });
 
+test('remembers the selected chart image per step across tab switches and reloads', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-ChartSelection', chartFixture);
+  await page.locator('input[type="file"][accept*="image"]').setInputFiles(gridChartFixture);
+  const cards = page.locator('.image-card');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0).locator('h3')).toHaveText('chart.svg');
+  await expect(cards.nth(1).locator('h3')).toHaveText('chart-grid.svg');
+
+  await cards.nth(1).locator('.preview-button').click();
+  const lightbox = page.locator('dialog.lightbox');
+  await expect(lightbox).toBeVisible();
+  await lightbox.getByRole('button', { name: 'Schließen', exact: true }).click();
+  await expect(cards.nth(1)).toHaveClass(/selected/);
+
+  const chartSelect = () => page.getByRole('combobox', { name: 'Stickvorlage' });
+  const expectSecondSelected = async () => {
+    await expect(chartSelect().locator('option:checked')).toHaveText('chart-grid.svg');
+  };
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await chartSelect().selectOption({ label: 'chart-grid.svg' });
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await chartSelect().selectOption({ label: 'chart-grid.svg' });
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await chartSelect().selectOption({ label: 'chart-grid.svg' });
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expectSecondSelected();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expectSecondSelected();
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expectSecondSelected();
+  await page.getByRole('button', { name: 'Bilder', exact: true }).click();
+  await expect(cards.nth(1)).toHaveClass(/selected/);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await expect(cards.nth(1)).toHaveClass(/selected/);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expectSecondSelected();
+});
+
 test('exports a project as .csfairy and imports it back', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Archiv');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();

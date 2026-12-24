@@ -30,6 +30,7 @@
     onToggleMarkedCell: (imageId: string, cell: GridCellRef) => void;
     onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
     onUnmarkCells: (imageId: string, cells: GridCellRef[]) => void;
+    selectionStorageKey: string;
   }
 
   let {
@@ -42,6 +43,7 @@
     onToggleMarkedCell,
     onMarkCells,
     onUnmarkCells,
+    selectionStorageKey,
   }: Props = $props();
 
   const view = createChartImageView(
@@ -54,6 +56,7 @@
       // Marking always uses the straightened chart image once the grid is
       // complete, just like Assignment, so cell overlays stay aligned.
       requireStraighteningEnabled: false,
+      selectionStorageKey,
     },
   );
 

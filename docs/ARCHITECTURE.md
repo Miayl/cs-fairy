@@ -31,7 +31,10 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 
 - **Local-first:** IndexedDB is the source of truth; every edit saves
   immediately. Step changes are UI-only (`cs-fairy.active-step:<id>`), without
-  version/history/outbox changes.
+  version/history/outbox changes. The last selected chart image per step
+  (Images, Grid, Assignment, Marking) is also UI-only and stored under
+  `cs-fairy.selected-chart:<projectId>:<step>` so tab switches/reloads keep
+  the selection; Images highlights the last opened chart card.
 - **Stores (`APP_DATABASE_VERSION = 5`):** `projects`, `projectHistory`,
   `imageBlobs` (indexed by project), `rectifiedImages`, `syncOutbox` (indexed
   by project), `projectTrash`.

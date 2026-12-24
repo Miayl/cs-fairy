@@ -35,6 +35,7 @@
     ) => void;
     onSetSymbolThreshold: (threshold: number) => void;
     onActivateFloss: (flossId: string) => void;
+    selectionStorageKey: string;
   }
 
   let {
@@ -50,6 +51,7 @@
     onResolveCandidates,
     onSetSymbolThreshold,
     onActivateFloss,
+    selectionStorageKey,
   }: Props = $props();
 </script>
 
@@ -67,6 +69,7 @@
     {onResolveCandidates}
     {onSetSymbolThreshold}
     {onActivateFloss}
+    {selectionStorageKey}
   />
 </div>
 

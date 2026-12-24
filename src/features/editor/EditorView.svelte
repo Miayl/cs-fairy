@@ -35,6 +35,7 @@
   import ThemeControl from '../ThemeControl.svelte';
   import SyncControl from '../sync/SyncControl.svelte';
   import { ProjectEditorController } from './ProjectEditorController.svelte.ts';
+  import { chartSelectionStorageKey } from './chart-selection-storage';
   import FlossSidebar from './FlossSidebar.svelte';
   import KeyFlossExtractionDialog from './KeyFlossExtractionDialog.svelte';
   import LegendImagesPanel from './LegendImagesPanel.svelte';
@@ -890,6 +891,7 @@
           <ImagesStep
             images={project.images}
             {repository}
+            selectionStorageKey={chartSelectionStorageKey(project.id, 'images')}
             onImport={importImages}
             onRemoveImage={removeImage}
             onChangeImageKind={changeImageKind}
@@ -901,6 +903,7 @@
             images={project.images}
             grids={project.grids ?? []}
             {repository}
+            selectionStorageKey={chartSelectionStorageKey(project.id, 'gridding')}
             onSetGridCorner={setGridCorner}
             onResetGridCorners={resetGridCorners}
             onSetGridSize={setGridSize}
@@ -928,6 +931,7 @@
             activeFlossId={selectedFlossId}
             symbolThreshold={project.symbolThreshold}
             {repository}
+            selectionStorageKey={chartSelectionStorageKey(project.id, 'tracing')}
             onAssignCells={assignGridCells}
             onRemoveCells={removeGridCells}
             onResolveCandidates={resolveSymbolCandidates}
@@ -942,6 +946,7 @@
                 markings={project.markings ?? []}
                 activeFlossId={selectedFlossId}
                 {repository}
+                selectionStorageKey={chartSelectionStorageKey(project.id, 'marking')}
                 onToggleMarkedCell={toggleMarkedCell}
                 onMarkCells={markGridCells}
                 onUnmarkCells={unmarkGridCells}
