@@ -395,7 +395,6 @@ step 2).
 
 ## Open points
 
-- **Grid:** Handling of clipped edge cells/partial cells.
 - **Storage & sync:** PWA/offline support.
 
 ## Current implementation status
@@ -597,7 +596,4 @@ step 2).
 
 ### Still open
 
-- Excerpt from the requirements list “Open points” above as well as the areas
-  not yet implemented: PWA/offline support.
-  Offline transfer via `.csfairy` file and the optional
-  Supabase Cloud sync are implemented.
+- PWA/offline support (PWA manifest/service worker).

@@ -51,7 +51,7 @@ yarn preview   # serve dist/ locally
 - **Sync & backups:** optional Supabase sync with conflict resolution and
   `.csfairy` export/import.
 
-Planned: partial edge cells and a PWA/offline app shell.
+Planned: a PWA/offline app shell.
 
 ## Supabase sync (optional)
 

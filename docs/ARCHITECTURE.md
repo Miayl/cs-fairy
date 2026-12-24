@@ -188,7 +188,6 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 
 ## Known limits / planned
 
-- Partial edge cells are not yet modeled.
 - No PWA manifest/service worker yet.
 - Open editors show a lock/reload banner instead of live-merging remote changes.
 - GitHub Pages can only set CSP/referrer policies via HTML meta tags, not
