@@ -145,20 +145,14 @@ const EN: Record<string, string> = {
   Symbol: 'Symbol',
   'Extrahiertes Icon': 'Extracted icon',
   'Noch kein Icon vorhanden': 'No icon yet',
-  'Das extrahierte Icon bleibt intern für den Abgleich bei der Extraktion aus der Legende gespeichert und wird nur in der Anzeige ersetzt.':
-    'The extracted icon stays stored internally for legend matching and is only replaced in the display.',
   'Für dieses Garn ist noch kein extrahiertes Icon gespeichert. Die Vorschläge orientieren sich daher am aktuell gewählten Symbol.':
     'No extracted icon is stored for this floss yet. Suggestions are based on the currently selected symbol.',
   'Ähnliche Symbol-Vorschläge': 'Similar symbol suggestions',
-  'Abgleich mit dem extrahierten Symbol aus der mitgelieferten Vektor-Symbolbibliothek (unabhängig von Systemschriften); die ähnlichsten Symbole werden zuerst vorgeschlagen.':
-    'Match against the extracted symbol from the bundled vector symbol library (independent of system fonts); the most similar symbols are suggested first.',
   'Vorschläge werden berechnet …': 'Calculating suggestions …',
   'Kein extrahiertes Icon für den Abgleich vorhanden – wähle ein Symbol aus der Übersicht.':
     'No extracted icon available for matching – choose a symbol from the overview.',
   'Keine ähnlichen Symbole gefunden.': 'No similar symbols found.',
   'Symbol-Übersicht': 'Symbol overview',
-  'Häufige Symbole für Kreuzstich-Vorlagen, gruppiert nach Kategorien.':
-    'Common symbols for cross-stitch charts, grouped by category.',
   'Name oder Zeichen …': 'Name or character …',
   'Keine Symbole gefunden.': 'No symbols found.',
   'Das extrahierte Symbol-Icon wieder anzeigen': 'Show extracted symbol icon again',
