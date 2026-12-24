@@ -90,10 +90,15 @@ describe('bundled stitch symbol library', () => {
       'Würfel 4',
       'Würfel 5',
       'Würfel 6',
+      'Sechsstrahliger Stern leer',
     ];
     for (const name of removedNames) {
       expect(STITCH_SYMBOLS.some((symbol) => symbol.name === name)).toBe(false);
     }
+    expect(getStitchSymbolById('u2738')).toMatchObject({
+      name: 'Sechsstrahliger Stern dick',
+      category: 'Sterne & Blüten',
+    });
     expect(STITCH_SYMBOLS.some((symbol) => symbol.category.includes('Würfel'))).toBe(false);
   });
 
