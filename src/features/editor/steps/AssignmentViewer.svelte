@@ -6,7 +6,6 @@
   } from '../../../domain/gridding/model';
   import {
     CELL_PARTS,
-    CELL_SPLIT_PARTS,
     type CellPart,
     type CellSplit,
     cellPartFromPoint,
@@ -14,7 +13,6 @@
     type Floss,
     type FlossAssignment,
     type GridCellRef,
-    getCellPartSplit,
     getFlossBrandLabel,
     getFlossIconText,
     getStitchTypeLabel,
@@ -22,6 +20,7 @@
     gridCellRefsConflict,
     isPointInCellPart,
   } from '../../../domain/project/model';
+  import { getUnassignedCells } from '../../../domain/project/assignment';
   import {
     analyzeRectifiedImage,
     createCellIconDataUrl,
@@ -178,52 +177,11 @@
       .flatMap((assignment) => assignment.cells),
   );
   const totalCells = $derived(grid ? grid.rows * grid.columns : 0);
-  const unassignedCells = $derived.by<GridCellRef[]>(() => {
-    if (!grid || !isGridComplete(grid.corners)) return [];
-    const byBase = new Map<string, { hasFull: boolean; parts: Set<CellPart> }>();
-    for (const assignment of imageAssignments) {
-      for (const cell of assignment.cells) {
-        if (cell.row < 0 || cell.row >= grid.rows || cell.column < 0 || cell.column >= grid.columns) {
-          continue;
-        }
-        const key = `${cell.row}:${cell.column}`;
-        const entry = byBase.get(key) ?? { hasFull: false, parts: new Set<CellPart>() };
-        if (cell.part) entry.parts.add(cell.part);
-        else entry.hasFull = true;
-        byBase.set(key, entry);
-      }
-    }
-
-    const missing: GridCellRef[] = [];
-    for (let row = 0; row < grid.rows; row += 1) {
-      for (let column = 0; column < grid.columns; column += 1) {
-        const entry = byBase.get(`${row}:${column}`);
-        if (!entry) {
-          missing.push({ row, column });
-          continue;
-        }
-        if (entry.hasFull) continue;
-        const backslashComplete = CELL_SPLIT_PARTS.backslash.every((part) =>
-          entry.parts.has(part),
-        );
-        const slashComplete = CELL_SPLIT_PARTS.slash.every((part) => entry.parts.has(part));
-        if (backslashComplete || slashComplete) continue;
-        if (entry.parts.size === 1) {
-          const [present] = entry.parts;
-          if (present) {
-            const split = getCellPartSplit(present);
-            const missingPart = CELL_SPLIT_PARTS[split].find((part) => part !== present);
-            if (missingPart) {
-              missing.push({ row, column, part: missingPart });
-              continue;
-            }
-          }
-        }
-        missing.push({ row, column });
-      }
-    }
-    return missing;
-  });
+  const unassignedCells = $derived(
+    grid && isGridComplete(grid.corners)
+      ? getUnassignedCells(imageAssignments, grid.rows, grid.columns)
+      : [],
+  );
   const showUnassignedHighlight = $derived(highlightUnassigned && unassignedCells.length > 0);
   const recognitionReferences = $derived.by<GridCellRef[]>(() => {
     if (!activeAssignment) return [];
