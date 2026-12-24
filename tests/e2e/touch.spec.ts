@@ -520,6 +520,7 @@ test('keeps editor toolbars sticky and hints collapsible on touch', async ({ pag
       .locator('.assignment-toolbar')
       .evaluate((element) => getComputedStyle(element).position),
   ).toBe('sticky');
+  await expect(page.locator('.assignment-toolbar .assignment-legend')).toBeVisible();
   await expect(page.locator('.assignment-hint')).not.toBeVisible();
   await page.locator('.assignment-toolbar .toolbar-help summary').click();
   await expect(page.locator('.assignment-hint')).toBeVisible();
