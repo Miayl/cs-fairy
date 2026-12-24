@@ -177,6 +177,23 @@ function isPathCommand(token: string): boolean {
   return /^[a-zA-Z]$/.test(token);
 }
 
+function appendCubicCurve(
+  operations: string[],
+  control1X: number,
+  control1Y: number,
+  control2X: number,
+  control2Y: number,
+  endX: number,
+  endY: number,
+): void {
+  operations.push(
+    `${formatPdfNumber(control1X, 3)} ${formatPdfNumber(control1Y, 3)} ${formatPdfNumber(
+      control2X,
+      3,
+    )} ${formatPdfNumber(control2Y, 3)} ${formatPdfNumber(endX, 3)} ${formatPdfNumber(endY, 3)} c`,
+  );
+}
+
 function appendQuadraticCurve(
   operations: string[],
   state: PathParserState,
@@ -185,18 +202,14 @@ function appendQuadraticCurve(
   endX: number,
   endY: number,
 ): void {
-  const firstControlX = state.x + (2 / 3) * (controlX - state.x);
-  const firstControlY = state.y + (2 / 3) * (controlY - state.y);
-  const secondControlX = endX + (2 / 3) * (controlX - endX);
-  const secondControlY = endY + (2 / 3) * (controlY - endY);
-  operations.push(
-    `${formatPdfNumber(firstControlX, 3)} ${formatPdfNumber(firstControlY, 3)} ${formatPdfNumber(
-      secondControlX,
-      3,
-    )} ${formatPdfNumber(secondControlY, 3)} ${formatPdfNumber(endX, 3)} ${formatPdfNumber(
-      endY,
-      3,
-    )} c`,
+  appendCubicCurve(
+    operations,
+    state.x + (2 / 3) * (controlX - state.x),
+    state.y + (2 / 3) * (controlY - state.y),
+    endX + (2 / 3) * (controlX - endX),
+    endY + (2 / 3) * (controlY - endY),
+    endX,
+    endY,
   );
 }
 
@@ -227,6 +240,15 @@ export function svgPathToPdf(pathData: string): string | null {
     index += 1;
     return value;
   };
+  const nextNumbers = (count: number): number[] | null => {
+    const values: number[] = [];
+    for (let offset = 0; offset < count; offset += 1) {
+      const value = nextNumber();
+      if (value === null) return null;
+      values.push(value);
+    }
+    return values;
+  };
 
   while (index < tokens.length) {
     const token = tokens[index] ?? '';
@@ -252,9 +274,9 @@ export function svgPathToPdf(pathData: string): string | null {
     const offsetY = relative ? state.y : 0;
 
     if (upper === 'M') {
-      const x = nextNumber();
-      const y = nextNumber();
-      if (x === null || y === null) return null;
+      const values = nextNumbers(2);
+      if (!values) return null;
+      const [x, y] = values as [number, number];
       const nextX = x + offsetX;
       const nextY = y + offsetY;
       operations.push(`${formatPdfNumber(nextX, 3)} ${formatPdfNumber(nextY, 3)} m`);
@@ -268,9 +290,9 @@ export function svgPathToPdf(pathData: string): string | null {
     }
 
     if (upper === 'L') {
-      const x = nextNumber();
-      const y = nextNumber();
-      if (x === null || y === null) return null;
+      const values = nextNumbers(2);
+      if (!values) return null;
+      const [x, y] = values as [number, number];
       const nextX = x + offsetX;
       const nextY = y + offsetY;
       operations.push(`${formatPdfNumber(nextX, 3)} ${formatPdfNumber(nextY, 3)} l`);
@@ -281,8 +303,9 @@ export function svgPathToPdf(pathData: string): string | null {
     }
 
     if (upper === 'H') {
-      const x = nextNumber();
-      if (x === null) return null;
+      const values = nextNumbers(1);
+      if (!values) return null;
+      const [x] = values as [number];
       state.x = x + offsetX;
       operations.push(`${formatPdfNumber(state.x, 3)} ${formatPdfNumber(state.y, 3)} l`);
       state.lastCommand = 'H';
@@ -290,8 +313,9 @@ export function svgPathToPdf(pathData: string): string | null {
     }
 
     if (upper === 'V') {
-      const y = nextNumber();
-      if (y === null) return null;
+      const values = nextNumbers(1);
+      if (!values) return null;
+      const [y] = values as [number];
       state.y = y + offsetY;
       operations.push(`${formatPdfNumber(state.x, 3)} ${formatPdfNumber(state.y, 3)} l`);
       state.lastCommand = 'V';
@@ -299,30 +323,16 @@ export function svgPathToPdf(pathData: string): string | null {
     }
 
     if (upper === 'C') {
-      const x1 = nextNumber();
-      const y1 = nextNumber();
-      const x2 = nextNumber();
-      const y2 = nextNumber();
-      const x = nextNumber();
-      const y = nextNumber();
-      if (x1 === null || y1 === null || x2 === null || y2 === null || x === null || y === null) {
-        return null;
-      }
+      const values = nextNumbers(6);
+      if (!values) return null;
+      const [x1, y1, x2, y2, x, y] = values as [number, number, number, number, number, number];
       const control1X = x1 + offsetX;
       const control1Y = y1 + offsetY;
       const control2X = x2 + offsetX;
       const control2Y = y2 + offsetY;
       const endX = x + offsetX;
       const endY = y + offsetY;
-      operations.push(
-        `${formatPdfNumber(control1X, 3)} ${formatPdfNumber(control1Y, 3)} ${formatPdfNumber(
-          control2X,
-          3,
-        )} ${formatPdfNumber(control2Y, 3)} ${formatPdfNumber(endX, 3)} ${formatPdfNumber(
-          endY,
-          3,
-        )} c`,
-      );
+      appendCubicCurve(operations, control1X, control1Y, control2X, control2Y, endX, endY);
       state.cubicControlX = control2X;
       state.cubicControlY = control2Y;
       state.x = endX;
@@ -332,11 +342,9 @@ export function svgPathToPdf(pathData: string): string | null {
     }
 
     if (upper === 'S') {
-      const x2 = nextNumber();
-      const y2 = nextNumber();
-      const x = nextNumber();
-      const y = nextNumber();
-      if (x2 === null || y2 === null || x === null || y === null) return null;
+      const values = nextNumbers(4);
+      if (!values) return null;
+      const [x2, y2, x, y] = values as [number, number, number, number];
       const reflected = state.lastCommand === 'C' || state.lastCommand === 'S';
       const control1X = reflected ? 2 * state.x - state.cubicControlX : state.x;
       const control1Y = reflected ? 2 * state.y - state.cubicControlY : state.y;
@@ -344,15 +352,7 @@ export function svgPathToPdf(pathData: string): string | null {
       const control2Y = y2 + offsetY;
       const endX = x + offsetX;
       const endY = y + offsetY;
-      operations.push(
-        `${formatPdfNumber(control1X, 3)} ${formatPdfNumber(control1Y, 3)} ${formatPdfNumber(
-          control2X,
-          3,
-        )} ${formatPdfNumber(control2Y, 3)} ${formatPdfNumber(endX, 3)} ${formatPdfNumber(
-          endY,
-          3,
-        )} c`,
-      );
+      appendCubicCurve(operations, control1X, control1Y, control2X, control2Y, endX, endY);
       state.cubicControlX = control2X;
       state.cubicControlY = control2Y;
       state.x = endX;
@@ -362,11 +362,9 @@ export function svgPathToPdf(pathData: string): string | null {
     }
 
     if (upper === 'Q') {
-      const x1 = nextNumber();
-      const y1 = nextNumber();
-      const x = nextNumber();
-      const y = nextNumber();
-      if (x1 === null || y1 === null || x === null || y === null) return null;
+      const values = nextNumbers(4);
+      if (!values) return null;
+      const [x1, y1, x, y] = values as [number, number, number, number];
       const controlX = x1 + offsetX;
       const controlY = y1 + offsetY;
       const endX = x + offsetX;
@@ -381,9 +379,9 @@ export function svgPathToPdf(pathData: string): string | null {
     }
 
     if (upper === 'T') {
-      const x = nextNumber();
-      const y = nextNumber();
-      if (x === null || y === null) return null;
+      const values = nextNumbers(2);
+      if (!values) return null;
+      const [x, y] = values as [number, number];
       const reflected = state.lastCommand === 'Q' || state.lastCommand === 'T';
       const controlX = reflected ? 2 * state.x - state.quadControlX : state.x;
       const controlY = reflected ? 2 * state.y - state.quadControlY : state.y;

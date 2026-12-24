@@ -23,12 +23,12 @@ yarn preview   # serve dist/ locally
   (30 steps) stays local.
 - **Trash:** the last 3 deleted projects (local or remote deletion) keep
   images and history and can be restored below the project list.
-- **Images & Grid:** import charts/legends (HEIC/HEIF converts to PNG); edit
-  corners, columns/rows, thick lines, waves and intersections; automatic grid
-  suggestion. Corners and thick lines move only in explicit **Move** mode after
-  selecting them by tap/click; wave and intersection points also require
-  selection before dragging. Selecting any target shows the magnifier right
-  away.
+- **Images & Grid:** import charts/legends (HEIC/HEIF converts to PNG);
+  rename images and add descriptions/comments; edit corners, columns/rows,
+  thick lines, waves and intersections; automatic grid suggestion. Corners
+  and thick lines move only in explicit **Move** mode after selecting them by
+  tap/click; wave and intersection points also require selection before
+  dragging. Selecting any target shows the magnifier right away.
 - **Straighten & Marking:** non-destructive rectification with cached PNGs;
   toggle, paint or erase finished cells, 3/4 split triangles and highlight the
   active floss.

@@ -150,6 +150,11 @@ initially on Firefox and Chromium-based browsers.
 ## 1. Images
 
 - Select local image files and add them to the project.
+- Each image can have an optional **display name** (falls back to the original
+  file name) and an optional **description/comment**; both can be edited in
+  the image card, are kept in the project (archive/sync), shown on the card
+  and in the fullscreen view, and display names are used in image selectors,
+  lists and statistics.
 - Images are distinguished into two types:
   - **Chart images:** Serve as the basis for Grid, Assignment and Marking.
   - **Legends:** Serve as a reference (e.g. the original legend) and for
@@ -204,7 +209,10 @@ step 2).
 - **Manual assignment:** Cells can also be added manually.
 - **Floss selection:** Clicking a floss in the sidebar activates it for assignment
   and marking; clicking the active floss again deactivates it (also after
-  reloading a project).
+  reloading a project). The sidebar scrolls the active floss into view when
+  the active selection changes. With no active floss, clicking an already assigned
+  cell or triangle activates the floss assigned there; clicking an unassigned
+  cell creates a new floss as before.
 - **Unassigned overview:** Assignment shows how many cells are not yet fully
   assigned. A toggle highlights those cells in the image; for split cells only
   the missing triangle half is highlighted.

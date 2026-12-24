@@ -34,6 +34,7 @@
       dismissedCells: GridCellRef[],
     ) => void;
     onSetSymbolThreshold: (threshold: number) => void;
+    onActivateFloss: (flossId: string) => void;
   }
 
   let {
@@ -48,6 +49,7 @@
     onRemoveCells,
     onResolveCandidates,
     onSetSymbolThreshold,
+    onActivateFloss,
   }: Props = $props();
 </script>
 
@@ -64,6 +66,7 @@
     {onRemoveCells}
     {onResolveCandidates}
     {onSetSymbolThreshold}
+    {onActivateFloss}
   />
 </div>
 

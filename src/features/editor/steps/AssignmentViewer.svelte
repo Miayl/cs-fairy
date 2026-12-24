@@ -14,6 +14,7 @@
     type GridCellRef,
     getFlossBrandLabel,
     getFlossIconText,
+    getImageDisplayName,
     getStitchTypeLabel,
     gridCellKey,
     gridCellRefsConflict,
@@ -64,6 +65,7 @@
       dismissedCells: GridCellRef[],
     ) => void;
     onSetSymbolThreshold: (threshold: number) => void;
+    onActivateFloss: (flossId: string) => void;
   }
 
   let {
@@ -78,6 +80,7 @@
     onRemoveCells,
     onResolveCandidates,
     onSetSymbolThreshold,
+    onActivateFloss,
   }: Props = $props();
 
   const CELL_PART_LABELS: Record<CellPart, string> = {
@@ -335,6 +338,18 @@
       : { row: cell.row, column: cell.column };
 
     if (!activeFloss) {
+      for (const assignment of imageAssignments) {
+        if (!flosses.some((floss) => floss.id === assignment.flossId)) continue;
+        const target = findCellTarget(
+          assignment.cells,
+          cell.row,
+          cell.column,
+          localPoint,
+        );
+        if (!target) continue;
+        onActivateFloss(assignment.flossId);
+        return;
+      }
       const newFloss = createFloss();
       autoOpenCandidates = true;
       onAssignCells({
@@ -464,7 +479,7 @@
         {t('Stickvorlage')}
         <select class="input" value={selectedImage?.id ?? ''} onchange={handleImageSelect}>
           {#each chartImages as image (image.id)}
-            <option value={image.id}>{image.fileName}</option>
+            <option value={image.id}>{getImageDisplayName(image)}</option>
           {/each}
         </select>
       </label>
@@ -506,7 +521,7 @@
             </strong>
           </span>
         {:else}
-          {#if splitMode}{t('Noch kein Garn ausgewählt – Klick in die Ecke eines Kästchens legt ein neues Garn an.')}{:else}{t('Noch kein Garn ausgewählt – Klick auf ein Kästchen legt ein neues Garn an.')}{/if}
+          {#if splitMode}{t('Noch kein Garn ausgewählt – bereits zugeordnete Kästchen oder Dreiecke aktivieren ihr Garn, andere Klicks in eine Ecke legen ein neues Garn an.')}{:else}{t('Noch kein Garn ausgewählt – bereits zugeordnete Kästchen aktivieren ihr Garn, andere Klicks legen ein neues Garn an.')}{/if}
         {/if}
       </div>
     </div>
@@ -620,7 +635,7 @@
         {:else}
           <GriddingCanvas
             src={chartView.displayedRectifiedUrl}
-            fileName={selectedImage.fileName}
+            fileName={getImageDisplayName(selectedImage)}
             grid={createStraightenedGrid(grid)}
             readOnly
             assignmentRows={grid.rows}
@@ -639,7 +654,7 @@
         </p>
         <GriddingCanvas
           src={chartView.imageUrl}
-          fileName={selectedImage.fileName}
+          fileName={getImageDisplayName(selectedImage)}
           {grid}
           readOnly
         />

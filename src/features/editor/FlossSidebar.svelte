@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { FlossChanges } from '../../domain/project/actions';
   import {
     filterAndSortFlosses,
@@ -61,6 +62,9 @@
   let newBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
   let newNumber = $state('');
   let newNumber2 = $state('');
+  let listElement = $state<HTMLUListElement>();
+  const flossItemElements = new Map<string, HTMLLIElement>();
+  let lastScrolledActiveFlossId: string | null = null;
   let editingId = $state<string | null>(null);
   let stitchFilter = $state<StitchTypeId | ''>('');
   let countFilter = $state<number | ''>('');
@@ -101,6 +105,45 @@
   let editNumber = $state('');
   let editNumber2 = $state('');
   let addError = $state<string | null>(null);
+
+  $effect(() => {
+    const activeId = activeFlossId;
+    if (!activeId) {
+      lastScrolledActiveFlossId = null;
+      return;
+    }
+    if (!visibleFlosses.some((floss) => floss.id === activeId)) {
+      lastScrolledActiveFlossId = null;
+      return;
+    }
+    if (lastScrolledActiveFlossId === activeId) return;
+    lastScrolledActiveFlossId = activeId;
+    const targetId = activeId;
+    void tick().then(() => {
+      if (activeFlossId !== targetId) return;
+      const list = listElement;
+      const item = flossItemElements.get(targetId);
+      if (!list || !item || !list.contains(item)) return;
+      const listRect = list.getBoundingClientRect();
+      const itemRect = item.getBoundingClientRect();
+      let nextScrollTop = list.scrollTop;
+      if (itemRect.top < listRect.top) {
+        nextScrollTop -= listRect.top - itemRect.top;
+      } else if (itemRect.bottom > listRect.bottom) {
+        nextScrollTop += itemRect.bottom - listRect.bottom;
+      }
+      if (nextScrollTop !== list.scrollTop) list.scrollTop = nextScrollTop;
+    });
+  });
+
+  function registerFlossItem(node: HTMLLIElement, flossId: string) {
+    flossItemElements.set(flossId, node);
+    return {
+      destroy() {
+        if (flossItemElements.get(flossId) === node) flossItemElements.delete(flossId);
+      },
+    };
+  }
 
   function handleAdd(event: SubmitEvent): void {
     event.preventDefault();
@@ -333,9 +376,12 @@
   {:else if visibleFlosses.length === 0}
     <p class="empty-state">{t('Keine Garne für die aktuellen Filter.')}</p>
   {:else}
-    <ul class="floss-list">
+    <ul class="floss-list" bind:this={listElement}>
       {#each visibleFlosses as floss (floss.id)}
-        <li class={activeFlossId === floss.id ? 'floss-item active' : 'floss-item'}>
+        <li
+          class={activeFlossId === floss.id ? 'floss-item active' : 'floss-item'}
+          use:registerFlossItem={floss.id}
+        >
           {#if editingId === floss.id}
             <form class="edit-form" onsubmit={(event) => handleSave(event, floss.id)}>
               <FlossFormFields
