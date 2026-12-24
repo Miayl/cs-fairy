@@ -548,10 +548,14 @@ step 2).
   room for a readable grid, otherwise legend and chart pages are separate.
   Each chart page is a generated clean grid when all cells are assigned
   (default, or straightened image per chart choice; including 3/4 split
-  triangles), or the straightened image otherwise. Pages are rendered with
-  Canvas 2D and embedded as lossless Flate-compressed RGB images in a
-  lightweight PDF builder; chart images without a complete grid are skipped
-  with a hint.
+  triangles), or the straightened image otherwise. Generated grids and the
+  legend are written as vector PDF content (lines, paths, Helvetica text) and
+  stay sharp at any zoom; extracted bitmap icons are embedded as lossless
+  Flate-compressed RGB images, while straightened image pages are rendered
+  with Canvas 2D at 200 DPI. If vector text cannot be encoded (for example
+  unsupported Unicode characters), the affected generated-grid page falls
+  back to Canvas 2D at 300 DPI. Chart images without a complete grid are
+  skipped with a hint.
 
 ### Still open
 

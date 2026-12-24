@@ -3,9 +3,36 @@ import { zlibSync } from 'fflate';
 export interface PdfImagePage {
   imageWidth: number;
   imageHeight: number;
-  rgb: Uint8Array;
+  rgb?: Uint8Array;
+  compressedRgb?: Uint8Array;
   pageWidth: number;
   pageHeight: number;
+}
+
+export interface PdfRasterImage {
+  width: number;
+  height: number;
+  rgb?: Uint8Array;
+  compressedRgb?: Uint8Array;
+}
+
+export interface PdfImageResource {
+  name: string;
+  key?: string;
+  image: PdfRasterImage;
+}
+
+export interface PdfVectorPage {
+  pageWidth: number;
+  pageHeight: number;
+  content: string | Uint8Array;
+  images?: readonly PdfImageResource[];
+}
+
+export type PdfPage = PdfImagePage | PdfVectorPage;
+
+export function compressPdfImageRgb(rgb: Uint8Array): Uint8Array {
+  return zlibSync(rgb, { level: 6 });
 }
 
 export interface BuildPdfOptions {
@@ -57,18 +84,169 @@ function streamObject(dictionary: string, data: Uint8Array): Uint8Array {
   ]);
 }
 
-export function buildPdfFromImagePages(
-  pages: readonly PdfImagePage[],
+function isPdfVectorPage(page: PdfPage): page is PdfVectorPage {
+  return 'content' in page;
+}
+
+function getCompressedImageData(image: {
+  width: number;
+  height: number;
+  rgb?: Uint8Array;
+  compressedRgb?: Uint8Array;
+}): Uint8Array | null {
+  if (
+    !Number.isFinite(image.width) ||
+    !Number.isFinite(image.height) ||
+    image.width <= 0 ||
+    image.height <= 0
+  ) {
+    return null;
+  }
+  if (image.compressedRgb !== undefined) {
+    return image.compressedRgb.byteLength > 0 ? image.compressedRgb : null;
+  }
+  if (
+    image.rgb &&
+    image.rgb.byteLength === image.width * image.height * 3 &&
+    image.rgb.byteLength > 0
+  ) {
+    return compressPdfImageRgb(image.rgb);
+  }
+  return null;
+}
+
+interface NormalizedImage {
+  image: PdfRasterImage;
+  compressed: Uint8Array;
+}
+
+interface NormalizedPage {
+  pageWidth: number;
+  pageHeight: number;
+  content: Uint8Array;
+  compressContent: boolean;
+  includeFonts: boolean;
+  images: { name: string; imageIndex: number }[];
+}
+
+export function buildPdfFromPages(
+  pages: readonly PdfPage[],
   options: BuildPdfOptions = {},
 ): Uint8Array {
   if (pages.length === 0) {
     throw new Error('Cannot build a PDF without pages.');
   }
 
-  const pageCount = pages.length;
+  const images: NormalizedImage[] = [];
+  const keyedImages = new Map<string, number>();
+  const identityImages = new Map<PdfRasterImage, number>();
+  const normalizedPages: NormalizedPage[] = [];
+
+  const registerImage = (resource: PdfImageResource | PdfRasterImage): number => {
+    const isResource = 'image' in resource;
+    const image = isResource ? resource.image : resource;
+    const key = isResource ? resource.key : undefined;
+    if (key !== undefined) {
+      const existing = keyedImages.get(key);
+      if (existing !== undefined) return existing;
+    } else {
+      const existing = identityImages.get(image);
+      if (existing !== undefined) return existing;
+    }
+    const compressed = getCompressedImageData(image);
+    if (!compressed) {
+      throw new Error('Invalid PDF image dimensions or pixel data.');
+    }
+    const index = images.length;
+    images.push({ image, compressed });
+    if (key !== undefined) keyedImages.set(key, index);
+    else identityImages.set(image, index);
+    return index;
+  };
+
+  for (const page of pages) {
+    if (!isPdfVectorPage(page)) {
+      if (
+        !Number.isFinite(page.pageWidth) ||
+        !Number.isFinite(page.pageHeight) ||
+        page.pageWidth <= 0 ||
+        page.pageHeight <= 0
+      ) {
+        throw new Error('Invalid PDF image page dimensions or pixel data.');
+      }
+      const compressed = getCompressedImageData({
+        width: page.imageWidth,
+        height: page.imageHeight,
+        rgb: page.rgb,
+        compressedRgb: page.compressedRgb,
+      });
+      if (!compressed) {
+        throw new Error('Invalid PDF image page dimensions or pixel data.');
+      }
+      const imageIndex = registerImage({
+        width: page.imageWidth,
+        height: page.imageHeight,
+        compressedRgb: compressed,
+      });
+      const content = ascii(
+        `q\n${formatNumber(page.pageWidth)} 0 0 ${formatNumber(
+          page.pageHeight,
+        )} 0 0 cm\n/Im0 Do\nQ\n`,
+      );
+      normalizedPages.push({
+        pageWidth: page.pageWidth,
+        pageHeight: page.pageHeight,
+        content,
+        compressContent: false,
+        includeFonts: false,
+        images: [{ name: 'Im0', imageIndex }],
+      });
+      continue;
+    }
+
+    if (
+      !Number.isFinite(page.pageWidth) ||
+      !Number.isFinite(page.pageHeight) ||
+      page.pageWidth <= 0 ||
+      page.pageHeight <= 0
+    ) {
+      throw new Error('Invalid PDF page dimensions.');
+    }
+    const content = typeof page.content === 'string' ? ascii(page.content) : page.content;
+    if (!(content instanceof Uint8Array)) {
+      throw new Error('Invalid PDF page content.');
+    }
+    const resourceNames = new Set<string>();
+    const pageImages: { name: string; imageIndex: number }[] = [];
+    for (const resource of page.images ?? []) {
+      if (!/^[A-Za-z0-9_.-]+$/.test(resource.name) || resourceNames.has(resource.name)) {
+        throw new Error('Invalid or duplicate PDF image resource name.');
+      }
+      resourceNames.add(resource.name);
+      pageImages.push({ name: resource.name, imageIndex: registerImage(resource) });
+    }
+    normalizedPages.push({
+      pageWidth: page.pageWidth,
+      pageHeight: page.pageHeight,
+      content,
+      compressContent: true,
+      includeFonts: true,
+      images: pageImages,
+    });
+  }
+
+  const pageCount = normalizedPages.length;
   const firstPageObject = 4;
-  const objects: Uint8Array[] = new Array(3 + pageCount * 3);
+  const firstFontObject = firstPageObject + pageCount * 2;
+  const hasFonts = normalizedPages.some((page) => page.includeFonts);
+  const regularFontObject = firstFontObject;
+  const boldFontObject = firstFontObject + 1;
+  const firstImageObject = firstFontObject + (hasFonts ? 2 : 0);
+  const objects: Uint8Array[] = new Array(
+    firstPageObject - 1 + pageCount * 2 + (hasFonts ? 2 : 0) + images.length,
+  );
   const pageObjectNumbers: number[] = [];
+  const imageObjectNumber = (imageIndex: number) => firstImageObject + imageIndex;
 
   objects[0] = ascii('<< /Type /Catalog /Pages 2 0 R >>');
   objects[2] = ascii(
@@ -77,38 +255,47 @@ export function buildPdfFromImagePages(
     )} /CreationDate (${pdfDate(options.now ?? new Date())}) >>`,
   );
 
-  for (const [index, page] of pages.entries()) {
-    if (
-      page.imageWidth <= 0 ||
-      page.imageHeight <= 0 ||
-      page.pageWidth <= 0 ||
-      page.pageHeight <= 0 ||
-      page.rgb.byteLength !== page.imageWidth * page.imageHeight * 3
-    ) {
-      throw new Error('Invalid PDF image page dimensions or pixel data.');
-    }
-    const pageObject = firstPageObject + index * 3;
+  if (hasFonts) {
+    objects[regularFontObject - 1] = ascii(
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    );
+    objects[boldFontObject - 1] = ascii(
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+    );
+  }
+
+  for (const [index, page] of normalizedPages.entries()) {
+    const pageObject = firstPageObject + index * 2;
     const contentObject = pageObject + 1;
-    const imageObject = pageObject + 2;
     pageObjectNumbers.push(pageObject);
 
-    const compressed = zlibSync(page.rgb, { level: 6 });
-    const content = ascii(
-      `q\n${formatNumber(page.pageWidth)} 0 0 ${formatNumber(
-        page.pageHeight,
-      )} 0 0 cm\n/Im0 Do\nQ\n`,
-    );
+    const resourceParts: string[] = [];
+    if (page.includeFonts) {
+      resourceParts.push(`/Font << /F1 ${regularFontObject} 0 R /F2 ${boldFontObject} 0 R >>`);
+    }
+    if (page.images.length > 0) {
+      resourceParts.push(
+        `/XObject << ${page.images
+          .map(({ name, imageIndex }) => `/${name} ${imageObjectNumber(imageIndex)} 0 R`)
+          .join(' ')} >>`,
+      );
+    }
     objects[pageObject - 1] = ascii(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${formatNumber(
         page.pageWidth,
-      )} ${formatNumber(page.pageHeight)}] /Resources << /XObject << /Im0 ${imageObject} 0 R >> >> /Contents ${contentObject} 0 R >>`,
+      )} ${formatNumber(page.pageHeight)}] /Resources << ${resourceParts.join(' ')} >> /Contents ${contentObject} 0 R >>`,
     );
-    objects[contentObject - 1] = streamObject(`<<`, content);
-    objects[imageObject - 1] = streamObject(
-      `<< /Type /XObject /Subtype /Image /Width ${page.imageWidth} /Height ${
-        page.imageHeight
+    objects[contentObject - 1] = page.compressContent
+      ? streamObject('<< /Filter /FlateDecode', zlibSync(page.content, { level: 6 }))
+      : streamObject('<<', page.content);
+  }
+
+  for (const [index, entry] of images.entries()) {
+    objects[imageObjectNumber(index) - 1] = streamObject(
+      `<< /Type /XObject /Subtype /Image /Width ${entry.image.width} /Height ${
+        entry.image.height
       } /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode`,
-      compressed,
+      entry.compressed,
     );
   }
 
@@ -140,4 +327,11 @@ export function buildPdfFromImagePages(
   chunks.push(ascii(xref));
 
   return concatBytes(chunks);
+}
+
+export function buildPdfFromImagePages(
+  pages: readonly PdfImagePage[],
+  options: BuildPdfOptions = {},
+): Uint8Array {
+  return buildPdfFromPages(pages, options);
 }

@@ -31,10 +31,10 @@ yarn preview   # serve dist/ locally
 - **Statistics:** totals and remaining stitches, daily/monthly/yearly marking
   bars with custom ranges starting at the first marked stitch, average, streaks
   and per-chart progress.
-- **PDF export:** one PDF for the project with a legend page (all project
+- **PDF export:** one PDF for the project with a vector legend (all project
   flosses grouped by stitch type with up to 4 per row, using
   symbol/extracted icons) that shares page 1 with the first chart when space
-  allows, and one page per chart image: generated clean symbol grid (or
+  allows, and one page per chart image: vector generated clean symbol grid (or
   straightened image as per-chart choice) or straightened image.
 - **Assignment & Flosses:** 3/4 stitches, symbol matching with candidates,
   unassigned-cell count and highlight, OCR legend extraction, 259 vector
