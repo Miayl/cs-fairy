@@ -26,6 +26,10 @@
     getFlossBrandLabel,
   } from '../../domain/project/model';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
+  import {
+    readLocalStorage,
+    writeLocalStorage,
+  } from '../../lib/storage/local-storage';
   import { createProjectCopy } from '../../lib/project-transfer/project-import';
   import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import { t } from '../../lib/i18n.svelte';
@@ -59,20 +63,12 @@
   const ACTIVE_STEP_STORAGE_PREFIX = 'cs-fairy.active-step:';
 
   function readStoredStep(id: string): ProjectStep | null {
-    try {
-      const value = localStorage.getItem(`${ACTIVE_STEP_STORAGE_PREFIX}${id}`);
-      return PROJECT_STEPS.includes(value as ProjectStep) ? (value as ProjectStep) : null;
-    } catch {
-      return null;
-    }
+    const value = readLocalStorage(`${ACTIVE_STEP_STORAGE_PREFIX}${id}`);
+    return PROJECT_STEPS.includes(value as ProjectStep) ? (value as ProjectStep) : null;
   }
 
   function storeActiveStep(id: string, step: ProjectStep): void {
-    try {
-      localStorage.setItem(`${ACTIVE_STEP_STORAGE_PREFIX}${id}`, step);
-    } catch {
-      // Local storage may be unavailable; the step is still kept in memory.
-    }
+    writeLocalStorage(`${ACTIVE_STEP_STORAGE_PREFIX}${id}`, step);
   }
 
   // The repository dependency is stable for the lifetime of this editor view.
@@ -115,11 +111,7 @@
   const LEGEND_VISIBILITY_STORAGE_KEY = 'cs-fairy.show-legend-images';
 
   function readLegendVisibility(): boolean {
-    try {
-      return localStorage.getItem(LEGEND_VISIBILITY_STORAGE_KEY) === 'true';
-    } catch {
-      return false;
-    }
+    return readLocalStorage(LEGEND_VISIBILITY_STORAGE_KEY) === 'true';
   }
 
   let showLegendImages = $state(readLegendVisibility());
@@ -143,11 +135,7 @@
   });
 
   $effect(() => {
-    try {
-      localStorage.setItem(LEGEND_VISIBILITY_STORAGE_KEY, String(showLegendImages));
-    } catch {
-      // Storage may be unavailable in restricted browser modes.
-    }
+    writeLocalStorage(LEGEND_VISIBILITY_STORAGE_KEY, String(showLegendImages));
   });
 
   function toggleLegendImages(): void {

@@ -27,6 +27,7 @@
   import { getImageDisplayName, type ProjectImage } from '../../../domain/project/model';
   import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
+  import { readLocalStorage, writeLocalStorage } from '../../../lib/storage/local-storage';
   import Icon from '../../../ui/Icon.svelte';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
   import GriddingCanvas from './GriddingCanvas.svelte';
@@ -128,23 +129,11 @@
   const RASTER_VIEW_STORAGE_KEY = 'cs-fairy.raster-view';
 
   function loadRasterView(): RasterView {
-    try {
-      if (typeof localStorage === 'undefined') return 'straightened';
-      return localStorage.getItem(RASTER_VIEW_STORAGE_KEY) === 'original'
-        ? 'original'
-        : 'straightened';
-    } catch {
-      return 'straightened';
-    }
+    return readLocalStorage(RASTER_VIEW_STORAGE_KEY) === 'original' ? 'original' : 'straightened';
   }
 
   function saveRasterView(view: RasterView): void {
-    try {
-      if (typeof localStorage === 'undefined') return;
-      localStorage.setItem(RASTER_VIEW_STORAGE_KEY, view);
-    } catch {
-      return;
-    }
+    writeLocalStorage(RASTER_VIEW_STORAGE_KEY, view);
   }
 
   let rasterView = $state<RasterView>(loadRasterView());

@@ -45,6 +45,11 @@
     imageModes = { ...imageModes, [imageId]: mode };
   }
 
+  function exportErrorMessage(error: unknown, messageKey: string): string {
+    const detail = error instanceof Error && error.message ? ` ${error.message}` : '';
+    return `${t(messageKey)}${detail}`;
+  }
+
   function exportXsd(): void {
     if (!hasAssignments || exporting || exportingXsd) return;
     exportingXsd = true;
@@ -58,8 +63,7 @@
       });
     } catch (error) {
       console.error('Failed to export project XSD', error);
-      const detail = error instanceof Error && error.message ? ` ${error.message}` : '';
-      errorMessage = `${t('XSD konnte nicht erstellt werden.')}${detail}`;
+      errorMessage = exportErrorMessage(error, 'XSD konnte nicht erstellt werden.');
     } finally {
       exportingXsd = false;
     }
@@ -82,8 +86,7 @@
       });
     } catch (error) {
       console.error('Failed to export chart PDF', error);
-      const detail = error instanceof Error && error.message ? ` ${error.message}` : '';
-      errorMessage = `${t('PDF konnte nicht erstellt werden.')}${detail}`;
+      errorMessage = exportErrorMessage(error, 'PDF konnte nicht erstellt werden.');
     } finally {
       exporting = false;
     }

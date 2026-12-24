@@ -114,12 +114,17 @@ function buildCells(
   assignments: readonly FlossAssignment[],
   flossIndices: ReadonlyMap<string, number>,
 ): XsdCell[] {
+  const assignmentsByImage = new Map<string, FlossAssignment[]>();
+  for (const assignment of assignments) {
+    const list = assignmentsByImage.get(assignment.imageId);
+    if (list) list.push(assignment);
+    else assignmentsByImage.set(assignment.imageId, [assignment]);
+  }
   const fullCells = new Map<number, number>();
   const partCells = new Map<number, Partial<Record<CellPart, number>>>();
 
   for (const layout of layouts) {
-    for (const assignment of assignments) {
-      if (assignment.imageId !== layout.imageId) continue;
+    for (const assignment of assignmentsByImage.get(layout.imageId) ?? []) {
       const paletteIndex = flossIndices.get(assignment.flossId);
       if (paletteIndex === undefined) continue;
       for (const cell of assignment.cells) {

@@ -1,3 +1,5 @@
+import { readLocalStorage, writeLocalStorage } from './storage/local-storage';
+
 export type Locale = 'en' | 'de';
 
 export const LOCALES: ReadonlyArray<{ id: Locale; label: string }> = [
@@ -731,15 +733,8 @@ function isLocale(value: string | null): value is Locale {
 }
 
 function loadLocale(): Locale {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (isLocale(stored)) return stored;
-    }
-  } catch {
-    // Storage may be unavailable in restricted browser modes.
-  }
-  return DEFAULT_LOCALE;
+  const stored = readLocalStorage(STORAGE_KEY);
+  return isLocale(stored) ? stored : DEFAULT_LOCALE;
 }
 
 let currentLocale = $state<Locale>(loadLocale());
@@ -764,12 +759,7 @@ export function setLocale(next: Locale, persist = true): void {
   if (!isLocale(next)) return;
   currentLocale = next;
   applyDocumentLocale(next);
-  if (!persist) return;
-  try {
-    localStorage.setItem(STORAGE_KEY, next);
-  } catch {
-    // Storage may be unavailable; keep the in-memory selection.
-  }
+  if (persist) writeLocalStorage(STORAGE_KEY, next);
 }
 
 export function t(key: string, vars?: Record<string, string | number>): string {

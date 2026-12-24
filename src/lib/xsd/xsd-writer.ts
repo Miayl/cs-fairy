@@ -186,10 +186,6 @@ function isValidPaletteIndex(index: number, paletteSize: number): boolean {
   return Number.isInteger(index) && index >= 0 && index < paletteSize && index <= 0xff;
 }
 
-function writeHeaderFixed(writer: ByteWriter): void {
-  writer.writeBytes(HEADER_FIXED);
-}
-
 function writePalette(writer: ByteWriter, palette: readonly XsdPaletteEntry[]): void {
   writer.writeU16(palette.length);
   for (const entry of palette) {
@@ -199,19 +195,17 @@ function writePalette(writer: ByteWriter, palette: readonly XsdPaletteEntry[]): 
     writer.writeCString(entry.name, 40);
     writer.writeColor(entry.color);
     writer.writeU8(0);
-    const hasBlend = entry.blend !== undefined;
-    writer.writeU16(hasBlend ? 1 : 0);
-    for (let index = 0; index < 4; index += 1) {
-      if (hasBlend && index === 0 && entry.blend) {
-        writer.writeU8(clampByte(entry.blend.brandId));
-        writer.writeCString(entry.blend.number, 10);
-      } else {
-        writer.writeZeros(12);
-      }
+    const blend = entry.blend;
+    writer.writeU16(blend ? 1 : 0);
+    if (blend) {
+      writer.writeU8(clampByte(blend.brandId));
+      writer.writeCString(blend.number, 10);
+      writer.writeZeros(3 * 12);
+    } else {
+      writer.writeZeros(4 * 12);
     }
-    for (let index = 0; index < 4; index += 1) {
-      writer.writeU8(hasBlend && index === 0 && entry.blend ? clampByte(entry.blend.strands) : 0);
-    }
+    writer.writeU8(blend ? clampByte(blend.strands) : 0);
+    writer.writeZeros(3);
     writer.writeU32(0);
     writer.writeZeros(4);
     writer.writeZeros(2);
@@ -219,98 +213,55 @@ function writePalette(writer: ByteWriter, palette: readonly XsdPaletteEntry[]): 
   for (let index = 0; index < palette.length; index += 1) {
     writer.writeU16(index);
   }
-  for (let index = 0; index < palette.length; index += 1) {
-    for (let note = 0; note < 9; note += 1) writer.writeU16(0);
-  }
+  for (let index = 0; index < palette.length * 9; index += 1) writer.writeU16(0);
   for (const entry of palette) {
     const strands = clampByte(entry.strands);
     for (let stitchType = 0; stitchType < 8; stitchType += 1) writer.writeU16(strands);
   }
 }
 
-function writeSymbolFormat(writer: ByteWriter, entry: XsdPaletteEntry | undefined): void {
-  writer.writeU16(0);
-  writer.writeColor(entry?.color ?? { r: 255, g: 255, b: 255 });
-  writer.writeU8(0);
-  writer.writeColor({ r: 17, g: 17, b: 17 });
-  writer.writeU8(0);
-}
-
-function writeLineFormat(writer: ByteWriter, entry: XsdPaletteEntry | undefined): void {
-  writer.writeU16(0);
-  writer.writeColor(entry?.color ?? { r: 17, g: 17, b: 17 });
-  writer.writeU8(0);
-  writer.writeU16(0);
-  writer.writeU16(10);
-}
-
-function writeNodeFormat(writer: ByteWriter, entry: XsdPaletteEntry | undefined): void {
-  writer.writeU16(0);
-  writer.writeColor(entry?.color ?? { r: 17, g: 17, b: 17 });
-  writer.writeU8(0);
-  writer.writeU16(0);
-  writer.writeU16(10);
-}
-
-function writeFontFormat(writer: ByteWriter): void {
-  writer.writeCString('Arial', 32);
-  writer.writeZeros(2);
-  writer.writeU16(400);
-  writer.writeU8(0);
-  writer.writeZeros(11);
-  writer.writeU16(100);
-  writer.writeU16(100);
-}
-
 function writeFormats(writer: ByteWriter, palette: readonly XsdPaletteEntry[]): void {
-  const size = palette.length;
-  for (let index = 0; index < size; index += 1) {
-    writeSymbolFormat(writer, palette[index]);
-  }
-  writer.writeZeros((FORMAT_LENGTH - size) * 10);
+  const remaining = FORMAT_LENGTH - palette.length;
+  const writeArray = (itemSize: number, writeItem: (entry: XsdPaletteEntry) => void): void => {
+    for (const entry of palette) writeItem(entry);
+    writer.writeZeros(remaining * itemSize);
+  };
+  const writeLineFormat = (entry: XsdPaletteEntry): void => {
+    writer.writeU16(0);
+    writer.writeColor(entry.color);
+    writer.writeU8(0);
+    writer.writeU16(0);
+    writer.writeU16(10);
+  };
 
-  for (let index = 0; index < size; index += 1) {
-    writeLineFormat(writer, palette[index]);
-  }
-  writer.writeZeros((FORMAT_LENGTH - size) * 10);
-
+  writeArray(10, (entry) => {
+    writer.writeU16(0);
+    writer.writeColor(entry.color);
+    writer.writeU8(0);
+    writer.writeColor({ r: 17, g: 17, b: 17 });
+    writer.writeU8(0);
+  });
+  writeArray(10, writeLineFormat);
   writer.writeZeros(FORMAT_LENGTH * 4);
-
-  for (let index = 0; index < size; index += 1) {
-    writeLineFormat(writer, palette[index]);
-  }
-  writer.writeZeros((FORMAT_LENGTH - size) * 10);
-
-  for (let index = 0; index < size; index += 1) {
-    writeLineFormat(writer, palette[index]);
-  }
-  writer.writeZeros((FORMAT_LENGTH - size) * 10);
-
-  for (let index = 0; index < size; index += 1) {
-    writeNodeFormat(writer, palette[index]);
-  }
-  writer.writeZeros((FORMAT_LENGTH - size) * 10);
-
-  for (let index = 0; index < size; index += 1) {
-    writeNodeFormat(writer, palette[index]);
-  }
-  writer.writeZeros((FORMAT_LENGTH - size) * 10);
-
-  for (let index = 0; index < size; index += 1) {
-    writeFontFormat(writer);
-  }
-  writer.writeZeros((FORMAT_LENGTH - size) * 53);
+  writeArray(10, writeLineFormat);
+  writeArray(10, writeLineFormat);
+  writeArray(10, writeLineFormat);
+  writeArray(10, writeLineFormat);
+  writeArray(53, () => {
+    writer.writeCString('Arial', 32);
+    writer.writeZeros(2);
+    writer.writeU16(400);
+    writer.writeU8(0);
+    writer.writeZeros(11);
+    writer.writeU16(100);
+    writer.writeU16(100);
+  });
 }
 
 function writeSymbols(writer: ByteWriter, palette: readonly XsdPaletteEntry[]): void {
   for (const entry of palette) {
     const symbol = entry.symbol > 0 && entry.symbol <= 0xffff ? entry.symbol : 0x3f;
-    writer.writeU16(symbol);
-    writer.writeU16(symbol);
-    writer.writeU16(symbol);
-    writer.writeU16(symbol);
-    writer.writeU16(symbol);
-    writer.writeU16(symbol);
+    for (let stitchType = 0; stitchType < 6; stitchType += 1) writer.writeU16(symbol);
   }
 }
 
@@ -512,7 +463,7 @@ export function encodeXsdPattern(pattern: XsdPatternData): Uint8Array {
   writer.writeU16(4);
   writer.writeU16(12);
   writer.writeU16(4);
-  writeHeaderFixed(writer);
+  writer.writeBytes(HEADER_FIXED);
 
   writer.writeU16(pattern.width);
   writer.writeU16(pattern.height);
