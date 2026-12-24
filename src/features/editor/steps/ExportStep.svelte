@@ -246,7 +246,7 @@
     gap: 0.75rem;
   }
 
-  .export-panel-header > div {
+  .export-panel-header > div:first-child {
     flex: 1 1 20rem;
     min-width: 0;
   }
@@ -367,7 +367,9 @@
     display: flex;
     flex: 0 0 auto;
     flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 0.5rem;
+    margin-left: auto;
   }
 
   @media (max-width: 600px) {
