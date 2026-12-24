@@ -2207,6 +2207,82 @@ test('marks cells, highlights active floss cells and paints in area mode', async
   await expect(page.locator('.chart-overlay-viewer .cell-marked')).toHaveCount(2);
 });
 
+test('marks 3/4 stitch triangles in split mode and persists them', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-MarkingSplits', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingViewer = page.locator('.chart-overlay-viewer');
+  const markingImage = markingViewer.locator('.image-stage img');
+  await expect(markingImage).toBeVisible();
+
+  const clickAt = async (
+    row: number,
+    column: number,
+    localX: number,
+    localY: number,
+    button: 'left' | 'right' = 'left',
+  ) => {
+    const box = await markingImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + localX) / 20),
+      box.y + box.height * ((row + localY) / 15),
+      { button },
+    );
+  };
+
+  const splitButton = markingViewer.getByRole('button', { name: '3/4-Stich', exact: true });
+  await expect(splitButton).toHaveAttribute('aria-pressed', 'false');
+  await splitButton.click();
+  await expect(splitButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(markingViewer.locator('.marking-hint')).toHaveText(
+    'In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.',
+  );
+
+  await clickAt(0, 0, 0.75, 0.25);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(1);
+  await expect(markingViewer.locator('.cell-marked')).toHaveAttribute('points', '0,0 1,0 1,1');
+  await expect(markingViewer.locator('.marking-count')).toContainText('1 von 300 Kästchen');
+
+  await clickAt(0, 0, 0.25, 0.75);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
+  await expect(markingViewer.locator('.marking-count')).toContainText('1 von 300 Kästchen');
+  await clickAt(0, 1, 0.25, 0.25);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(3);
+  await expect(markingViewer.locator('.marking-count')).toContainText('2 von 300 Kästchen');
+
+  await clickAt(0, 0, 0.25, 0.75, 'right');
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
+  await expect
+    .poll(async () =>
+      markingViewer
+        .locator('.cell-marked')
+        .evaluateAll((elements) =>
+          elements.map((element) => element.getAttribute('points')).sort(),
+        ),
+    )
+    .toEqual(['0,0 1,0 1,1', '1,0 2,0 1,1']);
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(3);
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expect(page.locator('.chart-overlay-viewer .image-stage img')).toBeVisible();
+  await expect
+    .poll(async () =>
+      page
+        .locator('.chart-overlay-viewer .cell-marked')
+        .evaluateAll((elements) =>
+          elements.map((element) => element.getAttribute('points')).sort(),
+        ),
+    )
+    .toEqual(['0,0 0,1 1,1', '0,0 1,0 1,1', '1,0 2,0 1,1']);
+});
+
 test('removes assigned cells with right click in Zuordnung', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-AssignRightClick', gridChartFixture);
   await page.getByRole('button', { name: 'Raster', exact: true }).click();

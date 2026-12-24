@@ -297,10 +297,18 @@ step 2).
 - Clicking a cell marks it in color as “finished stitched”; clicking
   again removes the mark. On PC, right-clicking a cell removes its
   mark (right-click dragging still pans).
+- **3/4 stitch mode:** Dedicated split mode; clicking near a cell corner
+  marks the triangle anchored at that corner (top-left, top-right,
+  bottom-left or bottom-right) as finished. Clicking the triangle again or
+  right-clicking it removes only that triangle. The complementary triangle
+  remains free for another mark, and the marked-cell count counts unique
+  cells.
 - **Remove mode:** There is a mode to remove marks by click or a
-  dragged stroke across multiple cells.
+  dragged stroke across multiple cells; a full-cell removal also clears
+  split-triangle marks in that cell.
 - **Area mode:** There is a mode to draw an area; the
   swept cells are marked as finished (dragging with the mouse button held).
+  Sweeping a full cell replaces conflicting split-triangle marks in that cell.
 
 ## Open points
 
@@ -463,8 +471,9 @@ step 2).
     available to the app as their own library.
 
 - **Marking:** For each chart image, the finished marked cells are
-  stored in `Project.markings` (full cells, normalized and
-  deduplicated). A click on a cell toggles the mark; in
+  stored in `Project.markings` (full cells and split triangles, normalized and
+  deduplicated). A click on a cell toggles the mark; in the **3/4 stitch
+  mode**, a click near a cell corner toggles the triangle anchored there; in
   **Area mode**, the swept cells are marked as finished while dragging with an
   interpolated line and applied in an undoable action; in **Remove mode**,
   marks are removed by click or dragged stroke in an undoable action, as well as by

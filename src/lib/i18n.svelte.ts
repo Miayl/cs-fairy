@@ -488,6 +488,10 @@ const EN: Record<string, string> = {
     'Click cells or drag across them to remove marks. Right-click removes a mark.',
   'Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt eine Markierung.':
     'Click cells to mark them finished or toggle the mark. Right-click removes a mark.',
+  '3/4-Stiche als geteilte Dreiecke an der angeklickten Kästchenecke markieren':
+    'Mark 3/4 stitches as split triangles at the clicked cell corner',
+  'In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.':
+    'Click the corner area of a cell (e.g. top left) to mark the triangle at that corner finished or toggle the mark. Right-click removes a marked triangle.',
   'fertig markiert': 'finished',
   'Kästchen des aktiven Garns (Garn erneut anklicken zum Abwählen)':
     'Cells of the active floss (click floss again to deselect)',

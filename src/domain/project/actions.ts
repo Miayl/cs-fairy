@@ -49,6 +49,7 @@ import {
   type FlossBrandId,
   flossIdentityKey,
   type GridCellRef,
+  gridCellBaseKey,
   gridCellKey,
   gridCellRefsConflict,
   type ImageKind,
@@ -108,18 +109,7 @@ function normalizeMarkedCells(
   cells: readonly GridCellRef[],
   grid: ImageGrid | undefined,
 ): GridCellRef[] {
-  const result: GridCellRef[] = [];
-  const seen = new Set<string>();
-  for (const candidate of cells) {
-    const cell = normalizeCellRef({ row: candidate.row, column: candidate.column }, grid);
-    if (!cell) continue;
-    const fullCell: GridCellRef = { row: cell.row, column: cell.column };
-    const key = gridCellKey(fullCell);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push(fullCell);
-  }
-  return result;
+  return normalizeCellRefs(cells, grid);
 }
 
 function ensureMarking(draft: Draft<Project>, imageId: string): Draft<ImageMarking> | undefined {
@@ -697,13 +687,14 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       const index = marking.cells.findIndex((candidate) => gridCellKey(candidate) === key);
       if (index >= 0) {
         marking.cells.splice(index, 1);
-        if (marking.cells.length === 0) {
-          draft.markings = draft.markings.filter(
-            (candidate) => candidate.imageId !== action.imageId,
-          );
-        }
       } else {
+        marking.cells = marking.cells.filter(
+          (candidate) => gridCellKey(candidate) === key || !gridCellRefsConflict(candidate, cell),
+        );
         marking.cells.push(cell);
+      }
+      if (marking.cells.length === 0) {
+        draft.markings = draft.markings.filter((candidate) => candidate.imageId !== action.imageId);
       }
       break;
     }
@@ -714,14 +705,22 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       const existingImage = draft.images.find((image) => image.id === action.imageId);
       if (existingImage?.kind !== 'chart') return;
       let marking = draft.markings.find((candidate) => candidate.imageId === action.imageId);
-      const existingKeys = new Set(marking?.cells.map((cell) => gridCellKey(cell)) ?? []);
+      const existing = marking?.cells ?? [];
+      const existingKeys = new Set(existing.map((cell) => gridCellKey(cell)));
       const newCells = cells.filter((cell) => !existingKeys.has(gridCellKey(cell)));
-      if (newCells.length === 0) return;
+      const kept = existing.filter((existingCell) =>
+        cells.every(
+          (cell) =>
+            gridCellKey(existingCell) === gridCellKey(cell) ||
+            !gridCellRefsConflict(existingCell, cell),
+        ),
+      );
+      if (newCells.length === 0 && kept.length === existing.length) return;
       if (!marking) {
         draft.markings.push({ imageId: action.imageId, cells: [] });
         marking = draft.markings[draft.markings.length - 1];
       }
-      marking.cells.push(...newCells);
+      marking.cells = [...kept, ...newCells];
       break;
     }
     case 'unmarkGridCells': {
@@ -731,7 +730,13 @@ export function applyProjectAction(draft: Draft<Project>, action: ProjectAction)
       const marking = draft.markings.find((candidate) => candidate.imageId === action.imageId);
       if (!marking) return;
       const removeKeys = new Set(cells.map((cell) => gridCellKey(cell)));
-      marking.cells = marking.cells.filter((cell) => !removeKeys.has(gridCellKey(cell)));
+      const removeBaseKeys = new Set(
+        cells.filter((cell) => !cell.part).map((cell) => gridCellBaseKey(cell)),
+      );
+      marking.cells = marking.cells.filter((cell) => {
+        if (removeKeys.has(gridCellKey(cell))) return false;
+        return !removeBaseKeys.has(gridCellBaseKey(cell));
+      });
       if (marking.cells.length === 0) {
         draft.markings = draft.markings.filter((candidate) => candidate.imageId !== action.imageId);
       }
