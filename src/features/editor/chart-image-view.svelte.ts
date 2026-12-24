@@ -7,6 +7,7 @@ import {
   renderRectifiedImageCached,
 } from '../../lib/image/rectify';
 import type { ProjectRepository, RectifiedImageRecord } from '../../lib/storage/project-repository';
+import { readChartSelection, writeChartSelection } from './chart-selection-storage';
 import { createImageBlobResource } from './image-blob-resource.svelte.ts';
 
 interface ChartImageViewOptions {
@@ -14,6 +15,7 @@ interface ChartImageViewOptions {
   rectificationLogLabel: string;
   requireStraighteningEnabled?: boolean;
   rectifyWhen?: () => boolean;
+  selectionStorageKey?: string;
 }
 
 export function createChartImageView(
@@ -22,7 +24,9 @@ export function createChartImageView(
   getRepository: () => ProjectRepository,
   options: ChartImageViewOptions,
 ) {
-  let selectedImageId = $state<string | null>(null);
+  let selectedImageId = $state<string | null>(
+    options.selectionStorageKey ? readChartSelection(options.selectionStorageKey) : null,
+  );
   let rectifiedUrl = $state<string | null>(null);
   let rectifiedKey = $state<string | null>(null);
   let rectifying = $state(false);
@@ -145,7 +149,11 @@ export function createChartImageView(
   });
 
   function selectImage(event: Event): void {
-    selectedImageId = (event.currentTarget as HTMLSelectElement).value;
+    const nextImageId = (event.currentTarget as HTMLSelectElement).value;
+    selectedImageId = nextImageId;
+    if (options.selectionStorageKey) {
+      writeChartSelection(options.selectionStorageKey, nextImageId);
+    }
   }
 
   return {

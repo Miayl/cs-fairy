@@ -15,6 +15,11 @@ initially on Firefox and Chromium-based browsers.
   `updatedAt` nor `revision`, is not queued in the sync outbox, and does not trigger a
   Supabase sync; the last selected step is remembered locally under
   `cs-fairy.active-step:<projectId>`.
+- The selected chart image is remembered locally per project and step for
+  **Images**, **Grid**, **Assignment** and **Marking** under
+  `cs-fairy.selected-chart:<projectId>:<step>`, so it survives switching tabs
+  and reloading without changing project state; in Images the last viewed
+  chart image is highlighted.
 - Paper charts can consist of **multiple images**.
 
 ## Storage & editing
@@ -374,8 +379,17 @@ step 2).
 
 ## 6. Export
 
-- The **Export** step exports all chart images as **one PDF** (planned later:
-  further formats such as XSD).
+- The **Export** step exports all chart images as **one PDF**. Additionally,
+  the whole project can be exported as one **Pattern Maker XSD file** (`.xsd`):
+  all chart images with a grid are stacked vertically in image order into one
+  combined grid (width = widest chart, height = sum of rows). The project
+  flosses become the palette (brand, number, optional blend number, strands and
+  the actual Anchor/DMC thread colour and name when the number is known;
+  otherwise a deterministic generated colour and the symbol/stitch name),
+  assigned full cells become full stitches and split 3/4 cells become quarter
+  stitches; unassigned cells remain empty. The XSD button is only enabled once at least one cell has been
+  assigned. Each chart image that does not yet have a complete, fully assigned
+  grid shows a hint line that the XSD is incomplete.
 - If enough space remains for a readable grid (minimum cell size), **page 1
   contains the legend together with the first chart image**; otherwise the
   legend occupies page 1 alone. Remaining chart images follow on further pages.
@@ -395,7 +409,6 @@ step 2).
 
 ## Open points
 
-- **Grid:** Handling of clipped edge cells/partial cells.
 - **Storage & sync:** PWA/offline support.
 
 ## Current implementation status
@@ -593,11 +606,12 @@ step 2).
   with Canvas 2D at 200 DPI. If vector text cannot be encoded (for example
   unsupported Unicode characters), the affected generated-grid page falls
   back to Canvas 2D at 300 DPI. Chart images without a complete grid are
-  skipped with a hint.
+  skipped with a hint. The whole project can also be exported as one Pattern
+  Maker XSD file (`.xsd`) with palette, symbols, full stitches and quarter
+  stitches; the button requires at least one assigned cell and each chart
+  image that is not yet complete and fully assigned shows an incomplete-XSD
+  hint.
 
 ### Still open
 
-- Excerpt from the requirements list “Open points” above as well as the areas
-  not yet implemented: PWA/offline support.
-  Offline transfer via `.csfairy` file and the optional
-  Supabase Cloud sync are implemented.
+- PWA/offline support (PWA manifest/service worker).

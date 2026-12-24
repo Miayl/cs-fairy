@@ -13,6 +13,7 @@
   interface Props {
     image: ProjectImage;
     repository: ProjectRepository;
+    selected?: boolean;
     canMoveUp: boolean;
     canMoveDown: boolean;
     onOpen: (image: ProjectImage, url: string) => void;
@@ -28,6 +29,7 @@
   let {
     image,
     repository,
+    selected = false,
     canMoveUp,
     canMoveDown,
     onOpen,
@@ -80,7 +82,7 @@
   }
 </script>
 
-<article class="image-card">
+<article class={selected ? 'image-card selected' : 'image-card'}>
   <button
     class="preview-button"
     type="button"
@@ -220,6 +222,11 @@
     border-radius: var(--radius-md);
     background: var(--color-surface);
     box-shadow: var(--shadow-sm);
+  }
+
+  .image-card.selected {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 1px var(--color-accent);
   }
 
   .preview-button {

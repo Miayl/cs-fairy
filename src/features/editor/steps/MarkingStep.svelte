@@ -19,6 +19,7 @@
     onToggleMarkedCell: (imageId: string, cell: GridCellRef) => void;
     onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
     onUnmarkCells: (imageId: string, cells: GridCellRef[]) => void;
+    selectionStorageKey: string;
   }
 
   let {
@@ -31,6 +32,7 @@
     onToggleMarkedCell,
     onMarkCells,
     onUnmarkCells,
+    selectionStorageKey,
   }: Props = $props();
 </script>
 
@@ -45,6 +47,7 @@
     {onToggleMarkedCell}
     {onMarkCells}
     {onUnmarkCells}
+    {selectionStorageKey}
   />
 </div>
 

@@ -8,12 +8,14 @@
   import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
+  import { readChartSelection, writeChartSelection } from '../chart-selection-storage';
   import ImageCard from './ImageCard.svelte';
   import ImageLightbox from './ImageLightbox.svelte';
 
   interface Props {
     images: ProjectImage[];
     repository: ProjectRepository;
+    selectionStorageKey: string;
     onImport: (files: File[], kind: ImageKind) => Promise<ImageImportResult>;
     onRemoveImage: (imageId: string) => void;
     onChangeImageKind: (imageId: string, kind: ImageKind) => void;
@@ -27,6 +29,7 @@
   let {
     images,
     repository,
+    selectionStorageKey,
     onImport,
     onRemoveImage,
     onChangeImageKind,
@@ -44,6 +47,17 @@
 
   const chartImages = $derived(images.filter((image) => image.kind === 'chart'));
   const keyImages = $derived(images.filter((image) => image.kind === 'key'));
+  let rememberedChartImageId = $state<string | null>(readChartSelection(selectionStorageKey));
+
+  $effect(() => {
+    rememberedChartImageId = readChartSelection(selectionStorageKey);
+  });
+
+  const selectedChartImageId = $derived(
+    chartImages.some((image) => image.id === rememberedChartImageId)
+      ? rememberedChartImageId
+      : (chartImages[0]?.id ?? null),
+  );
 
   async function importFiles(files: File[]): Promise<void> {
     if (files.length === 0 || importing) return;
@@ -111,6 +125,10 @@
   }
 
   function openLightbox(image: ProjectImage, url: string): void {
+    if (image.kind === 'chart') {
+      rememberedChartImageId = image.id;
+      writeChartSelection(selectionStorageKey, image.id);
+    }
     viewing = { image, url };
   }
 
@@ -199,6 +217,7 @@
             <ImageCard
               {image}
               {repository}
+              selected={image.id === selectedChartImageId}
               canMoveUp={index > 0}
               canMoveDown={index < chartImages.length - 1}
               onOpen={openLightbox}

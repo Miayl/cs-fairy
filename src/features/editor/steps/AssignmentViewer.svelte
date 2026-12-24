@@ -66,6 +66,7 @@
     ) => void;
     onSetSymbolThreshold: (threshold: number) => void;
     onActivateFloss: (flossId: string) => void;
+    selectionStorageKey: string;
   }
 
   let {
@@ -81,6 +82,7 @@
     onResolveCandidates,
     onSetSymbolThreshold,
     onActivateFloss,
+    selectionStorageKey,
   }: Props = $props();
 
   const CELL_PART_LABELS: Record<CellPart, string> = {
@@ -157,6 +159,7 @@
       imageLogLabel: 'tracing image',
       rectificationLogLabel: 'tracing image',
       requireStraighteningEnabled: false,
+      selectionStorageKey,
     },
   );
   const chartImages = $derived(chartView.chartImages);
