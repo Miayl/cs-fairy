@@ -41,6 +41,7 @@
     onRemove: (flossId: string) => void;
     keyExtractionCount?: number;
     onOpenKeyExtraction?: () => void;
+    onCollapse?: () => void;
     allowDeselect?: boolean;
   }
 
@@ -54,6 +55,7 @@
     onRemove,
     keyExtractionCount = 0,
     onOpenKeyExtraction,
+    onCollapse,
     allowDeselect = false,
   }: Props = $props();
 
@@ -286,6 +288,18 @@
           ? flosses.length
           : `${visibleFlosses.length} / ${flosses.length}`}
       </span>
+      {#if onCollapse}
+        <button
+          class="button button-small sidebar-collapse-button"
+          type="button"
+          onclick={onCollapse}
+          aria-label={t('Garn-Seitenleiste einklappen')}
+          title={t('Garn-Seitenleiste einklappen')}
+        >
+          {t('Einklappen')}
+          <Icon name="arrow-right" />
+        </button>
+      {/if}
     </div>
   </div>
 
@@ -559,9 +573,9 @@
 
   .sidebar-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.5rem 0.75rem;
   }
 
   .sidebar-header h2 {
@@ -571,8 +585,16 @@
 
   .sidebar-header-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: 0.35rem;
+    margin-left: auto;
+  }
+
+  .sidebar-collapse-button {
+    border-color: var(--color-accent);
+    color: var(--color-text);
   }
 
   .floss-count {
