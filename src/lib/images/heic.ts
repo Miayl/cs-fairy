@@ -53,8 +53,11 @@ export async function isHeicImage(
 
 // PNG keeps the decoded pixels lossless at full resolution, which matters for
 // later symbol recognition on the stored image.
+// The app enforces a CSP without 'unsafe-eval'; heic-to's CSP-safe build
+// avoids eval/new Function and runs libheif in a same-origin blob worker.
+// worker-src in index.html allows 'self' blob: for that worker.
 export async function convertHeicToPng(blob: Blob): Promise<Blob> {
-  const { heicTo } = await import('heic-to');
+  const { heicTo } = await import('heic-to/csp');
 
   try {
     const png = await heicTo({

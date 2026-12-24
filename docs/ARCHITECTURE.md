@@ -145,7 +145,10 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   LSTM WASM core and English model (`@tesseract.js-data/eng`) are copied from
   `node_modules` into `public/ocr/` by `scripts/sync-ocr-assets.mjs` and served
   same-origin (no CDN requests). `index.html` enforces a CSP whose connect-src
-  is derived from the configured Supabase origin at build/dev time.
+  is derived from the configured Supabase origin at build/dev time; worker-src
+  allows `'self' blob:` for the CSP-safe offline `heic-to/csp` HEIC decoder
+  worker. HEIC/HEIF uploads are converted to PNG before storage so browsers
+  without native HEIC support can display and process them.
   Candidates are reviewed/merged/dismissed.
 - Symbol matching normalizes 12×12 grayscale cell features and compares them
   against manually assigned reference cells (cosine similarity, default

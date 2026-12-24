@@ -38,6 +38,7 @@ const keyLegendRotatedFixture = fileURLToPath(
 const keyLegendPhotoFixture = fileURLToPath(
   new URL('./fixtures/key-legend-photo.jpg', import.meta.url),
 );
+const sampleHeicFixture = fileURLToPath(new URL('./fixtures/sample.heic', import.meta.url));
 
 async function createProjectWithImage(
   page: Page,
@@ -480,6 +481,22 @@ test('renames an image and stores a description with undo and persistence', asyn
   await expect(imageCard.locator('h3')).toHaveText('chart.svg');
   await expect(imageCard.locator('.image-description')).toHaveCount(0);
   await expect(page.getByText('Gespeichert')).toBeVisible();
+});
+
+test('imports HEIC images as PNG under the app CSP', async ({ page }) => {
+  const consoleErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+  await createProjectWithImage(page, 'E2E-HeicImport', sampleHeicFixture);
+  const card = page.locator('.image-card');
+  await expect(card).toHaveCount(1);
+  await expect(card.locator('h3')).toHaveText('sample.heic');
+  await expect(card.locator('.image-meta')).toContainText('96 × 72 px');
+  await expect(card.locator('img')).toBeVisible();
+  expect(
+    consoleErrors.filter((message) => /Content Security Policy|unsafe-eval|HEIC/i.test(message)),
+  ).toEqual([]);
 });
 
 test('remembers the selected chart image per step across tab switches and reloads', async ({
