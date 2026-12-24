@@ -50,7 +50,7 @@ Planned: partial edge cells and a PWA/offline app shell.
 
 ## Supabase sync (optional)
 
-1. Create a Supabase project and run [`supabase/schema.sql`](./supabase/schema.sql)
+1. Create a Supabase project and run [`supabase/schema.sql`](../supabase/schema.sql)
    in the SQL editor (tables, RLS, private `project-images` bucket, Realtime).
 2. Under **Authentication → Providers**, keep **Email** enabled; disable
    **Confirm email** for private use without confirmation mails.
@@ -167,4 +167,5 @@ accepted symbols are written to `src/lib/symbols/custom-symbols.ts`.
 
 - [`REQUIREMENTS.md`](./REQUIREMENTS.md) – functional specification
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) – stack and key decisions
-- [`AGENTS.md`](./AGENTS.md) – working rules
+- [`AGENTS.md`](../AGENTS.md) – working rules
+- [Test grid preview](./preview/testraster.svg) – sample legend and generated grid

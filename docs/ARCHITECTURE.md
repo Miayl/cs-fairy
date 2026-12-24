@@ -149,7 +149,7 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   iOS zoom.
 - Colorblind-friendly Okabe-Ito palette with shapes/patterns/borders: finished
   marks blue hatched `#0072B2`, active floss vermilion dashed `#D55E00`, grid
-  wave points blue and intersections vermilion. Color rules are in `AGENTS.md`.
+  wave points blue and intersections vermilion. Color rules are in `../AGENTS.md`.
 - i18n: English default, German switchable via header flags; German source
   keys map to English in `src/lib/i18n.svelte.ts` (`cs-fairy.language`).
 - Theme: dark default, light switchable via header sun/moon buttons; CSS
