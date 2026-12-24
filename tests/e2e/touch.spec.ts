@@ -511,6 +511,198 @@ test('collapses and restores the floss sidebar on iPad portrait', async ({ page 
     .toBe('true');
 });
 
+test('offers floss actions in a touch menu and warns about assigned cells before removal', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchFlossMenu');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles(gridChartFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const gridImage = page.locator('.image-stage img');
+  await expect(gridImage).toBeVisible();
+  const gridBox = await gridImage.boundingBox();
+  expect(gridBox).not.toBeNull();
+  if (!gridBox) return;
+  for (const [nx, ny] of [
+    [0.1, 0.125],
+    [0.9, 0.125],
+    [0.9, 0.875],
+    [0.1, 0.875],
+  ]) {
+    await touchTap(page, gridBox.x + gridBox.width * nx, gridBox.y + gridBox.height * ny);
+  }
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('310');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  const flossItem = page.locator('.floss-item').first();
+  await expect(flossItem).toContainText('310');
+
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const assignmentBox = await assignmentImage.boundingBox();
+  expect(assignmentBox).not.toBeNull();
+  if (!assignmentBox) return;
+  await touchTap(
+    page,
+    assignmentBox.x + assignmentBox.width * (0.5 / 20),
+    assignmentBox.y + assignmentBox.height * (0.5 / 15),
+  );
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  if (await candidateDialog.isVisible()) {
+    await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  }
+  await expect(flossItem.locator('.floss-assigned')).toContainText('1 Kästchen');
+
+  const menu = flossItem.locator('details.floss-menu');
+  const summary = menu.locator('summary');
+  await expect(summary).toBeVisible();
+  await expect(summary).toHaveAttribute('aria-label', 'Weitere Aktionen für Cross 310');
+  const summaryBox = await summary.boundingBox();
+  expect(summaryBox?.width ?? 0).toBeGreaterThanOrEqual(43);
+  expect(summaryBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await summary.click();
+  await expect(menu).toHaveAttribute('open', '');
+  const menuButtons = menu.locator('.floss-menu-panel button');
+  await expect(menuButtons).toHaveCount(3);
+  for (let index = 0; index < 3; index += 1) {
+    const box = await menuButtons.nth(index).boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(43);
+  }
+  await menu.getByRole('button', { name: 'Garn Cross entfernen', exact: true }).click();
+  const deleteDialog = page.locator('dialog.floss-delete-dialog');
+  await expect(deleteDialog).toBeVisible();
+  await expect(deleteDialog).toContainText('Dabei wird auch 1 zugeordnetes Kästchen entfernt.');
+  const cancelButton = deleteDialog.getByRole('button', { name: 'Abbrechen', exact: true });
+  await expect(cancelButton).toBeFocused();
+  await cancelButton.click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+
+  await menu.getByRole('button', { name: 'Garn Cross entfernen', exact: true }).click();
+  await deleteDialog.getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(0);
+  await expect(page.locator('.floss-status')).toContainText('wurde gelöscht');
+});
+
+test('shows guided grid progress and keeps fine adjustment collapsed on touch', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchGridGuide');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles(gridChartFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const progress = page.locator('.grid-corner-progress');
+  await expect(progress).toContainText('Ecke 1 von 4');
+  await expect(
+    page.locator('.controls-panel').getByRole('group', { name: 'Bild und Rastergröße' }),
+  ).toBeVisible();
+  await expect(
+    page.locator('.controls-panel').getByRole('group', { name: 'Ansicht und Begradigung' }),
+  ).toBeVisible();
+
+  const fineAdjustment = page.locator('details.fine-adjustment');
+  await expect(fineAdjustment).not.toHaveAttribute('open', '');
+  const summary = fineAdjustment.locator('summary');
+  await expect(summary).toContainText('Feinjustierung');
+  const summaryBox = await summary.boundingBox();
+  expect(summaryBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await expect(page.getByRole('button', { name: 'Wellenmodus', exact: true })).toBeHidden();
+
+  const gridImage = page.locator('.image-stage img');
+  await expect(gridImage).toBeVisible();
+  await gridImage.scrollIntoViewIfNeeded();
+  const gridBox = await gridImage.boundingBox();
+  expect(gridBox).not.toBeNull();
+  if (!gridBox) return;
+  for (const [nx, ny] of [
+    [0.1, 0.125],
+    [0.9, 0.125],
+    [0.9, 0.875],
+    [0.1, 0.875],
+  ]) {
+    await touchTap(page, gridBox.x + gridBox.width * nx, gridBox.y + gridBox.height * ny);
+    if (nx === 0.1 && ny === 0.125) await expect(progress).toContainText('Ecke 2 von 4');
+  }
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+  await expect(progress).toContainText('Alle 4 Ecken gesetzt');
+  await expect(page.locator('.grid-suggestion')).toContainText('übernommen');
+
+  await summary.click();
+  await expect(fineAdjustment).toHaveAttribute('open', '');
+  const waveButton = page.getByRole('button', { name: 'Wellenmodus', exact: true });
+  await expect(waveButton).toBeVisible();
+  const waveBox = await waveButton.boundingBox();
+  expect(waveBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
+});
+
+test('moves image cards from a touch menu and keeps primary actions visible', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchImageMenu');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles([gridChartFixture, chartFixture]);
+  await expect(page.getByText('2 Bilder importiert.')).toBeVisible();
+
+  const cards = page.locator('.image-card');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0).locator('h3')).toHaveText('chart-grid.svg');
+  await expect(cards.nth(1).locator('h3')).toHaveText('chart.svg');
+  const editButton = cards.nth(0).getByRole('button', { name: 'Bild bearbeiten', exact: true });
+  await expect(editButton).toBeVisible();
+  const editBox = await editButton.boundingBox();
+  expect(editBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  const fullscreenButton = cards.nth(0).getByTitle('Vollbild');
+  await expect(fullscreenButton).toBeVisible();
+  const fullscreenBox = await fullscreenButton.boundingBox();
+  expect(fullscreenBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await expect(
+    page.getByRole('button', { name: 'chart.svg nach oben verschieben', exact: true }),
+  ).toHaveCount(0);
+
+  const secondCard = cards.nth(1);
+  const menuSummary = secondCard.locator('details.image-more-menu summary');
+  await expect(menuSummary).toHaveAttribute('aria-label', 'Weitere Aktionen für chart.svg');
+  const menuSummaryBox = await menuSummary.boundingBox();
+  expect(menuSummaryBox?.width ?? 0).toBeGreaterThanOrEqual(43);
+  expect(menuSummaryBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await menuSummary.click();
+  const moveUp = secondCard.getByRole('button', {
+    name: 'chart.svg nach oben verschieben',
+    exact: true,
+  });
+  await expect(moveUp).toBeVisible();
+  const moveUpBox = await moveUp.boundingBox();
+  expect(moveUpBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await expect(
+    secondCard.getByRole('button', { name: 'chart.svg entfernen', exact: true }),
+  ).toBeVisible();
+  await moveUp.click();
+  await expect(cards.nth(0).locator('h3')).toHaveText('chart.svg');
+  await expect(cards.nth(1).locator('h3')).toHaveText('chart-grid.svg');
+});
+
 test('keeps editor toolbars sticky and hints collapsible on touch', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
   await page.goto('/');
@@ -567,16 +759,28 @@ test('opens projects from the card and deletes with a custom dialog', async ({ p
   await page.getByRole('button', { name: 'Projekt E2E-TouchDelete löschen', exact: true }).click();
   const deleteDialog = page.locator('dialog.delete-dialog');
   await expect(deleteDialog).toBeVisible();
+  await expect(deleteDialog.locator('.modal-header')).toBeVisible();
+  await expect(deleteDialog.locator('.modal-body')).toBeVisible();
+  await expect(deleteDialog.locator('.modal-footer')).toBeVisible();
   await expect(deleteDialog).toContainText('Papierkorb');
-  await deleteDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  const cancelDelete = deleteDialog.getByRole('button', { name: 'Abbrechen', exact: true });
+  await expect(cancelDelete).toBeFocused();
+  const cancelBox = await cancelDelete.boundingBox();
+  expect(cancelBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await cancelDelete.click();
   await expect(deleteDialog).not.toBeVisible();
   await expect(card).toHaveCount(1);
+  await expect(
+    page.getByRole('button', { name: 'Projekt E2E-TouchDelete löschen', exact: true }),
+  ).toBeFocused();
 
   await page.getByRole('button', { name: 'Projekt E2E-TouchDelete löschen', exact: true }).click();
+  await expect(deleteDialog).toBeVisible();
   await deleteDialog.getByRole('button', { name: 'Löschen', exact: true }).click();
   await expect(card).toHaveCount(0);
   await expect(page.locator('section.trash-section')).toContainText('E2E-TouchDelete');
   await expect(page.locator('.status-message')).toContainText('Papierkorb');
+  await expect(page.locator('.status-message')).toHaveAttribute('aria-live', 'polite');
 });
 
 test('fits the XSD layout dialog on iPad and keeps actions reachable', async ({ page }) => {
@@ -588,6 +792,9 @@ test('fits the XSD layout dialog on iPad and keeps actions reachable', async ({ 
   await imageInput.waitFor({ state: 'attached' });
   await imageInput.setInputFiles([gridChartFixture, chartFixture]);
   await expect(page.getByText('2 Bilder importiert.')).toBeVisible();
+  const layoutPreview = page.locator('.xsd-layout-preview');
+  await expect(layoutPreview).toBeVisible();
+  await expect(layoutPreview.locator('.xsd-preview-cell.occupied')).toHaveCount(2);
 
   await page.getByRole('button', { name: 'Layout ändern', exact: true }).click();
   const dialog = page.locator('dialog.xsd-layout-dialog');

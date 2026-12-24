@@ -876,7 +876,7 @@
         </div>
       </div>
     {:else if remoteMessage}
-      <p class="remote-update-message" role="status">{remoteMessage}</p>
+      <p class="remote-update-message" role="status" aria-live="polite">{remoteMessage}</p>
     {/if}
 
     <div class={canShowFlossSidebar && flossSidebarOpen ? 'editor-body' : 'editor-body single-column'}>
