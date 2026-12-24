@@ -354,7 +354,7 @@
           showNumberPlaceholders
         />
         {#if addError}
-          <p class="error" role="alert">{addError}</p>
+          <p class="error" role="alert" aria-live="assertive">{addError}</p>
         {/if}
         <button class="button button-primary" type="submit">
           <Icon name="plus" />
@@ -655,7 +655,7 @@
     top: 1rem;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: var(--space-4);
     min-width: 0;
     max-height: calc(100vh - 2rem);
     padding: 1.1rem;
@@ -675,11 +675,11 @@
   .floss-status {
     margin: 0;
     padding: 0.45rem 0.55rem;
-    border: 1px solid color-mix(in srgb, var(--color-success) 45%, var(--color-border));
+    border: 1px solid var(--color-success-border);
     border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--color-success) 10%, var(--color-surface));
+    background: var(--color-success-surface);
     color: var(--color-success);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
     line-height: 1.35;
   }
 
@@ -692,7 +692,7 @@
   .floss-delete-note {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
     line-height: 1.4;
   }
 
@@ -700,12 +700,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 0.75rem;
+    gap: var(--space-2) var(--space-3);
   }
 
   .sidebar-header h2 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: var(--font-size-lg);
   }
 
   .sidebar-header-actions {
@@ -730,7 +730,7 @@
     border-radius: 999px;
     background: var(--color-surface-muted);
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   .key-extract-button {
@@ -741,7 +741,7 @@
 
   .add-section {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .add-toggle {
@@ -762,11 +762,11 @@
     min-width: 1.25rem;
     height: 1.25rem;
     place-content: center;
-    padding: 0 0.25rem;
+    padding: 0 var(--space-1);
     border-radius: 999px;
     background: var(--color-accent);
     color: var(--color-accent-contrast);
-    font-size: 0.75rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
   }
 
@@ -779,7 +779,7 @@
   .list-tools {
     display: grid;
     gap: 0.45rem;
-    padding: 0.5rem;
+    padding: var(--space-2);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-surface-muted);
@@ -809,18 +809,18 @@
     min-width: 1.1rem;
     height: 1.1rem;
     place-content: center;
-    padding: 0 0.25rem;
+    padding: 0 var(--space-1);
     border-radius: 999px;
     background: var(--color-accent);
     color: var(--color-accent-contrast);
-    font-size: 0.7rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
   }
 
   .filter-panel {
     display: grid;
     gap: 0.45rem;
-    padding-top: 0.5rem;
+    padding-top: var(--space-2);
     border-top: 1px solid var(--color-border);
   }
 
@@ -846,14 +846,14 @@
   .list-tools .field-label {
     gap: 0.2rem;
     min-width: 0;
-    font-size: 0.78rem;
+    font-size: var(--font-size-xs);
   }
 
   .list-tools .input {
     min-width: 0;
     min-height: 2.15rem;
     padding: 0.3rem 0.45rem;
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
   }
 
   .list-toggle {
@@ -861,7 +861,7 @@
     align-items: center;
     gap: 0.4rem;
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
     cursor: pointer;
   }
 
@@ -876,7 +876,7 @@
   .empty-state {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.92rem;
+    font-size: var(--font-size-sm);
   }
 
   .floss-list {
@@ -895,7 +895,7 @@
   .floss-item {
     display: grid;
     gap: 0.3rem;
-    padding: 0.45rem 0.5rem;
+    padding: 0.45rem var(--space-2);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-bg);
@@ -913,7 +913,7 @@
   .floss-summary {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
     min-width: 0;
   }
 
@@ -945,7 +945,7 @@
     border-radius: 0.4rem;
     background: var(--color-surface);
     color: var(--color-accent);
-    font-size: 0.75rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
   }
 
@@ -969,21 +969,21 @@
   }
 
   .floss-stitch {
-    font-size: 0.92rem;
+    font-size: var(--font-size-sm);
     font-weight: 600;
   }
 
   .floss-number {
     overflow: hidden;
     color: var(--color-text-muted);
-    font-size: 0.84rem;
+    font-size: var(--font-size-sm);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .floss-assigned {
     color: var(--color-text-muted);
-    font-size: 0.78rem;
+    font-size: var(--font-size-xs);
   }
 
   .floss-actions {
@@ -1012,7 +1012,7 @@
     min-height: 2rem;
     place-content: center;
     padding: 0;
-    font-size: 1.1rem;
+    font-size: var(--font-size-lg);
     font-weight: 700;
     line-height: 1;
     list-style: none;
@@ -1061,7 +1061,7 @@
   @media (pointer: coarse) {
     .list-tools .input {
       min-height: 2.75rem;
-      font-size: 1rem;
+      font-size: var(--font-size-md);
     }
 
     .filter-toggle {

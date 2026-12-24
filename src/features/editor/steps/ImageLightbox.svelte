@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { t } from '../../../lib/i18n.svelte';
   import Icon from '../../../ui/Icon.svelte';
   import ImageViewport from '../../../ui/ImageViewport.svelte';
   import ZoomControls from '../../../ui/ZoomControls.svelte';
+  import { captureFocus, restoreFocus } from '../../../ui/focus-return';
 
   interface Props {
     src: string;
@@ -20,14 +22,17 @@
   let { src, title, description, onClose }: Props = $props();
 
   let dialogElement: HTMLDialogElement | undefined = $state();
+  let returnFocus: HTMLElement | null = null;
   let viewport = $state<ImageViewportHandle | undefined>();
   let zoom = $state(1);
 
-  $effect(() => {
-    const dialog = dialogElement;
-    if (dialog && !dialog.open) {
-      dialog.showModal();
+  onMount(() => {
+    returnFocus = captureFocus();
+    if (dialogElement && !dialogElement.open) {
+      dialogElement.showModal();
+      dialogElement.focus({ preventScroll: true });
     }
+    return () => restoreFocus(returnFocus);
   });
 
   $effect(() => {
@@ -53,6 +58,7 @@
 <dialog
   bind:this={dialogElement}
   class="lightbox"
+  tabindex="-1"
   oncancel={handleCancel}
   onclick={handleBackdropClick}
   aria-label={t('Vollbildansicht: {title}', { title })}
@@ -100,7 +106,7 @@
     height: 100dvh;
     max-height: 100dvh;
     margin: 0;
-    padding: 1rem;
+    padding: var(--space-4);
     overflow: hidden;
     border: 0;
     background: transparent;
@@ -118,13 +124,13 @@
   .lightbox-content {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
-    gap: 0.75rem;
+    gap: var(--space-3);
     width: min(100%, 90rem);
     height: 100%;
     max-height: 100%;
     min-height: 0;
     margin: 0 auto;
-    padding: 1rem;
+    padding: var(--space-4);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
@@ -136,7 +142,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .lightbox-title {
@@ -146,13 +152,13 @@
   .lightbox-header h2 {
     margin: 0;
     overflow-wrap: anywhere;
-    font-size: 1.1rem;
+    font-size: var(--font-size-lg);
   }
 
   .lightbox-description {
-    margin: 0.25rem 0 0;
+    margin: var(--space-1) 0 0;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
     line-height: 1.35;
     overflow-wrap: anywhere;
     white-space: pre-wrap;

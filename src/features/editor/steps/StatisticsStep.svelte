@@ -625,13 +625,13 @@
 <style>
   .statistics-step {
     display: grid;
-    gap: 1rem;
+    gap: var(--space-4);
   }
 
   .statistics-panel {
     display: grid;
-    gap: 0.25rem;
-    padding: 1rem;
+    gap: var(--space-1);
+    padding: var(--space-4);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
@@ -640,7 +640,7 @@
 
   .statistics-panel h2 {
     margin: 0;
-    font-size: 1.05rem;
+    font-size: var(--font-size-md);
   }
 
   .panel-header {
@@ -648,23 +648,23 @@
     flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .progress-percent {
     color: var(--color-accent);
-    font-size: 1.35rem;
+    font-size: var(--font-size-xl);
     font-variant-numeric: tabular-nums;
   }
 
   .statistics-hint {
-    margin: 0.3rem 0 0.75rem;
+    margin: 0.3rem 0 var(--space-3);
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   .statistics-empty {
-    margin: 0.5rem 0 0;
+    margin: var(--space-2) 0 0;
     color: var(--color-text-muted);
   }
 
@@ -689,14 +689,14 @@
   .summary-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-    gap: 0.75rem;
+    gap: var(--space-3);
     margin-top: 0.65rem;
   }
 
   .summary-card {
     display: grid;
     gap: 0.15rem;
-    padding: 0.75rem 0.85rem;
+    padding: var(--space-3) 0.85rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-bg);
@@ -708,18 +708,18 @@
 
   .summary-label {
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
   }
 
   .summary-value {
-    font-size: clamp(1.35rem, 2.4vw, 1.8rem);
+    font-size: clamp(var(--font-size-xl), 2.4vw, var(--font-size-2xl));
     font-variant-numeric: tabular-nums;
     line-height: 1.15;
   }
 
   .summary-detail {
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
   }
 
   .panel-header .statistics-hint {
@@ -729,7 +729,7 @@
   .period-toggle {
     display: inline-flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
+    gap: var(--space-1);
   }
 
   .range-controls {
@@ -737,14 +737,14 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: 0.6rem;
-    margin-top: 0.75rem;
+    margin-top: var(--space-3);
   }
 
   .range-field {
     display: grid;
     gap: 0.2rem;
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
   }
 
   .range-field .range-input {
@@ -763,7 +763,7 @@
     display: flex;
     align-items: stretch;
     gap: 0.3rem;
-    margin-top: 0.75rem;
+    margin-top: var(--space-3);
   }
 
   .daily-chart-viewport {
@@ -801,7 +801,7 @@
     grid-template-columns: repeat(var(--chart-count, 14), minmax(1.35rem, 1fr));
     gap: 0.3rem;
     align-items: end;
-    padding: 0.75rem 0.4rem 0.4rem;
+    padding: var(--space-3) 0.4rem 0.4rem;
     overflow-x: auto;
     scrollbar-width: thin;
     border: 1px solid var(--color-border);
@@ -827,7 +827,7 @@
 
   .daily-bar-value {
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
     font-variant-numeric: tabular-nums;
     line-height: 1rem;
   }
@@ -860,7 +860,7 @@
 
   .daily-date {
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -871,7 +871,7 @@
   }
 
   .daily-list-details {
-    margin-top: 0.75rem;
+    margin-top: var(--space-3);
     padding: 0.45rem 0.55rem 0.55rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
@@ -884,7 +884,7 @@
     gap: 0.4rem;
     min-height: 2rem;
     color: var(--color-text);
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
     font-weight: 600;
     cursor: pointer;
   }
@@ -898,7 +898,7 @@
     border-radius: 999px;
     background: var(--color-surface-muted);
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
   }
 
@@ -914,12 +914,12 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: var(--space-2);
     padding: 0.4rem 0.55rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-bg);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   .daily-list-date {
@@ -947,7 +947,7 @@
   .statistics-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
-    gap: 1rem;
+    gap: var(--space-4);
     align-items: start;
   }
 
@@ -955,14 +955,14 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
     gap: 0.65rem;
-    margin: 0.75rem 0 0;
+    margin: var(--space-3) 0 0;
   }
 
   .metric-item {
     display: grid;
     gap: 0.15rem;
     align-content: start;
-    padding: 0.65rem 0.75rem;
+    padding: 0.65rem var(--space-3);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-bg);
@@ -970,31 +970,31 @@
 
   .metric-item dt {
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
   }
 
   .metric-item dd {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: var(--font-size-lg);
     font-variant-numeric: tabular-nums;
     font-weight: 700;
   }
 
   .metric-sub {
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
   }
 
   .statistics-projection {
     margin: 0.8rem 0 0;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   .chart-progress-list {
     display: grid;
     gap: 0.65rem;
-    margin: 0.75rem 0 0;
+    margin: var(--space-3) 0 0;
     padding: 0;
     list-style: none;
   }
@@ -1009,7 +1009,7 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 0.4rem;
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   .chart-progress-name {

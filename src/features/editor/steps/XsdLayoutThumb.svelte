@@ -42,7 +42,7 @@
   .xsd-layout-thumb-placeholder {
     place-content: center;
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
     font-weight: 600;
   }
 </style>

@@ -229,7 +229,7 @@
     </div>
 
     {#if selectedLayoutImage}
-      <p class="xsd-layout-selection-status" role="status">
+      <p class="xsd-layout-selection-status" role="status" aria-live="polite">
         {t('Ausgewählt: {name}. Jetzt ein Zielkästchen antippen.', {
           name: getImageDisplayName(selectedLayoutImage),
         })}
@@ -286,9 +286,9 @@
   .xsd-layout-dialog-content {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--space-3);
     max-height: calc(100dvh - 1rem);
-    padding: 1rem;
+    padding: var(--space-4);
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
     overflow: hidden;
   }
@@ -298,18 +298,18 @@
     flex: 0 0 auto;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .xsd-layout-dialog-header h2 {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: var(--font-size-lg);
   }
 
   .xsd-layout-dialog-hint {
     margin: 0.3rem 0 0;
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
     line-height: 1.4;
   }
 
@@ -317,7 +317,7 @@
     display: grid;
     flex: 1 1 auto;
     grid-template-columns: repeat(var(--layout-columns), minmax(5rem, 1fr));
-    gap: 0.5rem;
+    gap: var(--space-2);
     min-height: 0;
     padding: 0.15rem;
     overflow: auto;
@@ -368,7 +368,7 @@
   .xsd-layout-cell-name {
     display: -webkit-box;
     overflow: hidden;
-    font-size: 0.78rem;
+    font-size: var(--font-size-xs);
     line-height: 1.25;
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
@@ -395,7 +395,7 @@
     border-radius: var(--radius-sm);
     background: var(--color-surface-muted);
     color: var(--color-text);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
     font-weight: 600;
   }
 
@@ -404,7 +404,7 @@
     display: flex;
     flex: 0 0 auto;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .xsd-layout-dialog-footer {

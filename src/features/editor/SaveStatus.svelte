@@ -44,7 +44,7 @@
     align-items: center;
     gap: 0.4rem;
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
     white-space: nowrap;
   }
 
