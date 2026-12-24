@@ -3155,6 +3155,71 @@ test('activates the assigned floss when clicking an assigned cell without active
   await expect(flossItems.nth(0)).not.toHaveClass(/active/);
 });
 
+test('scrolls the floss sidebar to the floss activated by clicking an assigned cell', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-ActivateScroll', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+
+  const addButton = page.getByRole('button', { name: 'Garn hinzufügen', exact: true });
+  const addNumber = page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true });
+  for (let index = 0; index < 20; index += 1) {
+    await addNumber.fill(String(index + 1));
+    await addButton.click();
+  }
+  const flossItems = page.locator('.floss-item');
+  await expect(flossItems).toHaveCount(20);
+  await expect(flossItems.last()).toHaveClass(/active/);
+  const list = page.locator('.floss-list');
+  await expect.poll(async () => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+  const box = await assignmentImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  const clickAssignedCell = async () => {
+    await page.mouse.click(box.x + box.width * (0.5 / 20), box.y + box.height * (0.5 / 15));
+  };
+
+  await clickAssignedCell();
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  await expect
+    .poll(async () => {
+      if (await candidateDialog.isVisible()) return true;
+      return await page.locator('.candidate-empty-message').isVisible();
+    })
+    .toBe(true);
+  if (await candidateDialog.isVisible()) {
+    await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  }
+
+  await flossItems.last().locator('.floss-select').click();
+  await expect(page.locator('.assignment-active')).toContainText('Noch kein Garn ausgewählt');
+  await list.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await expect.poll(async () => list.evaluate((element) => element.scrollTop)).toBe(0);
+
+  await clickAssignedCell();
+  await expect(flossItems.last()).toHaveClass(/active/);
+  await expect
+    .poll(async () =>
+      list.evaluate((element) => {
+        const item = element.querySelector('.floss-item:last-child');
+        if (!item) return false;
+        const listRect = element.getBoundingClientRect();
+        const itemRect = item.getBoundingClientRect();
+        return itemRect.top >= listRect.top - 1 && itemRect.bottom <= listRect.bottom + 1;
+      }),
+    )
+    .toBe(true);
+});
+
 test('removes assigned cells with right click in Zuordnung', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-AssignRightClick', gridChartFixture);
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
@@ -3915,6 +3980,9 @@ test('scrolls long floss lists inside the sidebar without scrolling the page', a
   expect(layout.overflowY).toBe('auto');
   expect(layout.scrollHeight).toBeGreaterThan(layout.clientHeight);
 
+  await list.evaluate((element) => {
+    element.scrollTop = 0;
+  });
   await list.hover();
   const before = await page.evaluate(() => ({
     pageScroll: window.scrollY,

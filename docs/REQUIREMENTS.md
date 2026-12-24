@@ -209,7 +209,8 @@ step 2).
 - **Manual assignment:** Cells can also be added manually.
 - **Floss selection:** Clicking a floss in the sidebar activates it for assignment
   and marking; clicking the active floss again deactivates it (also after
-  reloading a project). With no active floss, clicking an already assigned
+  reloading a project). The sidebar scrolls the active floss into view when
+  the active selection changes. With no active floss, clicking an already assigned
   cell or triangle activates the floss assigned there; clicking an unassigned
   cell creates a new floss as before.
 - **Unassigned overview:** Assignment shows how many cells are not yet fully

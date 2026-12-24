@@ -378,6 +378,9 @@ test('shows the existing floss list in the sidebar at iPad portrait width', asyn
   expect(listMetrics.clientHeight).toBeGreaterThan(200);
   expect(listMetrics.scrollHeight).toBeGreaterThan(listMetrics.clientHeight);
   await expect(page.locator('.floss-item').first()).toContainText('310');
+  await list.evaluate((element) => {
+    element.scrollTop = 0;
+  });
 
   const secondFloss = page.locator('.floss-item').nth(1).locator('.floss-select');
   const secondBox = await secondFloss.boundingBox();
