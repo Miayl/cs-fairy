@@ -478,25 +478,45 @@ test('collapses and restores the floss sidebar on iPad portrait', async ({ page 
   await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   const sidebar = page.locator('.floss-sidebar');
-  const toggle = page.getByRole('button', { name: 'Garne', exact: true });
+  const collapse = page.getByRole('button', {
+    name: 'Garn-Seitenleiste einklappen',
+    exact: true,
+  });
+  const reopen = page.getByRole('button', {
+    name: 'Garn-Seitenleiste einblenden',
+    exact: true,
+  });
   await expect(sidebar).toBeVisible();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  const toggleBox = await toggle.boundingBox();
-  expect(toggleBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await expect(collapse).toBeVisible();
+  const collapseBox = await collapse.boundingBox();
+  expect(collapseBox?.height ?? 0).toBeGreaterThanOrEqual(43);
 
-  await toggle.click();
+  await collapse.click();
   await expect(sidebar).toHaveCount(0);
   await expect(page.locator('.editor-body')).toHaveClass(/single-column/);
+  const inlineReopen = page.getByRole('button', { name: 'Garne einblenden', exact: true });
+  await expect(inlineReopen).toBeVisible();
+  const inlineReopenBox = await inlineReopen.boundingBox();
+  expect(inlineReopenBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await expect(reopen).toBeVisible();
+  const reopenBox = await reopen.boundingBox();
+  expect(reopenBox?.width ?? 0).toBeGreaterThanOrEqual(43);
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('cs-fairy.show-floss-sidebar')))
     .toBe('false');
 
-  await toggle.click();
+  await inlineReopen.click();
   await expect(sidebar).toBeVisible();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(collapse).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('cs-fairy.show-floss-sidebar')))
     .toBe('true');
+
+  await collapse.click();
+  await expect(sidebar).toHaveCount(0);
+  await reopen.click();
+  await expect(sidebar).toBeVisible();
+  await expect(collapse).toBeVisible();
 });
 
 test('keeps editor toolbars sticky and hints collapsible on touch', async ({ page }) => {

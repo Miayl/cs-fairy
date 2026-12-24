@@ -3,6 +3,7 @@
     name:
       | 'arrow-down'
       | 'arrow-left'
+      | 'arrow-right'
       | 'arrow-up'
       | 'check'
       | 'close'
@@ -97,6 +98,9 @@
   {:else if name === 'arrow-left'}
     <path d="m12 19-7-7 7-7" />
     <path d="M19 12H5" />
+  {:else if name === 'arrow-right'}
+    <path d="m12 5 7 7-7 7" />
+    <path d="M5 12h14" />
   {:else if name === 'arrow-up'}
     <path d="m5 12 7-7 7 7" />
     <path d="M12 19V5" />

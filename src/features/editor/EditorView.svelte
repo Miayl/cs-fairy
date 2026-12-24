@@ -787,21 +787,6 @@
         </nav>
 
         <div class="history-controls">
-          {#if canShowFlossSidebar}
-            <button
-              class="button sidebar-toggle"
-              type="button"
-              aria-pressed={flossSidebarOpen}
-              aria-label={t('Garne')}
-              onclick={() => (flossSidebarOpen = !flossSidebarOpen)}
-              title={flossSidebarOpen
-                ? t('Garn-Seitenleiste ausblenden')
-                : t('Garn-Seitenleiste einblenden')}
-            >
-              <Icon name={flossSidebarOpen ? 'eye-off' : 'eye'} />
-              <span class="sidebar-toggle-label">{t('Garne')}</span>
-            </button>
-          {/if}
           {#if canShowLegendImages && keyImages.length > 0}
             <button
               class="button legend-toggle"
@@ -896,6 +881,18 @@
 
     <div class={canShowFlossSidebar && flossSidebarOpen ? 'editor-body' : 'editor-body single-column'}>
       <main class="step-content">
+        {#if canShowFlossSidebar && !flossSidebarOpen}
+          <div class="sidebar-reopen-bar">
+            <button
+              class="button sidebar-reopen-inline"
+              type="button"
+              onclick={() => (flossSidebarOpen = true)}
+            >
+              <Icon name="arrow-left" />
+              {t('Garne einblenden')}
+            </button>
+          </div>
+        {/if}
         <div class={legendImagesOpen ? 'step-workspace legend-open' : 'step-workspace'}>
           <div class="step-workspace-main">
             {#if activeStep === 'images'}
@@ -998,7 +995,20 @@
           allowDeselect={activeStep === 'tracing' || activeStep === 'marking'}
           keyExtractionCount={pendingKeyFlossCount}
           onOpenKeyExtraction={() => (showKeyExtraction = true)}
+          onCollapse={() => (flossSidebarOpen = false)}
         />
+      {/if}
+      {#if canShowFlossSidebar && !flossSidebarOpen}
+        <button
+          class="floss-sidebar-reopen"
+          type="button"
+          onclick={() => (flossSidebarOpen = true)}
+          aria-label={t('Garn-Seitenleiste einblenden')}
+          title={t('Garn-Seitenleiste einblenden')}
+        >
+          <Icon name="arrow-left" />
+          <span>{t('Garne')}</span>
+        </button>
       {/if}
     </div>
 
@@ -1117,14 +1127,50 @@
     background: var(--color-surface);
   }
 
-  .legend-toggle,
-  .sidebar-toggle {
+  .legend-toggle {
     flex: 0 0 auto;
     gap: 0.3rem;
     height: 2.75rem;
     min-height: 2.75rem;
     padding: 0 0.6rem;
     white-space: nowrap;
+  }
+
+  .sidebar-reopen-bar {
+    margin-bottom: 0.75rem;
+  }
+
+  .sidebar-reopen-inline {
+    gap: 0.35rem;
+    border-color: var(--color-accent);
+  }
+
+  .floss-sidebar-reopen {
+    position: fixed;
+    top: 50%;
+    right: 0;
+    z-index: 20;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+    min-width: 2.75rem;
+    min-height: 5rem;
+    padding: 0.65rem 0.4rem;
+    border: 1px solid var(--color-accent);
+    border-right: 0;
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
+    transform: translateY(-50%);
+  }
+
+  .floss-sidebar-reopen span {
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    writing-mode: vertical-rl;
   }
 
   .history-button :global(svg) {
@@ -1302,8 +1348,7 @@
       gap: 0.25rem;
     }
 
-    .legend-toggle,
-    .sidebar-toggle {
+    .legend-toggle {
       gap: 0.3rem;
       padding: 0 0.5rem;
       font-size: 0.9rem;
@@ -1320,8 +1365,7 @@
       font-size: 0.82rem;
     }
 
-    .legend-toggle,
-    .sidebar-toggle {
+    .legend-toggle {
       padding: 0 0.4rem;
       font-size: 0.82rem;
     }
