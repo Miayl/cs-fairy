@@ -2999,14 +2999,15 @@ test('exports all chart images in one PDF and mixes straightened images with gen
   expect(fullBytes.equals(partialBytes)).toBe(false);
 });
 
-test('exports a chart with a complete grid as XSD', async ({ page }) => {
+test('exports the whole project as one XSD and warns when it is incomplete', async ({ page }) => {
   const projectName = 'E2E-XsdExport';
   await createProjectWithImage(page, projectName, gridChartFixture);
   await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
   await expect(page.locator('.export-item')).toHaveCount(1);
-  await expect(
-    page.locator('.export-item').getByRole('button', { name: 'XSD exportieren', exact: true }),
-  ).toHaveCount(0);
+  const xsdButton = page.getByRole('button', { name: 'XSD exportieren', exact: true });
+  await expect(xsdButton).toHaveCount(1);
+  await expect(xsdButton).toBeDisabled();
+  await expect(page.locator('.export-warning')).toBeVisible();
 
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
@@ -3019,10 +3020,46 @@ test('exports a chart with a complete grid as XSD', async ({ page }) => {
   await expect(page.locator('.corner-marker')).toHaveCount(4);
 
   await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
-  const xsdButton = page
-    .locator('.export-item')
-    .getByRole('button', { name: 'XSD exportieren', exact: true });
-  await expect(xsdButton).toBeVisible();
+  await expect(xsdButton).toBeDisabled();
+  await expect(page.locator('.export-warning')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const assignmentBox = await assignmentImage.boundingBox();
+  expect(assignmentBox).not.toBeNull();
+  if (!assignmentBox) return;
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  const closeCandidatesWhenReady = async () => {
+    await expect
+      .poll(async () => {
+        if (await candidateDialog.isVisible()) return true;
+        return await page.locator('.candidate-empty-message').isVisible();
+      })
+      .toBe(true);
+    if (await candidateDialog.isVisible()) {
+      await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    }
+  };
+  for (const [nx, ny] of [
+    [0.25, 0.25],
+    [0.75, 0.25],
+    [0.25, 0.75],
+    [0.75, 0.75],
+  ] as const) {
+    await page.mouse.click(
+      assignmentBox.x + assignmentBox.width * nx,
+      assignmentBox.y + assignmentBox.height * ny,
+    );
+    await closeCandidatesWhenReady();
+  }
+  await expect(page.locator('.unassigned-count')).toHaveText(
+    'Noch nicht zugeordnet: 0 von 4 Kästchen',
+  );
+
+  await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  await expect(page.locator('.export-warning')).toHaveCount(0);
+  await expect(xsdButton).toBeEnabled();
   const downloadPromise = page.waitForEvent('download');
   await xsdButton.click();
   const download = await downloadPromise;
@@ -3034,7 +3071,7 @@ test('exports a chart with a complete grid as XSD', async ({ page }) => {
   expect(bytes.subarray(0, 2)).toEqual(Buffer.from([0x10, 0x05]));
   expect(bytes.readUInt16LE(0x2e5)).toBe(2);
   expect(bytes.readUInt16LE(0x2e7)).toBe(2);
-  expect(bytes.readUInt16LE(0x2f9)).toBe(0);
+  expect(bytes.readUInt16LE(0x2f9)).toBeGreaterThan(0);
   await expect(page.getByText(`XSD „${projectName}.xsd“ wurde exportiert.`)).toBeVisible();
 });
 

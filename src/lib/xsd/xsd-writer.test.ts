@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createImageGrid } from '../../domain/gridding/model';
 import { createFloss, createProject, type Floss } from '../../domain/project/model';
-import { buildChartXsd } from './chart-xsd';
+import { buildProjectXsd } from './chart-xsd';
 import { encodeXsdPattern, type XsdPaletteEntry, type XsdPatternData } from './xsd-writer';
 
 const decoder = new TextDecoder();
@@ -326,7 +326,7 @@ describe('encodeXsdPattern', () => {
   });
 });
 
-describe('buildChartXsd', () => {
+describe('buildProjectXsd', () => {
   function createXsdProject() {
     const project = createProject('Kreuzstich', { id: 'project-1' });
     const image = {
@@ -415,16 +415,13 @@ describe('buildChartXsd', () => {
     return { project, grid, image };
   }
 
-  it('maps flosses, brands, symbols, cells and file names to XSD', () => {
-    const { project, grid, image } = createXsdProject();
-    const result = buildChartXsd({
-      project,
-      image,
-      grid,
-    });
+  it('maps flosses, brands, symbols, cells and project file name to XSD', () => {
+    const { project } = createXsdProject();
+    const result = buildProjectXsd({ project });
     expect(result.fileName).toBe('Kreuzstich.xsd');
     expect(result.width).toBe(2);
     expect(result.height).toBe(2);
+    expect(result.imageCount).toBe(1);
     expect(result.paletteSize).toBe(3);
 
     const parsed = parseXsd(result.bytes);
@@ -442,27 +439,58 @@ describe('buildChartXsd', () => {
     expect(parsed.smallBuffers).toEqual([[36, 0, 0, 0, 2, 0, 0, 1, 0, 0]]);
   });
 
-  it('includes the chart name in the file name when requested', () => {
-    const { project, grid, image } = createXsdProject();
-    const result = buildChartXsd({
-      project,
-      image,
-      grid,
-      includeImageName: true,
+  it('combines all chart images into one XSD in image order', () => {
+    const { project, grid } = createXsdProject();
+    const secondImage = {
+      id: 'chart-2',
+      kind: 'chart' as const,
+      fileName: 'chart-2.png',
+      displayName: 'Chart B',
+      description: 'Zweite Beschreibung',
+      mimeType: 'image/png',
+      size: 12,
+      width: 100,
+      height: 100,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const secondGrid = createImageGrid('chart-2');
+    secondGrid.columns = 3;
+    secondGrid.rows = 1;
+    project.images = [...project.images, secondImage];
+    project.grids = [grid, secondGrid];
+    project.assignments.push({
+      imageId: 'chart-2',
+      flossId: 'floss-anchor',
+      cells: [{ row: 0, column: 2 }],
+      referenceCells: [],
+      dismissedCandidates: [],
     });
-    expect(result.fileName).toBe('Kreuzstich - Chart A.xsd');
-    expect(parseXsd(result.bytes).title).toBe('Kreuzstich – Chart A');
+
+    const result = buildProjectXsd({ project });
+    expect(result.fileName).toBe('Kreuzstich.xsd');
+    expect(result.width).toBe(3);
+    expect(result.height).toBe(3);
+    expect(result.imageCount).toBe(2);
+
+    const parsed = parseXsd(result.bytes);
+    expect(parsed.notes).toBe('Beschreibung\nZweite Beschreibung');
+    expect(parsed.cells).toEqual([
+      1 << 16,
+      0,
+      0x0f000000,
+      -2147483648,
+      0x0f000000,
+      0x0f000000,
+      0x0f000000,
+      0x0f000000,
+      0,
+    ]);
+    expect(parsed.smallBuffers).toHaveLength(1);
   });
 
-  it('rejects an incomplete grid', () => {
-    const { project, grid, image } = createXsdProject();
+  it('rejects a project without valid grids', () => {
+    const { project, grid } = createXsdProject();
     grid.columns = 0;
-    expect(() =>
-      buildChartXsd({
-        project,
-        image,
-        grid,
-      }),
-    ).toThrow(/Raster/);
+    expect(() => buildProjectXsd({ project })).toThrow(/Raster/);
   });
 });

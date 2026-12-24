@@ -132,8 +132,6 @@ export function buildProjectPdfFileName(projectName: string): string {
   return `${sanitizeFileNamePart(projectName)}.pdf`;
 }
 
-export function buildProjectXsdFileName(projectName: string, imageName?: string): string {
-  const project = sanitizeFileNamePart(projectName);
-  if (!imageName) return `${project}.xsd`;
-  return `${project} - ${sanitizeFileNamePart(imageName)}.xsd`;
+export function buildProjectXsdFileName(projectName: string): string {
+  return `${sanitizeFileNamePart(projectName)}.xsd`;
 }

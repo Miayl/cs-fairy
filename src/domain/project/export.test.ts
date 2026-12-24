@@ -194,9 +194,9 @@ describe('buildProjectPdfFileName', () => {
 });
 
 describe('buildProjectXsdFileName', () => {
-  it('sanitizes project and optional chart names', () => {
+  it('sanitizes the project name', () => {
     expect(buildProjectXsdFileName('Mein Projekt')).toBe('Mein Projekt.xsd');
-    expect(buildProjectXsdFileName('A/B: C?', 'Chart 1/2')).toBe('A_B_ C_ - Chart 1_2.xsd');
+    expect(buildProjectXsdFileName('A/B: C?')).toBe('A_B_ C_.xsd');
     expect(buildProjectXsdFileName('   ')).toBe('chart.xsd');
   });
 });

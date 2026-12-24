@@ -688,6 +688,7 @@ const EN: Record<string, string> = {
   'Bei deinem Durchschnitt noch ca. {count} aktive Tage.':
     'About {count} more active days at your current average.',
   'PDF-Export': 'PDF export',
+  Export: 'Export',
   'Alle Stickvorlagen kommen in eine PDF. Passen Legende und erstes Chart gemeinsam auf Seite 1, teilen sie sich diese; sonst bleibt die Legende allein. Vollständig zugeordnete Charts werden als sauberes Symbolraster exportiert, sonst als begradigtes Bild.':
     'All chart images are combined into one PDF. If the legend and first chart fit together on page 1, they share it; otherwise the legend stays on its own. Fully assigned charts are exported as a clean symbol grid, otherwise as the straightened image.',
   'PDF mit allen Chartbildern exportieren': 'Export PDF with all chart images',
@@ -711,10 +712,14 @@ const EN: Record<string, string> = {
   'PDF exportieren': 'Export PDF',
   'PDF „{name}“ wurde exportiert.': 'PDF “{name}” was exported.',
   'PDF konnte nicht erstellt werden.': 'PDF could not be created.',
-  'Zusätzlich kann jedes Chart mit vollständigem Raster als XSD-Datei exportiert werden.':
-    'Each chart with a complete grid can also be exported as an XSD file.',
+  'Die XSD fasst alle Chartbilder des Projekts in einer Datei zusammen.':
+    'The XSD combines all chart images of the project into one file.',
+  'XSD mit allen Chartbildern exportieren': 'Export XSD with all chart images',
+  'Für den XSD-Export muss zuerst mindestens ein Kästchen zugeordnet werden.':
+    'At least one cell must be assigned before exporting XSD.',
+  'Die XSD ist unvollständig: Nicht jedes Chartbild hat ein vollständig zugeordnetes Raster.':
+    'The XSD is incomplete: not every chart image has a fully assigned grid.',
   'XSD exportieren': 'Export XSD',
-  'XSD für {name} exportieren': 'Export XSD for {name}',
   'XSD wird erstellt …': 'Creating XSD …',
   'XSD „{name}“ wurde exportiert.': 'XSD “{name}” was exported.',
   'XSD konnte nicht erstellt werden.': 'XSD could not be created.',

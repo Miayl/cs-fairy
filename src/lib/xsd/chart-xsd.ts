@@ -1,16 +1,17 @@
-import type { ImageGrid } from '../../domain/gridding/model';
-import { buildProjectXsdFileName, sortFlossesForLegend } from '../../domain/project/export';
+import {
+  buildProjectXsdFileName,
+  getChartExportSummaries,
+  sortFlossesForLegend,
+} from '../../domain/project/export';
 import {
   type CellPart,
   type Floss,
   type FlossAssignment,
   type FlossBrandId,
   getFlossIconText,
-  getImageDisplayName,
   getStitchTypeLabel,
   isCellPart,
   type Project,
-  type ProjectImage,
   resolveFlossBrand,
 } from '../../domain/project/model';
 import { getStitchSymbolById, type StitchSymbol } from '../symbols/stitch-symbols';
@@ -23,18 +24,16 @@ const XSD_BRAND_IDS: Record<FlossBrandId, number> = {
   other: 253,
 };
 
-export interface BuildChartXsdInput {
+export interface BuildProjectXsdInput {
   project: Project;
-  image: ProjectImage;
-  grid: ImageGrid;
-  includeImageName?: boolean;
 }
 
-export interface BuiltChartXsd {
+export interface BuiltProjectXsd {
   bytes: Uint8Array;
   fileName: string;
   width: number;
   height: number;
+  imageCount: number;
   paletteSize: number;
 }
 
@@ -98,44 +97,53 @@ function buildPalette(flosses: readonly Floss[]): {
   return { palette, indices };
 }
 
+interface ChartGridLayout {
+  imageId: string;
+  rows: number;
+  columns: number;
+  rowOffset: number;
+}
+
 function buildCells(
-  rows: number,
-  columns: number,
+  width: number,
+  height: number,
+  layouts: readonly ChartGridLayout[],
   assignments: readonly FlossAssignment[],
-  imageId: string,
   flossIndices: ReadonlyMap<string, number>,
 ): XsdCell[] {
   const fullCells = new Map<number, number>();
   const partCells = new Map<number, Partial<Record<CellPart, number>>>();
 
-  for (const assignment of assignments) {
-    if (assignment.imageId !== imageId) continue;
-    const paletteIndex = flossIndices.get(assignment.flossId);
-    if (paletteIndex === undefined) continue;
-    for (const cell of assignment.cells) {
-      if (
-        !Number.isInteger(cell.row) ||
-        !Number.isInteger(cell.column) ||
-        cell.row < 0 ||
-        cell.row >= rows ||
-        cell.column < 0 ||
-        cell.column >= columns
-      ) {
-        continue;
+  for (const layout of layouts) {
+    for (const assignment of assignments) {
+      if (assignment.imageId !== layout.imageId) continue;
+      const paletteIndex = flossIndices.get(assignment.flossId);
+      if (paletteIndex === undefined) continue;
+      for (const cell of assignment.cells) {
+        if (
+          !Number.isInteger(cell.row) ||
+          !Number.isInteger(cell.column) ||
+          cell.row < 0 ||
+          cell.row >= layout.rows ||
+          cell.column < 0 ||
+          cell.column >= layout.columns
+        ) {
+          continue;
+        }
+        const cellIndex = (layout.rowOffset + cell.row) * width + cell.column;
+        if (!cell.part) {
+          fullCells.set(cellIndex, paletteIndex);
+          continue;
+        }
+        if (!isCellPart(cell.part)) continue;
+        const parts = partCells.get(cellIndex) ?? {};
+        parts[cell.part] = paletteIndex;
+        partCells.set(cellIndex, parts);
       }
-      const cellIndex = cell.row * columns + cell.column;
-      if (!cell.part) {
-        fullCells.set(cellIndex, paletteIndex);
-        continue;
-      }
-      if (!isCellPart(cell.part)) continue;
-      const parts = partCells.get(cellIndex) ?? {};
-      parts[cell.part] = paletteIndex;
-      partCells.set(cellIndex, parts);
     }
   }
 
-  const cells: XsdCell[] = new Array(rows * columns);
+  const cells: XsdCell[] = new Array(width * height);
   for (let cellIndex = 0; cellIndex < cells.length; cellIndex += 1) {
     const full = fullCells.get(cellIndex);
     if (full !== undefined) {
@@ -148,39 +156,62 @@ function buildCells(
   return cells;
 }
 
-export function buildChartXsd(input: BuildChartXsdInput): BuiltChartXsd {
-  const width = Math.floor(input.grid.columns);
-  const height = Math.floor(input.grid.rows);
-  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0) {
-    throw new Error('Für den XSD-Export wird ein vollständiges Raster benötigt.');
+export function buildProjectXsd(input: BuildProjectXsdInput): BuiltProjectXsd {
+  const summaries = getChartExportSummaries(input.project);
+  const layouts: ChartGridLayout[] = [];
+  let width = 0;
+  let height = 0;
+
+  for (const summary of summaries) {
+    if (!summary.grid) continue;
+    const columns = Math.floor(summary.grid.columns);
+    const rows = Math.floor(summary.grid.rows);
+    if (
+      !Number.isSafeInteger(columns) ||
+      !Number.isSafeInteger(rows) ||
+      columns <= 0 ||
+      rows <= 0
+    ) {
+      throw new Error('Für den XSD-Export wird ein gültiges Raster benötigt.');
+    }
+    layouts.push({
+      imageId: summary.image.id,
+      rows,
+      columns,
+      rowOffset: height,
+    });
+    width = Math.max(width, columns);
+    height += rows;
   }
+  if (layouts.length === 0) {
+    throw new Error('Für den XSD-Export wird mindestens ein Raster benötigt.');
+  }
+
   const { palette, indices } = buildPalette(input.project.flosses);
-  const cells = buildCells(height, width, input.project.assignments, input.image.id, indices);
-  const imageName = getImageDisplayName(input.image);
-  const title = input.includeImageName
-    ? `${input.project.name} – ${imageName}`
-    : input.project.name;
+  const cells = buildCells(width, height, layouts, input.project.assignments, indices);
+  const notes = summaries
+    .map((summary) => summary.image.description?.trim())
+    .filter((description): description is string => Boolean(description))
+    .join('\n');
   const bytes = encodeXsdPattern({
     width,
     height,
-    title,
-    notes: input.image.description ?? '',
+    title: input.project.name,
+    notes,
     palette,
     cells,
   });
   return {
     bytes,
-    fileName: buildProjectXsdFileName(
-      input.project.name,
-      input.includeImageName ? imageName : undefined,
-    ),
+    fileName: buildProjectXsdFileName(input.project.name),
     width,
     height,
+    imageCount: layouts.length,
     paletteSize: palette.length,
   };
 }
 
-export function downloadChartXsd(bytes: Uint8Array, fileName: string): void {
+export function downloadProjectXsd(bytes: Uint8Array, fileName: string): void {
   const blob = new Blob([bytes as BlobPart], { type: 'application/octet-stream' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

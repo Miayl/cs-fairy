@@ -375,11 +375,15 @@ step 2).
 ## 6. Export
 
 - The **Export** step exports all chart images as **one PDF**. Additionally,
-  each chart image with a complete grid can be exported individually as a
-  **Pattern Maker XSD file** (`.xsd`): the project flosses become the palette
-  (brand, number, optional blend number, strands and a deterministic generated
-  colour/symbol), assigned full cells become full stitches and split 3/4 cells
-  become quarter stitches; unassigned cells remain empty.
+  the whole project can be exported as one **Pattern Maker XSD file** (`.xsd`):
+  all chart images with a grid are stacked vertically in image order into one
+  combined grid (width = widest chart, height = sum of rows). The project
+  flosses become the palette (brand, number, optional blend number, strands and
+  a deterministic generated colour/symbol), assigned full cells become full
+  stitches and split 3/4 cells become quarter stitches; unassigned cells remain
+  empty. The XSD button is only enabled once at least one cell has been
+  assigned. Unless every chart image has a complete, fully assigned grid, the
+  Export step shows a warning that the XSD is incomplete.
 - If enough space remains for a readable grid (minimum cell size), **page 1
   contains the legend together with the first chart image**; otherwise the
   legend occupies page 1 alone. Remaining chart images follow on further pages.
@@ -596,9 +600,10 @@ step 2).
   with Canvas 2D at 200 DPI. If vector text cannot be encoded (for example
   unsupported Unicode characters), the affected generated-grid page falls
   back to Canvas 2D at 300 DPI. Chart images without a complete grid are
-  skipped with a hint. Each chart image with a complete grid can also be
-  exported as an individual Pattern Maker XSD file (`.xsd`) with palette,
-  symbols, full stitches and quarter stitches for split cells.
+  skipped with a hint. The whole project can also be exported as one Pattern
+  Maker XSD file (`.xsd`) with palette, symbols, full stitches and quarter
+  stitches; the button requires at least one assigned cell and warns while
+  not every chart image has a complete, fully assigned grid.
 
 ### Still open
 
