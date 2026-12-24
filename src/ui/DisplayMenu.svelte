@@ -13,10 +13,22 @@
   }
 
   let menu = $state<HTMLDetailsElement>();
+  let compact = $state(untrack(() => isCompactHeader()));
   let open = $state(untrack(() => !isCompactHeader()));
 
   $effect(() => {
-    if (!open || !menu) return;
+    const query = window.matchMedia('(max-width: 900px), (pointer: coarse)');
+    const update = () => {
+      const nextCompact = query.matches;
+      if (compact && !nextCompact) open = true;
+      compact = nextCompact;
+    };
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  });
+
+  $effect(() => {
+    if (!compact || !open || !menu) return;
     const handlePointerDown = (event: PointerEvent): void => {
       if (!menu?.contains(event.target as Node)) open = false;
     };
