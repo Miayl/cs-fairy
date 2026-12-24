@@ -9,6 +9,7 @@
       | 'expand'
       | 'eye'
       | 'eye-off'
+      | 'filter'
       | 'github'
       | 'minus'
       | 'pencil'
@@ -121,6 +122,10 @@
     <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
     <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
     <path d="m2 2 20 20" />
+  {:else if name === 'filter'}
+    <path d="M3 5h18" />
+    <path d="M6 12h12" />
+    <path d="M10 19h4" />
   {:else if name === 'waves'}
     <path d="M2 12c1.5-4 3.5-4 5 0s3.5 4 5 0 3.5-4 5 0 3.5 4 5 0" />
   {:else if name === 'rows'}

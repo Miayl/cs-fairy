@@ -3817,7 +3817,13 @@ test('filters and sorts flosses and searches stitch type, number and blend numbe
   await expect(page.locator('.floss-item')).toHaveCount(5);
 
   const sidebar = page.locator('.floss-sidebar');
+  const filterToggle = sidebar.getByRole('button', { name: 'Filter', exact: true });
   const search = sidebar.getByRole('searchbox', { name: 'Suche', exact: true });
+  await expect(
+    sidebar.getByRole('combobox', { name: 'Stichart filtern', exact: true }),
+  ).toHaveCount(0);
+  await filterToggle.click();
+  await expect(filterToggle).toHaveAttribute('aria-expanded', 'true');
   const stitchFilter = sidebar.getByRole('combobox', { name: 'Stichart filtern', exact: true });
   const countFilter = sidebar.getByRole('combobox', {
     name: 'Anzahl Fäden filtern',
@@ -3932,6 +3938,7 @@ test('filters flosses without assigned cells', async ({ page }) => {
   await expect(candidateDialog).not.toBeVisible();
 
   const sidebar = page.locator('.floss-sidebar');
+  await sidebar.getByRole('button', { name: 'Filter', exact: true }).click();
   const unassignedFilter = sidebar.getByRole('checkbox', {
     name: 'Nur ohne Kästchen',
     exact: true,
@@ -3963,6 +3970,40 @@ test('filters flosses without assigned cells', async ({ page }) => {
   await expect(unassignedFilter).not.toBeChecked();
   await expect(stitchFilter).toHaveValue('');
   await expect(sidebar.locator('.floss-count')).toHaveText('3');
+});
+
+test('collapses the add-floss form at the top of the sidebar', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-AddFormToggle');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const sidebar = page.locator('.floss-sidebar');
+  const toggle = sidebar.getByRole('button', { name: 'Garn anlegen', exact: true });
+  const form = sidebar.locator('.add-form');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(form).toBeVisible();
+  await form.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('310');
+  await sidebar.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(form).toBeVisible();
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(form).toHaveCount(0);
+  const toggleBox = await toggle.boundingBox();
+  const listBox = await sidebar.locator('.floss-list').boundingBox();
+  expect(toggleBox).not.toBeNull();
+  expect(listBox).not.toBeNull();
+  if (!toggleBox || !listBox) return;
+  expect(toggleBox.y).toBeLessThan(listBox.y);
+
+  await toggle.click();
+  await expect(form).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(form).toHaveCount(0);
+  await toggle.click();
+  await expect(form).toBeVisible();
 });
 
 test('scrolls long floss lists inside the sidebar without scrolling the page', async ({ page }) => {
@@ -4127,6 +4168,7 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await expect(dismissedViewer).toHaveCount(0);
   await reloadedDialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
 
+  await page.getByRole('button', { name: 'Garn anlegen', exact: true }).click();
   await page.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('310');
   await page.getByRole('textbox', { name: 'Blend-Nummer (optional)', exact: true }).fill('379');
   await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
@@ -4511,7 +4553,7 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   await expect(page.locator('.floss-item .floss-vector-icon')).toHaveCount(0);
 });
 
-test('suggests the matching letter N for an extracted N icon', async ({ page }) => {
+test('suggests matching symbols for extracted legend icons', async ({ page }) => {
   test.setTimeout(120_000);
   await createProjectWithImage(page, 'E2E-IconSuggestionN', keyLegendPhotoFixture, 'key');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
@@ -4529,25 +4571,50 @@ test('suggests the matching letter N for an extracted N icon', async ({ page }) 
   await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
   const cards = dialog.locator('.key-candidate-card.new');
   await expect(cards).toHaveCount(42, { timeout: 90_000 });
-  const cardIndex = await cards.evaluateAll((entries) =>
-    entries.findIndex(
-      (card) => (card.querySelector('input') as HTMLInputElement | null)?.value === '110',
-    ),
-  );
-  expect(cardIndex).toBeGreaterThanOrEqual(0);
-  await cards.nth(cardIndex).getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  const targets = ['110', '75', '300', '403'];
+  for (const [index, target] of targets.entries()) {
+    const cardIndex = await cards.evaluateAll(
+      (entries, expected) =>
+        entries.findIndex((card) => {
+          const inputs = card.querySelectorAll('input');
+          return inputs[0]?.value === expected && !inputs[1]?.value;
+        }),
+      target,
+    );
+    expect(cardIndex).toBeGreaterThanOrEqual(0);
+    await cards.nth(cardIndex).getByRole('button', { name: 'Übernehmen', exact: true }).click();
+    await expect(cards).toHaveCount(41 - index);
+  }
   await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
 
-  await page
-    .locator('.floss-item')
-    .getByRole('button', { name: 'Icon von Cross 110 bearbeiten', exact: true })
-    .click();
-  const iconDialog = page.locator('dialog.icon-editor-dialog');
-  await expect(iconDialog).toBeVisible();
-  const suggestions = iconDialog.locator('.suggestion-card');
-  await expect(suggestions).toHaveCount(5, { timeout: 15_000 });
-  await expect(suggestions.first()).toContainText('Buchstabe N');
-  await expect(suggestions.first().locator('svg')).toHaveAttribute('data-symbol-id', 'u004e');
+  const expectations: Array<{ number: string; name: string; id: string }> = [
+    { number: '110', name: 'Buchstabe N', id: 'u004e' },
+    { number: '75', name: 'Buchstabe S', id: 'u0053' },
+    { number: '300', name: 'Buchstabe Y', id: 'u0059' },
+    { number: '403', name: 'Gefülltes Quadrat', id: 'u25a0' },
+  ];
+  for (const expectation of expectations) {
+    await page
+      .locator('.floss-item')
+      .getByRole('button', {
+        name: `Icon von Cross ${expectation.number} bearbeiten`,
+        exact: true,
+      })
+      .click();
+    const iconDialog = page.locator('dialog.icon-editor-dialog');
+    await expect(iconDialog).toBeVisible();
+    const suggestions = iconDialog.locator('.suggestion-card');
+    await expect(suggestions).toHaveCount(5, { timeout: 15_000 });
+    await expect(suggestions.first()).toContainText(expectation.name);
+    await expect(suggestions.first().locator('svg')).toHaveAttribute(
+      'data-symbol-id',
+      expectation.id,
+    );
+    await iconDialog
+      .getByRole('button', { name: 'Icon-Bearbeitung schließen', exact: true })
+      .click();
+    await expect(iconDialog).toHaveCount(0);
+  }
 });
 
 test('extracts all numbered entries from a photographed multi-column key legend', async ({
