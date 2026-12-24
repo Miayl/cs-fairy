@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ImageGrid } from '../../domain/gridding/model';
 import { createFloss, createProject } from '../../domain/project/model';
-import { normalizeProject } from './indexed-db-project-repository';
+import { normalizeProject } from './project-normalization';
 
 const VALID_ICON =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3G1QAAAABJRU5ErkJggg==';

@@ -1,6 +1,7 @@
 import { Gunzip, gzipSync, strFromU8, strToU8 } from 'fflate';
 import { sha256Hex } from '../crypto/sha256';
 import { sanitizeInlineIconDataUrl } from '../security/validation';
+import { isRecord } from '../type-guards';
 
 const COMPRESSED_KEY = '__csFairyGzip';
 const ASSET_REF_KEY = '__csFairyAssets';
@@ -40,10 +41,6 @@ export function gunzipWithLimit(data: Uint8Array, maxBytes: number): Uint8Array 
     offset += chunk.byteLength;
   }
   return result;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function bytesToBase64(bytes: Uint8Array): string {

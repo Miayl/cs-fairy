@@ -4,10 +4,12 @@ import { makeUniqueProjectName } from '../../domain/project/project-name';
 import { sha256Hex } from '../crypto/sha256';
 import { createEmptyHistory } from '../history/project-history';
 import { t } from '../i18n.svelte';
+import { extensionForImageMimeType } from '../images/image-mime';
 import { createProjectCopy } from '../project-transfer/project-import';
 import { isSafeImageMimeType, isSafeStorageId, isSafeStoragePath } from '../security/validation';
-import { normalizeProject } from '../storage/indexed-db-project-repository';
+import { normalizeProject } from '../storage/project-normalization';
 import type { ProjectRepository } from '../storage/project-repository';
+import { isRecord } from '../type-guards';
 import {
   type CloudSyncAvailability,
   getCloudSyncAvailability,
@@ -41,18 +43,6 @@ const POLL_INTERVAL_MS = 60000;
 const PAGE_SIZE = 500;
 const UPLOADED_ASSET_KEY_PREFIX = 'cs-fairy.sync-asset:';
 const REALTIME_ENABLED = import.meta.env.VITE_SUPABASE_REALTIME !== 'off';
-
-const MIME_EXTENSIONS: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/jpg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/bmp': 'bmp',
-  'image/svg+xml': 'svg',
-  'image/heic': 'heic',
-  'image/heif': 'heif',
-};
 
 export type SupabaseSyncStatus =
   | 'local-only'
@@ -122,10 +112,6 @@ interface RemoteImageRow {
 interface RemoteState {
   projects: Map<string, RemoteProjectMeta>;
   images: Map<string, RemoteImageRow>;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function errorMessage(error: unknown): string {
@@ -336,11 +322,6 @@ function writeUploadedAssetRef(userId: string, projectId: string, assetRef: stri
   } catch {
     // Local storage may be unavailable; the next push simply uploads again.
   }
-}
-
-function extensionForMimeType(mimeType: string): string {
-  const normalized = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
-  return MIME_EXTENSIONS[normalized] ?? 'bin';
 }
 
 export class SupabaseSyncService {
@@ -1165,7 +1146,7 @@ export class SupabaseSyncService {
       const bytes = new Uint8Array(await blob.arrayBuffer());
       const mimeType = projectImage.mimeType || blob.type || 'application/octet-stream';
       const sha256 = await sha256Hex(bytes);
-      const storagePath = `${userId}/${item.imageId}.${extensionForMimeType(mimeType)}`;
+      const storagePath = `${userId}/${item.imageId}.${extensionForImageMimeType(mimeType)}`;
 
       await this.uploadStorageFile(
         storagePath,
