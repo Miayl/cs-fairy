@@ -981,6 +981,19 @@
     selectedWarpTarget = null;
   }
 
+  function clearWarpDragState(): void {
+    draggingWavePoint = null;
+    draggingIntersection = null;
+    draggingBoundaryPoint = null;
+    draggingBoundaryWavePoint = null;
+  }
+
+  function clearDragState(): void {
+    draggingCorner = null;
+    draggingMajorLine = null;
+    clearWarpDragState();
+  }
+
   function isWavePointSelected(axis: GridAxis, lineIndex: number, waveIndex: number): boolean {
     return (
       selectedWarpTarget?.kind === 'wave' &&
@@ -1554,12 +1567,7 @@
     clearSelection();
     clearWarpSelection();
     loupe = null;
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingWavePoint = null;
-    draggingIntersection = null;
-    draggingBoundaryPoint = null;
-    draggingBoundaryWavePoint = null;
+    clearDragState();
     setStageCursor('');
   }
 
@@ -1577,12 +1585,7 @@
     addLinePreview = null;
     hoveredMajorLine = null;
     loupe = null;
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingWavePoint = null;
-    draggingIntersection = null;
-    draggingBoundaryPoint = null;
-    draggingBoundaryWavePoint = null;
+    clearDragState();
     setStageCursor(addLineMode ? 'crosshair' : '');
   }
 
@@ -1599,12 +1602,7 @@
     addLinePreview = null;
     hoveredMajorLine = null;
     loupe = null;
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingWavePoint = null;
-    draggingIntersection = null;
-    draggingBoundaryPoint = null;
-    draggingBoundaryWavePoint = null;
+    clearDragState();
     setStageCursor(deleteLineMode ? 'pointer' : '');
   }
 
@@ -1621,12 +1619,7 @@
     addLinePreview = null;
     hoveredMajorLine = null;
     loupe = null;
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingWavePoint = null;
-    draggingIntersection = null;
-    draggingBoundaryPoint = null;
-    draggingBoundaryWavePoint = null;
+    clearDragState();
     setStageCursor('');
   }
 
@@ -1643,10 +1636,7 @@
     activeWarpLayer = layer;
     saveLastWarpLayer(layer);
     clearWarpSelection();
-    draggingWavePoint = null;
-    draggingIntersection = null;
-    draggingBoundaryPoint = null;
-    draggingBoundaryWavePoint = null;
+    clearWarpDragState();
     loupe = null;
     setStageCursor('');
   }
@@ -1695,11 +1685,7 @@
     const pointerGrid = unmapGridPoint(grid.corners, pointer, grid.warpPoints);
     const actualAxis = axis === 'vertical' ? gridPoint.u : gridPoint.v;
     const otherCoordinate = axis === 'vertical' ? gridPoint.v : gridPoint.u;
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingIntersection = null;
-    draggingBoundaryPoint = null;
-    draggingBoundaryWavePoint = null;
+    clearDragState();
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
@@ -1773,11 +1759,7 @@
     }
     const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
     const base = unmapGridPoint(grid.corners, pointer, grid.warpPoints);
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingWavePoint = null;
-    draggingBoundaryPoint = null;
-    draggingBoundaryWavePoint = null;
+    clearDragState();
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
@@ -1850,11 +1832,7 @@
     }
     const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
     const pointerGrid = unmapGridPoint(grid.corners, pointer, grid.warpPoints, false);
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingWavePoint = null;
-    draggingIntersection = null;
-    draggingBoundaryWavePoint = null;
+    clearDragState();
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
@@ -1909,11 +1887,7 @@
     }
     const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
     const pointerGrid = unmapGridPoint(grid.corners, pointer, grid.warpPoints, false);
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingWavePoint = null;
-    draggingIntersection = null;
-    draggingBoundaryPoint = null;
+    clearDragState();
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
@@ -1960,12 +1934,7 @@
       clearWarpSelection();
       addLinePreview = null;
       hoveredMajorLine = null;
-      draggingCorner = null;
-      draggingMajorLine = null;
-      draggingWavePoint = null;
-      draggingIntersection = null;
-      draggingBoundaryPoint = null;
-      draggingBoundaryWavePoint = null;
+      clearDragState();
       loupe = null;
       setStageCursor('');
     }
@@ -2500,12 +2469,7 @@
   function toggleOverlay(): void {
     showOverlay = !showOverlay;
     loupe = null;
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingWavePoint = null;
-    draggingIntersection = null;
-    draggingBoundaryPoint = null;
-    draggingBoundaryWavePoint = null;
+    clearDragState();
     hoveredMajorLine = null;
     addLinePreview = null;
     if (!showOverlay) {
