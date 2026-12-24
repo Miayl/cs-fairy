@@ -35,10 +35,12 @@ initially on Firefox and Chromium-based browsers.
   in Marking can be painted by touch drag. Coarse-pointer devices receive
   larger touch targets (44 px controls), form inputs use 16 px text to prevent
   iOS/iPadOS focus zoom, and layouts adapt to iPad portrait/landscape without
-  horizontal overflow. In Assignment and Marking the floss sidebar remains
-  beside the canvas on tablet widths (including portrait) and puts the existing
-  floss list and filters before the add form, so another floss can be selected
-  without scrolling far down.
+  horizontal overflow. Header controls and workflow step tabs use a compact
+  layout so all steps remain visible without horizontal scrolling on iPad
+  portrait and mini widths. In Assignment and Marking the floss sidebar remains
+  beside the canvas on tablet widths (including portrait); the add-floss control
+  sits at the top and the compact floss list keeps more flosses visible without
+  scrolling far down.
 - **Every input is saved.**
 - **Unique project names:** Project names are trimmed and compared
   case-insensitively. Creating or renaming to an already used name is rejected with an
@@ -280,13 +282,17 @@ step 2).
   cell. Stitch type, strand count in short form
   (e.g. “Cross · 2 strands”) and optional number are visible there at a glance;
   the form fields are still called “Strand count”. Above the
-  list are a search across stitch type, brand, number, blend number and
-  icon name,
-  categorical filters by stitch type and strand count, the option
+  list is a compact search across stitch type, brand, number, blend number and
+  icon name; categorical filters by stitch type and strand count, the option
   “Only without cells” for flosses without assigned cells, and a
   sorting option (Default, Stitch type, Number, Stitch type & number; numbers
-  numeric, entries without number last) with reset; the creation form is
-  compact and two-column. As soon as cells are assigned to the floss,
+  numeric, entries without number last) with reset live in a collapsible
+  filter panel. The add-floss form is collapsible at the top of the sidebar
+  on desktop and iPad; it starts expanded for an empty project and collapsed
+  when flosses already exist. The creation form is compact and two-column.
+  Floss cards use compact single-row layout where space allows so more entries fit into the
+  sidebar at once; on touch devices the action buttons are shown on the
+  active floss. As soon as cells are assigned to the floss,
   the entry also shows the number of assigned cells
   (e.g. “3 cells”); with 0 assignments the row is omitted.
   Newly created flosses (manually or via legend import) automatically become
@@ -295,10 +301,13 @@ step 2).
   scrolling at the end of the list does not jump to the whole page.
 - **Edit icon:** Via the “Edit icon” button on the floss entry, the displayed
   symbol can be replaced. A dialog shows the 5 most similar symbol
-  suggestions from a bundled vector symbol library with 259
+  suggestions from a bundled vector symbol library with 247
   symbols (common cross-stitch characters as well as digits 0–9, uppercase letters A–Z
   and bold uppercase letters as chart symbols; matching against the extracted icon, including
   similarity value) and a searchable symbol overview grouped by categories.
+  Matching normalizes position, size, aspect differences, background/contrast
+  and noise and tolerates rotations up to ±30°, so tilted, filled or
+  low-contrast legend crops still rank the intended symbol first.
   The symbols are rendered as their own SVG paths and are
   independent of installed system fonts. A selected symbol is used as the
   display icon (`symbolId`); the extracted icon remains stored unchanged internally
@@ -501,7 +510,7 @@ step 2).
     legend extraction, an existing matching floss is used instead or no duplicate is
     created.
   - **Icon editing & vector library:** “Edit icon” shows the 5
-    most similar suggestions from the bundled vector symbol library (259
+    most similar suggestions from the bundled vector symbol library (247
     symbols, incl. digits 0–9, uppercase letters A–Z and bold uppercase letters)
     and a searchable,
     category-grouped overview; the symbols are rendered as their own

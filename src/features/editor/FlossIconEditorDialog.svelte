@@ -182,9 +182,6 @@
         {#if floss.symbolIcon}
           <div class="extracted-reference">
             <img src={floss.symbolIcon} alt="" aria-hidden="true" />
-            <p>
-              {t('Das extrahierte Icon bleibt intern für den Abgleich bei der Extraktion aus der Legende gespeichert und wird nur in der Anzeige ersetzt.')}
-            </p>
           </div>
         {:else}
           <p class="hint">
@@ -203,9 +200,6 @@
               {suggestionsLoading ? 5 : suggestions.length}
             </span>
           </h3>
-          <p class="section-hint">
-            {t('Abgleich mit dem extrahierten Symbol aus der mitgelieferten Vektor-Symbolbibliothek (unabhängig von Systemschriften); die ähnlichsten Symbole werden zuerst vorgeschlagen.')}
-          </p>
         </div>
       </div>
 
@@ -249,9 +243,6 @@
             {t('Symbol-Übersicht')}
             <span class="section-count">{STITCH_SYMBOLS.length}</span>
           </h3>
-          <p class="section-hint">
-            {t('Häufige Symbole für Kreuzstich-Vorlagen, gruppiert nach Kategorien.')}
-          </p>
         </div>
         <label class="field-label search-field">
           {t('Suche')}
@@ -464,7 +455,6 @@
     object-fit: contain;
   }
 
-  .extracted-reference p,
   .hint {
     margin: 0;
   }
@@ -490,7 +480,6 @@
     gap: 0.4rem;
   }
 
-  .section-hint,
   .empty-state,
   .status-text {
     margin: 0.2rem 0 0;

@@ -1235,6 +1235,69 @@
     color: var(--color-accent-contrast);
   }
 
+  @media (max-width: 1100px), (pointer: coarse) {
+    .editor-header {
+      gap: 0.65rem;
+      padding-bottom: 0.7rem;
+    }
+
+    .header-row {
+      gap: 0.5rem;
+    }
+
+    .project-title {
+      flex: 1 1 8rem;
+      gap: 0.35rem;
+    }
+
+    .project-title h1 {
+      min-width: 0;
+      overflow: hidden;
+      font-size: clamp(1.2rem, 3vw, 1.5rem);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .step-nav-row {
+      gap: 0.5rem;
+    }
+
+    .step-nav {
+      gap: 0.2rem;
+    }
+
+    .step-button {
+      padding: 0.35rem 0.55rem;
+      font-size: 0.9rem;
+    }
+
+    .history-controls {
+      gap: 0.25rem;
+    }
+
+    .legend-toggle {
+      gap: 0.3rem;
+      padding: 0 0.5rem;
+      font-size: 0.9rem;
+    }
+  }
+
+  @media (max-width: 780px) {
+    .step-nav {
+      gap: 0.15rem;
+    }
+
+    .step-button {
+      padding: 0.3rem 0.45rem;
+      font-size: 0.82rem;
+    }
+
+    .legend-toggle {
+      padding: 0 0.4rem;
+      font-size: 0.82rem;
+    }
+  }
+
   @media (max-width: 1100px) {
     .editor-page {
       width: min(100% - 1.5rem, 80rem);

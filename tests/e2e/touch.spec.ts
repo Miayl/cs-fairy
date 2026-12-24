@@ -357,26 +357,39 @@ test('shows the existing floss list in the sidebar at iPad portrait width', asyn
   const sidebar = page.locator('.floss-sidebar');
   const list = page.locator('.floss-list');
   const main = page.locator('.step-content');
+  const addToggle = sidebar.getByRole('button', { name: 'Garn anlegen', exact: true });
+  await expect(addToggle).toBeVisible();
+  await expect(addToggle).toHaveAttribute('aria-expanded', 'true');
   const sidebarBox = await sidebar.boundingBox();
   const listBox = await list.boundingBox();
   const mainBox = await main.boundingBox();
+  const addToggleBox = await addToggle.boundingBox();
   expect(sidebarBox).not.toBeNull();
   expect(listBox).not.toBeNull();
   expect(mainBox).not.toBeNull();
-  if (!sidebarBox || !listBox || !mainBox) return;
-  // On iPad portrait width the floss sidebar remains beside the canvas and
-  // shows the floss list above the add form, so switching flosses needs no
-  // long vertical scroll.
+  expect(addToggleBox).not.toBeNull();
+  if (!sidebarBox || !listBox || !mainBox || !addToggleBox) return;
+  // On iPad portrait width the add-floss control stays at the top of the
+  // sidebar above the floss list, matching the desktop order.
   expect(sidebarBox.x).toBeGreaterThanOrEqual(mainBox.x + mainBox.width);
+  expect(addToggleBox.y).toBeGreaterThanOrEqual(sidebarBox.y);
+  expect(addToggleBox.y).toBeLessThan(listBox.y);
   expect(listBox.height).toBeGreaterThan(200);
   expect(listBox.y).toBeGreaterThanOrEqual(sidebarBox.y);
-  expect(listBox.y).toBeLessThan(sidebarBox.y + sidebarBox.height / 2);
+  expect(addToggleBox.y).toBeLessThan(sidebarBox.y + sidebarBox.height / 2);
   const listMetrics = await list.evaluate((element) => ({
     clientHeight: element.clientHeight,
     scrollHeight: element.scrollHeight,
   }));
   expect(listMetrics.clientHeight).toBeGreaterThan(200);
   expect(listMetrics.scrollHeight).toBeGreaterThan(listMetrics.clientHeight);
+  await addToggle.click();
+  await expect(addToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(sidebar.locator('.add-form')).toHaveCount(0);
+  const collapsedListBox = await list.boundingBox();
+  expect(collapsedListBox).not.toBeNull();
+  if (!collapsedListBox) return;
+  expect(collapsedListBox.height).toBeGreaterThan(listBox.height);
   await expect(page.locator('.floss-item').first()).toContainText('310');
   await list.evaluate((element) => {
     element.scrollTop = 0;
@@ -392,4 +405,38 @@ test('shows the existing floss list in the sidebar at iPad portrait width', asyn
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
   ).toBe(true);
+});
+
+test('keeps all workflow steps visible without horizontal scrolling on iPad', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-IPadSteps');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.locator('.editor-header').waitFor();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+
+  const nav = page.locator('.step-nav');
+  const assertStepsFit = async () => {
+    const metrics = await nav.evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+    const navBox = await nav.boundingBox();
+    const steps = page.locator('.step-button');
+    const lastBox = await steps.last().boundingBox();
+    expect(navBox).not.toBeNull();
+    expect(lastBox).not.toBeNull();
+    if (navBox && lastBox) {
+      expect(lastBox.x + lastBox.width).toBeLessThanOrEqual(navBox.x + navBox.width + 1);
+    }
+  };
+
+  await assertStepsFit();
+  const headerBox = await page.locator('.editor-header').boundingBox();
+  expect(headerBox).not.toBeNull();
+  if (headerBox) expect(headerBox.height).toBeLessThan(130);
+
+  await page.setViewportSize({ width: 744, height: 1133 });
+  await assertStepsFit();
 });

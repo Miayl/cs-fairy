@@ -69,6 +69,7 @@
   let stitchFilter = $state<StitchTypeId | ''>('');
   let countFilter = $state<number | ''>('');
   let searchQuery = $state('');
+  let filtersOpen = $state(false);
   let unassignedOnly = $state(false);
   let sortMode = $state<FlossSortMode>('default');
   const flossCountOptions = $derived(getFlossCountOptions(flosses));
@@ -94,6 +95,12 @@
       unassignedOnly ||
       sortMode !== 'default',
   );
+  const activeFilterCount = $derived(
+    Number(stitchFilter !== '') +
+      Number(countFilter !== '') +
+      Number(unassignedOnly) +
+      Number(sortMode !== 'default'),
+  );
   let editingIconId = $state<string | null>(null);
   const editingIconFloss = $derived(
     flosses.find((floss) => floss.id === editingIconId) ?? null,
@@ -105,6 +112,7 @@
   let editNumber = $state('');
   let editNumber2 = $state('');
   let addError = $state<string | null>(null);
+  let addFormOpen = $state(flosses.length === 0);
 
   $effect(() => {
     const activeId = activeFlossId;
@@ -281,6 +289,45 @@
     </div>
   </div>
 
+  <section class="add-section">
+    <button
+      class={addFormOpen
+        ? 'button button-small add-toggle'
+        : 'button button-primary button-small add-toggle'}
+      type="button"
+      aria-expanded={addFormOpen}
+      aria-controls="add-floss-form"
+      onclick={() => (addFormOpen = !addFormOpen)}
+    >
+      <Icon name={addFormOpen ? 'minus' : 'plus'} />
+      {t('Garn anlegen')}
+    </button>
+    {#if addFormOpen}
+      <form
+        id="add-floss-form"
+        class="add-form"
+        onsubmit={handleAdd}
+        oninput={() => (addError = null)}
+      >
+        <FlossFormFields
+          bind:stitchType={newStitchType}
+          bind:count={newCount}
+          bind:brand={newBrand}
+          bind:number={newNumber}
+          bind:number2={newNumber2}
+          showNumberPlaceholders
+        />
+        {#if addError}
+          <p class="error" role="alert">{addError}</p>
+        {/if}
+        <button class="button button-primary" type="submit">
+          <Icon name="plus" />
+          {t('Garn hinzufügen')}
+        </button>
+      </form>
+    {/if}
+  </section>
+
   {#if onOpenKeyExtraction}
     <button
       class="button button-small key-extract-button"
@@ -296,77 +343,76 @@
     </button>
   {/if}
 
-  <form class="add-form" onsubmit={handleAdd} oninput={() => (addError = null)}>
-    <FlossFormFields
-      bind:stitchType={newStitchType}
-      bind:count={newCount}
-      bind:brand={newBrand}
-      bind:number={newNumber}
-      bind:number2={newNumber2}
-      showNumberPlaceholders
-    />
-    {#if addError}
-      <p class="error" role="alert">{addError}</p>
-    {/if}
-    <button class="button button-primary" type="submit">
-      <Icon name="plus" />
-      {t('Garn hinzufügen')}
-    </button>
-  </form>
-
   {#if flosses.length > 0}
     <section class="list-tools" aria-label={t('Garne filtern und sortieren')}>
-      <label class="field-label list-tool-field">
-        {t('Suche')}
-        <input
-          class="input"
-          type="search"
-          placeholder={t('Stichart, Nummer, Blend-Nr., Icon-Name')}
-          autocomplete="off"
-          bind:value={searchQuery}
-        />
-      </label>
-      <div class="list-tool-row">
-        <label class="field-label list-tool-field">
-          {t('Stichart filtern')}
-          <select class="input" bind:value={stitchFilter}>
-            <option value="">{t('Alle')}</option>
-            {#each STITCH_TYPES as stitchType (stitchType.id)}
-              <option value={stitchType.id}>{stitchType.label}</option>
-            {/each}
-          </select>
+      <div class="list-toolbar">
+        <label class="list-tool-field search-field">
+          <span class="sr-only">{t('Suche')}</span>
+          <input
+            class="input"
+            type="search"
+            placeholder={t('Stichart, Nummer, Blend-Nr., Icon-Name')}
+            autocomplete="off"
+            bind:value={searchQuery}
+          />
         </label>
-        <label class="field-label list-tool-field">
-          {t('Anzahl Fäden filtern')}
-          <select class="input" bind:value={countFilter}>
-            <option value="">{t('Alle')}</option>
-            {#each countFilterOptions as count (count)}
-              <option value={count}>{formatFlossStrandCount(count)}</option>
-            {/each}
-          </select>
-        </label>
+        <button
+          class="button button-small filter-toggle"
+          type="button"
+          aria-expanded={filtersOpen}
+          aria-controls="floss-filter-panel"
+          onclick={() => (filtersOpen = !filtersOpen)}
+        >
+          <Icon name="filter" />
+          {t('Filter')}
+          {#if activeFilterCount > 0}
+            <span class="filter-badge" aria-hidden="true">{activeFilterCount}</span>
+          {/if}
+        </button>
       </div>
-      <label
-        class="list-toggle"
-        title={t('Nur Garne anzeigen, denen noch keine Kästchen zugeordnet sind')}
-      >
-        <input type="checkbox" bind:checked={unassignedOnly} />
-        {t('Nur ohne Kästchen')}
-      </label>
-      <div class="list-tool-row sort-row">
-        <label class="field-label list-tool-field">
-          {t('Sortierung')}
-          <select class="input" bind:value={sortMode}>
-            {#each FLOSS_SORT_MODES as mode (mode.id)}
-              <option value={mode.id}>{t(mode.label)}</option>
-            {/each}
-          </select>
+      <div id="floss-filter-panel" class="filter-panel" hidden={!filtersOpen}>
+        <div class="list-tool-row">
+          <label class="field-label list-tool-field">
+            {t('Stichart filtern')}
+            <select class="input" bind:value={stitchFilter}>
+              <option value="">{t('Alle')}</option>
+              {#each STITCH_TYPES as stitchType (stitchType.id)}
+                <option value={stitchType.id}>{stitchType.label}</option>
+              {/each}
+            </select>
+          </label>
+          <label class="field-label list-tool-field">
+            {t('Anzahl Fäden filtern')}
+            <select class="input" bind:value={countFilter}>
+              <option value="">{t('Alle')}</option>
+              {#each countFilterOptions as count (count)}
+                <option value={count}>{formatFlossStrandCount(count)}</option>
+              {/each}
+            </select>
+          </label>
+        </div>
+        <label
+          class="list-toggle"
+          title={t('Nur Garne anzeigen, denen noch keine Kästchen zugeordnet sind')}
+        >
+          <input type="checkbox" bind:checked={unassignedOnly} />
+          {t('Nur ohne Kästchen')}
         </label>
-        {#if hasListOptions}
-          <button class="button button-small" type="button" onclick={resetListOptions}>
-            {t('Zurücksetzen')}
-          </button>
-        {/if}
+        <div class="list-tool-row sort-row">
+          <label class="field-label list-tool-field">
+            {t('Sortierung')}
+            <select class="input" bind:value={sortMode}>
+              {#each FLOSS_SORT_MODES as mode (mode.id)}
+                <option value={mode.id}>{t(mode.label)}</option>
+              {/each}
+            </select>
+          </label>
+          {#if hasListOptions}
+            <button class="button button-small" type="button" onclick={resetListOptions}>
+              {t('Zurücksetzen')}
+            </button>
+          {/if}
+        </div>
       </div>
     </section>
   {/if}
@@ -546,6 +592,24 @@
     gap: 0.4rem;
   }
 
+  .add-section {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .add-toggle {
+    width: 100%;
+    gap: 0.4rem;
+    font-weight: 600;
+  }
+
+  .add-section .add-form {
+    padding: 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+  }
+
   .key-candidate-badge {
     display: inline-grid;
     min-width: 1.25rem;
@@ -568,10 +632,53 @@
   .list-tools {
     display: grid;
     gap: 0.45rem;
-    padding: 0.55rem;
+    padding: 0.5rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-surface-muted);
+  }
+
+  .list-toolbar {
+    display: flex;
+    align-items: stretch;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .search-field {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .filter-toggle {
+    flex: 0 0 auto;
+    min-height: 2.15rem;
+    gap: 0.3rem;
+    white-space: nowrap;
+  }
+
+  .filter-badge {
+    display: inline-grid;
+    min-width: 1.1rem;
+    height: 1.1rem;
+    place-content: center;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  .filter-panel {
+    display: grid;
+    gap: 0.45rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .filter-panel[hidden] {
+    display: none;
   }
 
   .list-tool-row {
@@ -628,10 +735,10 @@
   .floss-list {
     display: grid;
     flex: 0 1 auto;
-    gap: 0.55rem;
+    gap: 0.4rem;
     min-height: 0;
     margin: 0;
-    padding: 0.2rem 0.3rem 0.2rem 0.2rem;
+    padding: 0.15rem 0.3rem 0.15rem 0.2rem;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
@@ -640,11 +747,15 @@
 
   .floss-item {
     display: grid;
-    gap: 0.4rem;
-    padding: 0.65rem;
+    gap: 0.3rem;
+    padding: 0.45rem 0.5rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-bg);
+  }
+
+  .floss-item > .edit-form {
+    grid-column: 1 / -1;
   }
 
   .floss-item.active {
@@ -655,7 +766,7 @@
   .floss-summary {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.5rem;
     min-width: 0;
   }
 
@@ -679,8 +790,8 @@
   .floss-icon {
     display: inline-grid;
     flex: 0 0 auto;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2.1rem;
+    height: 2.1rem;
     place-content: center;
     overflow: hidden;
     border: 1px solid var(--color-border);
@@ -699,37 +810,39 @@
   }
 
   .floss-icon :global(.floss-vector-icon) {
-    width: 1.8rem;
-    height: 1.8rem;
+    width: 1.7rem;
+    height: 1.7rem;
     color: var(--color-text);
   }
 
   .floss-info {
     display: grid;
     min-width: 0;
+    line-height: 1.25;
   }
 
   .floss-stitch {
+    font-size: 0.92rem;
     font-weight: 600;
   }
 
   .floss-number {
     overflow: hidden;
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: 0.84rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .floss-assigned {
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: 0.78rem;
   }
 
   .floss-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 0.25rem;
+    gap: 0.15rem;
   }
 
   .edit-actions {
@@ -742,28 +855,31 @@
     color: var(--color-danger);
   }
 
-  /* On tablets/touch devices show existing flosses and their filters before
-     the large add/edit form so switching flosses needs no long scrolling. */
-  @media (max-width: 1100px), (pointer: coarse) {
-    .floss-sidebar > .sidebar-header {
-      order: 0;
+  /* Keep each floss on one compact row where the sidebar is wide enough. */
+  @media (min-width: 1101px) and (pointer: fine) {
+    .floss-item {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
     }
 
-    .floss-sidebar > .list-tools {
-      order: 1;
+    .floss-actions {
+      align-self: center;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .list-tools .input {
+      min-height: 2.75rem;
+      font-size: 1rem;
     }
 
-    .floss-sidebar > .floss-list,
-    .floss-sidebar > .empty-state {
-      order: 2;
+    .filter-toggle {
+      min-height: 2.75rem;
     }
 
-    .floss-sidebar > .key-extract-button {
-      order: 3;
-    }
-
-    .floss-sidebar > .add-form {
-      order: 4;
+    /* Touch cards stay compact: actions belong to the selected floss. */
+    .floss-item:not(.active):not(:focus-within) .floss-actions {
+      display: none;
     }
   }
 
