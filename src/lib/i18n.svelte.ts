@@ -44,6 +44,7 @@ const EN: Record<string, string> = {
   'Garn auswählen': 'Select floss',
   'Garn abwählen': 'Deselect floss',
   'Garn hinzufügen': 'Add floss',
+  'Garn anlegen': 'Add floss',
   'Anzahl Fäden': 'Strand count',
   Marke: 'Brand',
   'Nummer (optional)': 'Number (optional)',

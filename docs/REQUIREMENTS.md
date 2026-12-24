@@ -285,8 +285,10 @@ step 2).
   “Only without cells” for flosses without assigned cells, and a
   sorting option (Default, Stitch type, Number, Stitch type & number; numbers
   numeric, entries without number last) with reset live in a collapsible
-  filter panel; the creation form is compact and two-column. Floss cards use
-  compact single-row layout where space allows so more entries fit into the
+  filter panel. The add-floss form is collapsible at the top of the sidebar
+  on desktop and iPad; it starts expanded for an empty project and collapsed
+  when flosses already exist. The creation form is compact and two-column.
+  Floss cards use compact single-row layout where space allows so more entries fit into the
   sidebar at once; on touch devices the action buttons are shown on the
   active floss. As soon as cells are assigned to the floss,
   the entry also shows the number of assigned cells

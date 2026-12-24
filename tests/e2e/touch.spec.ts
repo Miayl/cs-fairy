@@ -357,26 +357,39 @@ test('shows the existing floss list in the sidebar at iPad portrait width', asyn
   const sidebar = page.locator('.floss-sidebar');
   const list = page.locator('.floss-list');
   const main = page.locator('.step-content');
+  const addToggle = sidebar.getByRole('button', { name: 'Garn anlegen', exact: true });
+  await expect(addToggle).toBeVisible();
+  await expect(addToggle).toHaveAttribute('aria-expanded', 'true');
   const sidebarBox = await sidebar.boundingBox();
   const listBox = await list.boundingBox();
   const mainBox = await main.boundingBox();
+  const addToggleBox = await addToggle.boundingBox();
   expect(sidebarBox).not.toBeNull();
   expect(listBox).not.toBeNull();
   expect(mainBox).not.toBeNull();
-  if (!sidebarBox || !listBox || !mainBox) return;
-  // On iPad portrait width the floss sidebar remains beside the canvas and
-  // shows the floss list above the add form, so switching flosses needs no
-  // long vertical scroll.
+  expect(addToggleBox).not.toBeNull();
+  if (!sidebarBox || !listBox || !mainBox || !addToggleBox) return;
+  // On iPad portrait width the add-floss control stays at the top of the
+  // sidebar above the floss list, matching the desktop order.
   expect(sidebarBox.x).toBeGreaterThanOrEqual(mainBox.x + mainBox.width);
+  expect(addToggleBox.y).toBeGreaterThanOrEqual(sidebarBox.y);
+  expect(addToggleBox.y).toBeLessThan(listBox.y);
   expect(listBox.height).toBeGreaterThan(200);
   expect(listBox.y).toBeGreaterThanOrEqual(sidebarBox.y);
-  expect(listBox.y).toBeLessThan(sidebarBox.y + sidebarBox.height / 2);
+  expect(addToggleBox.y).toBeLessThan(sidebarBox.y + sidebarBox.height / 2);
   const listMetrics = await list.evaluate((element) => ({
     clientHeight: element.clientHeight,
     scrollHeight: element.scrollHeight,
   }));
   expect(listMetrics.clientHeight).toBeGreaterThan(200);
   expect(listMetrics.scrollHeight).toBeGreaterThan(listMetrics.clientHeight);
+  await addToggle.click();
+  await expect(addToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(sidebar.locator('.add-form')).toHaveCount(0);
+  const collapsedListBox = await list.boundingBox();
+  expect(collapsedListBox).not.toBeNull();
+  if (!collapsedListBox) return;
+  expect(collapsedListBox.height).toBeGreaterThan(listBox.height);
   await expect(page.locator('.floss-item').first()).toContainText('310');
   await list.evaluate((element) => {
     element.scrollTop = 0;

@@ -3972,6 +3972,40 @@ test('filters flosses without assigned cells', async ({ page }) => {
   await expect(sidebar.locator('.floss-count')).toHaveText('3');
 });
 
+test('collapses the add-floss form at the top of the sidebar', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-AddFormToggle');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const sidebar = page.locator('.floss-sidebar');
+  const toggle = sidebar.getByRole('button', { name: 'Garn anlegen', exact: true });
+  const form = sidebar.locator('.add-form');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(form).toBeVisible();
+  await form.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('310');
+  await sidebar.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await expect(form).toBeVisible();
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(form).toHaveCount(0);
+  const toggleBox = await toggle.boundingBox();
+  const listBox = await sidebar.locator('.floss-list').boundingBox();
+  expect(toggleBox).not.toBeNull();
+  expect(listBox).not.toBeNull();
+  if (!toggleBox || !listBox) return;
+  expect(toggleBox.y).toBeLessThan(listBox.y);
+
+  await toggle.click();
+  await expect(form).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(form).toHaveCount(0);
+  await toggle.click();
+  await expect(form).toBeVisible();
+});
+
 test('scrolls long floss lists inside the sidebar without scrolling the page', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-FlossScroll');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
@@ -4134,6 +4168,7 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await expect(dismissedViewer).toHaveCount(0);
   await reloadedDialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
 
+  await page.getByRole('button', { name: 'Garn anlegen', exact: true }).click();
   await page.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('310');
   await page.getByRole('textbox', { name: 'Blend-Nummer (optional)', exact: true }).fill('379');
   await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();

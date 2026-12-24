@@ -112,6 +112,7 @@
   let editNumber = $state('');
   let editNumber2 = $state('');
   let addError = $state<string | null>(null);
+  let addFormOpen = $state(flosses.length === 0);
 
   $effect(() => {
     const activeId = activeFlossId;
@@ -288,6 +289,45 @@
     </div>
   </div>
 
+  <section class="add-section">
+    <button
+      class={addFormOpen
+        ? 'button button-small add-toggle'
+        : 'button button-primary button-small add-toggle'}
+      type="button"
+      aria-expanded={addFormOpen}
+      aria-controls="add-floss-form"
+      onclick={() => (addFormOpen = !addFormOpen)}
+    >
+      <Icon name={addFormOpen ? 'minus' : 'plus'} />
+      {t('Garn anlegen')}
+    </button>
+    {#if addFormOpen}
+      <form
+        id="add-floss-form"
+        class="add-form"
+        onsubmit={handleAdd}
+        oninput={() => (addError = null)}
+      >
+        <FlossFormFields
+          bind:stitchType={newStitchType}
+          bind:count={newCount}
+          bind:brand={newBrand}
+          bind:number={newNumber}
+          bind:number2={newNumber2}
+          showNumberPlaceholders
+        />
+        {#if addError}
+          <p class="error" role="alert">{addError}</p>
+        {/if}
+        <button class="button button-primary" type="submit">
+          <Icon name="plus" />
+          {t('Garn hinzufügen')}
+        </button>
+      </form>
+    {/if}
+  </section>
+
   {#if onOpenKeyExtraction}
     <button
       class="button button-small key-extract-button"
@@ -302,24 +342,6 @@
       {/if}
     </button>
   {/if}
-
-  <form class="add-form" onsubmit={handleAdd} oninput={() => (addError = null)}>
-    <FlossFormFields
-      bind:stitchType={newStitchType}
-      bind:count={newCount}
-      bind:brand={newBrand}
-      bind:number={newNumber}
-      bind:number2={newNumber2}
-      showNumberPlaceholders
-    />
-    {#if addError}
-      <p class="error" role="alert">{addError}</p>
-    {/if}
-    <button class="button button-primary" type="submit">
-      <Icon name="plus" />
-      {t('Garn hinzufügen')}
-    </button>
-  </form>
 
   {#if flosses.length > 0}
     <section class="list-tools" aria-label={t('Garne filtern und sortieren')}>
@@ -568,6 +590,24 @@
     justify-content: center;
     width: 100%;
     gap: 0.4rem;
+  }
+
+  .add-section {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .add-toggle {
+    width: 100%;
+    gap: 0.4rem;
+    font-weight: 600;
+  }
+
+  .add-section .add-form {
+    padding: 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
   }
 
   .key-candidate-badge {
@@ -840,31 +880,6 @@
     /* Touch cards stay compact: actions belong to the selected floss. */
     .floss-item:not(.active):not(:focus-within) .floss-actions {
       display: none;
-    }
-  }
-
-  /* On tablets/touch devices show existing flosses and their filters before
-     the large add/edit form so switching flosses needs no long scrolling. */
-  @media (max-width: 1100px), (pointer: coarse) {
-    .floss-sidebar > .sidebar-header {
-      order: 0;
-    }
-
-    .floss-sidebar > .list-tools {
-      order: 1;
-    }
-
-    .floss-sidebar > .floss-list,
-    .floss-sidebar > .empty-state {
-      order: 2;
-    }
-
-    .floss-sidebar > .key-extract-button {
-      order: 3;
-    }
-
-    .floss-sidebar > .add-form {
-      order: 4;
     }
   }
 
