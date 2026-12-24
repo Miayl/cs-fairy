@@ -3,7 +3,14 @@ import { normalizeStitchSymbolId } from '../../lib/symbols/stitch-symbols';
 import type { ImageGrid } from '../gridding/model';
 import { createId } from '../id';
 
-export const PROJECT_STEPS = ['images', 'gridding', 'tracing', 'marking', 'statistics'] as const;
+export const PROJECT_STEPS = [
+  'images',
+  'gridding',
+  'tracing',
+  'marking',
+  'statistics',
+  'export',
+] as const;
 
 export type ProjectStep = (typeof PROJECT_STEPS)[number];
 
@@ -13,6 +20,7 @@ const PROJECT_STEP_LABEL_KEYS: Record<ProjectStep, string> = {
   tracing: 'Zuordnung',
   marking: 'Markieren',
   statistics: 'Statistiken',
+  export: 'Exportieren',
 };
 
 export function getProjectStepLabel(step: ProjectStep): string {

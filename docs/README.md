@@ -31,6 +31,11 @@ yarn preview   # serve dist/ locally
 - **Statistics:** totals and remaining stitches, daily/monthly/yearly marking
   bars with custom ranges starting at the first marked stitch, average, streaks
   and per-chart progress.
+- **PDF export:** one PDF for the project with a vector legend (all project
+  flosses grouped by stitch type with up to 4 per row, using
+  symbol/extracted icons) that shares page 1 with the first chart when space
+  allows, and one page per chart image: vector generated clean symbol grid (or
+  straightened image as per-chart choice) or straightened image.
 - **Assignment & Flosses:** 3/4 stitches, symbol matching with candidates,
   unassigned-cell count and highlight, OCR legend extraction, 259 vector
   symbols, filters and icon editor. Flosses can be activated and deactivated
@@ -46,7 +51,7 @@ Planned: partial edge cells and a PWA/offline app shell.
 
 ## Supabase sync (optional)
 
-1. Create a Supabase project and run [`supabase/schema.sql`](./supabase/schema.sql)
+1. Create a Supabase project and run [`supabase/schema.sql`](../supabase/schema.sql)
    in the SQL editor (tables, RLS, private `project-images` bucket, Realtime).
 2. Under **Authentication → Providers**, keep **Email** enabled; disable
    **Confirm email** for private use without confirmation mails.
@@ -163,4 +168,5 @@ accepted symbols are written to `src/lib/symbols/custom-symbols.ts`.
 
 - [`REQUIREMENTS.md`](./REQUIREMENTS.md) – functional specification
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) – stack and key decisions
-- [`AGENTS.md`](./AGENTS.md) – working rules
+- [`AGENTS.md`](../AGENTS.md) – working rules
+- [Test grid preview](./preview/testraster.svg) – sample legend and generated grid

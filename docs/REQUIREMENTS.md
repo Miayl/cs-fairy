@@ -9,7 +9,7 @@ initially on Firefox.
 ## Basic model
 
 - Users can create **projects**.
-- A project goes through the steps **Images → Grid → Assignment → Marking → Statistics**.
+- A project goes through the steps **Images → Grid → Assignment → Marking → Statistics → Export**.
 - Every process step can be repeated (steps can be run or entered again). Switching
   between steps is pure local navigation: it creates no undo action, changes neither
   `updatedAt` nor `revision`, is not queued in the sync outbox, and does not trigger a
@@ -334,6 +334,27 @@ step 2).
   Projects created before statistics tracking still show totals and progress
   from their stored markings; daily history starts with new marking actions.
 
+## 6. Export
+
+- The **Export** step exports all chart images as **one PDF** (planned later:
+  further formats such as XSD).
+- If enough space remains for a readable grid (minimum cell size), **page 1
+  contains the legend together with the first chart image**; otherwise the
+  legend occupies page 1 alone. Remaining chart images follow on further pages.
+- The legend lists **all flosses of the project**, grouped into separate
+  **stitch-type categories** in the fixed stitch-type order, with numeric
+  sorting by number inside each category and up to **4 flosses per row**.
+  Icons use the assigned vector symbol first, otherwise the extracted symbol
+  image, otherwise the floss text fallback.
+- For each chart page: if the chart image has a complete grid and **every cell
+  is assigned** (full cells or complementary 3/4-stitch halves), the chart
+  defaults to a generated clean grid with major grid lines and the assigned
+  symbols/triangles; per chart image the user can alternatively choose the
+  **straightened (rectified) image** in the Export step. If assignment is
+  incomplete, the page contains the straightened image.
+- Chart images without a complete grid are skipped in the Export step with a
+  hint to finish the grid first.
+
 ## Open points
 
 - **Grid:** Handling of clipped edge cells/partial cells.
@@ -520,6 +541,21 @@ step 2).
   stored compactly in `Project.markingActivity` (sorted `{date, marked,
   unmarked}` entries per active local date), normalized on load, included in
   undo/redo and transferred with project sync/export/import.
+- **Export:** Dedicated Export tab generates one PDF for all chart images:
+  page 1 is the legend (all project flosses grouped into separate stitch-type
+  categories with up to 4 entries per row; vector symbol > extracted icon image
+  > text fallback) combined with the first chart image when there is enough
+  room for a readable grid, otherwise legend and chart pages are separate.
+  Each chart page is a generated clean grid when all cells are assigned
+  (default, or straightened image per chart choice; including 3/4 split
+  triangles), or the straightened image otherwise. Generated grids and the
+  legend are written as vector PDF content (lines, paths, Helvetica text) and
+  stay sharp at any zoom; extracted bitmap icons are embedded as lossless
+  Flate-compressed RGB images, while straightened image pages are rendered
+  with Canvas 2D at 200 DPI. If vector text cannot be encoded (for example
+  unsupported Unicode characters), the affected generated-grid page falls
+  back to Canvas 2D at 300 DPI. Chart images without a complete grid are
+  skipped with a hint.
 
 ### Still open
 
