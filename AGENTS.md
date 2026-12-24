@@ -64,6 +64,11 @@
 
 ## UI
 
+- Prioritize high usability on both PC (mouse/keyboard) and touch devices:
+  clear, self-explanatory controls, large and easy-to-hit targets (at least
+  comfortable touch sizes on coarse pointers), visible active/selected states,
+  responsive layouts without horizontal overflow, and keyboard-accessible
+  interactions.
 - Use icons for buttons where common and sensible (e.g. close, delete,
   rename, fullscreen).
 - Icon-only buttons need `aria-label` and `title` so the original text is
