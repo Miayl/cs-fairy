@@ -379,9 +379,10 @@ step 2).
   all chart images with a grid are stacked vertically in image order into one
   combined grid (width = widest chart, height = sum of rows). The project
   flosses become the palette (brand, number, optional blend number, strands and
-  a deterministic generated colour/symbol), assigned full cells become full
-  stitches and split 3/4 cells become quarter stitches; unassigned cells remain
-  empty. The XSD button is only enabled once at least one cell has been
+  the actual Anchor/DMC thread colour and name when the number is known;
+  otherwise a deterministic generated colour and the symbol/stitch name),
+  assigned full cells become full stitches and split 3/4 cells become quarter
+  stitches; unassigned cells remain empty. The XSD button is only enabled once at least one cell has been
   assigned. Each chart image that does not yet have a complete, fully assigned
   grid shows a hint line that the XSD is incomplete.
 - If enough space remains for a readable grid (minimum cell size), **page 1

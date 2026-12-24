@@ -210,7 +210,7 @@
                 </p>
               {/if}
               {#if !summary.fullyAssigned}
-                <p class="export-item-hint export-xsd-warning">
+                <p class="export-xsd-warning">
                   {t('Die XSD ist unvollständig: Dieses Chartbild hat noch kein vollständig zugeordnetes Raster.')}
                 </p>
               {/if}
@@ -263,6 +263,7 @@
 
   .export-hint,
   .export-item-hint,
+  .export-xsd-warning,
   .export-empty,
   .export-status {
     margin: 0.3rem 0 0;

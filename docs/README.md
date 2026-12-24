@@ -41,10 +41,10 @@ yarn preview   # serve dist/ locally
   allows, and one page per chart image: vector generated clean symbol grid (or
   straightened image as per-chart choice) or straightened image.
 - **XSD export:** the whole project can be exported as one Pattern Maker XSD
-  file (all chart grids stacked vertically in image order; palette with
-  flosses, symbols, full and split stitches). Enabled after the first
-  assignment; each chart image not yet fully assigned shows an incomplete-XSD
-  hint.
+  file (all chart grids stacked vertically in image order; palette with actual
+  Anchor/DMC thread colours when known, symbols, full and split stitches).
+  Enabled after the first assignment; each chart image not yet fully assigned
+  shows an incomplete-XSD hint.
 - **Assignment & Flosses:** 3/4 stitches, symbol matching with candidates,
   unassigned-cell count and highlight, OCR legend extraction, 247 vector
   symbols, filters and icon editor. Flosses can be activated and deactivated

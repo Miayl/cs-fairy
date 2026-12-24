@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createImageGrid } from '../../domain/gridding/model';
 import { createFloss, createProject, type Floss } from '../../domain/project/model';
 import { buildProjectXsd } from './chart-xsd';
+import { getFlossColor } from './floss-colors';
 import { encodeXsdPattern, type XsdPaletteEntry, type XsdPatternData } from './xsd-writer';
 
 const decoder = new TextDecoder();
@@ -241,6 +242,32 @@ function createPattern(): XsdPatternData {
   };
 }
 
+describe('getFlossColor', () => {
+  it('looks up actual DMC and Anchor colours by numeric floss number', () => {
+    expect(getFlossColor('dmc', '310')).toEqual({ name: 'Black', r: 0, g: 0, b: 0 });
+    expect(getFlossColor('dmc', 'B5200')).toEqual({
+      name: 'Snow White',
+      r: 255,
+      g: 255,
+      b: 255,
+    });
+    expect(getFlossColor('anchor', '403')).toEqual({ name: 'Black', r: 21, g: 20, b: 21 });
+    expect(getFlossColor('anchor', '1')).toEqual({
+      name: 'White Bright',
+      r: 255,
+      g: 255,
+      b: 255,
+    });
+  });
+
+  it('returns undefined for unknown numbers and unsupported brands', () => {
+    expect(getFlossColor('dmc', '99999')).toBeUndefined();
+    expect(getFlossColor('anchor', undefined)).toBeUndefined();
+    expect(getFlossColor('riolis', '310')).toBeUndefined();
+    expect(getFlossColor('other', '310')).toBeUndefined();
+  });
+});
+
 describe('encodeXsdPattern', () => {
   it('encodes palette, stitches and split cells in a decodable Pattern Maker file', () => {
     const bytes = encodeXsdPattern(createPattern());
@@ -429,6 +456,12 @@ describe('buildProjectXsd', () => {
     expect(parsed.notes).toBe('Beschreibung');
     expect(parsed.palette.map((entry) => entry.brand)).toEqual([1, 0, 11]);
     expect(parsed.palette.map((entry) => entry.number)).toEqual(['123', '310', '9']);
+    expect(parsed.palette[0]).toMatchObject({
+      name: 'Blue Purple Dark',
+      color: [54, 58, 107],
+    });
+    expect(parsed.palette[1]).toMatchObject({ name: 'Black', color: [0, 0, 0] });
+    expect(parsed.palette[2]?.name).toBe('Half');
     expect(parsed.palette[0]?.blends).toEqual([{ brand: 1, number: '456', strands: 3 }]);
     expect(parsed.palette[0]?.strands).toEqual([3, 3, 3, 3, 3, 3, 3, 3]);
     expect(parsed.symbols).toEqual(['1'.codePointAt(0), '■'.codePointAt(0), '9'.codePointAt(0)]);

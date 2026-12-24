@@ -15,6 +15,7 @@ import {
   resolveFlossBrand,
 } from '../../domain/project/model';
 import { getStitchSymbolById, type StitchSymbol } from '../symbols/stitch-symbols';
+import { getFlossColor } from './floss-colors';
 import { encodeXsdPattern, type XsdCell, type XsdColor, type XsdPaletteEntry } from './xsd-writer';
 
 const XSD_BRAND_IDS: Record<FlossBrandId, number> = {
@@ -78,14 +79,16 @@ function buildPalette(flosses: readonly Floss[]): {
   const indices = new Map<string, number>();
   const palette = sorted.map((floss, index) => {
     indices.set(floss.id, index);
-    const brandId = XSD_BRAND_IDS[resolveFlossBrand(floss.brand)] ?? 253;
+    const brand = resolveFlossBrand(floss.brand);
+    const brandId = XSD_BRAND_IDS[brand] ?? 253;
     const strands = Math.max(1, Math.min(255, Math.floor(floss.count)));
     const symbol = getStitchSymbolById(floss.symbolId);
+    const color = getFlossColor(brand, floss.number ?? floss.number2);
     const entry: XsdPaletteEntry = {
       brandId,
       number: floss.number ?? '',
-      name: symbol?.name ?? getStitchTypeLabel(floss.stitchType),
-      color: flossColor(index),
+      name: color?.name ?? symbol?.name ?? getStitchTypeLabel(floss.stitchType),
+      color: color ? { r: color.r, g: color.g, b: color.b } : flossColor(index),
       strands,
       symbol: flossSymbolCode(floss, symbol),
     };

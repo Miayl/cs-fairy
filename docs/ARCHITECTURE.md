@@ -191,6 +191,11 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   project in `src/lib/xsd/chart-xsd.ts` (floss brands/numbers/blends, symbols,
   all chart grids stacked vertically in image order, full cells and split
   quarter stitches; currently no joints such as backstitches/french knots).
+  `src/lib/xsd/floss-colors.ts` maps numeric DMC and Anchor floss numbers to
+  their published thread colours/names (DMC data from MakeBead's CC BY 4.0
+  chart; Anchor data from Stitchmate's public Anchor color chart); unknown
+  numbers, Riolis and other brands fall back to deterministic generated
+  colours.
   The button is enabled after the first assigned cell; each chart image
   without a complete, fully assigned grid shows an incomplete-XSD hint.
 
