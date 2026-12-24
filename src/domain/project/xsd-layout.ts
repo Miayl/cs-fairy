@@ -2,18 +2,23 @@ import type { ProjectImage, XsdImagePosition } from './model';
 
 export const MAX_XSD_LAYOUT_AXIS = 100;
 
+function isAxisCoordinate(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value < MAX_XSD_LAYOUT_AXIS
+  );
+}
+
 function isPositionEntry(entry: unknown): entry is XsdImagePosition {
   if (typeof entry !== 'object' || entry === null) return false;
   const candidate = entry as Partial<XsdImagePosition>;
   return (
     typeof candidate.imageId === 'string' &&
     candidate.imageId.length > 0 &&
-    Number.isInteger(candidate.row) &&
-    Number.isInteger(candidate.column) &&
-    (candidate.row ?? -1) >= 0 &&
-    (candidate.column ?? -1) >= 0 &&
-    (candidate.row ?? 0) < MAX_XSD_LAYOUT_AXIS &&
-    (candidate.column ?? 0) < MAX_XSD_LAYOUT_AXIS
+    isAxisCoordinate(candidate.row) &&
+    isAxisCoordinate(candidate.column)
   );
 }
 
