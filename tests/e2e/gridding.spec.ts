@@ -416,6 +416,19 @@ test('defaults to dark theme and switches persistently between light and dark', 
   );
 });
 
+test('links to the GitHub repository from projects and editor views', async ({ page }) => {
+  await page.goto('/');
+  const projectLink = page.getByRole('link', { name: 'Quellcode auf GitHub', exact: true });
+  await expect(projectLink).toHaveAttribute('href', 'https://github.com/Miayl/cs-fairy/');
+  await expect(projectLink).toHaveAttribute('target', '_blank');
+  await expect(projectLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+  await createProjectWithChart(page, 'E2E-GitHubLink');
+  const editorLink = page.getByRole('link', { name: 'Quellcode auf GitHub', exact: true });
+  await expect(editorLink).toHaveAttribute('href', 'https://github.com/Miayl/cs-fairy/');
+  await expect(editorLink).toHaveAttribute('target', '_blank');
+});
+
 test('renames an image and stores a description with undo and persistence', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-ImageDetails', chartFixture);
   const imageCard = page.locator('.image-card').first();

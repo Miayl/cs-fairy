@@ -29,6 +29,7 @@
   import { createProjectCopy } from '../../lib/project-transfer/project-import';
   import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import { t } from '../../lib/i18n.svelte';
+  import GitHubLink from '../../ui/GitHubLink.svelte';
   import Icon from '../../ui/Icon.svelte';
   import LanguageControl from '../LanguageControl.svelte';
   import ThemeControl from '../ThemeControl.svelte';
@@ -998,6 +999,10 @@
         onClose={() => (showKeyExtraction = false)}
       />
     {/if}
+
+    <footer class="editor-footer">
+      <GitHubLink />
+    </footer>
   </div>
 {:else}
   <div class="editor-state">
@@ -1021,6 +1026,14 @@
     width: min(100% - 2rem, 80rem);
     margin: 0 auto;
     padding: 1.25rem 0 3rem;
+  }
+
+  .editor-footer {
+    display: flex;
+    justify-content: center;
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-border);
   }
 
   .editor-header {
