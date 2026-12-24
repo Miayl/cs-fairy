@@ -520,11 +520,11 @@
     </div>
 
     {#if placedCorners === 4}
-      <div class="grid-suggestion" role="status">
+      <div class="grid-suggestion">
         {#if suggestionLoading}
-          <span>{t('Raster wird per Bilderkennung geprüft …')}</span>
+          <span role="status" aria-live="polite">{t('Raster wird per Bilderkennung geprüft …')}</span>
         {:else if gridSuggestion}
-          <span>
+          <span role="status" aria-live="polite">
             {t('Vorschlag der Bilderkennung: {columns} Spalten × {rows} Zeilen', {
               columns: gridSuggestion.columns,
               rows: gridSuggestion.rows,
@@ -538,10 +538,10 @@
               </button>
             {/if}
           {:else}
-            <span class="suggestion-applied">{t('übernommen')}</span>
+            <span class="suggestion-applied" role="status" aria-live="polite">{t('übernommen')}</span>
           {/if}
         {:else}
-          <span>{t('Kein Rastervorschlag erkannt – Spalten und Zeilen manuell einstellen.')}</span>
+          <span role="status" aria-live="polite">{t('Kein Rastervorschlag erkannt – Spalten und Zeilen manuell einstellen.')}</span>
         {/if}
       </div>
     {/if}
@@ -549,11 +549,11 @@
     {#if chartView.imageLoading}
       <p class="status-text">{t('Bild wird geladen …')}</p>
     {:else if chartView.imageError}
-      <p class="error" role="alert">{chartView.imageError}</p>
+      <p class="error" role="alert" aria-live="assertive">{chartView.imageError}</p>
     {:else if chartView.imageUrl && selectedImage}
       {#if isStraightenedView}
         {#if chartView.rectifyError}
-          <p class="error" role="alert">{chartView.rectifyError}</p>
+          <p class="error" role="alert" aria-live="assertive">{chartView.rectifyError}</p>
         {:else if chartView.rectifying || !chartView.displayedRectifiedUrl}
           <p class="status-text">{t('Bild wird begradigt …')}</p>
         {:else}
@@ -591,18 +591,18 @@
 <style>
   .gridding-step {
     display: grid;
-    gap: 1rem;
+    gap: var(--space-4);
   }
 
   .section-title h2 {
     margin: 0;
-    font-size: 1.25rem;
+    font-size: var(--font-size-xl);
   }
 
   .hint {
     margin: 0.3rem 0 0;
     color: var(--color-text-muted);
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
   }
 
   .controls-panel {
@@ -610,8 +610,8 @@
     top: 0.5rem;
     z-index: 6;
     display: grid;
-    gap: 0.5rem;
-    padding: 0.65rem 0.75rem;
+    gap: var(--space-2);
+    padding: 0.65rem var(--space-3);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
@@ -661,24 +661,24 @@
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .grid-corner-progress {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
     padding-top: 0.4rem;
     border-top: 1px solid var(--color-border);
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
     font-weight: 600;
   }
 
   .corner-progress-dots {
     display: inline-flex;
     flex: 0 0 auto;
-    gap: 0.25rem;
+    gap: var(--space-1);
   }
 
   .corner-progress-dot {
@@ -703,13 +703,13 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.65rem;
+    gap: var(--space-2);
+    padding: var(--space-2) 0.65rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-bg);
     color: var(--color-text-muted);
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
   }
 
   .grid-suggestion:has(.button-primary) {
@@ -719,15 +719,15 @@
   }
 
   .suggestion-applied {
-    color: var(--color-success, #2e7d32);
+    color: var(--color-success);
     font-weight: 600;
   }
 
   .empty-state {
     display: grid;
     justify-items: center;
-    gap: 0.75rem;
-    padding: 2rem;
+    gap: var(--space-3);
+    padding: var(--space-8);
     border: 1px dashed var(--color-border);
     border-radius: var(--radius-md);
     color: var(--color-text-muted);

@@ -42,6 +42,7 @@
   import Icon from '../../ui/Icon.svelte';
   import ImageViewport from '../../ui/ImageViewport.svelte';
   import ZoomControls from '../../ui/ZoomControls.svelte';
+  import { captureFocus, restoreFocus } from '../../ui/focus-return';
   import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from '../../ui/zoom';
   import { createImageBlobResource } from './image-blob-resource.svelte.ts';
 
@@ -117,6 +118,7 @@
   }
 
   let dialog: HTMLDialogElement | undefined = $state();
+  let returnFocus: HTMLElement | null = null;
   let selectedKeyImageId = $state(pickInitialKeyImageId());
   let scanBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
   let scanStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
@@ -227,9 +229,12 @@
   });
 
   onMount(() => {
+    returnFocus = captureFocus();
     dialog?.showModal();
+    dialog?.focus({ preventScroll: true });
     coarsePointer =
       window.matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+    return () => restoreFocus(returnFocus);
   });
 
   $effect(() => {
@@ -655,6 +660,7 @@
   bind:this={dialog}
   class="key-extraction-dialog"
   aria-labelledby="key-extraction-heading"
+  tabindex="-1"
   onclose={onClose}
   oncancel={handleDialogCancel}
 >
@@ -765,7 +771,7 @@
               {#if keyImage.loading}
                 <p class="status-text">{t('Legende wird geladen …')}</p>
               {:else if keyImage.error}
-                <p class="error" role="alert">{keyImage.error}</p>
+                <p class="error" role="alert" aria-live="assertive">{keyImage.error}</p>
               {:else if keyImage.url && selectedKeyImage}
                 <ImageViewport
                   src={keyImage.url}
@@ -793,13 +799,13 @@
               {scanning ? 'Legende wird gescannt …' : 'Legende scannen'}
             </button>
             {#if scanning}
-              <p class="status-text" role="status">
+              <p class="status-text" role="status" aria-live="polite">
                 {scanStatus}
                 {#if scanProgress !== null} · {Math.round(scanProgress * 100)} %{/if}
               </p>
             {/if}
             {#if scanError}
-              <p class="error" role="alert">{scanError}</p>
+              <p class="error" role="alert" aria-live="assertive">{scanError}</p>
             {/if}
             <p class="scan-hint">
               {t('Im Bild zoomen mit den Zoom-Buttons, Mausrad, Doppelklick oder zwei Fingern; mit der rechten Maustaste oder einem Finger verschieben. Am PC den Legendenbereich mit der linken Maustaste aufziehen; auf Touch-Geräten „Bereich markieren“ aktivieren und mit einem Finger aufziehen.')}
@@ -1357,27 +1363,27 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--space-3);
     padding: 0.95rem 1.1rem 0.8rem;
     border-bottom: 1px solid var(--color-border);
   }
 
   .dialog-header h2 {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: var(--font-size-lg);
   }
 
   .dialog-subtitle {
-    margin: 0.25rem 0 0;
+    margin: var(--space-1) 0 0;
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
   }
 
   .dialog-body {
     display: grid;
     align-content: start;
-    gap: 1rem;
-    padding: 1rem 1.1rem;
+    gap: var(--space-4);
+    padding: var(--space-4) 1.1rem;
     overflow: auto;
   }
 
@@ -1394,7 +1400,7 @@
   .scan-panel h3,
   .review-panel h3 {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--font-size-md);
   }
 
   .scan-controls {
@@ -1410,7 +1416,7 @@
   .empty-state {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.86rem;
+    font-size: var(--font-size-sm);
   }
 
   .scan-layout {
@@ -1436,7 +1442,7 @@
 
   .key-image-label {
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
     font-weight: 600;
   }
 
@@ -1489,7 +1495,7 @@
   .region-readout {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
     font-variant-numeric: tabular-nums;
   }
 
@@ -1498,12 +1504,12 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .review-summary {
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
     font-weight: 600;
   }
 
@@ -1526,7 +1532,7 @@
     align-items: center;
     gap: 0.4rem;
     margin: 0;
-    font-size: 0.95rem;
+    font-size: var(--font-size-md);
   }
 
   .section-count {
@@ -1538,7 +1544,7 @@
     border-radius: 999px;
     background: var(--color-surface-muted);
     color: var(--color-text-muted);
-    font-size: 0.78rem;
+    font-size: var(--font-size-xs);
   }
 
   .section-hint {
@@ -1578,7 +1584,7 @@
     height: 7.5rem;
     place-items: center;
     overflow: hidden;
-    padding: 0.5rem;
+    padding: var(--space-2);
     border: 0;
     border-bottom: 1px solid var(--color-border);
     border-radius: 0;
@@ -1610,13 +1616,13 @@
     bottom: 0.35rem;
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--space-1);
     padding: 0.12rem 0.4rem;
     border: 1px solid var(--color-border);
     border-radius: 999px;
     background: rgb(255 255 255 / 92%);
     color: var(--color-text);
-    font-size: 0.72rem;
+    font-size: var(--font-size-xs);
     font-weight: 600;
   }
 
@@ -1641,14 +1647,14 @@
   .dismissed-title {
     margin: 0;
     color: var(--color-text);
-    font-size: 0.95rem;
+    font-size: var(--font-size-md);
     font-weight: 700;
   }
 
   .discarded-reason {
     margin: 0;
     color: var(--color-text);
-    font-size: 0.84rem;
+    font-size: var(--font-size-sm);
   }
 
   .discard-viewer-layer {
@@ -1657,7 +1663,7 @@
     z-index: 20;
     display: grid;
     place-items: center;
-    padding: 1rem;
+    padding: var(--space-4);
   }
 
   .discard-viewer-backdrop {
@@ -1675,7 +1681,7 @@
     gap: 0.8rem;
     width: min(94vw, 58rem);
     max-height: min(90vh, 44rem);
-    padding: 0.9rem 1rem 1rem;
+    padding: 0.9rem var(--space-4) var(--space-4);
     overflow: auto;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
@@ -1688,19 +1694,19 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .discard-viewer-header h3 {
     margin: 0.1rem 0 0;
     overflow-wrap: anywhere;
-    font-size: 1.05rem;
+    font-size: var(--font-size-md);
   }
 
   .discard-viewer-source {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.78rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
     letter-spacing: 0.03em;
     text-transform: uppercase;
@@ -1709,7 +1715,7 @@
   .discard-viewer-body {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(14rem, 0.8fr);
-    gap: 1rem;
+    gap: var(--space-4);
     align-items: start;
   }
 
@@ -1739,7 +1745,7 @@
   .discard-viewer-details > p {
     margin: 0;
     color: var(--color-text);
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
     line-height: 1.4;
   }
 
@@ -1752,10 +1758,10 @@
   .discard-viewer-details dl > div {
     display: grid;
     grid-template-columns: 7.5rem minmax(0, 1fr);
-    gap: 0.5rem;
+    gap: var(--space-2);
     padding: 0.35rem 0;
     border-bottom: 1px solid var(--color-border);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   .discard-viewer-details dt {
@@ -1773,7 +1779,7 @@
   .key-candidate-card {
     display: grid;
     gap: 0.65rem;
-    padding: 0.7rem 0.75rem;
+    padding: 0.7rem var(--space-3);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-surface);
@@ -1782,7 +1788,7 @@
   .candidate-header {
     display: flex;
     align-items: flex-start;
-    gap: 0.75rem;
+    gap: var(--space-3);
     min-width: 0;
   }
 
@@ -1808,14 +1814,14 @@
     border-radius: 999px;
     background: var(--color-surface-muted);
     color: var(--color-text-muted);
-    font-size: 0.76rem;
+    font-size: var(--font-size-xs);
     font-weight: 600;
   }
 
   .match-badge.warning {
-    border-color: #b45309;
-    background: rgb(245 158 11 / 18%);
-    color: #78350f;
+    border-color: var(--color-warning-border);
+    background: var(--color-warning-surface);
+    color: var(--color-warning);
   }
 
   .key-symbol-frame {
@@ -1829,7 +1835,7 @@
     border-radius: 0.4rem;
     background: #ffffff;
     color: var(--color-text-muted);
-    font-size: 0.72rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
   }
 
@@ -1849,17 +1855,17 @@
   .candidate-fields {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .compact-field {
     gap: 0.2rem;
-    font-size: 0.78rem;
+    font-size: var(--font-size-xs);
   }
 
   .compact-input {
-    padding: 0.35rem 0.5rem;
-    font-size: 0.85rem;
+    padding: 0.35rem var(--space-2);
+    font-size: var(--font-size-sm);
   }
 
   .candidate-actions {
@@ -1885,24 +1891,24 @@
   .symbol-pair-item {
     display: grid;
     justify-items: center;
-    gap: 0.25rem;
+    gap: var(--space-1);
   }
 
   .pair-label {
     color: var(--color-text-muted);
-    font-size: 0.76rem;
+    font-size: var(--font-size-xs);
     font-weight: 600;
   }
 
   .existing-details {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .existing-floss-line {
     margin: 0;
     color: var(--color-text);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
   }
 
   .match-badges {
@@ -1917,7 +1923,7 @@
     align-items: baseline;
     gap: 0.35rem;
     color: var(--color-text-muted);
-    font-size: 0.84rem;
+    font-size: var(--font-size-sm);
   }
 
   .merge-preview ul {
@@ -1942,7 +1948,7 @@
     align-items: center;
     gap: 0.45rem;
     color: var(--color-text);
-    font-size: 0.86rem;
+    font-size: var(--font-size-sm);
     cursor: pointer;
   }
 
@@ -1957,7 +1963,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.5rem;
+    gap: var(--space-2);
     padding: 0.7rem 1.1rem 0.85rem;
     border-top: 1px solid var(--color-border);
   }
@@ -1965,7 +1971,7 @@
   .footer-info {
     margin-right: auto;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   @media (max-width: 700px) {

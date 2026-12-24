@@ -60,7 +60,7 @@
   .zoom-value {
     min-width: 3.5rem;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
     font-variant-numeric: tabular-nums;
     text-align: center;
   }

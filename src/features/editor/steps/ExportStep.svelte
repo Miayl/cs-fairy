@@ -135,13 +135,13 @@
     </div>
 
     {#if summaries.length > 0 && !hasAssignments}
-      <p id="xsd-export-hint" class="export-action-hint" role="status">
+      <p id="xsd-export-hint" class="export-action-hint" role="status" aria-live="polite">
         {t('Für den XSD-Export muss zuerst mindestens ein Kästchen zugeordnet werden.')}
       </p>
     {/if}
 
     {#if errorMessage}
-      <p class="error" role="alert">{errorMessage}</p>
+      <p class="error" role="alert" aria-live="assertive">{errorMessage}</p>
     {/if}
     {#if statusMessage}
       <p class="export-status" role="status" aria-live="polite">{statusMessage}</p>
@@ -230,13 +230,13 @@
 <style>
   .export-step {
     display: grid;
-    gap: 1rem;
+    gap: var(--space-4);
   }
 
   .export-panel {
     display: grid;
     gap: 0.85rem;
-    padding: 1rem;
+    padding: var(--space-4);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
@@ -248,7 +248,7 @@
     flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .export-panel-header > div:first-child {
@@ -263,13 +263,13 @@
 
   .export-panel h2 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: var(--font-size-lg);
   }
 
   .export-action-hint {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
     line-height: 1.4;
   }
 
@@ -280,18 +280,26 @@
   .export-status {
     margin: 0.3rem 0 0;
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
     line-height: 1.4;
   }
 
   .export-empty {
-    padding: 1rem;
+    padding: var(--space-4);
     border: 1px dashed var(--color-border);
     border-radius: var(--radius-sm);
   }
 
   .export-status {
     color: var(--color-success);
+  }
+
+  .export-xsd-warning {
+    padding: var(--space-2);
+    border-left: 3px solid var(--color-warning);
+    border-radius: var(--radius-sm);
+    background: var(--color-warning-surface);
+    color: var(--color-warning);
   }
 
   .export-list {
@@ -307,7 +315,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--space-3);
     padding: 0.8rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
@@ -325,7 +333,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.5rem;
+    gap: var(--space-2);
     min-width: 0;
   }
 
@@ -335,16 +343,16 @@
 
   .export-grid-size {
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
     font-variant-numeric: tabular-nums;
   }
 
   .export-badge {
     justify-self: start;
-    padding: 0.12rem 0.5rem;
+    padding: 0.12rem var(--space-2);
     border: 1px solid currentColor;
     border-radius: 999px;
-    font-size: 0.74rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
   }
 
@@ -366,7 +374,7 @@
 
   .export-mode-label {
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
   }
 
   .export-mode-buttons {
@@ -380,7 +388,7 @@
     flex: 0 0 auto;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 0.5rem;
+    gap: var(--space-2);
     margin-left: auto;
   }
 

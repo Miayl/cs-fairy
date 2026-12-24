@@ -96,7 +96,7 @@
     {#if legendImage.loading}
       <p class="status-text">{t('Legende wird geladen …')}</p>
     {:else if legendImage.error}
-      <p class="error" role="alert">{legendImage.error}</p>
+      <p class="error" role="alert" aria-live="assertive">{legendImage.error}</p>
     {:else if legendImage.url && selectedImage}
       <ImageViewport
         src={legendImage.url}
@@ -130,18 +130,18 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .panel-header h2 {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--font-size-md);
   }
 
   .panel-subtitle {
     margin: 0.15rem 0 0;
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
   }
 
   .panel-toolbar {
@@ -156,7 +156,7 @@
     min-width: 0;
     overflow: hidden;
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -179,6 +179,6 @@
   .status-text {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
   }
 </style>

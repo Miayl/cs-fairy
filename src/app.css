@@ -11,7 +11,31 @@
   --color-accent-strong: #9d80e8;
   --color-accent-contrast: #1b1626;
   --color-danger: #f28b82;
+  --color-danger-strong: #ff9f97;
+  --color-danger-surface: #392524;
+  --color-danger-border: #6b413d;
   --color-success: #81c995;
+  --color-success-strong: #6dbb84;
+  --color-success-surface: #24352a;
+  --color-success-border: #466a4f;
+  --color-warning: #f2c14e;
+  --color-warning-strong: #e0ac35;
+  --color-warning-surface: #3a3220;
+  --color-warning-border: #7d6937;
+  --font-size-xs: 0.8rem;
+  --font-size-sm: 0.9rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.1rem;
+  --font-size-xl: 1.35rem;
+  --font-size-2xl: 1.75rem;
+  --font-size-display: clamp(2rem, 5vw, 2.75rem);
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 35%);
@@ -31,7 +55,17 @@
   --color-accent-strong: #553b8a;
   --color-accent-contrast: #ffffff;
   --color-danger: #b3261e;
+  --color-danger-strong: #8f1e18;
+  --color-danger-surface: #fdecea;
+  --color-danger-border: #e0aaa5;
   --color-success: #2e7d32;
+  --color-success-strong: #246627;
+  --color-success-surface: #eaf4eb;
+  --color-success-border: #9cc7a0;
+  --color-warning: #8a5a00;
+  --color-warning-strong: #6f4800;
+  --color-warning-surface: #fdf4e3;
+  --color-warning-border: #d8b26e;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 8%);
 }
 
@@ -156,8 +190,8 @@ button:disabled {
 
 .button-small {
   min-height: 2rem;
-  padding: 0.25rem 0.55rem;
-  font-size: 0.85rem;
+  padding: var(--space-1) 0.55rem;
+  font-size: var(--font-size-sm);
 }
 
 .icon-button {
@@ -178,7 +212,7 @@ button:disabled {
   background: var(--color-surface);
   color: var(--color-text);
   /* 16px prevents automatic page zoom when focusing inputs on iOS/iPadOS. */
-  font-size: 1rem;
+  font-size: var(--font-size-md);
 }
 
 /* Hide browser-native password reveal icons; the sync dialog uses one shared toggle. */
@@ -197,17 +231,17 @@ input[type="password"]::-webkit-toggle-password {
   display: grid;
   gap: 0.3rem;
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font-size: var(--font-size-sm);
 }
 
 .error {
-  margin: 0.75rem 0 0;
+  margin: var(--space-3) 0 0;
   color: var(--color-danger);
 }
 
 .add-form .input,
 .edit-form .input {
-  font-size: 1rem;
+  font-size: var(--font-size-md);
 }
 
 @media (pointer: coarse) {
@@ -233,7 +267,7 @@ input[type="password"]::-webkit-toggle-password {
   .add-form .input,
   .edit-form .input {
     min-height: 2.75rem;
-    font-size: 1rem;
+    font-size: var(--font-size-md);
   }
 
   .language-button,

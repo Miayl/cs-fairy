@@ -28,6 +28,7 @@
   import { getLocale, t } from '../../lib/i18n.svelte';
   import GitHubLink from '../../ui/GitHubLink.svelte';
   import Icon from '../../ui/Icon.svelte';
+  import { captureFocus, restoreFocus } from '../../ui/focus-return';
   import ModalDialog from '../../ui/ModalDialog.svelte';
   import DisplayMenu from '../../ui/DisplayMenu.svelte';
   import SyncControl from '../sync/SyncControl.svelte';
@@ -50,6 +51,7 @@
   let exportingProjectId = $state<string | null>(null);
   let importInput = $state<HTMLInputElement>();
   let conflictDialog = $state<HTMLDialogElement>();
+  let conflictReturnFocus: HTMLElement | null = null;
   let pendingImport = $state.raw<ProjectArchiveData | null>(null);
   let conflictStep = $state<'conflict' | 'confirm-replace'>('conflict');
   let deleteDialogOpen = $state(false);
@@ -253,8 +255,10 @@
       if (existing) {
         pendingImport = archive;
         conflictStep = 'conflict';
+        conflictReturnFocus = captureFocus();
         await tick();
         conflictDialog?.showModal();
+        conflictDialog?.focus({ preventScroll: true });
       } else {
         const imported = await importProjectArchive(repository, archive, 'new');
         await refreshProjects();
@@ -295,11 +299,15 @@
     if (conflictDialog?.open) conflictDialog.close();
     pendingImport = null;
     conflictStep = 'conflict';
+    restoreFocus(conflictReturnFocus);
+    conflictReturnFocus = null;
   }
 
   function handleConflictClose(): void {
     pendingImport = null;
     conflictStep = 'conflict';
+    restoreFocus(conflictReturnFocus);
+    conflictReturnFocus = null;
   }
 
   $effect(() => {
@@ -336,7 +344,7 @@
   </header>
 
   {#if errorMessage}
-    <p class="page-message error" role="alert">{errorMessage}</p>
+    <p class="page-message error" role="alert" aria-live="assertive">{errorMessage}</p>
   {/if}
   {#if statusMessage}
     <p class="page-message status-message" role="status" aria-live="polite">{statusMessage}</p>
@@ -372,7 +380,7 @@
     <h2 id="projects-heading">{t('Projekte')}</h2>
 
     {#if loading}
-      <p class="status-text">{t('Projekte werden geladen …')}</p>
+      <p class="status-text" role="status" aria-live="polite">{t('Projekte werden geladen …')}</p>
     {:else if projects.length === 0}
       <div class="empty-state">{t('Noch keine Projekte. Lege oben dein erstes Projekt an.')}</div>
     {:else}
@@ -401,6 +409,7 @@
                     ? 'project-transfer transfer-error'
                     : 'project-transfer'}
                   role={transfer.status === 'error' ? 'alert' : 'status'}
+                  aria-live={transfer.status === 'error' ? 'assertive' : 'polite'}
                 >
                   {transferSummary(transfer)}
                 </p>
@@ -443,7 +452,7 @@
   <section class="trash-section" aria-labelledby="trash-heading">
     <h2 id="trash-heading">{t('Papierkorb')}</h2>
     {#if trashError}
-      <p class="page-message error" role="alert">{trashError}</p>
+      <p class="page-message error" role="alert" aria-live="assertive">{trashError}</p>
     {/if}
     {#if trashEntries.length === 0}
       <p class="trash-empty">{t('Keine gelöschten Projekte.')}</p>
@@ -486,6 +495,7 @@
     class="import-dialog"
     bind:this={conflictDialog}
     aria-labelledby="import-dialog-heading"
+    tabindex="-1"
     onclose={handleConflictClose}
   >
     {#if pendingImport}
@@ -582,7 +592,7 @@
   .projects-page {
     width: min(100% - 2rem, 64rem);
     margin: 0 auto;
-    padding: 2rem 0 3rem;
+    padding: var(--space-8) 0 3rem;
   }
 
   .page-header {
@@ -590,36 +600,36 @@
     flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 1rem;
+    gap: var(--space-4);
   }
 
   .header-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--space-2);
     align-items: center;
   }
 
   .page-footer {
     display: flex;
     justify-content: center;
-    margin-top: 2rem;
-    padding-top: 1rem;
+    margin-top: var(--space-8);
+    padding-top: var(--space-4);
     border-top: 1px solid var(--color-border);
   }
 
   .page-header h1 {
     margin: 0;
-    font-size: clamp(2rem, 5vw, 2.75rem);
+    font-size: var(--font-size-display);
   }
 
   .subtitle {
-    margin: 0.25rem 0 0;
+    margin: var(--space-1) 0 0;
     color: var(--color-text-muted);
   }
 
   .page-message {
-    margin: 1rem 0 0;
+    margin: var(--space-4) 0 0;
   }
 
   .status-message {
@@ -630,12 +640,13 @@
     max-width: min(26rem, calc(100vw - 2rem));
     margin: 0;
     padding: 0.65rem 0.85rem;
-    border: 1px solid color-mix(in srgb, var(--color-success) 45%, var(--color-border));
+    border: 1px solid var(--color-success-border);
+    border-left: 4px solid var(--color-success);
     border-radius: var(--radius-sm);
     background: var(--color-surface);
     color: var(--color-text);
     box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 35%));
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
     line-height: 1.35;
   }
 
@@ -648,19 +659,19 @@
   }
 
   .create-panel {
-    margin-top: 2rem;
-    padding: 1.25rem;
+    margin-top: var(--space-8);
+    padding: var(--space-5);
   }
 
   h2 {
-    margin: 0 0 0.75rem;
-    font-size: 1.15rem;
+    margin: 0 0 var(--space-3);
+    font-size: var(--font-size-lg);
   }
 
   .create-form {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .create-form .input {
@@ -673,12 +684,12 @@
   }
 
   .project-list {
-    margin-top: 2rem;
+    margin-top: var(--space-8);
   }
 
   .status-text,
   .empty-state {
-    padding: 1.25rem;
+    padding: var(--space-5);
     border: 1px dashed var(--color-border);
     border-radius: var(--radius-md);
     color: var(--color-text-muted);
@@ -686,7 +697,7 @@
 
   .project-grid {
     display: grid;
-    gap: 0.75rem;
+    gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -698,8 +709,8 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    padding: 1.1rem 1.25rem;
+    gap: var(--space-4);
+    padding: 1.1rem var(--space-5);
     transition: border-color 120ms ease;
   }
 
@@ -742,7 +753,7 @@
   .project-card h3 {
     margin: 0;
     overflow-wrap: anywhere;
-    font-size: 1.05rem;
+    font-size: var(--font-size-md);
   }
 
   .project-meta {
@@ -750,9 +761,9 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem 0.6rem;
-    margin: 0.25rem 0 0;
+    margin: var(--space-1) 0 0;
     color: var(--color-text-muted);
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
   }
 
   .project-sync-badge {
@@ -764,7 +775,7 @@
     border-radius: 999px;
     background: var(--color-bg);
     color: var(--color-text-muted);
-    font-size: 0.78rem;
+    font-size: var(--font-size-xs);
     white-space: nowrap;
   }
 
@@ -777,23 +788,28 @@
   }
 
   .project-sync-badge.status-synced {
-    color: var(--color-success, #009e73);
+    border-color: var(--color-success-border);
+    background: var(--color-success-surface);
+    color: var(--color-success);
   }
 
   .project-sync-badge.status-pending {
-    color: #8a5a00;
+    border-color: var(--color-warning-border);
+    background: var(--color-warning-surface);
+    color: var(--color-warning);
   }
 
   .project-sync-badge.status-error,
   .project-sync-badge.status-conflict {
-    border-color: var(--color-danger);
+    border-color: var(--color-danger-border);
+    background: var(--color-danger-surface);
     color: var(--color-danger);
   }
 
   .project-transfer {
     margin: 0.3rem 0 0;
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
     line-height: 1.35;
     overflow-wrap: anywhere;
   }
@@ -805,7 +821,7 @@
   .project-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .import-dialog {
@@ -824,13 +840,13 @@
 
   .import-dialog-body {
     display: grid;
-    gap: 0.75rem;
-    padding: 1.1rem 1.25rem 1.25rem;
+    gap: var(--space-3);
+    padding: 1.1rem var(--space-5) var(--space-5);
   }
 
   .import-dialog h2 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: var(--font-size-lg);
   }
 
   .import-dialog p {
@@ -847,33 +863,33 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 0.5rem;
+    gap: var(--space-2);
     margin-top: 0.35rem;
   }
 
   .trash-section {
     margin-top: 3rem;
-    padding-top: 1.5rem;
+    padding-top: var(--space-6);
     border-top: 1px solid var(--color-border);
   }
 
   .trash-empty {
     margin: 0;
-    padding: 1rem 1.25rem;
+    padding: var(--space-4) var(--space-5);
     border: 1px dashed var(--color-border);
     border-radius: var(--radius-md);
     color: var(--color-text-muted);
   }
 
   .trash-hint {
-    margin: 0 0 0.75rem;
+    margin: 0 0 var(--space-3);
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   .trash-list {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -884,8 +900,8 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.9rem 1.25rem;
+    gap: var(--space-3);
+    padding: 0.9rem var(--space-5);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
@@ -899,13 +915,13 @@
   .trash-item h3 {
     margin: 0;
     overflow-wrap: anywhere;
-    font-size: 0.98rem;
+    font-size: var(--font-size-md);
   }
 
   .trash-item p {
     margin: 0.2rem 0 0;
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
   }
 
   @media (max-width: 520px) {

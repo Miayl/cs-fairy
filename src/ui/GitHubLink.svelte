@@ -19,7 +19,7 @@
     align-items: center;
     gap: 0.45rem;
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
     text-decoration: none;
   }
 

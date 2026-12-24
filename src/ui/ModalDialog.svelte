@@ -157,7 +157,7 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--space-3);
     padding: 0.95rem 1.1rem 0.8rem;
     border-bottom: 1px solid var(--color-border);
   }
@@ -169,22 +169,22 @@
   .modal-header h2 {
     margin: 0;
     overflow-wrap: anywhere;
-    font-size: 1.1rem;
+    font-size: var(--font-size-lg);
   }
 
   .modal-subtitle {
-    margin: 0.25rem 0 0;
+    margin: var(--space-1) 0 0;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
     overflow-wrap: anywhere;
   }
 
   .modal-body {
     display: grid;
     align-content: start;
-    gap: 0.75rem;
+    gap: var(--space-3);
     min-height: 0;
-    padding: 1rem 1.1rem;
+    padding: var(--space-4) 1.1rem;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -194,7 +194,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.5rem;
+    gap: var(--space-2);
     padding: 0.7rem 1.1rem 0.85rem;
     border-top: 1px solid var(--color-border);
     background: var(--color-surface);
@@ -203,7 +203,7 @@
   .modal-footer :global(.modal-footer-start) {
     margin-right: auto;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   @media (max-width: 600px), (pointer: coarse) {

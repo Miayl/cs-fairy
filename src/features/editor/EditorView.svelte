@@ -42,6 +42,7 @@
   import { chartSelectionStorageKey } from './chart-selection-storage';
   import FlossSidebar from './FlossSidebar.svelte';
   import KeyFlossExtractionDialog from './KeyFlossExtractionDialog.svelte';
+  import ShortcutHelpDialog from './ShortcutHelpDialog.svelte';
   import LegendImagesPanel from './LegendImagesPanel.svelte';
   import SaveStatus from './SaveStatus.svelte';
   import GriddingStep from './steps/GriddingStep.svelte';
@@ -108,6 +109,7 @@
   let renameValue = $state('');
   let renameError = $state<string | null>(null);
   let showKeyExtraction = $state(false);
+  let showShortcutHelp = $state(false);
   const LEGEND_VISIBILITY_STORAGE_KEY = 'cs-fairy.show-legend-images';
   const FLOSS_SIDEBAR_VISIBILITY_STORAGE_KEY = 'cs-fairy.show-floss-sidebar';
 
@@ -678,6 +680,18 @@
   }
 
   function handleKeydown(event: KeyboardEvent): void {
+    if (
+      (event.key === '?' || (event.key === '/' && event.shiftKey)) &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !isEditableTarget(event.target) &&
+      !document.querySelector('dialog[open]')
+    ) {
+      event.preventDefault();
+      showShortcutHelp = true;
+      return;
+    }
     if (!(event.ctrlKey || event.metaKey) || event.altKey || isEditableTarget(event.target)) {
       return;
     }
@@ -747,7 +761,7 @@
                 {t('Abbrechen')}
               </button>
               {#if renameError}
-                <p class="error rename-error" role="alert">{renameError}</p>
+                <p class="error rename-error" role="alert" aria-live="assertive">{renameError}</p>
               {/if}
             </form>
           {:else}
@@ -787,6 +801,17 @@
         </nav>
 
         <div class="history-controls">
+          <button
+            class="button shortcut-help-button"
+            type="button"
+            onclick={() => (showShortcutHelp = true)}
+            aria-label={t('Tastaturkürzel anzeigen')}
+            aria-keyshortcuts="?"
+            title={t('Tastaturkürzel (?)')}
+          >
+            <Icon name="keyboard" />
+            <span class="shortcut-help-label">{t('Kürzel')}</span>
+          </button>
           {#if canShowLegendImages && keyImages.length > 0}
             <button
               class="button legend-toggle"
@@ -828,7 +853,7 @@
     </header>
 
     {#if remoteUpdate}
-      <div class="remote-update-banner" role="alert">
+      <div class="remote-update-banner" role="alert" aria-live="assertive">
         <div class="remote-update-text">
           <strong>
             {remoteUpdate.kind === 'deleted'
@@ -841,7 +866,7 @@
               : t('Der Editor ist gesperrt, bis du die neuere Version lädst oder deinen Stand als Kopie speicherst.')}
           </p>
           {#if remoteError}
-            <p class="error" role="alert">{remoteError}</p>
+            <p class="error" role="alert" aria-live="assertive">{remoteError}</p>
           {/if}
         </div>
         <div class="remote-update-actions">
@@ -1017,6 +1042,10 @@
       />
     {/if}
 
+    {#if showShortcutHelp}
+      <ShortcutHelpDialog onClose={() => (showShortcutHelp = false)} />
+    {/if}
+
     <footer class="editor-footer">
       <GitHubLink />
     </footer>
@@ -1034,29 +1063,29 @@
     min-height: 60dvh;
     place-content: center;
     justify-items: center;
-    gap: 1rem;
-    padding: 2rem;
+    gap: var(--space-4);
+    padding: var(--space-8);
     text-align: center;
   }
 
   .editor-page {
     width: min(100% - 2rem, 80rem);
     margin: 0 auto;
-    padding: 1.25rem 0 3rem;
+    padding: var(--space-5) 0 3rem;
   }
 
   .editor-footer {
     display: flex;
     justify-content: center;
-    margin-top: 1.5rem;
-    padding-top: 1rem;
+    margin-top: var(--space-6);
+    padding-top: var(--space-4);
     border-top: 1px solid var(--color-border);
   }
 
   .editor-header {
     display: grid;
-    gap: 1rem;
-    padding-bottom: 1rem;
+    gap: var(--space-4);
+    padding-bottom: var(--space-4);
     border-bottom: 1px solid var(--color-border);
   }
 
@@ -1064,28 +1093,28 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .project-title {
     display: flex;
     flex: 1 1 18rem;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
     min-width: 0;
   }
 
   .project-title h1 {
     margin: 0;
     overflow-wrap: anywhere;
-    font-size: clamp(1.35rem, 3vw, 1.8rem);
+    font-size: clamp(var(--font-size-xl), 3vw, var(--font-size-2xl));
   }
 
   .rename-form {
     display: flex;
     flex: 1 1 20rem;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .rename-form .input {
@@ -1095,7 +1124,7 @@
   .rename-error {
     flex-basis: 100%;
     margin: 0;
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   .history-controls {
@@ -1113,6 +1142,24 @@
     min-height: 2.75rem;
     padding: 0;
     background: var(--color-surface);
+  }
+
+  .shortcut-help-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    width: auto;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0 var(--space-3);
+    background: var(--color-surface);
+  }
+
+  .shortcut-help-label {
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    white-space: nowrap;
   }
 
   .legend-toggle {
@@ -1146,7 +1193,7 @@
   }
 
   .floss-sidebar-reopen span {
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
     font-weight: 600;
     letter-spacing: 0.02em;
     writing-mode: vertical-rl;
@@ -1171,7 +1218,7 @@
   .step-nav-row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
     min-width: 0;
   }
 
@@ -1210,8 +1257,8 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem);
     align-items: start;
-    gap: 1.25rem;
-    margin-top: 1.25rem;
+    gap: var(--space-5);
+    margin-top: var(--space-5);
   }
 
   .remote-update-banner {
@@ -1219,9 +1266,9 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
-    margin-top: 1rem;
-    padding: 0.85rem 1rem;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    padding: 0.85rem var(--space-4);
     border: 1px solid var(--color-accent);
     border-radius: var(--radius-sm);
     background: var(--color-surface-muted, var(--color-bg));
@@ -1230,27 +1277,27 @@
   .remote-update-text {
     display: grid;
     flex: 1 1 18rem;
-    gap: 0.25rem;
+    gap: var(--space-1);
     min-width: 0;
   }
 
   .remote-update-text p {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
     line-height: 1.35;
   }
 
   .remote-update-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .remote-update-message {
-    margin: 1rem 0 0;
+    margin: var(--space-4) 0 0;
     color: var(--color-text-muted);
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
   }
 
   .editor-body.single-column {
@@ -1263,7 +1310,7 @@
 
   .step-workspace {
     display: grid;
-    gap: 1rem;
+    gap: var(--space-4);
     align-items: start;
   }
 
@@ -1294,7 +1341,7 @@
     }
 
     .header-row {
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
 
     .project-title {
@@ -1305,13 +1352,13 @@
     .project-title h1 {
       min-width: 0;
       overflow: hidden;
-      font-size: clamp(1.2rem, 3vw, 1.5rem);
+      font-size: clamp(var(--font-size-lg), 3vw, var(--font-size-xl));
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
     .step-nav-row {
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
 
     .step-nav {
@@ -1320,17 +1367,26 @@
 
     .step-button {
       padding: 0.35rem 0.55rem;
-      font-size: 0.9rem;
+      font-size: var(--font-size-sm);
     }
 
     .history-controls {
-      gap: 0.25rem;
+      gap: var(--space-1);
+    }
+
+    .shortcut-help-button {
+      width: 2.75rem;
+      padding: 0;
+    }
+
+    .shortcut-help-label {
+      display: none;
     }
 
     .legend-toggle {
       gap: 0.3rem;
-      padding: 0 0.5rem;
-      font-size: 0.9rem;
+      padding: 0 var(--space-2);
+      font-size: var(--font-size-sm);
     }
   }
 
@@ -1341,12 +1397,12 @@
 
     .step-button {
       padding: 0.3rem 0.45rem;
-      font-size: 0.82rem;
+      font-size: var(--font-size-sm);
     }
 
     .legend-toggle {
       padding: 0 0.4rem;
-      font-size: 0.82rem;
+      font-size: var(--font-size-sm);
     }
   }
 

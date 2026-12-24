@@ -199,7 +199,7 @@
     <p class="status-message" role="status" aria-live="polite">{statusMessage}</p>
   {/if}
   {#if importErrors.length > 0}
-    <ul class="import-errors" role="alert">
+    <ul class="import-errors" role="alert" aria-live="assertive">
       {#each importErrors as message, index (index)}
         <li>{message}</li>
       {/each}
@@ -328,27 +328,27 @@
 
   .section-title h2 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: var(--font-size-lg);
   }
 
   .section-title.row {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .hint {
     margin: 0.2rem 0 0;
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
   }
 
   .drop-zone {
     display: grid;
     justify-items: center;
     gap: 0.7rem;
-    padding: 1.25rem;
+    padding: var(--space-5);
     border: 2px dashed var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-bg);
@@ -366,7 +366,7 @@
   .drop-hint {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.92rem;
+    font-size: var(--font-size-sm);
   }
 
   .import-controls {
@@ -382,7 +382,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem 0.75rem;
+    gap: var(--space-2) var(--space-3);
     padding: 0.55rem 0.7rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
@@ -394,9 +394,9 @@
     flex: 1 1 16rem;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.25rem 0.5rem;
+    gap: var(--space-1) var(--space-2);
     color: var(--color-text-muted);
-    font-size: 0.88rem;
+    font-size: var(--font-size-sm);
     line-height: 1.4;
   }
 
@@ -406,7 +406,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .xsd-layout-summary-preview {
@@ -421,7 +421,7 @@
   .inline-field {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
     min-width: 0;
     white-space: nowrap;
   }
@@ -434,20 +434,20 @@
   .status-message {
     margin: 0;
     color: var(--color-success);
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
   }
 
   .import-errors {
     margin: 0;
     padding-left: 1.2rem;
     color: var(--color-danger);
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
   }
 
   .empty-state,
   .empty-section {
     margin: 0;
-    padding: 1rem;
+    padding: var(--space-4);
     border: 1px dashed var(--color-border);
     border-radius: var(--radius-md);
     color: var(--color-text-muted);
@@ -459,7 +459,7 @@
 
   .image-section {
     display: grid;
-    gap: 0.75rem;
+    gap: var(--space-3);
     margin-top: 1.1rem;
   }
 
@@ -472,7 +472,7 @@
     border-radius: 999px;
     background: var(--color-surface-muted);
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   .image-list {

@@ -37,7 +37,7 @@
   .language-control {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--space-1);
     padding: 0.15rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);

@@ -62,7 +62,10 @@ initially on Firefox and Chromium-based browsers.
   Dialogs share the same fixed-header/fixed-footer pattern with a scrolling
   body, stacked full-width touch footer actions, explicit initial focus and
   focus return to the trigger; status feedback uses `aria-live` and project
-  messages appear as a toast. Project cards open from the whole card area, and
+  messages appear as a toast. Semantic design tokens define readable
+  success/warning/danger colors and surfaces for both themes, and typography
+  and spacing follow shared font-size and spacing scales. Project cards open
+  from the whole card area, and
   deletion asks in a dedicated dialog with trash/restore information. The XSD
   layout dialog keeps header and actions fixed while only its board scrolls,
   and a compact preview of the current XSD arrangement is shown next to
@@ -71,6 +74,13 @@ initially on Firefox and Chromium-based browsers.
   horizontal scrolling, and a collapsible daily list without an inner scroll
   trap. The add-floss control sits at the top and the compact floss list keeps
   more flosses visible without scrolling far down.
+- **Keyboard & ARIA:** Undo and redo buttons support `Ctrl/Cmd+Z`,
+  `Ctrl/Cmd+Shift+Z` and `Ctrl/Cmd+Y`; shortcuts are ignored while typing in
+  inputs. A visible **Kürzel** button in the editor and the `?` key open the
+  keyboard shortcut help (closed with `Esc`), and focus returns to the
+  trigger after closing. Status feedback consistently uses
+  `role="status"` with `aria-live="polite"`; errors use `role="alert"` with
+  `aria-live="assertive"`.
 - **Every input is saved.**
 - **Unique project names:** Project names are trimmed and compared
   case-insensitively. Creating or renaming to an already used name is rejected with an
@@ -450,7 +460,9 @@ step 2).
   unique, trimmed and case-insensitively compared
   project names (duplicates on creation/renaming are rejected); local
   storage in IndexedDB including history; undo/redo via button and
-  keyboard (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`), limited to the last 30
+  keyboard (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+Y`) plus visible
+  shortcut help (`?` / **Kürzel** button; `Esc`, arrow keys and
+  Delete/Backspace for grid editing), limited to the last 30
   actions. Deleted projects (local or remote) are archived locally with
   project state, history and images; the trash keeps the 3 most recently
   deleted projects and offers restore (reviving the project in Supabase sync).

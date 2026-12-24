@@ -5,6 +5,7 @@
     SyncConflictResolution,
   } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import Icon from '../../ui/Icon.svelte';
+  import { captureFocus, restoreFocus } from '../../ui/focus-return';
 
   interface Props {
     syncService: SupabaseSyncService;
@@ -18,6 +19,7 @@
   let dismissedSignature = $state('');
   let busyProjectId = $state<string | null>(null);
   let error = $state<string | null>(null);
+  let returnFocus: HTMLElement | null = null;
 
   const conflicts = $derived(syncService.conflicts);
   const conflict = $derived(conflicts[0] ?? null);
@@ -43,7 +45,9 @@
     }
     if (!dialog || dialog.open || currentSignature === dismissedSignature) return;
     error = null;
+    returnFocus = captureFocus();
     dialog.showModal();
+    dialog.focus({ preventScroll: true });
   });
 
   function formatTimestamp(timestamp: string | null): string {
@@ -55,7 +59,11 @@
   function openDialog(): void {
     if (!dialog || !conflict) return;
     error = null;
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      returnFocus = captureFocus();
+      dialog.showModal();
+      dialog.focus({ preventScroll: true });
+    }
   }
 
   function postpone(): void {
@@ -66,6 +74,8 @@
   function handleDialogClose(): void {
     dialogOpen = false;
     dismissedSignature = signature;
+    restoreFocus(returnFocus);
+    returnFocus = null;
   }
 
   async function resolve(resolution: SyncConflictResolution): Promise<void> {
@@ -88,7 +98,7 @@
 </script>
 
 {#if conflicts.length > 0 && !dialogOpen}
-  <div class="sync-conflict-banner" role="alert">
+  <div class="sync-conflict-banner" role="alert" aria-live="assertive">
     <span>{t('Sync-Konflikte: {count}', { count: conflicts.length })}</span>
     <button class="button button-small" type="button" onclick={openDialog}>
       {t('Konflikt auflösen')}
@@ -100,6 +110,7 @@
   bind:this={dialog}
   class="conflict-dialog"
   aria-labelledby="sync-conflict-heading"
+  tabindex="-1"
   onopen={() => {
     dialogOpen = true;
     error = null;
@@ -125,7 +136,7 @@
       </div>
 
       {#if error}
-        <p class="error" role="alert">{error}</p>
+        <p class="error" role="alert" aria-live="assertive">{error}</p>
       {/if}
 
       {#if conflict.remoteDeleted}
@@ -214,9 +225,9 @@
     width: max-content;
     max-width: calc(100vw - 2rem);
     padding: 0.65rem 0.85rem;
-    border: 1px solid var(--color-danger, #d55e00);
+    border: 1px solid var(--color-warning-border);
     border-radius: var(--radius-md);
-    background: var(--color-surface);
+    background: var(--color-warning-surface);
     color: var(--color-text);
     box-shadow: var(--shadow-lg, 0 18px 48px rgb(0 0 0 / 35%));
     transform: translateX(-50%);
@@ -241,7 +252,7 @@
     display: grid;
     gap: 0.85rem;
     max-height: 92vh;
-    padding: 1rem 1.15rem 1.15rem;
+    padding: var(--space-4) 1.15rem 1.15rem;
     overflow-y: auto;
   }
 
@@ -249,12 +260,12 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .conflict-dialog h2 {
     margin: 0;
-    font-size: 1.08rem;
+    font-size: var(--font-size-lg);
     line-height: 1.3;
   }
 
@@ -266,9 +277,9 @@
   .conflict-meta {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: 0.75rem;
+    gap: var(--space-3);
     margin: 0;
-    padding: 0.75rem;
+    padding: var(--space-3);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-bg);
@@ -276,22 +287,22 @@
 
   .conflict-meta dt {
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
   }
 
   .conflict-meta dd {
     margin: 0.15rem 0 0;
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
   }
 
   .conflict-hint {
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
   }
 
   .conflict-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 </style>

@@ -8,6 +8,7 @@
   } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import { getLocale, t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
+  import { captureFocus, restoreFocus } from '../../ui/focus-return';
 
   interface Props {
     syncService: SupabaseSyncService;
@@ -16,6 +17,7 @@
   let { syncService }: Props = $props();
 
   let dialog = $state<HTMLDialogElement>();
+  let returnFocus: HTMLElement | null = null;
   let email = $state('');
   let password = $state('');
   let busy = $state(false);
@@ -88,7 +90,16 @@
     password = '';
     error = null;
     message = null;
+    returnFocus = captureFocus();
     dialog?.showModal();
+    dialog?.focus({ preventScroll: true });
+  }
+
+  function handleDialogClose(): void {
+    error = null;
+    message = null;
+    restoreFocus(returnFocus);
+    returnFocus = null;
   }
 
   function closeDialog(): void {
@@ -189,10 +200,8 @@
   bind:this={dialog}
   class="sync-dialog"
   aria-labelledby="sync-dialog-heading"
-  onclose={() => {
-    error = null;
-    message = null;
-  }}
+  tabindex="-1"
+  onclose={handleDialogClose}
 >
   <div class="sync-dialog-header">
     <div>
@@ -226,13 +235,13 @@
       </p>
     {/if}
     {#if error}
-      <p class="error sync-message" role="alert">{error}</p>
+      <p class="error sync-message" role="alert" aria-live="assertive">{error}</p>
     {/if}
     {#if message}
-      <p class="sync-success sync-message" role="status">{message}</p>
+      <p class="sync-success sync-message" role="status" aria-live="polite">{message}</p>
     {/if}
     {#if syncService.lastError}
-      <p class="error sync-message" role="alert">
+      <p class="error sync-message" role="alert" aria-live="assertive">
         {t('Letzter Sync-Fehler')}: {syncService.lastError}
       </p>
     {/if}
@@ -441,20 +450,20 @@
   }
 
   .sync-dot.status-synced {
-    background: #009e73;
+    background: var(--color-success);
   }
 
   .sync-dot.status-pending,
   .sync-dot.status-connecting,
   .sync-dot.status-syncing {
-    background: #e69f00;
+    background: var(--color-warning);
   }
 
   .sync-dot.status-signed-out,
   .sync-dot.status-offline,
   .sync-dot.status-error,
   .sync-dot.status-conflict {
-    background: var(--color-danger, #d55e00);
+    background: var(--color-danger);
   }
 
   .sync-dialog {
@@ -476,27 +485,27 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--space-3);
     padding: 0.95rem 1.1rem 0.8rem;
     border-bottom: 1px solid var(--color-border);
   }
 
   .sync-dialog-header h2 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: var(--font-size-lg);
   }
 
   .sync-dialog-subtitle {
-    margin: 0.25rem 0 0;
+    margin: var(--space-1) 0 0;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
     line-height: 1.35;
   }
 
   .sync-dialog-body {
     display: grid;
     gap: 0.9rem;
-    padding: 1rem 1.1rem 1.1rem;
+    padding: var(--space-4) 1.1rem 1.1rem;
     overflow-y: auto;
     max-height: calc(92vh - 4.5rem);
     overscroll-behavior: contain;
@@ -514,7 +523,7 @@
     border-radius: var(--radius-sm);
     background: var(--color-bg);
     color: var(--color-text);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
     line-height: 1.4;
   }
 
@@ -538,7 +547,7 @@
 
   .sync-section h3 {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: var(--font-size-md);
   }
 
   .sync-status-line {
@@ -560,7 +569,7 @@
   .sync-mode-switch legend {
     padding: 0;
     color: var(--color-text-muted);
-    font-size: 0.82rem;
+    font-size: var(--font-size-sm);
   }
 
   .sync-mode-options {
@@ -578,14 +587,14 @@
   .sync-meta {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
     line-height: 1.35;
   }
 
   .sync-hint {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
     line-height: 1.35;
   }
 
@@ -610,8 +619,8 @@
 
   .sync-transfer {
     display: grid;
-    gap: 0.25rem;
-    padding: 0.5rem 0.6rem;
+    gap: var(--space-1);
+    padding: var(--space-2) 0.6rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-surface);
@@ -625,20 +634,20 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .sync-transfer-name {
     min-width: 0;
     overflow-wrap: anywhere;
     font-weight: 600;
-    font-size: 0.86rem;
+    font-size: var(--font-size-sm);
   }
 
   .sync-transfer-percent {
     flex: 0 0 auto;
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
   }
 
   .sync-transfer progress {
@@ -648,7 +657,7 @@
 
   .sync-transfer-error {
     margin: 0;
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
     overflow-wrap: anywhere;
   }
 </style>
