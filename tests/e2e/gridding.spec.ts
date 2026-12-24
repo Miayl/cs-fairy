@@ -4555,7 +4555,19 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
 
 test('suggests matching symbols for extracted legend icons', async ({ page }) => {
   test.setTimeout(120_000);
+  const externalOcrRequests: string[] = [];
+  const localOcrRequests: string[] = [];
+  page.on('request', (request) => {
+    const url = request.url();
+    if (url.includes('cdn.jsdelivr.net')) externalOcrRequests.push(url);
+    if (url.includes('/ocr/')) localOcrRequests.push(url);
+  });
   await createProjectWithImage(page, 'E2E-IconSuggestionN', keyLegendPhotoFixture, 'key');
+  const csp = await page
+    .locator('meta[http-equiv="Content-Security-Policy"]')
+    .getAttribute('content');
+  expect(csp).toContain("connect-src 'self' https://mock-supabase.test wss://mock-supabase.test");
+  expect(csp).not.toContain('__CSP_CONNECT_SRC__');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
   const dialog = page.locator('dialog.key-extraction-dialog');
@@ -4571,6 +4583,10 @@ test('suggests matching symbols for extracted legend icons', async ({ page }) =>
   await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
   const cards = dialog.locator('.key-candidate-card.new');
   await expect(cards).toHaveCount(42, { timeout: 90_000 });
+  expect(externalOcrRequests).toEqual([]);
+  expect(localOcrRequests.some((url) => url.includes('/ocr/worker.min.js'))).toBe(true);
+  expect(localOcrRequests.some((url) => url.includes('/ocr/core/tesseract-core-'))).toBe(true);
+  expect(localOcrRequests.some((url) => url.includes('/ocr/eng.traineddata.gz'))).toBe(true);
   const targets = ['110', '75', '300', '403'];
   for (const [index, target] of targets.entries()) {
     const cardIndex = await cards.evaluateAll(

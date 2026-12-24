@@ -366,4 +366,37 @@ describe('project archive', () => {
     const decoded = await decodeProjectArchive(bytes);
     expect((decoded.project as Project).name).toBe('Geändert');
   });
+
+  it('rejects non-image manifest MIME types', async () => {
+    const { project, images } = createFixture();
+    const valid = await buildProjectArchive({ project, images });
+    const badMime = await rewriteArchive(valid, (entries) => {
+      const manifest = JSON.parse(strFromU8(entries['manifest.json'] ?? new Uint8Array()));
+      manifest.entries.images[0].mimeType = 'text/html';
+      entries['manifest.json'] = strToU8(JSON.stringify(manifest));
+    });
+    await expect(decodeProjectArchive(badMime)).rejects.toThrow(
+      'Ein Bildeintrag im manifest.json ist ungültig.',
+    );
+  });
+
+  it('strips external image URLs and malformed entries from imported projects', async () => {
+    const { project, images } = createFixture();
+    const valid = await buildProjectArchive({ project, images });
+    const tampered = await rewriteArchive(valid, (entries) => {
+      const payload = JSON.parse(strFromU8(entries['project.json'] ?? new Uint8Array()));
+      payload.flosses[0].symbolIcon = 'https://tracker.example/icon.png';
+      payload.grids = [null];
+      payload.flosses.push(null);
+      payload.keyFlossCandidates[0].symbolIcon = 'https://tracker.example/candidate.png';
+      payload.keyFlossDiscards[0].previewImage = 'data:image/svg+xml;base64,AAAA';
+      entries['project.json'] = strToU8(JSON.stringify(payload));
+    });
+    const decoded = await decodeProjectArchive(tampered);
+    expect(decoded.project.flosses).toHaveLength(1);
+    expect(decoded.project.flosses[0]?.symbolIcon).toBeUndefined();
+    expect(decoded.project.grids).toEqual([]);
+    expect(decoded.project.keyFlossCandidates[0]?.symbolIcon).toBeUndefined();
+    expect(decoded.project.keyFlossDiscards[0]?.previewImage).toBeUndefined();
+  });
 });

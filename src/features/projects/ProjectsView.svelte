@@ -3,6 +3,7 @@
   import { isProjectNameTaken } from '../../domain/project/project-name';
   import { createProject, type Project } from '../../domain/project/model';
   import { createEmptyHistory } from '../../lib/history/project-history';
+  import { getErrorMessage } from '../../lib/error-message';
   import type { ProjectArchiveData } from '../../lib/project-transfer/project-archive';
   import {
     downloadProjectArchive,
@@ -171,7 +172,7 @@
       trashError =
         error instanceof ProjectAlreadyExistsError
           ? t('Projekt existiert bereits.')
-          : errorText(error, t('Projekt konnte nicht wiederhergestellt werden.'));
+          : getErrorMessage(error, t('Projekt konnte nicht wiederhergestellt werden.'));
     } finally {
       restoringTrashId = null;
     }
@@ -179,10 +180,6 @@
 
   function formatDate(timestamp: string): string {
     return dateFormatter.format(new Date(timestamp));
-  }
-
-  function errorText(error: unknown, fallback: string): string {
-    return error instanceof Error && error.message ? error.message : fallback;
   }
 
   async function refreshProjects(): Promise<void> {
@@ -205,7 +202,7 @@
       statusMessage = t('Projekt „{name}“ wurde exportiert.', { name: project.name });
     } catch (error) {
       console.error('Failed to export project', error);
-      errorMessage = errorText(error, t('Projekt konnte nicht exportiert werden.'));
+      errorMessage = getErrorMessage(error, t('Projekt konnte nicht exportiert werden.'));
     } finally {
       exportingProjectId = null;
     }
@@ -241,7 +238,7 @@
       }
     } catch (error) {
       console.error('Failed to import project', error);
-      errorMessage = errorText(error, t('Projekt konnte nicht importiert werden.'));
+      errorMessage = getErrorMessage(error, t('Projekt konnte nicht importiert werden.'));
     } finally {
       importing = false;
     }
@@ -264,7 +261,7 @@
     } catch (error) {
       console.error('Failed to import project', error);
       closeConflictDialog();
-      errorMessage = errorText(error, t('Projekt konnte nicht importiert werden.'));
+      errorMessage = getErrorMessage(error, t('Projekt konnte nicht importiert werden.'));
     } finally {
       importing = false;
     }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatBytes } from '../../lib/format-bytes';
+  import { getErrorMessage } from '../../lib/error-message';
   import type { SupabaseSyncMode } from '../../lib/sync/supabase-config';
   import type {
     ImageTransfer,
@@ -94,10 +95,6 @@
     dialog?.close();
   }
 
-  function errorText(cause: unknown, fallback: string): string {
-    return cause instanceof Error && cause.message ? cause.message : fallback;
-  }
-
   function handleModeChange(mode: SupabaseSyncMode): void {
     error = null;
     message = null;
@@ -108,7 +105,7 @@
           ? t('Lokaler Modus aktiv – Änderungen werden nur lokal gespeichert.')
           : t('Cloud-Sync aktiviert.');
     } catch (cause) {
-      error = errorText(cause, t('Modus konnte nicht gewechselt werden.'));
+      error = getErrorMessage(cause, t('Modus konnte nicht gewechselt werden.'));
     }
   }
 
@@ -122,7 +119,7 @@
       password = '';
       message = t('Angemeldet und synchronisiert.');
     } catch (cause) {
-      error = errorText(cause, t('Anmeldung fehlgeschlagen.'));
+      error = getErrorMessage(cause, t('Anmeldung fehlgeschlagen.'));
     } finally {
       busy = false;
     }
@@ -136,7 +133,7 @@
       message = await syncService.signUp(email, password);
       password = '';
     } catch (cause) {
-      error = errorText(cause, t('Registrierung fehlgeschlagen.'));
+      error = getErrorMessage(cause, t('Registrierung fehlgeschlagen.'));
     } finally {
       busy = false;
     }
@@ -150,7 +147,7 @@
       await syncService.signOut();
       message = t('Abgemeldet. Es wird bis zur nächsten Anmeldung nur lokal gespeichert.');
     } catch (cause) {
-      error = errorText(cause, t('Abmeldung fehlgeschlagen.'));
+      error = getErrorMessage(cause, t('Abmeldung fehlgeschlagen.'));
     } finally {
       busy = false;
     }
@@ -168,7 +165,7 @@
         message = t('Synchronisierung abgeschlossen.');
       }
     } catch (cause) {
-      error = errorText(cause, t('Synchronisierung fehlgeschlagen.'));
+      error = getErrorMessage(cause, t('Synchronisierung fehlgeschlagen.'));
     } finally {
       busy = false;
     }

@@ -8,8 +8,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "node scripts/sync-ocr-assets.mjs && vite",
+    "build": "node scripts/sync-ocr-assets.mjs && vite build",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "lint": "biome check .",
@@ -34,6 +34,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "fflate": "^0.8.4",
     "heic-to": "1.6.7",
     "idb": "^8.0.4",

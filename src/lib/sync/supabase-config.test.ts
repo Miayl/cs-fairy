@@ -60,6 +60,18 @@ describe('Cloud sync config', () => {
       normalizeSupabaseSyncConfig({ url: 'ftp://demo.supabase.co', anonKey: 'key' }),
     ).toThrow('Die Cloud-URL muss mit http:// oder https:// beginnen.');
     expect(() =>
+      normalizeSupabaseSyncConfig({ url: 'http://demo.supabase.co', anonKey: 'key' }),
+    ).toThrow('Die Cloud-URL muss mit https:// beginnen (http:// nur für localhost).');
+    expect(() =>
+      normalizeSupabaseSyncConfig({
+        url: 'https://user:pass@demo.supabase.co/?x=1',
+        anonKey: 'key',
+      }),
+    ).toThrow('Die Cloud-URL darf keine Zugangsdaten, Parameter oder Fragmente enthalten.');
+    expect(normalizeSupabaseSyncConfig({ url: 'http://localhost:54321', anonKey: 'key' }).url).toBe(
+      'http://localhost:54321',
+    );
+    expect(() =>
       normalizeSupabaseSyncConfig({ url: 'https://demo.supabase.co', anonKey: '  ' }),
     ).toThrow('Bitte den Cloud-Anon-Key angeben.');
     expect(() =>

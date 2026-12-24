@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import type { ImageGrid } from '../../domain/gridding/model';
+import { createFloss, createProject } from '../../domain/project/model';
+import { normalizeProject } from './project-normalization';
+
+const VALID_ICON =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3G1QAAAABJRU5ErkJggg==';
+
+describe('project normalization security', () => {
+  it('strips external or non-raster image URLs and malformed entries', () => {
+    const project = createProject('Sicherheit', { id: 'project-1' });
+    project.images = [
+      {
+        id: 'image-1',
+        kind: 'chart',
+        fileName: 'chart.png',
+        mimeType: 'image/png',
+        size: 1,
+        width: 10,
+        height: 10,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    const evilFloss = createFloss(
+      { symbolIcon: 'https://tracker.example/icon.png' },
+      { id: 'floss-evil' },
+    );
+    const safeFloss = createFloss({ symbolIcon: VALID_ICON }, { id: 'floss-safe' });
+    project.flosses = [evilFloss, safeFloss, null as unknown as (typeof project.flosses)[number]];
+    project.grids = [null as unknown as ImageGrid];
+    project.keyFlossCandidates = [
+      {
+        id: 'candidate-1',
+        keyImageId: 'image-1',
+        brand: 'anchor',
+        stitchType: 'cross',
+        count: 2,
+        symbolIcon: 'javascript:alert(1)',
+      },
+    ];
+    project.keyFlossDiscards = [
+      {
+        id: 'discard-1',
+        keyImageId: 'image-1',
+        reason: 'number-unreadable',
+        symbolIcon: 'https://tracker.example/symbol.png',
+        previewImage: 'data:image/svg+xml;base64,AAAA',
+      },
+    ];
+
+    const normalized = normalizeProject(project);
+
+    expect(normalized.flosses).toHaveLength(2);
+    expect(normalized.flosses[0]?.symbolIcon).toBeUndefined();
+    expect(normalized.flosses[1]?.symbolIcon).toBe(VALID_ICON);
+    expect(normalized.grids).toEqual([]);
+    expect(normalized.keyFlossCandidates[0]?.symbolIcon).toBeUndefined();
+    expect(normalized.keyFlossDiscards[0]?.symbolIcon).toBeUndefined();
+    expect(normalized.keyFlossDiscards[0]?.previewImage).toBeUndefined();
+  });
+});

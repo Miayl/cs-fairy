@@ -8,8 +8,7 @@ import {
 
 describe('bundled stitch symbol library', () => {
   it('contains curated symbols plus digits and letters with unique vector paths', () => {
-    expect(STITCH_SYMBOLS.length).toBeGreaterThanOrEqual(200);
-    expect(STITCH_SYMBOLS.length).toBeLessThanOrEqual(300);
+    expect(STITCH_SYMBOLS).toHaveLength(247);
     const ids = STITCH_SYMBOLS.map((symbol) => symbol.id);
     const characters = STITCH_SYMBOLS.map((symbol) => symbol.character).filter(
       (character): character is string => typeof character === 'string',

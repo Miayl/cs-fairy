@@ -15,6 +15,10 @@ import type { ImageImportResult } from '../../lib/images/image-import';
 import { readImageDimensions } from '../../lib/images/read-image-dimensions';
 import type { ProjectRepository } from '../../lib/storage/project-repository';
 
+const MAX_IMAGE_FILE_BYTES = 128 * 1024 * 1024;
+const MAX_IMAGE_DIMENSION = 20000;
+const MAX_IMAGE_PIXELS = 160_000_000;
+
 export type EditorLoadStatus = 'loading' | 'ready' | 'not-found' | 'error';
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -92,6 +96,9 @@ export class ProjectEditorController {
         if (!project) {
           throw new Error('No project is loaded.');
         }
+        if (file.size <= 0 || file.size > MAX_IMAGE_FILE_BYTES) {
+          throw new Error('Image file is empty or too large.');
+        }
 
         // HEIC/HEIF is not decodable by every browser. Store a lossless PNG of
         // the decoded full-resolution image so previews and recognition work
@@ -99,6 +106,14 @@ export class ProjectEditorController {
         const isHeic = await isHeicImage(file, file.name, file.type);
         const sourceBlob = isHeic ? await convertHeicToPng(file) : file;
         const dimensions = await readImageDimensions(sourceBlob);
+        if (
+          sourceBlob.size > MAX_IMAGE_FILE_BYTES ||
+          dimensions.width > MAX_IMAGE_DIMENSION ||
+          dimensions.height > MAX_IMAGE_DIMENSION ||
+          dimensions.width * dimensions.height > MAX_IMAGE_PIXELS
+        ) {
+          throw new Error('Image file is too large.');
+        }
         const image: ProjectImage = {
           id: createId(),
           kind,

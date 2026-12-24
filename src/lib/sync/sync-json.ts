@@ -1,15 +1,46 @@
-import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
+import { Gunzip, gzipSync, strFromU8, strToU8 } from 'fflate';
 import { sha256Hex } from '../crypto/sha256';
+import { sanitizeInlineIconDataUrl } from '../security/validation';
+import { isRecord } from '../type-guards';
 
 const COMPRESSED_KEY = '__csFairyGzip';
 const ASSET_REF_KEY = '__csFairyAssets';
 const ASSET_SENTINEL_PREFIX = '__csFairyAsset:';
 const ASSET_SENTINEL_PATTERN = /^__csFairyAsset:([0-9a-f]{64})$/;
 const ASSET_REF_PATTERN = /^[0-9a-f]{64}$/;
-const INLINE_IMAGE_DATA_URL_PATTERN = /^data:image\/[a-z0-9.+-]+;base64,/i;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+export const MAX_SYNC_PROJECT_COMPRESSED_BYTES = 32 * 1024 * 1024;
+export const MAX_SYNC_PROJECT_BYTES = 64 * 1024 * 1024;
+export const MAX_SYNC_ASSETS_COMPRESSED_BYTES = 64 * 1024 * 1024;
+export const MAX_SYNC_ASSETS_BYTES = 128 * 1024 * 1024;
+
+export function gunzipWithLimit(data: Uint8Array, maxBytes: number): Uint8Array {
+  if (data.byteLength === 0) throw new Error('Leere Gzip-Daten.');
+  let total = 0;
+  let exceeded = false;
+  const chunks: Uint8Array[] = [];
+  const stream = new Gunzip((chunk) => {
+    total += chunk.byteLength;
+    if (total > maxBytes) {
+      exceeded = true;
+      throw new Error('Dekomprimierte Daten sind zu groß.');
+    }
+    chunks.push(chunk.slice());
+  });
+  try {
+    stream.push(data, true);
+  } catch (error) {
+    if (exceeded) throw new Error('Dekomprimierte Daten sind zu groß.', { cause: error });
+    throw error;
+  }
+  if (exceeded) throw new Error('Dekomprimierte Daten sind zu groß.');
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -32,7 +63,7 @@ function base64ToBytes(base64: string): Uint8Array {
 
 function collectInlineImageDataUrls(value: unknown, result: Set<string>): void {
   if (typeof value === 'string') {
-    if (INLINE_IMAGE_DATA_URL_PATTERN.test(value)) result.add(value);
+    if (sanitizeInlineIconDataUrl(value) !== undefined) result.add(value);
     return;
   }
   if (Array.isArray(value)) {
@@ -119,10 +150,11 @@ export function restoreSyncAssets(value: unknown, assets: Record<string, string>
     const match = ASSET_SENTINEL_PATTERN.exec(text);
     if (!match?.[1]) return text;
     const dataUrl = assets[match[1]];
-    if (typeof dataUrl !== 'string' || !INLINE_IMAGE_DATA_URL_PATTERN.test(dataUrl)) {
+    const safeDataUrl = sanitizeInlineIconDataUrl(dataUrl);
+    if (typeof dataUrl !== 'string' || safeDataUrl === undefined) {
       throw new Error('Verknüpftes Symbol-Asset fehlt in Cloud.');
     }
-    return dataUrl;
+    return safeDataUrl;
   });
 }
 
@@ -132,7 +164,11 @@ export function encodeSyncAssets(assets: Record<string, string>): Uint8Array {
 
 export function decodeSyncAssets(bytes: Uint8Array): Record<string, string> {
   try {
-    const parsed: unknown = JSON.parse(strFromU8(gunzipSync(bytes)));
+    if (bytes.byteLength > MAX_SYNC_ASSETS_COMPRESSED_BYTES) {
+      throw new Error('Symbol-Assets von Cloud sind zu groß.');
+    }
+    const unpacked = gunzipWithLimit(bytes, MAX_SYNC_ASSETS_BYTES);
+    const parsed: unknown = JSON.parse(strFromU8(unpacked));
     if (!isRecord(parsed)) throw new Error('Invalid asset map');
     for (const value of Object.values(parsed)) {
       if (typeof value !== 'string') throw new Error('Invalid asset map entry');
@@ -168,7 +204,15 @@ export function decodeSyncJson(value: unknown): unknown {
   ) {
     try {
       const base64 = value[COMPRESSED_KEY] ?? '';
-      return JSON.parse(strFromU8(gunzipSync(base64ToBytes(base64))));
+      if (base64.length > Math.ceil(MAX_SYNC_PROJECT_COMPRESSED_BYTES / 3) * 4 + 4) {
+        throw new Error('Komprimierte Projektdaten von Cloud sind zu groß.');
+      }
+      const compressed = base64ToBytes(base64);
+      if (compressed.byteLength > MAX_SYNC_PROJECT_COMPRESSED_BYTES) {
+        throw new Error('Komprimierte Projektdaten von Cloud sind zu groß.');
+      }
+      const unpacked = gunzipWithLimit(compressed, MAX_SYNC_PROJECT_BYTES);
+      return JSON.parse(strFromU8(unpacked));
     } catch (error) {
       throw new Error('Komprimierte Projektdaten von Cloud konnten nicht gelesen werden.', {
         cause: error,

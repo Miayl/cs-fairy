@@ -57,6 +57,17 @@ export function normalizeSupabaseSyncConfig(input: SupabaseSyncConfig): Supabase
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error('Die Cloud-URL muss mit http:// oder https:// beginnen.');
   }
+  if (
+    parsed.protocol === 'http:' &&
+    parsed.hostname !== 'localhost' &&
+    parsed.hostname !== '127.0.0.1' &&
+    parsed.hostname !== '::1'
+  ) {
+    throw new Error('Die Cloud-URL muss mit https:// beginnen (http:// nur für localhost).');
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error('Die Cloud-URL darf keine Zugangsdaten, Parameter oder Fragmente enthalten.');
+  }
   if (!anonKey) {
     throw new Error('Bitte den Cloud-Anon-Key angeben.');
   }
