@@ -2,6 +2,8 @@ import { strFromU8, strToU8, unzipSync, type Zippable, zipSync } from 'fflate';
 import packageInfo from '../../../package.json';
 import type { Project } from '../../domain/project/model';
 import { sha256Hex } from '../crypto/sha256';
+import { isSafeImageMimeType, isSafeStorageId } from '../security/validation';
+import { normalizeProject } from '../storage/indexed-db-project-repository';
 
 export const PROJECT_ARCHIVE_FORMAT = 'cs-fairy-project';
 export const PROJECT_ARCHIVE_FORMAT_VERSION = 1;
@@ -115,8 +117,7 @@ function isArchiveFileMetadata(value: unknown): value is ProjectArchiveFileMetad
     isRecord(value) &&
     typeof value.path === 'string' &&
     isSafeArchivePath(value.path) &&
-    typeof value.mimeType === 'string' &&
-    value.mimeType.length > 0 &&
+    isSafeImageMimeType(value.mimeType) &&
     typeof value.size === 'number' &&
     Number.isInteger(value.size) &&
     value.size >= 0 &&
@@ -278,7 +279,7 @@ function isProjectPayload(value: unknown): value is Project {
   if (!isRecord(value)) return false;
   return (
     typeof value.id === 'string' &&
-    value.id.length > 0 &&
+    isSafeStorageId(value.id) &&
     typeof value.name === 'string' &&
     typeof value.schemaVersion === 'number' &&
     Number.isInteger(value.schemaVersion) &&
@@ -495,11 +496,11 @@ export async function decodeProjectArchive(
     if (
       !isRecord(image) ||
       typeof image.id !== 'string' ||
-      image.id.length === 0 ||
+      !isSafeStorageId(image.id) ||
       typeof image.fileName !== 'string' ||
       (image.displayName !== undefined && typeof image.displayName !== 'string') ||
       (image.description !== undefined && typeof image.description !== 'string') ||
-      typeof image.mimeType !== 'string' ||
+      !isSafeImageMimeType(image.mimeType) ||
       typeof image.size !== 'number' ||
       typeof image.width !== 'number' ||
       typeof image.height !== 'number' ||
@@ -570,7 +571,7 @@ export async function decodeProjectArchive(
 
   return {
     manifest,
-    project: rawProject,
+    project: normalizeProject(rawProject),
     images,
     rectifiedImages,
   };

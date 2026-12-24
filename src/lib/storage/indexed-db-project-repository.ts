@@ -7,9 +7,11 @@ import {
   type GridWarpPoints,
   getDefaultMajorPositions,
   type ImageGrid,
+  MAX_GRID_SIZE,
   type MajorLineBoundaryOffsets,
   type MajorLineBoundaryWaves,
   type MajorLineWavePoint,
+  MIN_GRID_SIZE,
   normalizeMajorCurves,
   normalizeMajorLineBoundaryOffsets,
   normalizeMajorLineBoundaryWaves,
@@ -44,6 +46,7 @@ import {
 } from '../../lib/symbols/stitch-symbols';
 import type { ProjectHistory } from '../history/project-history';
 import { createEmptyHistory, limitHistory } from '../history/project-history';
+import { sanitizeInlineIconDataUrl } from '../security/validation';
 import { APP_DATABASE_NAME, type CsFairyDatabase, openAppDatabase } from './database';
 import {
   type DeleteProjectOptions,
@@ -340,7 +343,8 @@ function normalizeKeyFlossCandidates(value: unknown): KeyFlossCandidate[] {
       entry.count >= 1 &&
       (entry.number === undefined || normalizedNumber === entry.number) &&
       (entry.number2 === undefined || normalizedNumber2 === entry.number2) &&
-      (entry.symbolIcon === undefined || typeof entry.symbolIcon === 'string') &&
+      (entry.symbolIcon === undefined ||
+        sanitizeInlineIconDataUrl(entry.symbolIcon) === entry.symbolIcon) &&
       (entry.ocrConfidence === undefined ||
         (typeof entry.ocrConfidence === 'number' &&
           Number.isFinite(entry.ocrConfidence) &&
@@ -379,8 +383,9 @@ function normalizeKeyFlossCandidates(value: unknown): KeyFlossCandidate[] {
     if (number !== undefined) normalized.number = number;
     const number2 = normalizeFlossNumber(entry.number2);
     if (number2 !== undefined) normalized.number2 = number2;
-    if (typeof entry.symbolIcon === 'string' && entry.symbolIcon.length > 0) {
-      normalized.symbolIcon = entry.symbolIcon;
+    const safeSymbolIcon = sanitizeInlineIconDataUrl(entry.symbolIcon);
+    if (safeSymbolIcon !== undefined) {
+      normalized.symbolIcon = safeSymbolIcon;
     }
     if (typeof entry.ocrConfidence === 'number' && Number.isFinite(entry.ocrConfidence)) {
       normalized.ocrConfidence = Math.min(1, Math.max(0, entry.ocrConfidence));
@@ -404,8 +409,10 @@ function normalizeKeyFlossDiscards(value: unknown): KeyFlossDiscard[] {
       (entry.reason === 'number-area-too-small' ||
         entry.reason === 'number-unreadable' ||
         entry.reason === 'no-number-recognized') &&
-      (entry.symbolIcon === undefined || typeof entry.symbolIcon === 'string') &&
-      (entry.previewImage === undefined || typeof entry.previewImage === 'string')
+      (entry.symbolIcon === undefined ||
+        sanitizeInlineIconDataUrl(entry.symbolIcon) === entry.symbolIcon) &&
+      (entry.previewImage === undefined ||
+        sanitizeInlineIconDataUrl(entry.previewImage) === entry.previewImage)
     );
   });
   if (valid) return value as KeyFlossDiscard[];
@@ -430,11 +437,13 @@ function normalizeKeyFlossDiscards(value: unknown): KeyFlossDiscard[] {
       keyImageId: entry.keyImageId,
       reason: normalizeKeyFlossDiscardReason(entry.reason),
     };
-    if (typeof entry.symbolIcon === 'string' && entry.symbolIcon.length > 0) {
-      normalized.symbolIcon = entry.symbolIcon;
+    const safeSymbolIcon = sanitizeInlineIconDataUrl(entry.symbolIcon);
+    if (safeSymbolIcon !== undefined) {
+      normalized.symbolIcon = safeSymbolIcon;
     }
-    if (typeof entry.previewImage === 'string' && entry.previewImage.length > 0) {
-      normalized.previewImage = entry.previewImage;
+    const safePreviewImage = sanitizeInlineIconDataUrl(entry.previewImage);
+    if (safePreviewImage !== undefined) {
+      normalized.previewImage = safePreviewImage;
     }
     result.push(normalized);
   }
@@ -451,9 +460,17 @@ function normalizeSymbolThreshold(value: unknown): number {
 function normalizeFlosses(value: unknown): Floss[] {
   if (!Array.isArray(value)) return [];
   let changed = false;
-  const normalized = value.map((entry) => {
-    if (typeof entry !== 'object' || entry === null) return entry as Floss;
+  const normalized: Floss[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'object' || entry === null) {
+      changed = true;
+      continue;
+    }
     const floss = entry as Partial<Floss> & Record<string, unknown>;
+    if (typeof floss.id !== 'string' || floss.id.length === 0) {
+      changed = true;
+      continue;
+    }
     const validCount =
       typeof floss.count === 'number' && Number.isInteger(floss.count) && floss.count >= 1;
     const normalizedSymbolId = normalizeStitchSymbolId(floss.symbolId);
@@ -466,8 +483,16 @@ function normalizeFlosses(value: unknown): Floss[] {
       normalizedSymbolId ??
       (legacyCharacter ? getStitchSymbolByCharacter(legacyCharacter)?.id : undefined);
     const hasLegacyUnicode = 'unicodeSymbol' in floss;
-    if (validCount && floss.symbolId === migratedSymbolId && !hasLegacyUnicode) {
-      return entry as Floss;
+    const safeSymbolIcon = sanitizeInlineIconDataUrl(floss.symbolIcon);
+    const hasInvalidSymbolIcon = floss.symbolIcon !== undefined && safeSymbolIcon === undefined;
+    if (
+      validCount &&
+      floss.symbolId === migratedSymbolId &&
+      !hasLegacyUnicode &&
+      !hasInvalidSymbolIcon
+    ) {
+      normalized.push(entry as Floss);
+      continue;
     }
     changed = true;
     const next = {
@@ -475,47 +500,116 @@ function normalizeFlosses(value: unknown): Floss[] {
       count: normalizeFlossCount(floss.count),
     } as Partial<Floss> & Record<string, unknown>;
     delete next.unicodeSymbol;
+    if (safeSymbolIcon === undefined) {
+      delete next.symbolIcon;
+    } else {
+      next.symbolIcon = safeSymbolIcon;
+    }
     if (migratedSymbolId === undefined) {
       delete next.symbolId;
     } else {
       next.symbolId = migratedSymbolId;
     }
-    return next as Floss;
-  });
+    normalized.push(next as Floss);
+  }
   return changed ? normalized : (value as Floss[]);
+}
+
+function isStoredGrid(grid: unknown): grid is StoredGrid {
+  if (typeof grid !== 'object' || grid === null) return false;
+  const candidate = grid as Partial<StoredGrid>;
+  return (
+    typeof candidate.imageId === 'string' &&
+    candidate.imageId.length > 0 &&
+    typeof candidate.rows === 'number' &&
+    Number.isInteger(candidate.rows) &&
+    candidate.rows >= MIN_GRID_SIZE &&
+    candidate.rows <= MAX_GRID_SIZE &&
+    typeof candidate.columns === 'number' &&
+    Number.isInteger(candidate.columns) &&
+    candidate.columns >= MIN_GRID_SIZE &&
+    candidate.columns <= MAX_GRID_SIZE &&
+    typeof candidate.corners === 'object' &&
+    candidate.corners !== null &&
+    !Array.isArray(candidate.corners)
+  );
+}
+
+function normalizeProjectImages(value: unknown): ProjectImage[] {
+  if (!Array.isArray(value)) return [];
+  const images: ProjectImage[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const image = entry as Partial<ProjectImage>;
+    if (
+      typeof image.id !== 'string' ||
+      image.id.length === 0 ||
+      (image.kind !== 'chart' && image.kind !== 'key') ||
+      typeof image.fileName !== 'string' ||
+      typeof image.mimeType !== 'string' ||
+      image.mimeType.length === 0 ||
+      typeof image.size !== 'number' ||
+      !Number.isFinite(image.size) ||
+      image.size < 0 ||
+      typeof image.width !== 'number' ||
+      !Number.isFinite(image.width) ||
+      image.width <= 0 ||
+      typeof image.height !== 'number' ||
+      !Number.isFinite(image.height) ||
+      image.height <= 0 ||
+      typeof image.createdAt !== 'string' ||
+      (image.displayName !== undefined && typeof image.displayName !== 'string') ||
+      (image.description !== undefined && typeof image.description !== 'string')
+    ) {
+      continue;
+    }
+    images.push(entry as ProjectImage);
+  }
+  return images;
 }
 
 // Projects stored by older versions may miss newer collections or fields and
 // may still use the legacy "threads" field for floss entries.
-function normalizeProject(project: Project): Project {
+export function normalizeProject(project: Project): Project {
   const stored = project as StoredProject;
+  const rawImages = Array.isArray(stored.images) ? stored.images : [];
+  const images = normalizeProjectImages(rawImages);
+  const imagesChanged = images.length !== rawImages.length;
   const rawFlosses = Array.isArray(stored.flosses)
     ? stored.flosses
     : Array.isArray(stored.threads)
       ? stored.threads
       : [];
   const flosses = normalizeFlosses(rawFlosses);
-  const grids = (Array.isArray(stored.grids) ? stored.grids : []) as StoredGrid[];
+  const rawGrids = Array.isArray(stored.grids) ? stored.grids : [];
+  const grids: StoredGrid[] = [];
+  let gridsFiltered = false;
+  for (const grid of rawGrids) {
+    if (isStoredGrid(grid)) grids.push(grid);
+    else gridsFiltered = true;
+  }
   const normalizedGrids = grids.map(normalizeGrid);
-  const gridsChanged = normalizedGrids.some(
-    (grid, index) =>
-      grid !== grids[index] ||
-      'verticalMajorLines' in (grids[index] as object) ||
-      'horizontalMajorLines' in (grids[index] as object) ||
-      !Array.isArray((grids[index] as StoredGrid).verticalMajorPositions) ||
-      !Array.isArray((grids[index] as StoredGrid).horizontalMajorPositions) ||
-      !Array.isArray((grids[index] as StoredGrid).verticalMajorIndexes) ||
-      !Array.isArray((grids[index] as StoredGrid).horizontalMajorIndexes) ||
-      !Array.isArray((grids[index] as StoredGrid).verticalMajorCurves) ||
-      !Array.isArray((grids[index] as StoredGrid).horizontalMajorCurves) ||
-      !Array.isArray((grids[index] as StoredGrid).verticalMajorWaves) ||
-      !Array.isArray((grids[index] as StoredGrid).horizontalMajorWaves) ||
-      !Array.isArray((grids[index] as StoredGrid).majorLineIntersectionOffsets) ||
-      !(grids[index] as StoredGrid).majorLineBoundaryOffsets ||
-      !(grids[index] as StoredGrid).majorLineBoundaryWaves ||
-      !Array.isArray((grids[index] as StoredGrid).warpPoints) ||
-      typeof (grids[index] as StoredGrid).straighteningEnabled !== 'boolean',
-  );
+  const gridsChanged =
+    gridsFiltered ||
+    normalizedGrids.some(
+      (grid, index) =>
+        grid !== grids[index] ||
+        'verticalMajorLines' in (grids[index] as object) ||
+        'horizontalMajorLines' in (grids[index] as object) ||
+        !Array.isArray((grids[index] as StoredGrid).verticalMajorPositions) ||
+        !Array.isArray((grids[index] as StoredGrid).horizontalMajorPositions) ||
+        !Array.isArray((grids[index] as StoredGrid).verticalMajorIndexes) ||
+        !Array.isArray((grids[index] as StoredGrid).horizontalMajorIndexes) ||
+        !Array.isArray((grids[index] as StoredGrid).verticalMajorCurves) ||
+        !Array.isArray((grids[index] as StoredGrid).horizontalMajorCurves) ||
+        !Array.isArray((grids[index] as StoredGrid).verticalMajorWaves) ||
+        !Array.isArray((grids[index] as StoredGrid).horizontalMajorWaves) ||
+        !Array.isArray((grids[index] as StoredGrid).majorLineIntersectionOffsets) ||
+        !(grids[index] as StoredGrid).majorLineBoundaryOffsets ||
+        !(grids[index] as StoredGrid).majorLineBoundaryWaves ||
+        !Array.isArray((grids[index] as StoredGrid).warpPoints) ||
+        typeof (grids[index] as StoredGrid).straighteningEnabled !== 'boolean',
+    );
 
   const storedAssignments = (stored as Partial<Project>).assignments;
   const assignments = normalizeAssignments(storedAssignments);
@@ -537,6 +631,7 @@ function normalizeProject(project: Project): Project {
   const thresholdChanged = symbolThreshold !== storedThreshold;
 
   if (
+    !imagesChanged &&
     stored.flosses === flosses &&
     !gridsChanged &&
     !('threads' in stored) &&
@@ -552,6 +647,7 @@ function normalizeProject(project: Project): Project {
 
   const normalized: StoredProject = {
     ...stored,
+    images,
     grids: normalizedGrids,
     flosses,
     assignments,
@@ -606,7 +702,8 @@ export class IndexedDbProjectRepository implements ProjectRepository {
     options: ImportProjectOptions = {},
   ): Promise<void> {
     const database = await this.getDatabase();
-    const { project, history, images, rectifiedImages = [] } = payload;
+    const { history, images, rectifiedImages = [] } = payload;
+    const project = normalizeProject(payload.project);
     const transaction = database.transaction(
       ['projects', 'projectHistory', 'imageBlobs', 'rectifiedImages', 'projectTrash'],
       'readwrite',

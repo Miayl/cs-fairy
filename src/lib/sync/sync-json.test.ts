@@ -110,10 +110,14 @@ describe('sync asset extraction', () => {
     ).toThrow('Symbol-Assets von Cloud konnten nicht gelesen werden.');
   });
 
-  it('reports missing assets when restoring sentinels', async () => {
+  it('reports missing or invalid assets when restoring sentinels', async () => {
     const extracted = await extractSyncAssets({ icon: ICON_DATA_URL });
     expect(() => restoreSyncAssets(extracted.value, {})).toThrow(
       'Verknüpftes Symbol-Asset fehlt in Cloud.',
     );
+    const hash = Object.keys(extracted.assets)[0] ?? '';
+    expect(() =>
+      restoreSyncAssets(extracted.value, { [hash]: 'https://tracker.example/icon.png' }),
+    ).toThrow('Verknüpftes Symbol-Asset fehlt in Cloud.');
   });
 });

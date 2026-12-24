@@ -1,12 +1,12 @@
 import { Gunzip, gzipSync, strFromU8, strToU8 } from 'fflate';
 import { sha256Hex } from '../crypto/sha256';
+import { sanitizeInlineIconDataUrl } from '../security/validation';
 
 const COMPRESSED_KEY = '__csFairyGzip';
 const ASSET_REF_KEY = '__csFairyAssets';
 const ASSET_SENTINEL_PREFIX = '__csFairyAsset:';
 const ASSET_SENTINEL_PATTERN = /^__csFairyAsset:([0-9a-f]{64})$/;
 const ASSET_REF_PATTERN = /^[0-9a-f]{64}$/;
-const INLINE_IMAGE_DATA_URL_PATTERN = /^data:image\/[a-z0-9.+-]+;base64,/i;
 
 export const MAX_SYNC_PROJECT_COMPRESSED_BYTES = 32 * 1024 * 1024;
 export const MAX_SYNC_PROJECT_BYTES = 64 * 1024 * 1024;
@@ -66,7 +66,7 @@ function base64ToBytes(base64: string): Uint8Array {
 
 function collectInlineImageDataUrls(value: unknown, result: Set<string>): void {
   if (typeof value === 'string') {
-    if (INLINE_IMAGE_DATA_URL_PATTERN.test(value)) result.add(value);
+    if (sanitizeInlineIconDataUrl(value) !== undefined) result.add(value);
     return;
   }
   if (Array.isArray(value)) {
@@ -153,10 +153,11 @@ export function restoreSyncAssets(value: unknown, assets: Record<string, string>
     const match = ASSET_SENTINEL_PATTERN.exec(text);
     if (!match?.[1]) return text;
     const dataUrl = assets[match[1]];
-    if (typeof dataUrl !== 'string' || !INLINE_IMAGE_DATA_URL_PATTERN.test(dataUrl)) {
+    const safeDataUrl = sanitizeInlineIconDataUrl(dataUrl);
+    if (typeof dataUrl !== 'string' || safeDataUrl === undefined) {
       throw new Error('Verknüpftes Symbol-Asset fehlt in Cloud.');
     }
-    return dataUrl;
+    return safeDataUrl;
   });
 }
 

@@ -64,9 +64,12 @@ initially on Firefox and Chromium-based browsers.
     New optional fields/entries can be added without increasing the version;
     incompatible changes increase `formatVersion`. Archives with a newer
     format or project version are rejected with a clear message.
-  - **Import:** checks format, version, safe paths, size limits,
-    checksums and image references and atomically writes the project, empty local
-    history and images to IndexedDB. Imported projects start without undo history.
+  - **Import:** checks format, version, safe paths, safe project/image IDs,
+    image MIME types, size limits, checksums and image references, normalizes
+    imported project collections and strips unsafe or external image/icon URLs
+    (inline icons must be bounded PNG/JPEG/WebP data URLs), and atomically writes
+    the project, empty local history and images to IndexedDB. Imported projects
+    start without undo history.
   - **ID conflict:** If the project ID already exists, a dialog appears with
     **Import as copy** (new project and image IDs including
     rewritten references; history starts empty) and **Replace**.
@@ -110,8 +113,9 @@ initially on Firefox and Chromium-based browsers.
     successfully uploaded are remembered locally and not written to storage again.
     The JSONB columns themselves are stored gzip-compressed/Base64 as a wrapper with
     an optional asset reference (uncompressed legacy rows remain readable). Cloud
-    downloads and gzip decompression enforce size limits; oversized or corrupt
-    payloads are rejected before being stored locally. A project
+    downloads, storage IDs/paths and gzip decompression enforce validation and
+    size limits; oversized, path-unsafe or corrupt payloads are rejected before
+    being stored locally. A project
     upsert is skipped if the remote state already carries the same timestamp and
     the same revision (no unnecessary no-op write). Original images are stored in the
     private storage bucket `project-images` under `<userId>/<imageId>.<ext>` with
@@ -153,7 +157,8 @@ initially on Firefox and Chromium-based browsers.
 
 ## 1. Images
 
-- Select local image files and add them to the project.
+- Select local image files and add them to the project. Direct imports enforce
+  file-size, dimension and pixel-count limits before decoding/HEIC conversion.
 - Each image can have an optional **display name** (falls back to the original
   file name) and an optional **description/comment**; both can be edited in
   the image card, are kept in the project (archive/sync), shown on the card

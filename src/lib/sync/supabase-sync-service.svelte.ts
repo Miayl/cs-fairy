@@ -5,6 +5,8 @@ import { sha256Hex } from '../crypto/sha256';
 import { createEmptyHistory } from '../history/project-history';
 import { t } from '../i18n.svelte';
 import { createProjectCopy } from '../project-transfer/project-import';
+import { isSafeImageMimeType, isSafeStorageId, isSafeStoragePath } from '../security/validation';
+import { normalizeProject } from '../storage/indexed-db-project-repository';
 import type { ProjectRepository } from '../storage/project-repository';
 import {
   type CloudSyncAvailability,
@@ -293,6 +295,8 @@ async function parseRemoteProject(
   }
   if (
     !isRecord(rawProject) ||
+    typeof rawProject.id !== 'string' ||
+    !isSafeStorageId(rawProject.id) ||
     rawProject.id !== row.project_id ||
     typeof rawProject.name !== 'string' ||
     typeof rawProject.updatedAt !== 'string' ||
@@ -304,10 +308,13 @@ async function parseRemoteProject(
   ) {
     throw new Error(t('Ungültiger Projektzustand von Cloud erhalten.'));
   }
-  return structuredClone(rawProject) as unknown as Project;
+  return normalizeProject(structuredClone(rawProject) as unknown as Project);
 }
 
 function projectAssetsStoragePath(userId: string, projectId: string, assetRef: string): string {
+  if (!isSafeStorageId(userId) || !isSafeStorageId(projectId) || !/^[0-9a-f]{64}$/.test(assetRef)) {
+    throw new Error(t('Ungültige Cloud-Speicher-ID.'));
+  }
   return `${userId}/project-assets/${projectId}/${assetRef}.json.gz`;
 }
 
@@ -866,10 +873,21 @@ export class SupabaseSyncService {
   private storageObjectUrl(storagePath: string): string {
     const config = this.config;
     if (!config) throw new Error(t('Cloud ist nicht konfiguriert (siehe .env.local).'));
-    const encodedPath = storagePath
-      .split('/')
-      .map((segment) => encodeURIComponent(segment))
-      .join('/');
+    const segments = storagePath.split('/');
+    if (
+      segments.length < 2 ||
+      segments.some(
+        (segment) =>
+          segment.length === 0 ||
+          segment === '.' ||
+          segment === '..' ||
+          segment.includes('\\') ||
+          segment.includes('\0'),
+      )
+    ) {
+      throw new Error(t('Ungültiger Cloud-Speicherpfad.'));
+    }
+    const encodedPath = segments.map((segment) => encodeURIComponent(segment)).join('/');
     return `${config.url.replace(/\/+$/, '')}/storage/v1/object/${STORAGE_BUCKET}/${encodedPath}`;
   }
 
@@ -882,6 +900,13 @@ export class SupabaseSyncService {
   ): Promise<void> {
     const config = this.config;
     const token = this.accessToken;
+    const userId = this.userId;
+    if (!userId || !isSafeStoragePath(storagePath, userId)) {
+      throw new Error(t('Ungültiger Cloud-Speicherpfad.'));
+    }
+    if (!isSafeImageMimeType(mimeType.split(';')[0]?.trim() ?? '')) {
+      throw new Error(t('Ungültiger Bildtyp für Cloud-Speicher.'));
+    }
     if (!config || !token || typeof XMLHttpRequest === 'undefined') {
       const upload = await withTimeout(
         client.storage.from(STORAGE_BUCKET).upload(storagePath, bytes, {
@@ -950,6 +975,10 @@ export class SupabaseSyncService {
   ): Promise<Blob> {
     const config = this.config;
     const token = this.accessToken;
+    const userId = this.userId;
+    if (!userId || !isSafeStoragePath(storagePath, userId)) {
+      throw new Error(t('Ungültiger Cloud-Speicherpfad.'));
+    }
     if (Number.isFinite(expectedBytes) && expectedBytes > MAX_CLOUD_IMAGE_BYTES) {
       throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
     }
@@ -1115,6 +1144,9 @@ export class SupabaseSyncService {
     const client = this.requireClient();
     const userId = this.userId;
     if (!item.imageId || !userId) return true;
+    if (!isSafeStorageId(item.imageId)) {
+      throw new Error(t('Ungültige Cloud-Speicher-ID.'));
+    }
     const project = await this.repository.getProject(item.projectId);
     if (!project) return true;
     const projectImage = project.images.find((image) => image.id === item.imageId);
