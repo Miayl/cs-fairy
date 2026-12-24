@@ -538,38 +538,28 @@
             total: totalCells,
           })}
         </span>
-        <button
-          class={showUnassignedHighlight
-            ? 'button button-small active-toggle'
-            : 'button button-small'}
-          type="button"
-          aria-pressed={showUnassignedHighlight}
-          disabled={unassignedCells.length === 0}
-          onclick={toggleUnassignedHighlight}
-          title={t('Kästchen ohne Zuordnung im Bild hervorheben')}
-        >
-          <Icon name={showUnassignedHighlight ? 'eye-off' : 'eye'} />
-          {showUnassignedHighlight
-            ? t('Hervorhebung ausblenden')
-            : t('Nicht zugeordnete hervorheben')}
-        </button>
       </div>
     {/if}
 
     <div class="assignment-hint-row">
-      <details class="toolbar-help">
-        <summary>{t('Hinweis')}</summary>
-        <p class="assignment-hint">
-          {#if removeMode && activeFloss}
-            {t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen. Rechtsklick entfernt eine Zuordnung.')}
-          {:else if splitMode}
-            {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
-          {:else}
-            {t('Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
-          {/if}
-        </p>
-      </details>
       <div class="candidate-actions">
+        {#if grid && isGridComplete(grid.corners)}
+          <button
+            class={showUnassignedHighlight
+              ? 'button button-small active-toggle'
+              : 'button button-small'}
+            type="button"
+            aria-pressed={showUnassignedHighlight}
+            disabled={unassignedCells.length === 0}
+            onclick={toggleUnassignedHighlight}
+            title={t('Kästchen ohne Zuordnung im Bild hervorheben')}
+          >
+            <Icon name={showUnassignedHighlight ? 'eye-off' : 'eye'} />
+            {showUnassignedHighlight
+              ? t('Hervorhebung ausblenden')
+              : t('Nicht zugeordnete hervorheben')}
+          </button>
+        {/if}
         {#if activeFloss && candidateList.length > 0}
           <span class="candidate-count">{t('{count} Kandidaten', { count: candidateList.length })}</span>
           <button class="button button-small" type="button" onclick={openCandidateWindow}>
@@ -604,6 +594,18 @@
           </button>
         </div>
       </div>
+      <details class="toolbar-help">
+        <summary>{t('Hinweis')}</summary>
+        <p class="assignment-hint">
+          {#if removeMode && activeFloss}
+            {t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen. Rechtsklick entfernt eine Zuordnung.')}
+          {:else if splitMode}
+            {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
+          {:else}
+            {t('Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
+          {/if}
+        </p>
+      </details>
     </div>
 
     <div class="assignment-legend" aria-label={t('Farblegende')}>
@@ -808,7 +810,7 @@
   }
 
   .toolbar-help {
-    flex: 1 1 14rem;
+    flex: 0 1 auto;
     min-width: 0;
     color: var(--color-text-muted);
     font-size: 0.84rem;
@@ -918,15 +920,15 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
+    justify-content: flex-start;
+    gap: 0.45rem 0.6rem;
   }
 
   .assignment-progress {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 0.5rem;
   }
 
@@ -993,8 +995,10 @@
 
   .candidate-actions {
     display: flex;
+    flex: 0 1 auto;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-start;
     gap: 0.4rem;
   }
 

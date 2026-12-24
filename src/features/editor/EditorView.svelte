@@ -881,18 +881,6 @@
 
     <div class={canShowFlossSidebar && flossSidebarOpen ? 'editor-body' : 'editor-body single-column'}>
       <main class="step-content">
-        {#if canShowFlossSidebar && !flossSidebarOpen}
-          <div class="sidebar-reopen-bar">
-            <button
-              class="button sidebar-reopen-inline"
-              type="button"
-              onclick={() => (flossSidebarOpen = true)}
-            >
-              <Icon name="arrow-left" />
-              {t('Garne einblenden')}
-            </button>
-          </div>
-        {/if}
         <div class={legendImagesOpen ? 'step-workspace legend-open' : 'step-workspace'}>
           <div class="step-workspace-main">
             {#if activeStep === 'images'}
@@ -1134,15 +1122,6 @@
     min-height: 2.75rem;
     padding: 0 0.6rem;
     white-space: nowrap;
-  }
-
-  .sidebar-reopen-bar {
-    margin-bottom: 0.75rem;
-  }
-
-  .sidebar-reopen-inline {
-    gap: 0.35rem;
-    border-color: var(--color-accent);
   }
 
   .floss-sidebar-reopen {
