@@ -2577,9 +2577,10 @@ test('shows marking statistics with totals, daily values, undo and persistence',
   await expect(stats.locator('.daily-column')).toHaveCount(12);
   const currentMonthColumn = stats.locator(`.daily-column[data-date="${todayKey.slice(0, 7)}"]`);
   await expect(currentMonthColumn.locator('.daily-bar-value')).toHaveText('3');
-  await expect(
-    stats.getByRole('img', { name: 'Fortschritt der letzten 12 Monate', exact: true }),
-  ).toBeVisible();
+  await expect(stats.locator('.daily-chart')).toHaveAttribute(
+    'aria-label',
+    /^Fortschritt von .+ bis .+$/,
+  );
 
   await yearScale.click();
   await expect(yearScale).toHaveAttribute('aria-pressed', 'true');
@@ -2588,9 +2589,10 @@ test('shows marking statistics with totals, daily values, undo and persistence',
   await expect(stats.locator('.daily-column')).toHaveCount(5);
   const currentYearColumn = stats.locator(`.daily-column[data-date="${todayKey.slice(0, 4)}"]`);
   await expect(currentYearColumn.locator('.daily-bar-value')).toHaveText('3');
-  await expect(
-    stats.getByRole('img', { name: 'Fortschritt der letzten 5 Jahre', exact: true }),
-  ).toBeVisible();
+  await expect(stats.locator('.daily-chart')).toHaveAttribute(
+    'aria-label',
+    /^Fortschritt von .+ bis .+$/,
+  );
 
   await dayScale.click();
   await expect(dayScale).toHaveAttribute('aria-pressed', 'true');
@@ -2617,6 +2619,83 @@ test('shows marking statistics with totals, daily values, undo and persistence',
   await expect(persistedStats.locator(`.daily-list-item[data-date="${todayKey}"]`)).toContainText(
     '3 markiert',
   );
+});
+
+test('allows choosing custom ranges for statistics bars', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-StatisticsRange', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingImage = page.locator('.chart-overlay-viewer .image-stage img');
+  await expect(markingImage).toBeVisible();
+  const box = await markingImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.click(box.x + box.width * (2.5 / 20), box.y + box.height * (2.5 / 15));
+  await page.getByRole('button', { name: 'Statistiken', exact: true }).click();
+
+  const stats = page.locator('.statistics-step');
+  const scales = stats.getByRole('group', { name: 'Zeitraum der Balkenanzeige' });
+  const keys = await page.evaluate(() => {
+    const date = new Date();
+    const dateKey = (value: Date) =>
+      `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(
+        value.getDate(),
+      ).padStart(2, '0')}`;
+    const day = (offset: number) =>
+      dateKey(new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset));
+    const month = (offset: number) => {
+      const value = new Date(date.getFullYear(), date.getMonth() + offset, 1);
+      return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}`;
+    };
+    const year = (offset: number) => String(date.getFullYear() + offset);
+    return {
+      dayStart: day(-5),
+      dayEnd: day(-2),
+      monthStart: month(-2),
+      monthEnd: month(-1),
+      currentMonth: month(0),
+      yearStart: year(-3),
+      yearEnd: year(-1),
+      currentYear: year(0),
+    };
+  });
+
+  const fromControl = stats.getByLabel('Von', { exact: true });
+  const toControl = stats.getByLabel('Bis', { exact: true });
+  const columns = stats.locator('.daily-column');
+  await expect(columns).toHaveCount(14);
+  await fromControl.fill(keys.dayStart);
+  await expect(columns).toHaveCount(6);
+  await toControl.fill(keys.dayEnd);
+  await expect(columns).toHaveCount(4);
+  await expect(columns.first()).toHaveAttribute('data-date', keys.dayStart);
+  await expect(columns.last()).toHaveAttribute('data-date', keys.dayEnd);
+
+  await scales.getByRole('button', { name: 'Monate', exact: true }).click();
+  await expect(columns).toHaveCount(12);
+  await fromControl.selectOption(keys.monthStart);
+  await expect(columns).toHaveCount(3);
+  await toControl.selectOption(keys.monthEnd);
+  await expect(columns).toHaveCount(2);
+  await expect(columns.first()).toHaveAttribute('data-date', keys.monthStart);
+  await expect(columns.last()).toHaveAttribute('data-date', keys.monthEnd);
+  await expect(columns.last()).not.toHaveAttribute('data-date', keys.currentMonth);
+
+  await scales.getByRole('button', { name: 'Jahre', exact: true }).click();
+  await expect(columns).toHaveCount(5);
+  await fromControl.selectOption(keys.yearStart);
+  await expect(columns).toHaveCount(4);
+  await toControl.selectOption(keys.yearEnd);
+  await expect(columns).toHaveCount(3);
+  await expect(columns.first()).toHaveAttribute('data-date', keys.yearStart);
+  await expect(columns.last()).toHaveAttribute('data-date', keys.yearEnd);
+  await expect(columns.last()).not.toHaveAttribute('data-date', keys.currentYear);
+
+  await scales.getByRole('button', { name: 'Tage', exact: true }).click();
+  await expect(columns).toHaveCount(4);
+  await expect(columns.first()).toHaveAttribute('data-date', keys.dayStart);
+  await expect(columns.last()).toHaveAttribute('data-date', keys.dayEnd);
 });
 
 test('removes assigned cells with right click in Zuordnung', async ({ page }) => {

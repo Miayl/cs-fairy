@@ -8,8 +8,11 @@
   import {
     buildMarkingChartBuckets,
     type ActivityChartScale,
+    getDefaultMarkingChartRange,
     getProjectStatistics,
     type MarkingChartBucket,
+    type MarkingChartRange,
+    normalizeMarkingChartRange,
   } from '../../../domain/project/statistics';
   import { getLocale, t } from '../../../lib/i18n.svelte';
 
@@ -33,13 +36,49 @@
   let { images, grids, markings, markingActivity }: Props = $props();
 
   let chartScale = $state<ActivityChartScale>('day');
+  let rangeOverrides = $state<Partial<Record<ActivityChartScale, MarkingChartRange>>>({});
 
   const stats = $derived(
     getProjectStatistics({ images, grids, markings, markingActivity }),
   );
+  const activeRange = $derived.by(() => {
+    const candidate =
+      rangeOverrides[chartScale] ?? getDefaultMarkingChartRange(chartScale, stats.today);
+    return normalizeMarkingChartRange(chartScale, candidate, stats.today);
+  });
   const chartBuckets = $derived(
-    buildMarkingChartBuckets(stats.activityDays, chartScale, stats.today),
+    buildMarkingChartBuckets(stats.activityDays, chartScale, activeRange),
   );
+  const periodOptions = $derived.by(() => {
+    if (chartScale === 'day') return [];
+    const todayPeriod = chartScale === 'month' ? stats.today.slice(0, 7) : stats.today.slice(0, 4);
+    const defaultStart = getDefaultMarkingChartRange(chartScale, stats.today).start;
+    const earliestDate = stats.activityDays.at(-1)?.date;
+    const earliestPeriod = earliestDate
+      ? chartScale === 'month'
+        ? earliestDate.slice(0, 7)
+        : earliestDate.slice(0, 4)
+      : defaultStart;
+    const minPeriod =
+      [defaultStart, earliestPeriod, activeRange.start].sort()[0] ?? defaultStart;
+    const optionRange = normalizeMarkingChartRange(
+      chartScale,
+      { start: minPeriod, end: todayPeriod },
+      stats.today,
+    );
+    return buildMarkingChartBuckets([], chartScale, optionRange).map((bucket) => bucket.key);
+  });
+  const dayMinDate = $derived.by(() => {
+    const defaultRange = getDefaultMarkingChartRange('day', stats.today);
+    const earliestDate = stats.activityDays.at(-1)?.date;
+    const candidate =
+      earliestDate && earliestDate < defaultRange.start ? earliestDate : defaultRange.start;
+    return normalizeMarkingChartRange(
+      'day',
+      { start: candidate, end: stats.today },
+      stats.today,
+    ).start;
+  });
   const progressPercent = $derived(Math.min(100, Math.max(0, stats.completionPercent)));
   const locale = $derived(getLocale() === 'de' ? 'de-DE' : 'en-US');
   const numberFormatter = $derived(new Intl.NumberFormat(locale));
@@ -61,16 +100,12 @@
     CHART_SCALES.find((option) => option.id === chartScale)?.heading ??
       'Markierte Stiche pro Tag',
   );
-  const chartAriaLabel = $derived.by(() => {
-    const count = chartBuckets.length;
-    if (chartScale === 'month') {
-      return t('Fortschritt der letzten {count} Monate', { count });
-    }
-    if (chartScale === 'year') {
-      return t('Fortschritt der letzten {count} Jahre', { count });
-    }
-    return t('Fortschritt der letzten {count} Tage', { count });
-  });
+  const chartAriaLabel = $derived(
+    t('Fortschritt von {start} bis {end}', {
+      start: formatRangeEndpoint(activeRange.start),
+      end: formatRangeEndpoint(activeRange.end),
+    }),
+  );
 
   function formatNumber(value: number): string {
     return numberFormatter.format(value);
@@ -100,6 +135,38 @@
   function parseMonthKey(monthKey: string): Date {
     const [year, month] = monthKey.split('-').map(Number);
     return new Date(year ?? 1970, (month ?? 1) - 1, 1);
+  }
+
+  function formatMonthOption(monthKey: string): string {
+    return longMonthFormatter.format(parseMonthKey(monthKey));
+  }
+
+  function formatRangeEndpoint(key: string): string {
+    if (chartScale === 'month') return formatMonthOption(key);
+    if (chartScale === 'year') return key;
+    return formatDate(key);
+  }
+
+  function updateRangeStart(value: string): void {
+    if (!value) return;
+    const current = activeRange;
+    const range =
+      value > current.end ? { start: value, end: value } : { start: value, end: current.end };
+    rangeOverrides = {
+      ...rangeOverrides,
+      [chartScale]: normalizeMarkingChartRange(chartScale, range, stats.today),
+    };
+  }
+
+  function updateRangeEnd(value: string): void {
+    if (!value) return;
+    const current = activeRange;
+    const range =
+      value < current.start ? { start: value, end: value } : { start: current.start, end: value };
+    rangeOverrides = {
+      ...rangeOverrides,
+      [chartScale]: normalizeMarkingChartRange(chartScale, range, stats.today),
+    };
   }
 
   function formatBucketShort(key: string): string {
@@ -241,6 +308,80 @@
               {t(option.label)}
             </button>
           {/each}
+        </div>
+      </div>
+      <div class="range-controls">
+        <div class="range-field">
+          <label for="statistics-range-start">{t('Von')}</label>
+          {#if chartScale === 'day'}
+            <input
+              id="statistics-range-start"
+              class="input range-input"
+              type="date"
+              value={activeRange.start}
+              min={dayMinDate}
+              max={stats.today}
+              onchange={(event) => updateRangeStart(event.currentTarget.value)}
+            />
+          {:else if chartScale === 'month'}
+            <select
+              id="statistics-range-start"
+              class="input range-input"
+              value={activeRange.start}
+              onchange={(event) => updateRangeStart(event.currentTarget.value)}
+            >
+              {#each periodOptions as key (key)}
+                <option value={key}>{formatMonthOption(key)}</option>
+              {/each}
+            </select>
+          {:else}
+            <select
+              id="statistics-range-start"
+              class="input range-input"
+              value={activeRange.start}
+              onchange={(event) => updateRangeStart(event.currentTarget.value)}
+            >
+              {#each periodOptions as key (key)}
+                <option value={key}>{key}</option>
+              {/each}
+            </select>
+          {/if}
+        </div>
+        <div class="range-field">
+          <label for="statistics-range-end">{t('Bis')}</label>
+          {#if chartScale === 'day'}
+            <input
+              id="statistics-range-end"
+              class="input range-input"
+              type="date"
+              value={activeRange.end}
+              min={dayMinDate}
+              max={stats.today}
+              onchange={(event) => updateRangeEnd(event.currentTarget.value)}
+            />
+          {:else if chartScale === 'month'}
+            <select
+              id="statistics-range-end"
+              class="input range-input"
+              value={activeRange.end}
+              onchange={(event) => updateRangeEnd(event.currentTarget.value)}
+            >
+              {#each periodOptions as key (key)}
+                <option value={key}>{formatMonthOption(key)}</option>
+              {/each}
+            </select>
+          {:else}
+            <select
+              id="statistics-range-end"
+              class="input range-input"
+              value={activeRange.end}
+              onchange={(event) => updateRangeEnd(event.currentTarget.value)}
+            >
+              {#each periodOptions as key (key)}
+                <option value={key}>{key}</option>
+              {/each}
+            </select>
+          {/if}
         </div>
       </div>
       <div
@@ -471,6 +612,26 @@
     display: inline-flex;
     flex-wrap: wrap;
     gap: 0.25rem;
+  }
+
+  .range-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.6rem;
+    margin-top: 0.75rem;
+  }
+
+  .range-field {
+    display: grid;
+    gap: 0.2rem;
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+  }
+
+  .range-field .range-input {
+    width: auto;
+    min-width: 9.5rem;
   }
 
   .daily-chart {

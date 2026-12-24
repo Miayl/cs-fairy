@@ -320,8 +320,10 @@ step 2).
   marked stitches, remaining stitches, total stitches, completion percentage,
   a progress bar and progress per chart image when there are several.
 - Marking activity is recorded per local calendar date with newly marked and
-  removed stitch counts. Statistics show today's marked stitches, the last 14
-  days, 12 months or at least 5 years as a switchable bar chart, and all
+  removed stitch counts. Statistics show today's marked stitches, a bar chart
+  switchable between days (default: last 14 days), months (default: last 12
+  months) and years (default: last 5 years), custom start/end ranges per scale
+  (day: up to 366 days, month: up to 120 months, year: up to 50 years) and all
   recorded days as a list.
 - Additional metrics: active days (days with newly marked stitches), average
   marked stitches per active day, current and longest streak, best day and an

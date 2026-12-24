@@ -5,6 +5,11 @@ const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 export const RECENT_DAY_COUNT = 14;
 export const RECENT_MONTH_COUNT = 12;
 export const MIN_RECENT_YEAR_COUNT = 5;
+export const CHART_RANGE_LIMITS: Record<ActivityChartScale, number> = {
+  day: 366,
+  month: 120,
+  year: 50,
+};
 
 export function getLocalDateKey(date: Date = new Date()): string {
   const year = date.getFullYear();
@@ -121,6 +126,88 @@ export interface MarkingChartBucket {
 
 type ActivityEntry = Pick<MarkingActivityDay, 'date' | 'marked' | 'unmarked'>;
 
+export interface MarkingChartRange {
+  start: string;
+  end: string;
+}
+
+function earlierKey(left: string, right: string): string {
+  if (left <= right) return left;
+  return right;
+}
+
+function laterKey(left: string, right: string): string {
+  if (left >= right) return left;
+  return right;
+}
+
+function canonicalChartPeriodKey(scale: ActivityChartScale, value: string): string | null {
+  if (scale === 'day') return isValidMarkingDateKey(value) ? value : null;
+  if (scale === 'month') return /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : null;
+  return /^\d{4}$/.test(value) ? value : null;
+}
+
+function shiftChartPeriodKey(scale: ActivityChartScale, key: string, delta: number): string {
+  if (scale === 'day') return addDays(key, delta);
+  if (scale === 'year') return String(Number(key) + delta).padStart(4, '0');
+  const [year, month] = key.split('-').map(Number);
+  const date = new Date(year ?? 1970, (month ?? 1) - 1 + delta, 1);
+  return `${String(date.getFullYear()).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function getDefaultMarkingChartRange(
+  scale: ActivityChartScale,
+  todayKey: string = getLocalDateKey(),
+): MarkingChartRange {
+  const fallbackToday = getLocalDateKey();
+  const todayCandidate =
+    scale === 'day' ? todayKey : scale === 'month' ? todayKey.slice(0, 7) : todayKey.slice(0, 4);
+  const fallbackCandidate =
+    scale === 'day'
+      ? fallbackToday
+      : scale === 'month'
+        ? fallbackToday.slice(0, 7)
+        : fallbackToday.slice(0, 4);
+  const end = canonicalChartPeriodKey(scale, todayCandidate) ?? fallbackCandidate;
+  const count =
+    scale === 'day'
+      ? RECENT_DAY_COUNT
+      : scale === 'month'
+        ? RECENT_MONTH_COUNT
+        : MIN_RECENT_YEAR_COUNT;
+  return { start: shiftChartPeriodKey(scale, end, -(count - 1)), end };
+}
+
+export function normalizeMarkingChartRange(
+  scale: ActivityChartScale,
+  range: MarkingChartRange,
+  todayKey: string = getLocalDateKey(),
+): MarkingChartRange {
+  const defaults = getDefaultMarkingChartRange(scale, todayKey);
+  const today = defaults.end;
+  const endCandidate = canonicalChartPeriodKey(scale, range.end) ?? today;
+  const end = earlierKey(endCandidate, today);
+  let startCandidate = canonicalChartPeriodKey(scale, range.start) ?? defaults.start;
+  if (startCandidate > end) startCandidate = end;
+  const limit = CHART_RANGE_LIMITS[scale];
+  const earliestAllowed = shiftChartPeriodKey(scale, end, -(limit - 1));
+  const start = laterKey(startCandidate, earliestAllowed);
+  return { start, end };
+}
+
+function enumerateChartPeriodKeys(scale: ActivityChartScale, range: MarkingChartRange): string[] {
+  const start = earlierKey(range.start, range.end);
+  const end = laterKey(range.start, range.end);
+  const keys: string[] = [];
+  let current = start;
+  for (let guard = 0; guard < 10000; guard += 1) {
+    keys.push(current);
+    if (current === end) break;
+    current = shiftChartPeriodKey(scale, current, 1);
+  }
+  return keys;
+}
+
 function aggregateActivity(
   activity: readonly ActivityEntry[],
   keyForDate: (date: string) => string,
@@ -147,41 +234,16 @@ function toChartBucket(
 export function buildMarkingChartBuckets(
   activity: readonly ActivityEntry[],
   scale: ActivityChartScale,
-  todayKey: string = getLocalDateKey(),
+  range: MarkingChartRange = getDefaultMarkingChartRange(scale),
 ): MarkingChartBucket[] {
-  if (scale === 'month') {
-    const totals = aggregateActivity(activity, (date) => date.slice(0, 7));
-    const [todayYear, todayMonth] = todayKey.split('-').map(Number);
-    return Array.from({ length: RECENT_MONTH_COUNT }, (_unused, index) => {
-      const date = new Date(
-        todayYear ?? 1970,
-        (todayMonth ?? 1) - 1 - (RECENT_MONTH_COUNT - 1 - index),
-        1,
-      );
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-      return toChartBucket(key, totals);
-    });
-  }
-
-  if (scale === 'year') {
-    const totals = aggregateActivity(activity, (date) => date.slice(0, 4));
-    const todayYear = Number(todayKey.slice(0, 4));
-    let earliestYear = todayYear;
-    for (const entry of activity) {
-      const year = Number(entry.date.slice(0, 4));
-      if (Number.isInteger(year) && year < earliestYear) earliestYear = year;
-    }
-    const yearCount = Math.max(MIN_RECENT_YEAR_COUNT, todayYear - earliestYear + 1);
-    return Array.from({ length: yearCount }, (_unused, index) => {
-      const key = String(todayYear - (yearCount - 1 - index));
-      return toChartBucket(key, totals);
-    });
-  }
-
-  const totals = aggregateActivity(activity, (date) => date);
-  return Array.from({ length: RECENT_DAY_COUNT }, (_unused, index) =>
-    toChartBucket(addDays(todayKey, index - (RECENT_DAY_COUNT - 1)), totals),
-  );
+  const keyForDate =
+    scale === 'day'
+      ? (date: string) => date
+      : scale === 'month'
+        ? (date: string) => date.slice(0, 7)
+        : (date: string) => date.slice(0, 4);
+  const totals = aggregateActivity(activity, keyForDate);
+  return enumerateChartPeriodKeys(scale, range).map((key) => toChartBucket(key, totals));
 }
 
 export interface ImageProgress {
@@ -332,7 +394,11 @@ export function getProjectStatistics(
       : averageMarkedPerActiveDay > 0
         ? Math.ceil(remainingStitches / averageMarkedPerActiveDay)
         : null;
-  const recentDays = buildMarkingChartBuckets(activity, 'day', today).map((bucket) => ({
+  const recentDays = buildMarkingChartBuckets(
+    activity,
+    'day',
+    getDefaultMarkingChartRange('day', today),
+  ).map((bucket) => ({
     date: bucket.key,
     marked: bucket.marked,
     unmarked: bucket.unmarked,

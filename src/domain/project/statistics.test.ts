@@ -4,9 +4,11 @@ import { createProject, type MarkingActivityDay, type ProjectImage } from './mod
 import {
   buildMarkingChartBuckets,
   countMarkedBaseCells,
+  getDefaultMarkingChartRange,
   getLocalDateKey,
   getProjectStatistics,
   normalizeMarkingActivity,
+  normalizeMarkingChartRange,
   recordMarkingActivityDelta,
 } from './statistics';
 
@@ -116,7 +118,24 @@ describe('marking activity helpers', () => {
       { date: '2020-05-05', marked: 9, unmarked: 0 },
     ];
 
-    const days = buildMarkingChartBuckets(activity, 'day', '2026-01-10');
+    expect(getDefaultMarkingChartRange('day', '2026-01-10')).toEqual({
+      start: '2025-12-28',
+      end: '2026-01-10',
+    });
+    expect(getDefaultMarkingChartRange('month', '2026-01-10')).toEqual({
+      start: '2025-02',
+      end: '2026-01',
+    });
+    expect(getDefaultMarkingChartRange('year', '2026-01-10')).toEqual({
+      start: '2022',
+      end: '2026',
+    });
+
+    const days = buildMarkingChartBuckets(
+      activity,
+      'day',
+      getDefaultMarkingChartRange('day', '2026-01-10'),
+    );
     expect(days).toHaveLength(14);
     expect(days[0]).toEqual({ key: '2025-12-28', marked: 0, unmarked: 0 });
     expect(days.at(-1)).toEqual({ key: '2026-01-10', marked: 3, unmarked: 1 });
@@ -126,7 +145,11 @@ describe('marking activity helpers', () => {
       unmarked: 1,
     });
 
-    const months = buildMarkingChartBuckets(activity, 'month', '2026-01-10');
+    const months = buildMarkingChartBuckets(
+      activity,
+      'month',
+      getDefaultMarkingChartRange('month', '2026-01-10'),
+    );
     expect(months.map((bucket) => bucket.key)).toEqual([
       '2025-02',
       '2025-03',
@@ -145,8 +168,26 @@ describe('marking activity helpers', () => {
     expect(months.at(-2)).toEqual({ key: '2025-12', marked: 5, unmarked: 1 });
     expect(months.at(-1)).toEqual({ key: '2026-01', marked: 5, unmarked: 1 });
 
-    const years = buildMarkingChartBuckets(activity, 'year', '2026-01-10');
-    expect(years.map((bucket) => bucket.key)).toEqual([
+    const defaultYears = buildMarkingChartBuckets(
+      activity,
+      'year',
+      getDefaultMarkingChartRange('year', '2026-01-10'),
+    );
+    expect(defaultYears.map((bucket) => bucket.key)).toEqual([
+      '2022',
+      '2023',
+      '2024',
+      '2025',
+      '2026',
+    ]);
+    expect(defaultYears.at(-2)).toEqual({ key: '2025', marked: 17, unmarked: 1 });
+    expect(defaultYears.at(-1)).toEqual({ key: '2026', marked: 5, unmarked: 1 });
+
+    const customYears = buildMarkingChartBuckets(activity, 'year', {
+      start: '2020',
+      end: '2026',
+    });
+    expect(customYears.map((bucket) => bucket.key)).toEqual([
       '2020',
       '2021',
       '2022',
@@ -155,17 +196,31 @@ describe('marking activity helpers', () => {
       '2025',
       '2026',
     ]);
-    expect(years[0]).toEqual({ key: '2020', marked: 9, unmarked: 0 });
-    expect(years.at(-2)).toEqual({ key: '2025', marked: 17, unmarked: 1 });
-    expect(years.at(-1)).toEqual({ key: '2026', marked: 5, unmarked: 1 });
+    expect(customYears[0]).toEqual({ key: '2020', marked: 9, unmarked: 0 });
 
-    expect(buildMarkingChartBuckets([], 'year', '2026-01-10').map((bucket) => bucket.key)).toEqual([
-      '2022',
-      '2023',
-      '2024',
-      '2025',
-      '2026',
+    const customMonths = buildMarkingChartBuckets(activity, 'month', {
+      start: '2025-12',
+      end: '2026-01',
+    });
+    expect(customMonths).toEqual([
+      { key: '2025-12', marked: 5, unmarked: 1 },
+      { key: '2026-01', marked: 5, unmarked: 1 },
     ]);
+  });
+
+  it('normalizes custom chart ranges against today and scale limits', () => {
+    expect(
+      normalizeMarkingChartRange('day', { start: '2026-01-10', end: '2026-01-20' }, '2026-01-10'),
+    ).toEqual({ start: '2026-01-10', end: '2026-01-10' });
+    expect(
+      normalizeMarkingChartRange('day', { start: '2024-01-01', end: '2026-01-10' }, '2026-01-10'),
+    ).toEqual({ start: '2025-01-10', end: '2026-01-10' });
+    expect(
+      normalizeMarkingChartRange('month', { start: '2010-01', end: '2030-01' }, '2026-01-10'),
+    ).toEqual({ start: '2016-02', end: '2026-01' });
+    expect(
+      normalizeMarkingChartRange('year', { start: '1950', end: '2030' }, '2026-01-10'),
+    ).toEqual({ start: '1977', end: '2026' });
   });
 });
 
