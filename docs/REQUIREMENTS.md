@@ -75,6 +75,13 @@ initially on Firefox and Chromium-based browsers.
   `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (e.g. `.env.local`), are
   not editable in the UI, and reject the service-role/secret key. Sign-in via
   email/password (including registration) uses the Supabase client.
+  - **Local-only on GitHub Pages:** On `github.io` / `*.github.io` hosts,
+    Supabase environment configuration is ignored, only local storage is
+    available, the Cloud mode button is disabled, the sign-in/registration
+    form is hidden, and the sync dialog shows a notice that Cloud sync is not
+    supported there. Without Supabase environment configuration, the Cloud
+    button is disabled and sign-in/registration is hidden as well (local
+    development shows the `.env.local` hint instead).
   - **Local-first & queue:** IndexedDB remains the local source; every
     input is saved locally immediately and additionally queued in a persistent
     outbox (`syncOutbox`). Repeated saves of the same
@@ -128,7 +135,10 @@ initially on Firefox and Chromium-based browsers.
     read exclusively at startup from `VITE_SUPABASE_URL` /
     `VITE_SUPABASE_ANON_KEY` (for example in `.env.local`); they are not
     stored in `localStorage` and cannot be edited in the UI. The client is
-    loaded dynamically only when both values are present and valid.
+    loaded dynamically only when both values are present and valid. On
+    GitHub Pages (`github.io` / `*.github.io`) the configuration is ignored
+    and Cloud sync is unavailable; the sync dialog explains this and offers
+    only local storage.
   - **Storage mode switchable:** In the sync dialog, you can switch between **Local** and
     **Supabase**. The mode is persisted locally
     (`cs-fairy.sync-mode`); if an environment configuration is present,

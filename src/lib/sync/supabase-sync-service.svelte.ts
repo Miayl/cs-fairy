@@ -7,6 +7,8 @@ import { t } from '../i18n.svelte';
 import { createProjectCopy } from '../project-transfer/project-import';
 import type { ProjectRepository } from '../storage/project-repository';
 import {
+  type CloudSyncAvailability,
+  getCloudSyncAvailability,
   loadSupabaseSyncConfig,
   loadSupabaseSyncMode,
   type SupabaseSyncConfig,
@@ -372,6 +374,11 @@ export class SupabaseSyncService {
 
   get syncEnabled(): boolean {
     return this.config !== null && this.mode === 'supabase';
+  }
+
+  get cloudSyncAvailability(): CloudSyncAvailability {
+    const hostname = typeof window === 'undefined' ? '' : (window.location?.hostname ?? '');
+    return getCloudSyncAvailability(this.config, hostname);
   }
 
   getProjectSyncBadge(projectId: string): ProjectSyncBadge | null {

@@ -873,6 +873,7 @@ test('moves thick grid lines, supports undo/redo and persists them', async ({ pa
   await expect(firstVerticalLine).toHaveAttribute('aria-valuenow', '0.4');
   await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
   await expectLineNear(firstVerticalLine, 8 / 25);
+  await expect(page.getByText('Gespeichert')).toBeVisible();
 
   await page.reload();
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();

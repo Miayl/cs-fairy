@@ -21,6 +21,14 @@
   let error = $state<string | null>(null);
   let message = $state<string | null>(null);
 
+  const cloudAvailability = $derived(syncService.cloudSyncAvailability);
+  const cloudAvailable = $derived(cloudAvailability === 'available');
+  const cloudUnavailableTitle = $derived(
+    cloudAvailability === 'github-pages'
+      ? t('Cloud-Sync wird auf GitHub Pages nicht unterstützt.')
+      : t('Cloud ist nicht konfiguriert (siehe .env.local).'),
+  );
+
   const statusLabel = $derived.by(() => {
     switch (syncService.status) {
       case 'local-only':
@@ -208,6 +216,18 @@
   </div>
 
   <div class="sync-dialog-body">
+    {#if cloudAvailability === 'github-pages'}
+      <p class="sync-notice" role="note">
+        <strong>{t('Cloud-Sync wird auf GitHub Pages nicht unterstützt.')}</strong>
+        {t('Auf GitHub Pages werden Projekte nur lokal in diesem Browser gespeichert.')}
+      </p>
+    {/if}
+    {#if !cloudAvailable || syncService.mode === 'local'}
+      <p class="sync-notice sync-backup-notice" role="note">
+        <strong>{t('Lokale Daten sichern')}</strong>
+        {t('Projekte liegen nur in diesem Browserprofil auf dieser Adresse. Durch Löschen der Browserdaten, private Fenster, einen anderen Browser, ein anderes Gerät oder eine andere Adresse gehen sie verloren. Exportiere Projekte regelmäßig als .csfairy-Datei (Projektliste → Exportieren) und bewahre die Datei außerhalb des Browsers auf; importieren kannst du sie über „Projekt importieren“.')}
+      </p>
+    {/if}
     {#if error}
       <p class="error sync-message" role="alert">{error}</p>
     {/if}
@@ -237,11 +257,11 @@
             class="button button-small"
             type="button"
             aria-pressed={syncService.mode === 'supabase'}
-            disabled={!syncService.config}
+            disabled={!cloudAvailable}
             onclick={() => handleModeChange('supabase')}
-            title={syncService.config
+            title={cloudAvailable
               ? t('Mit Cloud synchronisieren')
-              : t('Cloud ist nicht konfiguriert (siehe .env.local).')}
+              : cloudUnavailableTitle}
           >
             Cloud
           </button>
@@ -251,7 +271,7 @@
         <span class={`sync-dot status-${syncService.status}`} aria-hidden="true"></span>
         {statusLabel}
       </p>
-      {#if syncService.config}
+      {#if cloudAvailable && syncService.config}
         {#if syncService.userEmail}
           <p class="sync-meta">{t('Angemeldet als')} <strong>{syncService.userEmail}</strong></p>
         {/if}
@@ -293,7 +313,7 @@
             </button>
           {/if}
         </div>
-      {:else}
+      {:else if cloudAvailability !== 'github-pages'}
         <p class="sync-hint">
           {t('Cloud ist nicht konfiguriert. Setze VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY in .env.local und starte die App neu.')}
         </p>
@@ -340,7 +360,7 @@
       </section>
     {/if}
 
-    {#if syncService.config}
+    {#if cloudAvailable && syncService.config}
       <section class="sync-section" aria-labelledby="sync-auth-heading">
         <h3 id="sync-auth-heading">{t('Anmeldung')}</h3>
         {#if syncService.userEmail}
@@ -487,6 +507,23 @@
 
   .sync-message {
     margin: 0;
+  }
+
+  .sync-notice {
+    margin: 0;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: 0.85rem;
+    line-height: 1.4;
+  }
+
+  .sync-notice strong {
+    display: block;
+    margin-bottom: 0.15rem;
   }
 
   .sync-success {

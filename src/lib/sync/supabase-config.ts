@@ -5,6 +5,26 @@ export interface SupabaseSyncConfig {
   anonKey: string;
 }
 
+export type CloudSyncAvailability = 'available' | 'not-configured' | 'github-pages';
+
+export function isGitHubPagesHost(hostname: string): boolean {
+  const normalized = hostname.trim().toLowerCase().replace(/\.$/, '');
+  return normalized === 'github.io' || normalized.endsWith('.github.io');
+}
+
+export function getCloudSyncAvailability(
+  config: SupabaseSyncConfig | null,
+  hostname: string,
+): CloudSyncAvailability {
+  if (isGitHubPagesHost(hostname)) return 'github-pages';
+  return config ? 'available' : 'not-configured';
+}
+
+function currentHostname(): string {
+  if (typeof window === 'undefined' || typeof window.location?.hostname !== 'string') return '';
+  return window.location.hostname;
+}
+
 const MODE_STORAGE_KEY = 'cs-fairy.sync-mode';
 const ENV_NAMES = 'VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY';
 
@@ -49,6 +69,7 @@ export function normalizeSupabaseSyncConfig(input: SupabaseSyncConfig): Supabase
 }
 
 export function loadSupabaseSyncConfig(): SupabaseSyncConfig | null {
+  if (isGitHubPagesHost(currentHostname())) return null;
   const url = import.meta.env.VITE_SUPABASE_URL;
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
   if (typeof url !== 'string' || typeof anonKey !== 'string') return null;

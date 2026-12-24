@@ -2,6 +2,10 @@
 
 Local-first browser app for digitizing paper cross-stitch charts.
 
+**Local-only version (GitHub Pages):** <https://miayl.github.io/cs-fairy/> — runs without cloud sync; projects are stored locally in the browser.
+
+> **Keep local data safe:** Projects live only in this browser profile at this origin (IndexedDB); there is no automatic cloud backup. Clearing site data or browser storage, private/incognito windows, another browser, another device, or a different origin/URL loses access. Export projects regularly as `.csfairy` files from the project list (**Export**) and keep the files outside the browser; restore them with **Import project**.
+
 ## Quick start
 
 Requires Node.js ≥ 22 and Yarn 1.22.
@@ -81,6 +85,9 @@ Behavior:
   Remote deletions are archived in trash; restoring revives the cloud row.
 - An open editor locks when a newer remote version arrives and offers
   **Reload** or **Save as copy** — no extra cloud requests.
+- GitHub Pages runs local-only: Cloud sync is unsupported on `*.github.io`,
+  Supabase configuration is ignored, and the Sync dialog explains this instead
+  of offering sign-in.
 - Free Supabase projects pause after ~7 days of inactivity; keep `.csfairy`
   exports as backups.
 
@@ -89,6 +96,14 @@ Behavior:
 `dist/` is static; serve it from any HTTPS host (Cloudflare Pages, Netlify,
 Vercel, GitHub Pages, nginx, Caddy, …). No rewrite rules are needed. Web Crypto
 (`crypto.subtle`) and sync asset hashing require HTTPS.
+
+The official deployment is <https://miayl.github.io/cs-fairy/>, published from
+`main` by `.github/workflows/deploy-pages.yml` (GitHub Pages source: GitHub
+Actions; repository must be public or on a plan with private Pages). The
+workflow builds with `BASE_PATH=/cs-fairy/` and without Supabase configuration,
+so the deployed app is local-only; local dev and `yarn preview` stay at `/`.
+GitHub Pages deploys no longer wait for a separate release; tags only create
+GitHub Releases with the static ZIP.
 
 Each origin has its own IndexedDB. Move projects between origins via `.csfairy`
 export/import or Supabase sync. Plain `http://<LAN-IP>` is unsuitable for sync.
@@ -178,3 +193,7 @@ accepted symbols are written to `src/lib/symbols/custom-symbols.ts`.
 - [`RELEASING.md`](./RELEASING.md) – CI, tags and GitHub releases
 - [`AGENTS.md`](../AGENTS.md) – working rules
 - [Test grid preview](./preview/testraster.svg) – sample legend and generated grid
+
+## License
+
+Released under the [MIT License](../LICENSE).
