@@ -61,6 +61,13 @@
       end: chartBounds.max,
     }).map((bucket) => bucket.key);
   });
+  const startPeriodOptions = $derived.by(() => {
+    if (chartScale === 'day') return [];
+    return buildMarkingChartBuckets([], chartScale, {
+      start: chartBounds.min,
+      end: chartBounds.latest,
+    }).map((bucket) => bucket.key);
+  });
   const progressPercent = $derived(Math.min(100, Math.max(0, stats.completionPercent)));
   const locale = $derived(getLocale() === 'de' ? 'de-DE' : 'en-US');
   const numberFormatter = $derived(new Intl.NumberFormat(locale));
@@ -302,7 +309,7 @@
               type="date"
               value={activeRange.start}
               min={chartBounds.min}
-              max={chartBounds.max}
+              max={chartBounds.latest}
               onchange={(event) => updateRangeStart(event.currentTarget.value)}
             />
           {:else if chartScale === 'month'}
@@ -312,7 +319,7 @@
               value={activeRange.start}
               onchange={(event) => updateRangeStart(event.currentTarget.value)}
             >
-              {#each periodOptions as key (key)}
+              {#each startPeriodOptions as key (key)}
                 <option value={key}>{formatMonthOption(key)}</option>
               {/each}
             </select>
@@ -323,7 +330,7 @@
               value={activeRange.start}
               onchange={(event) => updateRangeStart(event.currentTarget.value)}
             >
-              {#each periodOptions as key (key)}
+              {#each startPeriodOptions as key (key)}
                 <option value={key}>{key}</option>
               {/each}
             </select>

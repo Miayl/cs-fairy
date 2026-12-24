@@ -225,15 +225,24 @@ describe('marking activity helpers', () => {
     expect(
       normalizeMarkingChartRange('day', { start: '2024-01-01', end: '2026-01-10' }, '2026-01-10', {
         min: '2025-06-01',
-        max: '2026-01-10',
+        latest: '2026-01-10',
+        max: '2026-01-24',
       }),
     ).toEqual({ start: '2025-06-01', end: '2026-01-10' });
     expect(
-      normalizeMarkingChartRange('year', { start: '1950', end: '2030' }, '2026-01-10', {
-        min: '2000',
-        max: '2026',
+      normalizeMarkingChartRange('day', { start: '2026-01-10', end: '2026-02-10' }, '2026-01-10', {
+        min: '2025-01-01',
+        latest: '2026-01-10',
+        max: '2026-01-24',
       }),
-    ).toEqual({ start: '2000', end: '2026' });
+    ).toEqual({ start: '2026-01-10', end: '2026-01-24' });
+    expect(
+      normalizeMarkingChartRange('year', { start: '1950', end: '2035' }, '2026-01-10', {
+        min: '2000',
+        latest: '2026',
+        max: '2031',
+      }),
+    ).toEqual({ start: '2000', end: '2031' });
   });
 
   it('derives chart bounds from the first marked stitch and bounds standard defaults', () => {
@@ -243,27 +252,33 @@ describe('marking activity helpers', () => {
     ];
     expect(getMarkingChartBounds('day', activity, '2026-01-10')).toEqual({
       min: '2024-03-15',
-      max: '2026-01-10',
+      latest: '2026-01-10',
+      max: '2026-01-24',
     });
     expect(getMarkingChartBounds('month', activity, '2026-01-10')).toEqual({
       min: '2024-03',
-      max: '2026-01',
+      latest: '2026-01',
+      max: '2027-01',
     });
     expect(getMarkingChartBounds('year', activity, '2026-01-10')).toEqual({
       min: '2024',
-      max: '2026',
+      latest: '2026',
+      max: '2031',
     });
     expect(getMarkingChartBounds('day', [], '2026-01-10')).toEqual({
       min: '2026-01-10',
-      max: '2026-01-10',
+      latest: '2026-01-10',
+      max: '2026-01-24',
     });
     expect(getMarkingChartBounds('month', [], '2026-01-10')).toEqual({
       min: '2026-01',
-      max: '2026-01',
+      latest: '2026-01',
+      max: '2027-01',
     });
     expect(getMarkingChartBounds('year', [], '2026-01-10')).toEqual({
       min: '2026',
-      max: '2026',
+      latest: '2026',
+      max: '2031',
     });
 
     expect(getDefaultMarkingChartRange('day', '2026-01-10', '2026-01-08')).toEqual({

@@ -2700,12 +2700,15 @@ test('allows choosing custom ranges from the first marked stitch without limits'
       today: day(0),
       dayStart: day(-20),
       dayEnd: day(-5),
+      dayEndMax: day(14),
       monthStart: month(-14),
       monthEnd: month(-1),
       currentMonth: month(0),
+      monthEndMax: month(12),
       yearStart: year(-7),
       yearEnd: year(-2),
       currentYear: year(0),
+      yearEndMax: year(5),
     };
   }, 'E2E-StatisticsRange');
 
@@ -2729,9 +2732,13 @@ test('allows choosing custom ranges from the first marked stitch without limits'
 
   await expect(columns).toHaveCount(14);
   await expect(fromControl).toHaveAttribute('min', keys.earliestDay);
-  await expect(toControl).toHaveAttribute('max', keys.today);
+  await expect(fromControl).toHaveAttribute('max', keys.today);
+  await expect(toControl).toHaveAttribute('max', keys.dayEndMax);
   await fromControl.fill(keys.dayStart);
   await expect(columns).toHaveCount(21);
+  await toControl.fill(keys.dayEndMax);
+  await expect(columns).toHaveCount(35);
+  await expect(columns.last()).toHaveAttribute('data-date', keys.dayEndMax);
   await toControl.fill(keys.dayEnd);
   await expect(columns).toHaveCount(16);
   await expect(columns.first()).toHaveAttribute('data-date', keys.dayStart);
@@ -2740,8 +2747,13 @@ test('allows choosing custom ranges from the first marked stitch without limits'
   await scales.getByRole('button', { name: 'Monate', exact: true }).click();
   await expect(columns).toHaveCount(12);
   await expect(fromControl.locator('option').first()).toHaveAttribute('value', keys.earliestMonth);
+  await expect(fromControl.locator('option').last()).toHaveAttribute('value', keys.currentMonth);
+  await expect(toControl.locator('option').last()).toHaveAttribute('value', keys.monthEndMax);
   await fromControl.selectOption(keys.monthStart);
   await expect(columns).toHaveCount(15);
+  await toControl.selectOption(keys.monthEndMax);
+  await expect(columns).toHaveCount(27);
+  await expect(columns.last()).toHaveAttribute('data-date', keys.monthEndMax);
   await toControl.selectOption(keys.monthEnd);
   await expect(columns).toHaveCount(14);
   await expect(columns.first()).toHaveAttribute('data-date', keys.monthStart);
@@ -2751,8 +2763,13 @@ test('allows choosing custom ranges from the first marked stitch without limits'
   await scales.getByRole('button', { name: 'Jahre', exact: true }).click();
   await expect(columns).toHaveCount(5);
   await expect(fromControl.locator('option').first()).toHaveAttribute('value', keys.earliestYear);
+  await expect(fromControl.locator('option').last()).toHaveAttribute('value', keys.currentYear);
+  await expect(toControl.locator('option').last()).toHaveAttribute('value', keys.yearEndMax);
   await fromControl.selectOption(keys.yearStart);
   await expect(columns).toHaveCount(8);
+  await toControl.selectOption(keys.yearEndMax);
+  await expect(columns).toHaveCount(13);
+  await expect(columns.last()).toHaveAttribute('data-date', keys.yearEndMax);
   await toControl.selectOption(keys.yearEnd);
   await expect(columns).toHaveCount(6);
   await expect(columns.first()).toHaveAttribute('data-date', keys.yearStart);

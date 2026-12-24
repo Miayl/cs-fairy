@@ -325,7 +325,8 @@ step 2).
   and all recorded days as a list. The standard ranges span at most the last
   14 days, 12 months or 5 years, but never start before the first marked
   stitch; custom ranges can cover any period from the first marked stitch to
-  the current date.
+  the current date; the end selection may extend up to the current day + 14
+  days, the current month + 12 months or the current year + 5 years.
 - Additional metrics: active days (days with newly marked stitches), average
   marked stitches per active day, current and longest streak, best day and an
   estimate of remaining active days at the current average.

@@ -128,7 +128,14 @@ export interface MarkingChartRange {
 
 export interface MarkingChartBounds {
   min: string;
+  latest: string;
   max: string;
+}
+
+function defaultRangeCount(scale: ActivityChartScale): number {
+  if (scale === 'day') return RECENT_DAY_COUNT;
+  if (scale === 'month') return RECENT_MONTH_COUNT;
+  return MIN_RECENT_YEAR_COUNT;
 }
 
 function earlierKey(left: string, right: string): string {
@@ -170,13 +177,13 @@ export function getMarkingChartBounds(
   const todayPeriod =
     canonicalChartPeriodKey(scale, periodKeyForDate(scale, todayKey)) ??
     canonicalChartPeriodKey(scale, periodKeyForDate(scale, fallbackToday));
-  const max = todayPeriod ?? periodKeyForDate(scale, fallbackToday);
-  let min = max;
+  const latest = todayPeriod ?? periodKeyForDate(scale, fallbackToday);
+  let min = latest;
   for (const entry of activity) {
     const key = canonicalChartPeriodKey(scale, periodKeyForDate(scale, entry.date));
     if (key && key < min) min = key;
   }
-  return { min, max };
+  return { min, latest, max: shiftChartPeriodKey(scale, latest, defaultRangeCount(scale)) };
 }
 
 export function getDefaultMarkingChartRange(
@@ -188,13 +195,7 @@ export function getDefaultMarkingChartRange(
   const todayCandidate = periodKeyForDate(scale, todayKey);
   const fallbackCandidate = periodKeyForDate(scale, fallbackToday);
   const end = canonicalChartPeriodKey(scale, todayCandidate) ?? fallbackCandidate;
-  const count =
-    scale === 'day'
-      ? RECENT_DAY_COUNT
-      : scale === 'month'
-        ? RECENT_MONTH_COUNT
-        : MIN_RECENT_YEAR_COUNT;
-  const desiredStart = shiftChartPeriodKey(scale, end, -(count - 1));
+  const desiredStart = shiftChartPeriodKey(scale, end, -(defaultRangeCount(scale) - 1));
   const earliest = earliestPeriod ? canonicalChartPeriodKey(scale, earliestPeriod) : null;
   const start = earliest && earliest <= end ? laterKey(desiredStart, earliest) : desiredStart;
   return { start, end };
@@ -206,16 +207,20 @@ export function normalizeMarkingChartRange(
   todayKey: string = getLocalDateKey(),
   bounds?: MarkingChartBounds,
 ): MarkingChartRange {
-  const fallbackToday = getDefaultMarkingChartRange(scale, todayKey).end;
-  const today = fallbackToday;
+  const today = getDefaultMarkingChartRange(scale, todayKey).end;
   const minCandidate = bounds ? canonicalChartPeriodKey(scale, bounds.min) : null;
-  const min = minCandidate && minCandidate <= today ? minCandidate : undefined;
-  const defaults = getDefaultMarkingChartRange(scale, today, min);
+  const maxCandidate = bounds ? canonicalChartPeriodKey(scale, bounds.max) : null;
+  const maxEnd = maxCandidate ? laterKey(maxCandidate, today) : today;
+  const min = minCandidate && minCandidate <= maxEnd ? minCandidate : undefined;
+  const latestCandidate = bounds ? canonicalChartPeriodKey(scale, bounds.latest) : null;
+  const latest = latestCandidate && latestCandidate <= maxEnd ? latestCandidate : today;
+  const defaults = getDefaultMarkingChartRange(scale, todayKey, min);
   const endCandidate = canonicalChartPeriodKey(scale, range.end) ?? defaults.end;
-  let end = earlierKey(endCandidate, today);
+  let end = earlierKey(endCandidate, maxEnd);
   if (min && end < min) end = min;
   let startCandidate = canonicalChartPeriodKey(scale, range.start) ?? defaults.start;
-  if (startCandidate > end) startCandidate = end;
+  const startUpper = earlierKey(latest, end);
+  if (startCandidate > startUpper) startCandidate = startUpper;
   if (min && startCandidate < min) startCandidate = min;
   return { start: startCandidate, end };
 }
