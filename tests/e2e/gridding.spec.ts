@@ -547,6 +547,12 @@ test('arranges chart images in the visual XSD layout dialog', async ({ page }) =
   await createProjectWithImage(page, 'E2E-XsdLayout', chartFixture);
   await page.locator('input[type="file"][accept*="image"]').setInputFiles(gridChartFixture);
   await expect(page.locator('.image-card')).toHaveCount(2);
+  const layoutPreview = page.locator('.xsd-layout-preview');
+  await expect(layoutPreview).toBeVisible();
+  await expect(layoutPreview.locator('.xsd-preview-cell.occupied')).toHaveCount(2);
+  expect(
+    await layoutPreview.evaluate((element) => element.style.getPropertyValue('--preview-columns')),
+  ).toBe('1');
 
   await page.getByRole('button', { name: 'Layout ändern', exact: true }).click();
   const dialog = page.locator('dialog.xsd-layout-dialog');
@@ -591,6 +597,13 @@ test('arranges chart images in the visual XSD layout dialog', async ({ page }) =
 
   await page.reload();
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  const appliedPreview = page.locator('.xsd-layout-preview');
+  await expect(appliedPreview).toBeVisible();
+  expect(
+    await appliedPreview.evaluate((element) => element.style.getPropertyValue('--preview-columns')),
+  ).toBe('2');
+  await expect(appliedPreview.locator('.xsd-preview-cell.occupied')).toHaveCount(2);
+  await expect(appliedPreview).toHaveAttribute('aria-label', /chart-grid\.svg \(1\/1\)/);
   await page.getByRole('button', { name: 'Layout ändern', exact: true }).click();
   await expect(dialog).toBeVisible();
   await expect(
@@ -1259,6 +1272,7 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
   const initialFirst = await firstLine.getAttribute('points');
   const initialSecond = await secondLine.getAttribute('points');
 
+  await openFineAdjustment(page);
   await page.getByRole('button', { name: 'Wellenmodus' }).click();
   await expect(page.getByRole('button', { name: 'Wellenmodus' })).toHaveAttribute(
     'aria-pressed',
@@ -1352,6 +1366,7 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
     'points',
     wavedPoints ?? '',
   );
+  await openFineAdjustment(page);
   await page.getByRole('button', { name: 'Wellenmodus' }).click();
   await expect(page.locator('.wave-handle')).toHaveCount(1);
 
@@ -1388,6 +1403,7 @@ test('adds wave points on horizontal lines including the bottommost', async ({ p
   const bottomLine = horizontalLines.nth(1);
   const initialBottom = await bottomLine.getAttribute('points');
 
+  await openFineAdjustment(page);
   await page.getByRole('button', { name: 'Wellenmodus' }).click();
   await clickMajorLine(page, bottomLine);
   await expect(page.locator('.wave-handle')).toHaveCount(1);
@@ -1446,6 +1462,7 @@ test('adds blue wave points on the outer grid boundary and supports undo/redo, d
   const bottomBoundary = page.locator('.grid-line').last();
   const initialBoundary = await bottomBoundary.getAttribute('points');
 
+  await openFineAdjustment(page);
   await page.getByRole('button', { name: 'Wellenmodus' }).click();
   const imageBox = await page.locator('.image-stage img').boundingBox();
   expect(imageBox).not.toBeNull();
@@ -1647,6 +1664,7 @@ test('moves shared thick line intersections and persists them', async ({ page })
   const initialHorizontal = await firstHorizontal.getAttribute('points');
   const initialSecondHorizontal = await secondHorizontal.getAttribute('points');
 
+  await openFineAdjustment(page);
   await page.getByRole('button', { name: 'Wellenmodus' }).click();
   await page.getByRole('button', { name: 'Kreuzungen', exact: true }).click();
   await expect(page.locator('.intersection-handle')).toHaveCount(12);
@@ -1731,6 +1749,7 @@ test('moves shared thick line intersections and persists them', async ({ page })
     movedHorizontal ?? '',
   );
 
+  await openFineAdjustment(page);
   await page.getByRole('button', { name: 'Wellenmodus' }).click();
   await expect(page.getByRole('button', { name: 'Kreuzungen', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -1774,6 +1793,7 @@ test('shows and moves boundary intersection handles freely', async ({ page }) =>
   const initialHorizontal = await firstHorizontal.getAttribute('points');
   const initialSecondHorizontal = await secondHorizontal.getAttribute('points');
 
+  await openFineAdjustment(page);
   await page.getByRole('button', { name: 'Wellenmodus' }).click();
   await page.getByRole('button', { name: 'Kreuzungen', exact: true }).click();
   await expect(page.locator('.intersection-handle')).toHaveCount(12);
@@ -1868,6 +1888,7 @@ test('keeps hint above buttons and image position stable when toggling wave mode
   if (!initialImage || !initialHint || !initialActions) return;
   expect(initialHint.y + initialHint.height).toBeLessThanOrEqual(initialActions.y + 1);
 
+  await openFineAdjustment(page);
   await page.getByRole('button', { name: 'Wellenmodus' }).click();
   await expect(page.locator('.layer-legend')).toBeVisible();
   const activeImage = await imageStage.boundingBox();
@@ -2192,6 +2213,14 @@ test('exports and imports cached rectified images in .csfairy archives', async (
     .toBe(`${rectified.width}x${rectified.height}`);
 });
 
+async function openFineAdjustment(page: Page): Promise<void> {
+  const details = page.locator('details.fine-adjustment');
+  if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) {
+    await details.locator('summary').click();
+  }
+  await expect(details).toHaveAttribute('open', '');
+}
+
 async function placeGridChartCorners(page: Page): Promise<void> {
   const image = page.locator('.image-stage img');
   await expect(image).toBeVisible();
@@ -2236,6 +2265,7 @@ test('suggests grid columns and rows automatically from the chart image', async 
     'Vorschlag der Bilderkennung: 20 Spalten × 15 Zeilen',
   );
   await expect(applyButton).toBeVisible();
+  await expect(applyButton).toHaveClass(/button-primary/);
   await applyButton.click();
   await expect(columnsInput).toHaveValue('20');
   await expect(rowsInput).toHaveValue('15');
@@ -2839,6 +2869,145 @@ test('shows marking statistics with totals, daily values, undo and persistence',
   await expect(persistedStats.locator(`.daily-list-item[data-date="${todayKey}"]`)).toContainText(
     '3 markiert',
   );
+});
+
+test('offers today/all quick ranges, readable chart labels and a non-trapping daily list', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-StatisticsQuick', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingImage = page.locator('.chart-overlay-viewer .image-stage img');
+  await expect(markingImage).toBeVisible();
+  const markingBox = await markingImage.boundingBox();
+  expect(markingBox).not.toBeNull();
+  if (!markingBox) return;
+  await page.mouse.click(
+    markingBox.x + markingBox.width * (0.5 / 20),
+    markingBox.y + markingBox.height * (0.5 / 15),
+  );
+  await expect(page.locator('.chart-overlay-viewer .cell-marked')).toHaveCount(1);
+
+  const keys = await page.evaluate(async (projectName) => {
+    const today = new Date();
+    const dateKey = (value: Date) =>
+      `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(
+        value.getDate(),
+      ).padStart(2, '0')}`;
+    const oldDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 40);
+    const oldKey = dateKey(oldDate);
+    const todayKey = dateKey(today);
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('cs-fairy');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error('Database open failed'));
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const transaction = database.transaction('projects', 'readwrite');
+        const store = transaction.objectStore('projects');
+        const request = store.getAll();
+        request.onsuccess = () => {
+          const project = request.result.find(
+            (entry: { name?: string }) => entry.name === projectName,
+          );
+          if (!project) {
+            reject(new Error('Project not found'));
+            return;
+          }
+          const existing: Array<{ date: string; marked: number; unmarked: number }> = Array.isArray(
+            project.markingActivity,
+          )
+            ? project.markingActivity
+            : [];
+          const byDate = new Map<string, { date: string; marked: number; unmarked: number }>(
+            existing.map((entry) => [entry.date, entry]),
+          );
+          byDate.set(oldKey, { date: oldKey, marked: 1, unmarked: 0 });
+          project.markingActivity = [...byDate.values()].sort((left, right) =>
+            left.date.localeCompare(right.date),
+          );
+          store.put(project);
+        };
+        request.onerror = () => reject(request.error ?? new Error('Project read failed'));
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error ?? new Error('Project update failed'));
+      });
+    } finally {
+      database.close();
+    }
+    const diffDays = Math.round(
+      (Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) -
+        Date.UTC(oldDate.getFullYear(), oldDate.getMonth(), oldDate.getDate())) /
+        86400000,
+    );
+    return { oldKey, todayKey, allColumns: diffDays + 1 };
+  }, 'E2E-StatisticsQuick');
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Statistiken', exact: true }).click();
+  const stats = page.locator('.statistics-step');
+  const columns = stats.locator('.daily-column');
+  await expect(columns).toHaveCount(14);
+
+  for (const selector of [
+    '.daily-date',
+    '.daily-bar-value',
+    '.summary-detail',
+    '.range-field',
+    '.metric-item dt',
+    '.metric-sub',
+  ]) {
+    const fontSize = await stats
+      .locator(selector)
+      .first()
+      .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+    expect(fontSize).toBeGreaterThanOrEqual(12.8);
+  }
+
+  const dailyListDetails = stats.locator('details.daily-list-details');
+  await expect(dailyListDetails).toHaveAttribute('open', '');
+  const dailyList = stats.locator('.daily-list');
+  const listMetrics = await dailyList.evaluate((element) => ({
+    overflowY: getComputedStyle(element).overflowY,
+    scrollHeight: element.scrollHeight,
+    clientHeight: element.clientHeight,
+  }));
+  expect(listMetrics.overflowY).not.toBe('auto');
+  expect(listMetrics.scrollHeight).toBeLessThanOrEqual(listMetrics.clientHeight + 1);
+  const dailyListSummary = dailyListDetails.locator('summary');
+  await dailyListSummary.click();
+  await expect(dailyList).not.toBeVisible();
+  await dailyListSummary.click();
+  await expect(dailyList).toBeVisible();
+
+  const quickRanges = stats.getByRole('group', { name: 'Schnellwahl Zeitraum' });
+  const todayButton = quickRanges.getByRole('button', { name: 'Heute', exact: true });
+  const allButton = quickRanges.getByRole('button', { name: 'Gesamt', exact: true });
+  await allButton.click();
+  await expect(allButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(columns).toHaveCount(keys.allColumns);
+  await expect(columns.first()).toHaveAttribute('data-date', keys.oldKey);
+  await expect(columns.last()).toHaveAttribute('data-date', keys.todayKey);
+  await todayButton.click();
+  await expect(todayButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(columns).toHaveCount(1);
+  await expect(columns.first()).toHaveAttribute('data-date', keys.todayKey);
+
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await allButton.click();
+  await expect(columns).toHaveCount(keys.allColumns);
+  const scrollButtons = stats.locator('.chart-scroll-button');
+  await expect(scrollButtons).toHaveCount(2);
+  const scrollRight = scrollButtons.nth(1);
+  await expect(scrollRight).toBeEnabled();
+  await expect(stats.locator('.chart-scroll-fade.right')).toBeVisible();
+  await scrollRight.click();
+  await expect
+    .poll(() => stats.locator('.daily-chart').evaluate((element) => element.scrollLeft))
+    .toBeGreaterThan(0);
 });
 
 test('allows choosing custom ranges from the first marked stitch without limits', async ({
@@ -3976,23 +4145,21 @@ test('confirms before deleting a floss', async ({ page }) => {
     .locator('.floss-item')
     .nth(1)
     .getByRole('button', { name: 'Garn Cross entfernen', exact: true });
-  let cancelledMessage = '';
-  page.once('dialog', (dialog) => {
-    cancelledMessage = dialog.message();
-    void dialog.dismiss();
-  });
+  const deleteDialog = page.locator('dialog.floss-delete-dialog');
   await removeButton.click();
+  await expect(deleteDialog).toBeVisible();
+  await expect(deleteDialog).toContainText('Garn „Cross · 2 Fäden · 310“ wirklich löschen?');
+  await deleteDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(deleteDialog).not.toBeVisible();
   await expect(page.locator('.floss-item')).toHaveCount(2);
-  expect(cancelledMessage).toBe('Garn „Cross · 2 Fäden · 310“ wirklich löschen?');
 
-  let acceptedMessage = '';
-  page.once('dialog', (dialog) => {
-    acceptedMessage = dialog.message();
-    void dialog.accept();
-  });
   await removeButton.click();
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByRole('button', { name: 'Löschen', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(1);
-  expect(acceptedMessage).toBe('Garn „Cross · 2 Fäden · 310“ wirklich löschen?');
+  await expect(page.locator('.floss-status')).toContainText(
+    'Garn „Cross · 2 Fäden · 310“ wurde gelöscht.',
+  );
 });
 
 test('filters and sorts flosses and searches stitch type, number and blend number', async ({

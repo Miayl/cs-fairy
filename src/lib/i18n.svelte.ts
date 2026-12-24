@@ -169,6 +169,10 @@ const EN: Record<string, string> = {
   'Dabei werden auch {count} zugeordnete Kästchen entfernt.':
     '{count} assigned cells will also be removed.',
   'Garn „{summary}“ wirklich löschen?': 'Really delete floss “{summary}”?',
+  'Garn löschen?': 'Delete floss?',
+  'Garn „{summary}“ wurde gelöscht.': 'Floss “{summary}” was deleted.',
+  'Weitere Aktionen für {name}': 'More actions for {name}',
+  'Weitere Aktionen': 'More actions',
   Garne: 'Flosses',
   'Garn-Seitenleiste ausblenden': 'Hide floss sidebar',
   'Garn-Seitenleiste einblenden': 'Show floss sidebar',
@@ -395,6 +399,10 @@ const EN: Record<string, string> = {
     'No complete grid exists for this image yet.',
   'Ecke {index} von 4: {corner} im Bild anklicken.':
     'Corner {index} of 4: click {corner} in the image.',
+  'Ecke {index} von 4': 'Corner {index} of 4',
+  'Bild und Rastergröße': 'Image and grid size',
+  'Ansicht und Begradigung': 'View and straightening',
+  Feinjustierung: 'Fine adjustment',
   'Alle 4 Ecken gesetzt – zum Verschieben „Verschieben“ aktivieren.':
     'All 4 corners set – activate “Move” to move corners or thick lines.',
   Verschieben: 'Move',
@@ -475,6 +483,7 @@ const EN: Record<string, string> = {
   'Nicht zugeordnete hervorheben': 'Highlight unassigned',
   'Hervorhebung ausblenden': 'Hide highlight',
   'Kästchen ohne Zuordnung im Bild hervorheben': 'Highlight cells without assignment in the image',
+  'Aktuelle XSD-Anordnung: {summary}': 'Current XSD layout: {summary}',
   'Bild wird geladen …': 'Loading image …',
   'Bild wird begradigt …': 'Straightening image …',
   'Symbole werden analysiert …': 'Analyzing symbols …',
@@ -678,6 +687,11 @@ const EN: Record<string, string> = {
   'Markierte und entfernte Stiche je Zeitraum; darunter alle erfassten Tageswerte.':
     'Marked and removed stitches per period; all recorded daily values are listed below.',
   'Zeitraum der Balkenanzeige': 'Bar chart period',
+  Heute: 'Today',
+  Gesamt: 'All time',
+  'Schnellwahl Zeitraum': 'Quick range selection',
+  'Diagramm nach links scrollen': 'Scroll chart left',
+  'Diagramm nach rechts scrollen': 'Scroll chart right',
   Tage: 'Days',
   Monate: 'Months',
   Jahre: 'Years',

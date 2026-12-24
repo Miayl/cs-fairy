@@ -194,7 +194,7 @@
         </button>
       </div>
       {#if busyProjectId}
-        <p class="conflict-hint" role="status">{t('Auflösung läuft …')}</p>
+        <p class="conflict-hint" role="status" aria-live="polite">{t('Auflösung läuft …')}</p>
       {/if}
     </div>
   {/if}

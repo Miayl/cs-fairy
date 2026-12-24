@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { ImageGrid } from '../../../domain/gridding/model';
   import type {
     ImageMarking,
@@ -16,6 +17,7 @@
     normalizeMarkingChartRange,
   } from '../../../domain/project/statistics';
   import { getLocale, t } from '../../../lib/i18n.svelte';
+  import Icon from '../../../ui/Icon.svelte';
 
   const CHART_SCALES: ReadonlyArray<{
     id: ActivityChartScale;
@@ -38,6 +40,10 @@
 
   let chartScale = $state<ActivityChartScale>('day');
   let rangeOverrides = $state<Partial<Record<ActivityChartScale, MarkingChartRange>>>({});
+  let chartScrollElement = $state<HTMLDivElement>();
+  let chartCanScroll = $state(false);
+  let chartAtStart = $state(true);
+  let chartAtEnd = $state(true);
 
   const stats = $derived(
     getProjectStatistics({ images, grids, markings, markingActivity }),
@@ -95,6 +101,71 @@
       end: formatRangeEndpoint(activeRange.end),
     }),
   );
+  const todayRange = $derived.by(() => {
+    const key =
+      chartScale === 'month'
+        ? stats.today.slice(0, 7)
+        : chartScale === 'year'
+          ? stats.today.slice(0, 4)
+          : stats.today;
+    return normalizeMarkingChartRange(chartScale, { start: key, end: key }, stats.today, chartBounds);
+  });
+  const allRange = $derived(
+    normalizeMarkingChartRange(
+      chartScale,
+      { start: chartBounds.min, end: chartBounds.latest },
+      stats.today,
+      chartBounds,
+    ),
+  );
+  const isTodayRangeSelected = $derived(
+    activeRange.start === todayRange.start && activeRange.end === todayRange.end,
+  );
+  const isAllRangeSelected = $derived(
+    activeRange.start === allRange.start && activeRange.end === allRange.end,
+  );
+
+  $effect(() => {
+    chartBuckets.length;
+    chartScale;
+    void tick().then(updateChartScrollState);
+    const element = chartScrollElement;
+    if (!element) return;
+    const observer = new ResizeObserver(updateChartScrollState);
+    observer.observe(element);
+    return () => observer.disconnect();
+  });
+
+  function updateChartScrollState(): void {
+    const element = chartScrollElement;
+    if (!element) {
+      chartCanScroll = false;
+      chartAtStart = true;
+      chartAtEnd = true;
+      return;
+    }
+    const maxScroll = Math.max(0, element.scrollWidth - element.clientWidth);
+    chartCanScroll = maxScroll > 1;
+    chartAtStart = element.scrollLeft <= 1;
+    chartAtEnd = element.scrollLeft >= maxScroll - 1;
+  }
+
+  function scrollChart(direction: -1 | 1): void {
+    const element = chartScrollElement;
+    if (!element) return;
+    element.scrollBy({
+      left: direction * Math.max(160, element.clientWidth * 0.75),
+      behavior: 'smooth',
+    });
+  }
+
+  function selectTodayRange(): void {
+    rangeOverrides = { ...rangeOverrides, [chartScale]: todayRange };
+  }
+
+  function selectAllRange(): void {
+    rangeOverrides = { ...rangeOverrides, [chartScale]: allRange };
+  }
 
   function formatNumber(value: number): string {
     return numberFormatter.format(value);
@@ -372,57 +443,115 @@
             </select>
           {/if}
         </div>
-      </div>
-      <div
-        class={`daily-chart scale-${chartScale}`}
-        role="img"
-        aria-label={chartAriaLabel}
-        data-scale={chartScale}
-        style={`--chart-count: ${chartBuckets.length}`}
-      >
-        {#each chartBuckets as bucket (bucket.key)}
-          <div
-            class={`daily-column${isCurrentBucket(bucket.key) ? ' today' : ''}`}
-            data-date={bucket.key}
-            title={bucketLabel(bucket)}
+        <div class="range-quick-actions" role="group" aria-label={t('Schnellwahl Zeitraum')}>
+          <button
+            class={isTodayRangeSelected ? 'button button-small active-toggle' : 'button button-small'}
+            type="button"
+            aria-pressed={isTodayRangeSelected}
+            onclick={selectTodayRange}
           >
-            <span class="daily-bar-value">
-              {bucket.marked > 0 ? formatNumber(bucket.marked) : ''}
-            </span>
-            <div class="daily-bar-track">
+            {t('Heute')}
+          </button>
+          <button
+            class={isAllRangeSelected ? 'button button-small active-toggle' : 'button button-small'}
+            type="button"
+            aria-pressed={isAllRangeSelected}
+            onclick={selectAllRange}
+          >
+            {t('Gesamt')}
+          </button>
+        </div>
+      </div>
+      <div class="daily-chart-shell">
+        {#if chartCanScroll}
+          <button
+            class="button button-small icon-button chart-scroll-button"
+            type="button"
+            aria-label={t('Diagramm nach links scrollen')}
+            disabled={chartAtStart}
+            onclick={() => scrollChart(-1)}
+          >
+            <Icon name="arrow-left" />
+          </button>
+        {/if}
+        <div class="daily-chart-viewport">
+          <div
+            class={`daily-chart scale-${chartScale}`}
+            role="img"
+            aria-label={chartAriaLabel}
+            data-scale={chartScale}
+            style={`--chart-count: ${chartBuckets.length}`}
+            bind:this={chartScrollElement}
+            onscroll={updateChartScrollState}
+          >
+            {#each chartBuckets as bucket (bucket.key)}
               <div
-                class={`daily-bar${bucket.marked === 0 ? ' empty' : ''}${
-                  bucket.unmarked > 0 ? ' has-removals' : ''
-                }`}
-                style={`height: ${barPercent(bucket)}%`}
-              ></div>
-            </div>
-            <span class="daily-date">{formatBucketShort(bucket.key)}</span>
+                class={`daily-column${isCurrentBucket(bucket.key) ? ' today' : ''}`}
+                data-date={bucket.key}
+                title={bucketLabel(bucket)}
+              >
+                <span class="daily-bar-value">
+                  {bucket.marked > 0 ? formatNumber(bucket.marked) : ''}
+                </span>
+                <div class="daily-bar-track">
+                  <div
+                    class={`daily-bar${bucket.marked === 0 ? ' empty' : ''}${
+                      bucket.unmarked > 0 ? ' has-removals' : ''
+                    }`}
+                    style={`height: ${barPercent(bucket)}%`}
+                  ></div>
+                </div>
+                <span class="daily-date">{formatBucketShort(bucket.key)}</span>
+              </div>
+            {/each}
           </div>
-        {/each}
+          {#if chartCanScroll && !chartAtStart}
+            <div class="chart-scroll-fade left" aria-hidden="true"></div>
+          {/if}
+          {#if chartCanScroll && !chartAtEnd}
+            <div class="chart-scroll-fade right" aria-hidden="true"></div>
+          {/if}
+        </div>
+        {#if chartCanScroll}
+          <button
+            class="button button-small icon-button chart-scroll-button"
+            type="button"
+            aria-label={t('Diagramm nach rechts scrollen')}
+            disabled={chartAtEnd}
+            onclick={() => scrollChart(1)}
+          >
+            <Icon name="arrow-right" />
+          </button>
+        {/if}
       </div>
       {#if stats.activityDays.length === 0}
         <p class="statistics-empty">{t('Noch keine Tageswerte erfasst.')}</p>
       {:else}
-        <ul class="daily-list" aria-label={t('Erfasste Tageswerte')}>
-          {#each stats.activityDays as day (day.date)}
-            <li class="daily-list-item" data-date={day.date}>
-              <span class="daily-list-date">{formatDate(day.date)}</span>
-              <span class="daily-list-counts">
-                {#if day.marked > 0}
-                  <span class="daily-list-marked">
-                    {t('{count} markiert', { count: formatNumber(day.marked) })}
-                  </span>
-                {/if}
-                {#if day.unmarked > 0}
-                  <span class="daily-list-unmarked">
-                    {t('{count} entfernt', { count: formatNumber(day.unmarked) })}
-                  </span>
-                {/if}
-              </span>
-            </li>
-          {/each}
-        </ul>
+        <details class="daily-list-details" open>
+          <summary>
+            {t('Erfasste Tageswerte')}
+            <span class="section-count">{stats.activityDays.length}</span>
+          </summary>
+          <ul class="daily-list" aria-label={t('Erfasste Tageswerte')}>
+            {#each stats.activityDays as day (day.date)}
+              <li class="daily-list-item" data-date={day.date}>
+                <span class="daily-list-date">{formatDate(day.date)}</span>
+                <span class="daily-list-counts">
+                  {#if day.marked > 0}
+                    <span class="daily-list-marked">
+                      {t('{count} markiert', { count: formatNumber(day.marked) })}
+                    </span>
+                  {/if}
+                  {#if day.unmarked > 0}
+                    <span class="daily-list-unmarked">
+                      {t('{count} entfernt', { count: formatNumber(day.unmarked) })}
+                    </span>
+                  {/if}
+                </span>
+              </li>
+            {/each}
+          </ul>
+        </details>
       {/if}
     </section>
 
@@ -579,7 +708,7 @@
 
   .summary-label {
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: 0.82rem;
   }
 
   .summary-value {
@@ -590,7 +719,7 @@
 
   .summary-detail {
     color: var(--color-text-muted);
-    font-size: 0.76rem;
+    font-size: 0.82rem;
   }
 
   .panel-header .statistics-hint {
@@ -615,7 +744,7 @@
     display: grid;
     gap: 0.2rem;
     color: var(--color-text-muted);
-    font-size: 0.78rem;
+    font-size: 0.82rem;
   }
 
   .range-field .range-input {
@@ -623,14 +752,58 @@
     min-width: 9.5rem;
   }
 
+  .range-quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-left: auto;
+  }
+
+  .daily-chart-shell {
+    display: flex;
+    align-items: stretch;
+    gap: 0.3rem;
+    margin-top: 0.75rem;
+  }
+
+  .daily-chart-viewport {
+    position: relative;
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .chart-scroll-button {
+    flex: 0 0 auto;
+    align-self: center;
+  }
+
+  .chart-scroll-fade {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1.8rem;
+    pointer-events: none;
+  }
+
+  .chart-scroll-fade.left {
+    left: 0;
+    background: linear-gradient(to right, var(--color-bg), transparent);
+  }
+
+  .chart-scroll-fade.right {
+    right: 0;
+    background: linear-gradient(to left, var(--color-bg), transparent);
+  }
+
   .daily-chart {
     display: grid;
     grid-template-columns: repeat(var(--chart-count, 14), minmax(1.35rem, 1fr));
     gap: 0.3rem;
     align-items: end;
-    margin-top: 0.75rem;
     padding: 0.75rem 0.4rem 0.4rem;
     overflow-x: auto;
+    scrollbar-width: thin;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-bg);
@@ -654,7 +827,7 @@
 
   .daily-bar-value {
     color: var(--color-text-muted);
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     font-variant-numeric: tabular-nums;
     line-height: 1rem;
   }
@@ -687,7 +860,7 @@
 
   .daily-date {
     color: var(--color-text-muted);
-    font-size: 0.68rem;
+    font-size: 0.8rem;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -697,13 +870,43 @@
     font-weight: 700;
   }
 
+  .daily-list-details {
+    margin-top: 0.75rem;
+    padding: 0.45rem 0.55rem 0.55rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+  }
+
+  .daily-list-details > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2rem;
+    color: var(--color-text);
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .section-count {
+    display: inline-grid;
+    min-width: 1.4rem;
+    height: 1.4rem;
+    place-content: center;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: var(--color-surface-muted);
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
   .daily-list {
     display: grid;
     gap: 0.3rem;
-    max-height: 14rem;
-    margin: 0.75rem 0 0;
+    margin: 0.55rem 0 0;
     padding: 0;
-    overflow-y: auto;
     list-style: none;
   }
 
@@ -767,7 +970,7 @@
 
   .metric-item dt {
     color: var(--color-text-muted);
-    font-size: 0.78rem;
+    font-size: 0.82rem;
   }
 
   .metric-item dd {
@@ -779,7 +982,7 @@
 
   .metric-sub {
     color: var(--color-text-muted);
-    font-size: 0.75rem;
+    font-size: 0.8rem;
   }
 
   .statistics-projection {
@@ -818,5 +1021,15 @@
   .chart-progress-count {
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  @media (pointer: coarse) {
+    .daily-list-details > summary {
+      min-height: 2.75rem;
+    }
+
+    .range-quick-actions .button {
+      min-height: 2.75rem;
+    }
   }
 </style>

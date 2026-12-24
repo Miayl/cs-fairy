@@ -46,6 +46,14 @@
   let boardColumns = $state(initialBoard.columns);
   let boardRows = $state(initialBoard.rows);
   let selectedLayoutImageId = $state<string | null>(null);
+  let returnFocus: HTMLElement | null = null;
+
+  function restoreFocus(): void {
+    if (returnFocus?.isConnected) {
+      returnFocus.focus({ preventScroll: true });
+    }
+    returnFocus = null;
+  }
 
   const imageById = $derived(new Map(images.map((image) => [image.id, image])));
   const selectedLayoutImage = $derived(
@@ -75,11 +83,22 @@
   });
 
   onMount(() => {
+    returnFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     layoutDialog?.showModal();
+    requestAnimationFrame(() => {
+      const firstCell = layoutDialog?.querySelector<HTMLButtonElement>(
+        '.xsd-layout-cell.occupied',
+      );
+      if (firstCell) firstCell.focus({ preventScroll: true });
+      else layoutDialog?.focus({ preventScroll: true });
+    });
+    return () => restoreFocus();
   });
 
   function closeDialog(): void {
     layoutDialog?.close();
+    restoreFocus();
     onClose();
   }
 
@@ -94,6 +113,7 @@
 
   function applyLayout(): void {
     layoutDialog?.close();
+    restoreFocus();
     onApply(layoutDraft.map((position) => ({ ...position })));
     onClose();
   }

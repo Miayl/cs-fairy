@@ -144,7 +144,7 @@
       <p class="error" role="alert">{errorMessage}</p>
     {/if}
     {#if statusMessage}
-      <p class="export-status" role="status">{statusMessage}</p>
+      <p class="export-status" role="status" aria-live="polite">{statusMessage}</p>
     {/if}
 
     {#if summaries.length === 0}

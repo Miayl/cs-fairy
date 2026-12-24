@@ -156,6 +156,11 @@
   const selectedImage = $derived(chartView.selectedImage);
   const grid = $derived(chartView.grid);
   const placedCorners = $derived(grid ? getPlacedCornerCount(grid.corners) : 0);
+  const cornerProgressText = $derived(
+    placedCorners >= 4
+      ? t('Alle 4 Ecken gesetzt')
+      : t('Ecke {index} von 4', { index: placedCorners + 1 }),
+  );
   const isStraightenedView = $derived(
     chartView.currentRectifyKey !== null && rasterView === 'straightened',
   );
@@ -407,85 +412,110 @@
     </div>
   {:else}
     <div class="controls-panel">
-      <label class="field-label image-field">
-        {t('Stickvorlage')}
-        <select class="input" value={selectedImage?.id ?? ''} onchange={chartView.selectImage}>
-          {#each chartImages as image (image.id)}
-            <option value={image.id}>{getImageDisplayName(image)}</option>
-          {/each}
-        </select>
-      </label>
-
-      <label
-        class="field-label size-field"
-        title={t('Spalten: Anzahl der senkrechten Reihen')}
-      >
-        <span class="size-label"><Icon name="columns" /> {t('Spalten')}</span>
-        <input
-          class="input"
-          type="number"
-          min={MIN_GRID_SIZE}
-          max={MAX_GRID_SIZE}
-          step="1"
-          value={grid?.columns ?? DEFAULT_GRID_COLUMNS}
-          onchange={(event) => updateGridSize('columns', event)}
-        />
-      </label>
-
-      <label
-        class="field-label size-field"
-        title={t('Zeilen: Anzahl der waagerechten Reihen')}
-      >
-        <span class="size-label"><Icon name="rows" /> {t('Zeilen')}</span>
-        <input
-          class="input"
-          type="number"
-          min={MIN_GRID_SIZE}
-          max={MAX_GRID_SIZE}
-          step="1"
-          value={grid?.rows ?? DEFAULT_GRID_ROWS}
-          onchange={(event) => updateGridSize('rows', event)}
-        />
-      </label>
-
-      <div class="reset-field">
-        <button
-          class={grid?.straighteningEnabled ? 'button active-toggle' : 'button'}
-          type="button"
-          onclick={handleToggleStraightening}
-          disabled={placedCorners < 4}
-          aria-pressed={grid?.straighteningEnabled ?? false}
-          title={
-            grid?.straighteningEnabled
-              ? t('Begradigung zurücksetzen (Originalbild bleibt erhalten)')
-              : t('Bild anhand des Rasters nicht-destruktiv begradigen')
-          }
+      <div class="control-groups">
+        <div
+          class="control-group source-size-group"
+          role="group"
+          aria-label={t('Bild und Rastergröße')}
         >
-          <Icon name={grid?.straighteningEnabled ? 'rotate-ccw' : 'straighten'} />
-          {grid?.straighteningEnabled ? t('Begradigung zurücksetzen') : t('Begradigen')}
-        </button>
-        {#if grid?.straighteningEnabled && isGridComplete(grid.corners)}
-          <button
-            class="button"
-            type="button"
-            onclick={handleToggleRasterView}
-            title={isStraightenedView
-              ? t('Zur bearbeitbaren Originalansicht wechseln (Begradigung bleibt erhalten)')
-              : t('Bereits berechnete begradigte Ansicht anzeigen')}
+          <label class="field-label image-field">
+            {t('Stickvorlage')}
+            <select class="input" value={selectedImage?.id ?? ''} onchange={chartView.selectImage}>
+              {#each chartImages as image (image.id)}
+                <option value={image.id}>{getImageDisplayName(image)}</option>
+              {/each}
+            </select>
+          </label>
+
+          <label
+            class="field-label size-field"
+            title={t('Spalten: Anzahl der senkrechten Reihen')}
           >
-            <Icon name={isStraightenedView ? 'pencil' : 'straighten'} />
-            {isStraightenedView ? t('Originalansicht') : t('Begradigte Ansicht')}
-          </button>
-        {/if}
-        <button
-          class="button"
-          type="button"
-          onclick={handleResetCorners}
-          disabled={placedCorners === 0}
-        >
-          <Icon name="rotate-ccw" />
-          {t('Ecken zurücksetzen')}
-        </button>
+            <span class="size-label"><Icon name="columns" /> {t('Spalten')}</span>
+            <input
+              class="input"
+              type="number"
+              min={MIN_GRID_SIZE}
+              max={MAX_GRID_SIZE}
+              step="1"
+              value={grid?.columns ?? DEFAULT_GRID_COLUMNS}
+              onchange={(event) => updateGridSize('columns', event)}
+            />
+          </label>
+
+          <label
+            class="field-label size-field"
+            title={t('Zeilen: Anzahl der waagerechten Reihen')}
+          >
+            <span class="size-label"><Icon name="rows" /> {t('Zeilen')}</span>
+            <input
+              class="input"
+              type="number"
+              min={MIN_GRID_SIZE}
+              max={MAX_GRID_SIZE}
+              step="1"
+              value={grid?.rows ?? DEFAULT_GRID_ROWS}
+              onchange={(event) => updateGridSize('rows', event)}
+            />
+          </label>
+        </div>
+
+        <div class="control-group view-group" role="group" aria-label={t('Ansicht und Begradigung')}>
+          <div class="reset-field">
+            <button
+              class={grid?.straighteningEnabled ? 'button active-toggle' : 'button'}
+              type="button"
+              onclick={handleToggleStraightening}
+              disabled={placedCorners < 4}
+              aria-pressed={grid?.straighteningEnabled ?? false}
+              title={
+                grid?.straighteningEnabled
+                  ? t('Begradigung zurücksetzen (Originalbild bleibt erhalten)')
+                  : t('Bild anhand des Rasters nicht-destruktiv begradigen')
+              }
+            >
+              <Icon name={grid?.straighteningEnabled ? 'rotate-ccw' : 'straighten'} />
+              {grid?.straighteningEnabled ? t('Begradigung zurücksetzen') : t('Begradigen')}
+            </button>
+            {#if grid?.straighteningEnabled && isGridComplete(grid.corners)}
+              <button
+                class="button"
+                type="button"
+                onclick={handleToggleRasterView}
+                title={isStraightenedView
+                  ? t('Zur bearbeitbaren Originalansicht wechseln (Begradigung bleibt erhalten)')
+                  : t('Bereits berechnete begradigte Ansicht anzeigen')}
+              >
+                <Icon name={isStraightenedView ? 'pencil' : 'straighten'} />
+                {isStraightenedView ? t('Originalansicht') : t('Begradigte Ansicht')}
+              </button>
+            {/if}
+            <button
+              class="button"
+              type="button"
+              onclick={handleResetCorners}
+              disabled={placedCorners === 0}
+            >
+              <Icon name="rotate-ccw" />
+              {t('Ecken zurücksetzen')}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-corner-progress" role="status" aria-live="polite">
+        <span class="corner-progress-dots" aria-hidden="true">
+          {#each [0, 1, 2, 3] as index (index)}
+            <span
+              class={index < placedCorners
+                ? 'corner-progress-dot filled'
+                : index === placedCorners
+                  ? 'corner-progress-dot current'
+                  : 'corner-progress-dot'}
+            ></span>
+          {/each}
+        </span>
+        <span>{cornerProgressText}</span>
       </div>
     </div>
 
@@ -502,7 +532,7 @@
           </span>
           {#if grid && (grid.columns !== gridSuggestion.columns || grid.rows !== gridSuggestion.rows)}
             {#if suggestionKey && dismissedSuggestionKey !== suggestionKey}
-              <button class="button button-small" type="button" onclick={handleApplySuggestion}>
+              <button class="button button-primary button-small" type="button" onclick={handleApplySuggestion}>
                 <Icon name="check" />
                 {t('Vorschlag übernehmen')}
               </button>
@@ -579,19 +609,41 @@
     position: sticky;
     top: 0.5rem;
     z-index: 6;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 0.75rem;
-    padding: 0.75rem;
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.65rem 0.75rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
     box-shadow: var(--shadow-sm);
   }
 
+  .control-groups {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.6rem 0.9rem;
+  }
+
+  .control-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+
+  .source-size-group {
+    flex: 1 1 26rem;
+  }
+
+  .view-group {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
+
   .image-field {
-    flex: 1 1 14rem;
+    flex: 1 1 12rem;
     min-width: 0;
   }
 
@@ -612,13 +664,58 @@
     gap: 0.5rem;
   }
 
+  .grid-corner-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-top: 0.4rem;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .corner-progress-dots {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 0.25rem;
+  }
+
+  .corner-progress-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: transparent;
+  }
+
+  .corner-progress-dot.filled {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+  }
+
+  .corner-progress-dot.current {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 30%, transparent);
+  }
+
   .grid-suggestion {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
     color: var(--color-text-muted);
     font-size: 0.9rem;
+  }
+
+  .grid-suggestion:has(.button-primary) {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg));
+    color: var(--color-text);
   }
 
   .suggestion-applied {

@@ -27,7 +27,9 @@
   import { t } from '../../lib/i18n.svelte';
   import { downloadExtractedIconsExport } from '../../lib/images/extracted-icons-export';
   import Icon from '../../ui/Icon.svelte';
+  import ModalDialog from '../../ui/ModalDialog.svelte';
   import StitchSymbolSvg from '../../ui/StitchSymbolSvg.svelte';
+  import { createCoarsePointer } from '../../ui/coarse-pointer.svelte.ts';
   import FlossFormFields from './FlossFormFields.svelte';
   import FlossIconEditorDialog from './FlossIconEditorDialog.svelte';
 
@@ -68,6 +70,9 @@
   const flossItemElements = new Map<string, HTMLLIElement>();
   let lastScrolledActiveFlossId: string | null = null;
   let editingId = $state<string | null>(null);
+  let pendingDelete = $state<Floss | null>(null);
+  let actionMessage = $state<string | null>(null);
+  const coarsePointer = createCoarsePointer();
   let stitchFilter = $state<StitchTypeId | ''>('');
   let countFilter = $state<number | ''>('');
   let searchQuery = $state('');
@@ -209,22 +214,35 @@
     return assignedCellCounts[flossId] ?? 0;
   }
 
-  function removeFloss(floss: Floss): void {
-    const assignedCount = getAssignedCellCount(floss.id);
-    const assignmentNote =
-      assignedCount === 1
-        ? ` ${t('Dabei wird auch 1 zugeordnetes Kästchen entfernt.')}`
-        : assignedCount > 1
-          ? ` ${t('Dabei werden auch {count} zugeordnete Kästchen entfernt.', { count: assignedCount })}`
-          : '';
-    const summary = [
+  function getFlossSummary(floss: Floss): string {
+    return [
       getStitchTypeLabel(floss.stitchType),
       formatFlossStrandCount(floss.count),
       getFlossNumberLabel(floss),
     ]
       .filter((part) => part.length > 0)
       .join(' · ');
-    if (!window.confirm(`${t('Garn „{summary}“ wirklich löschen?', { summary })}${assignmentNote}`)) return;
+  }
+
+  function getFlossActionName(floss: Floss): string {
+    return `${getStitchTypeLabel(floss.stitchType)}${floss.number ? ` ${floss.number}` : ''}`;
+  }
+
+  function requestRemoveFloss(floss: Floss): void {
+    actionMessage = null;
+    pendingDelete = floss;
+  }
+
+  function closeRemoveDialog(): void {
+    pendingDelete = null;
+  }
+
+  function confirmRemoveFloss(): void {
+    const floss = pendingDelete;
+    if (!floss) return;
+    const summary = getFlossSummary(floss);
+    pendingDelete = null;
+    actionMessage = t('Garn „{summary}“ wurde gelöscht.', { summary });
     onRemove(floss.id);
   }
 
@@ -302,6 +320,10 @@
       {/if}
     </div>
   </div>
+
+  {#if actionMessage}
+    <p class="floss-status" role="status" aria-live="polite">{actionMessage}</p>
+  {/if}
 
   <section class="add-section">
     <button
@@ -495,45 +517,124 @@
               </span>
             </button>
 
-            <div class="floss-actions">
-              <button
-                class="button button-ghost button-small icon-button"
-                type="button"
-                onclick={() => openIconEditor(floss)}
-                aria-label={t('Icon von {floss} bearbeiten', {
-                  floss: `${getStitchTypeLabel(floss.stitchType)}${floss.number ? ` ${floss.number}` : ''}`,
-                })}
-                title={t('Icon bearbeiten')}
-              >
-                <Icon name="shapes" />
-              </button>
-              <button
-                class="button button-ghost button-small icon-button"
-                type="button"
-                onclick={() => startEdit(floss)}
-                aria-label={t('Garn {floss} bearbeiten', {
-                  floss: getStitchTypeLabel(floss.stitchType),
-                })}
-                title={t('Bearbeiten')}
-              >
-                <Icon name="pencil" />
-              </button>
-              <button
-                class="button button-ghost button-small icon-button danger-text"
-                type="button"
-                onclick={() => removeFloss(floss)}
-                aria-label={t('Garn {floss} entfernen', {
-                  floss: getStitchTypeLabel(floss.stitchType),
-                })}
-                title={t('Löschen')}
-              >
-                <Icon name="trash" />
-              </button>
-            </div>
+            {#if coarsePointer.current}
+              <details class="floss-menu">
+                <summary
+                  class="button button-small icon-button floss-menu-toggle"
+                  aria-label={t('Weitere Aktionen für {name}', {
+                    name: getFlossActionName(floss),
+                  })}
+                  title={t('Weitere Aktionen')}
+                >
+                  <span aria-hidden="true">⋯</span>
+                </summary>
+                <div class="floss-menu-panel">
+                  <button
+                    class="button button-small"
+                    type="button"
+                    onclick={() => openIconEditor(floss)}
+                    aria-label={t('Icon von {floss} bearbeiten', {
+                      floss: getFlossActionName(floss),
+                    })}
+                  >
+                    <Icon name="shapes" />
+                    {t('Icon bearbeiten')}
+                  </button>
+                  <button
+                    class="button button-small"
+                    type="button"
+                    onclick={() => startEdit(floss)}
+                    aria-label={t('Garn {floss} bearbeiten', {
+                      floss: getStitchTypeLabel(floss.stitchType),
+                    })}
+                  >
+                    <Icon name="pencil" />
+                    {t('Bearbeiten')}
+                  </button>
+                  <button
+                    class="button button-small danger-text"
+                    type="button"
+                    onclick={() => requestRemoveFloss(floss)}
+                    aria-label={t('Garn {floss} entfernen', {
+                      floss: getStitchTypeLabel(floss.stitchType),
+                    })}
+                  >
+                    <Icon name="trash" />
+                    {t('Löschen')}
+                  </button>
+                </div>
+              </details>
+            {:else}
+              <div class="floss-actions">
+                <button
+                  class="button button-ghost button-small icon-button"
+                  type="button"
+                  onclick={() => openIconEditor(floss)}
+                  aria-label={t('Icon von {floss} bearbeiten', {
+                    floss: getFlossActionName(floss),
+                  })}
+                  title={t('Icon bearbeiten')}
+                >
+                  <Icon name="shapes" />
+                </button>
+                <button
+                  class="button button-ghost button-small icon-button"
+                  type="button"
+                  onclick={() => startEdit(floss)}
+                  aria-label={t('Garn {floss} bearbeiten', {
+                    floss: getStitchTypeLabel(floss.stitchType),
+                  })}
+                  title={t('Bearbeiten')}
+                >
+                  <Icon name="pencil" />
+                </button>
+                <button
+                  class="button button-ghost button-small icon-button danger-text"
+                  type="button"
+                  onclick={() => requestRemoveFloss(floss)}
+                  aria-label={t('Garn {floss} entfernen', {
+                    floss: getStitchTypeLabel(floss.stitchType),
+                  })}
+                  title={t('Löschen')}
+                >
+                  <Icon name="trash" />
+                </button>
+              </div>
+            {/if}
           {/if}
         </li>
       {/each}
     </ul>
+  {/if}
+
+  {#if pendingDelete}
+    <ModalDialog
+      title={t('Garn löschen?')}
+      class="floss-delete-dialog"
+      size="sm"
+      onClose={closeRemoveDialog}
+    >
+      <p class="floss-delete-question">
+        {t('Garn „{summary}“ wirklich löschen?', { summary: getFlossSummary(pendingDelete) })}
+      </p>
+      {#if getAssignedCellCount(pendingDelete.id) === 1}
+        <p class="floss-delete-note">{t('Dabei wird auch 1 zugeordnetes Kästchen entfernt.')}</p>
+      {:else if getAssignedCellCount(pendingDelete.id) > 1}
+        <p class="floss-delete-note">
+          {t('Dabei werden auch {count} zugeordnete Kästchen entfernt.', {
+            count: getAssignedCellCount(pendingDelete.id),
+          })}
+        </p>
+      {/if}
+      {#snippet footer()}
+        <button class="button" type="button" onclick={closeRemoveDialog} data-autofocus>
+          {t('Abbrechen')}
+        </button>
+        <button class="button button-danger" type="button" onclick={confirmRemoveFloss}>
+          {t('Löschen')}
+        </button>
+      {/snippet}
+    </ModalDialog>
   {/if}
 
   {#if editingIconFloss}
@@ -569,6 +670,30 @@
 
   .floss-sidebar > :not(.floss-list) {
     flex: 0 0 auto;
+  }
+
+  .floss-status {
+    margin: 0;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid color-mix(in srgb, var(--color-success) 45%, var(--color-border));
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-success) 10%, var(--color-surface));
+    color: var(--color-success);
+    font-size: 0.85rem;
+    line-height: 1.35;
+  }
+
+  .floss-delete-question {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .floss-delete-note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+    line-height: 1.4;
   }
 
   .sidebar-header {
@@ -877,6 +1002,50 @@
     color: var(--color-danger);
   }
 
+  .floss-menu {
+    list-style: none;
+  }
+
+  .floss-menu > summary {
+    display: grid;
+    min-width: 2rem;
+    min-height: 2rem;
+    place-content: center;
+    padding: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    line-height: 1;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .floss-menu > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .floss-menu[open] {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .floss-menu[open] > summary {
+    justify-self: end;
+  }
+
+  .floss-menu-panel {
+    display: grid;
+    gap: 0.35rem;
+    padding-top: 0.4rem;
+    border-top: 1px dashed var(--color-border);
+  }
+
+  .floss-menu-panel .button {
+    justify-content: flex-start;
+    width: 100%;
+    gap: 0.4rem;
+  }
+
   /* Keep each floss on one compact row where the sidebar is wide enough. */
   @media (min-width: 1101px) and (pointer: fine) {
     .floss-item {
@@ -899,9 +1068,27 @@
       min-height: 2.75rem;
     }
 
-    /* Touch cards stay compact: actions belong to the selected floss. */
-    .floss-item:not(.active):not(:focus-within) .floss-actions {
-      display: none;
+    .floss-item:has(.floss-menu) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+    }
+
+    .floss-menu {
+      grid-column: 2;
+      grid-row: 1;
+      justify-self: end;
+    }
+
+    .floss-menu[open] {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-self: stretch;
+    }
+
+    .floss-menu > summary,
+    .floss-menu-panel .button {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
     }
   }
 
