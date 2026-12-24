@@ -24,6 +24,7 @@ export class ProjectEditorController {
   loadStatus = $state<EditorLoadStatus>('loading');
   loadError = $state<string | null>(null);
   saveStatus = $state<SaveStatus>('idle');
+  locked = $state(false);
 
   private readonly repository: ProjectRepository;
   private pendingSaves = 0;
@@ -42,6 +43,7 @@ export class ProjectEditorController {
   }
 
   async load(projectId: string): Promise<void> {
+    this.locked = false;
     this.loadStatus = 'loading';
     this.loadError = null;
 
@@ -69,7 +71,18 @@ export class ProjectEditorController {
     }
   }
 
+  lock(): void {
+    this.locked = true;
+  }
+
+  async waitForSaves(): Promise<void> {
+    while (this.pendingSaves > 0) {
+      await this.saveQueue;
+    }
+  }
+
   async importImages(files: File[], kind: ImageKind): Promise<ImageImportResult> {
+    if (this.locked) return { importedCount: 0, errors: [] };
     const errors: ImageImportResult['errors'] = [];
     let importedCount = 0;
 
@@ -117,7 +130,7 @@ export class ProjectEditorController {
   }
 
   dispatch(action: ProjectAction, label: string): boolean {
-    if (!this.project || !this.history) return false;
+    if (this.locked || !this.project || !this.history) return false;
 
     const transition = transitionProject(this.project, action);
     if (transition.patches.length === 0) return false;
@@ -131,7 +144,7 @@ export class ProjectEditorController {
   }
 
   undo(): void {
-    if (!this.project || !this.history) return;
+    if (this.locked || !this.project || !this.history) return;
 
     const result = undoProject(this.project, this.history);
     if (!result) return;
@@ -140,7 +153,7 @@ export class ProjectEditorController {
   }
 
   redo(): void {
-    if (!this.project || !this.history) return;
+    if (this.locked || !this.project || !this.history) return;
 
     const result = redoProject(this.project, this.history);
     if (!result) return;

@@ -42,17 +42,35 @@
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  touch-action: pan-x pan-y;
+}
+
 body {
   margin: 0;
   min-width: 320px;
   background: var(--color-bg);
   color: var(--color-text);
+  touch-action: pan-x pan-y;
 }
 
+/* Allow page panning/scrolling everywhere, but no browser pinch/double-tap
+   zoom. Image viewers handle their own zoom via touch-action: none. */
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
+  touch-action: pan-x pan-y;
+}
+
+/* Prevent iPadOS/iOS long-press callouts and image downloads/saving. */
+img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 button {
@@ -145,6 +163,8 @@ button:disabled {
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
+  /* 16px prevents automatic page zoom when focusing inputs on iOS/iPadOS. */
+  font-size: 1rem;
 }
 
 /* Hide browser-native password reveal icons; the sync dialog uses one shared toggle. */
@@ -169,4 +189,65 @@ input[type="password"]::-webkit-toggle-password {
 .error {
   margin: 0.75rem 0 0;
   color: var(--color-danger);
+}
+
+.add-form .input,
+.edit-form .input {
+  font-size: 1rem;
+}
+
+@media (pointer: coarse) {
+  .button,
+  .button-small,
+  .icon-button,
+  .button-small.icon-button {
+    min-height: 2.75rem;
+  }
+
+  .button-small {
+    padding: 0.4rem 0.7rem;
+  }
+
+  .icon-button,
+  .button-small.icon-button {
+    width: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  .input,
+  .list-tools .input,
+  .add-form .input,
+  .edit-form .input {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .language-button {
+    width: 2.3rem;
+    height: 2rem;
+  }
+
+  .list-toggle {
+    min-height: 2.5rem;
+  }
+
+  .list-toggle input {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .floss-select {
+    min-height: 2.75rem;
+  }
+
+  input[type="number"] {
+    appearance: textfield;
+    -webkit-appearance: none;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
 }

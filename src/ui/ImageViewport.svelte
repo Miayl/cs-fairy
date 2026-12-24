@@ -1,5 +1,6 @@
 <script lang="ts">
   import { type Snippet, tick } from 'svelte';
+  import { t } from '../lib/i18n.svelte';
   import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from './zoom';
 
   interface Props {
@@ -10,8 +11,10 @@
     overlay?: Snippet;
     onstageclick?: (event: MouseEvent | PointerEvent, imageRect: DOMRect) => void;
     onstagerightclick?: (event: MouseEvent | PointerEvent, imageRect: DOMRect) => void;
+    onstagepointerdown?: (event: PointerEvent, imageRect: DOMRect) => void;
     onstagepointermove?: (event: PointerEvent, imageRect: DOMRect) => void;
     onstagepointerleave?: () => void;
+    disableTouchPan?: boolean;
   }
 
   let {
@@ -22,8 +25,10 @@
     overlay,
     onstageclick,
     onstagerightclick,
+    onstagepointerdown,
     onstagepointermove,
     onstagepointerleave,
+    disableTouchPan = false,
   }: Props = $props();
 
   const VIEWPORT_GAP = 16;
@@ -43,6 +48,8 @@
   let rightStartX = 0;
   let rightStartY = 0;
   let rightMoved = false;
+  let pinchStartDistance = 0;
+  let pinchStartZoom = 1;
   let panLastX = 0;
   let panLastY = 0;
   let panMoved = false;
@@ -228,6 +235,16 @@
     suppressClick = false;
     panMoved = false;
 
+    if (event.pointerType === 'touch' && disableTouchPan) {
+      if (!event.isPrimary) return;
+      event.preventDefault();
+      const rect = imageElement?.getBoundingClientRect();
+      if (rect && rect.width > 0 && rect.height > 0) {
+        onstagepointerdown?.(event, rect);
+      }
+      return;
+    }
+
     if (
       primaryPointer === null &&
       event.pointerType !== 'mouse' &&
@@ -260,6 +277,16 @@
 
     if (event.pointerType === 'touch') {
       touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (touchPointers.size === 2) {
+        const points = [...touchPointers.values()];
+        const first = points[0];
+        const second = points[1];
+        if (first && second) {
+          pinchStartDistance = Math.hypot(first.x - second.x, first.y - second.y);
+          pinchStartZoom = zoom;
+        }
+        primaryPointer = null;
+      }
       const centroid = getTouchCentroid();
       if (centroid) {
         panLastX = centroid.x;
@@ -300,7 +327,21 @@
     if (event.pointerType === 'touch' && touchPointers.has(event.pointerId)) {
       touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       const centroid = getTouchCentroid();
-      if (centroid) panTo(centroid.x, centroid.y);
+      if (touchPointers.size >= 2 && centroid) {
+        panTo(centroid.x, centroid.y);
+        if (pinchStartDistance > 0) {
+          const points = [...touchPointers.values()];
+          const first = points[0];
+          const second = points[1];
+          if (first && second) {
+            const distance = Math.hypot(first.x - second.x, first.y - second.y);
+            const nextZoom = pinchStartZoom * (distance / pinchStartDistance);
+            void setZoom(nextZoom, { clientX: centroid.x, clientY: centroid.y });
+          }
+        }
+      } else if (centroid) {
+        panTo(centroid.x, centroid.y);
+      }
       panMoved = true;
     }
   }
@@ -333,6 +374,7 @@
       }
     } else if (event.pointerType === 'touch') {
       touchPointers.delete(event.pointerId);
+      if (touchPointers.size < 2) pinchStartDistance = 0;
       const centroid = getTouchCentroid();
       if (centroid) {
         panLastX = centroid.x;
@@ -362,6 +404,7 @@
     rightPointerId = null;
     rightMoved = false;
     touchPointers.clear();
+    pinchStartDistance = 0;
     panMoved = false;
     panning = false;
     primaryPointer = null;
@@ -397,7 +440,7 @@
 <div
   class={panning ? 'image-viewport panning' : 'image-viewport'}
   role="application"
-  aria-label="Bildansicht mit Zoom und Verschieben"
+  aria-label={t('Bildansicht mit Zoom und Verschieben')}
   bind:this={bodyElement}
   onpointerdown={handlePointerDown}
   oncontextmenu={handleContextMenu}

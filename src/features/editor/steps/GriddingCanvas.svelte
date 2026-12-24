@@ -86,6 +86,7 @@
     assignedCells?: GridCellRef[];
     otherAssignedCells?: GridCellRef[];
     candidateCells?: GridCellRef[];
+    unassignedCells?: GridCellRef[];
     markedCells?: GridCellRef[];
     highlightedCells?: GridCellRef[];
     onCellClick?: (
@@ -126,6 +127,7 @@
     assignedCells = [],
     otherAssignedCells = [],
     candidateCells = [],
+    unassignedCells = [],
     markedCells = [],
     highlightedCells = [],
     onCellClick,
@@ -229,8 +231,8 @@
     bottomLeft: { u: { x: 1, y: 0 }, v: { x: 0, y: -1 } },
   };
 
-  const gridClipId = `grid-clip-${Math.random().toString(36).slice(2, 10)}`;
   const markedCellPatternId = `marked-cell-pattern-${Math.random().toString(36).slice(2, 10)}`;
+  const unassignedCellPatternId = `unassigned-cell-pattern-${Math.random().toString(36).slice(2, 10)}`;
   let viewport = $state<ImageViewportHandle | undefined>();
   let overlayElement = $state<HTMLDivElement | undefined>();
   let zoom = $state(1);
@@ -256,6 +258,15 @@
   let addLineMode = $state<GridAxis | null>(null);
   let deleteLineMode = $state(false);
   let warpMode = $state(false);
+  let editMode = $state(false);
+  let selectedCornerId = $state<GridCornerId | null>(null);
+  let selectedMajorLine = $state<{ axis: GridAxis; lineIndex: number } | null>(null);
+  type SelectedWarpTarget =
+    | { kind: 'wave'; axis: GridAxis; lineIndex: number; waveIndex: number }
+    | { kind: 'boundaryWave'; edge: GridBoundaryEdge; waveIndex: number }
+    | { kind: 'intersection'; verticalLineIndex: number; horizontalLineIndex: number }
+    | { kind: 'boundaryIntersection'; edge: GridBoundaryEdge; lineIndex: number };
+  let selectedWarpTarget = $state<SelectedWarpTarget | null>(null);
   let activeWarpLayer = $state<WarpLayer>(loadLastWarpLayer());
   let draggingWavePoint = $state<{
     axis: GridAxis;
@@ -551,7 +562,7 @@
   const overlayStrokeStyle = $derived.by(() => {
     const scale = Math.min(zoom, 4);
     const thin = 1.0 * scale;
-    const thick = 2.4 * scale;
+    const thick = 2.0 * scale;
     return `--grid-thin-stroke: ${thin.toFixed(2)}px; --grid-thick-stroke: ${thick.toFixed(2)}px; --grid-thick-hover-stroke: ${(thick + 1.25).toFixed(2)}px;`;
   });
   const lines = $derived.by(() => {
@@ -642,31 +653,6 @@
     );
     return [...renderedLines, ...customBoundaryLines];
   });
-  const gridClipPoints = $derived.by(() => {
-    if (!grid || !isGridComplete(grid.corners)) return '';
-    const points: NormalizedPoint[] = [];
-    const appendEdge = (edge: GridBoundaryEdge, reverse: boolean) => {
-      const sampleCount = getBoundarySampleCount(edge, displayedBoundaryWaves);
-      const edgePoints = Array.from({ length: sampleCount + 1 }, (_unused, step) => {
-        const gridPoint = getGridBoundaryGridPoint(
-          edge,
-          step / sampleCount,
-          verticalMajorPositions,
-          horizontalMajorPositions,
-          displayedBoundaryOffsets,
-          displayedBoundaryWaves,
-        );
-        return mapGridPoint(grid.corners, gridPoint.u, gridPoint.v, displayedWarpPoints);
-      });
-      if (reverse) edgePoints.reverse();
-      points.push(...edgePoints);
-    };
-    appendEdge('top', false);
-    appendEdge('right', false);
-    appendEdge('bottom', true);
-    appendEdge('left', true);
-    return points.map((point) => `${point.x},${point.y}`).join(' ');
-  });
   const majorLineSegments = $derived(
     grid && isGridComplete(grid.corners) && showOverlay
       ? getMajorLineSegments(
@@ -683,6 +669,38 @@
           displayedBoundaryWaves,
         )
       : [],
+  );
+  const stageViewWidth = $derived(Math.max(1, stageWidth));
+  const stageViewHeight = $derived(Math.max(1, stageHeight));
+  function formatStagePoints(
+    points: readonly NormalizedPoint[],
+    width: number,
+    height: number,
+  ): string {
+    return points.map((point) => `${point.x * width},${point.y * height}`).join(' ');
+  }
+  // Render grid artwork in stage pixel coordinates instead of scaling a tiny
+  // 1×1 SVG viewBox. This avoids WebKit/iPadOS dropping strokes with
+  // non-scaling vector effects while lines are updated during touch drags.
+  const gridLineArtwork = $derived.by(() =>
+    lines.map((line) => ({
+      ...line,
+      stagePoints: formatStagePoints(line.points, stageViewWidth, stageViewHeight),
+    })),
+  );
+  const majorLineArtwork = $derived.by(() =>
+    majorLineSegments.map((segment) => ({
+      ...segment,
+      stagePoints: formatStagePoints(segment.points, stageViewWidth, stageViewHeight),
+    })),
+  );
+  const placedOutlinePoints = $derived(
+    formatStagePoints(placedPoints, stageViewWidth, stageViewHeight),
+  );
+  const addLinePreviewPoints = $derived(
+    addLinePreview
+      ? formatStagePoints(addLinePreview.points, stageViewWidth, stageViewHeight)
+      : '',
   );
   const waveHandles = $derived.by(() => {
     if (
@@ -946,6 +964,76 @@
   const canEditLines = $derived(
     !readOnly && showOverlay && !!grid && isGridComplete(grid.corners),
   );
+  const canEditElements = $derived(
+    !readOnly && showOverlay && !!grid && placedCount > 0,
+  );
+
+  function clearSelection(): void {
+    selectedCornerId = null;
+    selectedMajorLine = null;
+  }
+
+  function isMajorLineSelected(axis: GridAxis, lineIndex: number): boolean {
+    return selectedMajorLine?.axis === axis && selectedMajorLine.lineIndex === lineIndex;
+  }
+
+  function clearWarpSelection(): void {
+    selectedWarpTarget = null;
+  }
+
+  function clearWarpDragState(): void {
+    draggingWavePoint = null;
+    draggingIntersection = null;
+    draggingBoundaryPoint = null;
+    draggingBoundaryWavePoint = null;
+  }
+
+  function clearDragState(): void {
+    draggingCorner = null;
+    draggingMajorLine = null;
+    clearWarpDragState();
+  }
+
+  function isWavePointSelected(axis: GridAxis, lineIndex: number, waveIndex: number): boolean {
+    return (
+      selectedWarpTarget?.kind === 'wave' &&
+      selectedWarpTarget.axis === axis &&
+      selectedWarpTarget.lineIndex === lineIndex &&
+      selectedWarpTarget.waveIndex === waveIndex
+    );
+  }
+
+  function isBoundaryWaveSelected(edge: GridBoundaryEdge, waveIndex: number): boolean {
+    return (
+      selectedWarpTarget?.kind === 'boundaryWave' &&
+      selectedWarpTarget.edge === edge &&
+      selectedWarpTarget.waveIndex === waveIndex
+    );
+  }
+
+  function isIntersectionSelected(verticalLineIndex: number, horizontalLineIndex: number): boolean {
+    return (
+      selectedWarpTarget?.kind === 'intersection' &&
+      selectedWarpTarget.verticalLineIndex === verticalLineIndex &&
+      selectedWarpTarget.horizontalLineIndex === horizontalLineIndex
+    );
+  }
+
+  function isBoundaryIntersectionSelected(edge: GridBoundaryEdge, lineIndex: number): boolean {
+    return (
+      selectedWarpTarget?.kind === 'boundaryIntersection' &&
+      selectedWarpTarget.edge === edge &&
+      selectedWarpTarget.lineIndex === lineIndex
+    );
+  }
+
+  let lastGridContext = '';
+  $effect(() => {
+    const context = `${fileName}:${grid?.columns ?? 0}:${grid?.rows ?? 0}`;
+    if (context === lastGridContext) return;
+    lastGridContext = context;
+    clearSelection();
+  });
   const canAddLine = $derived(canEditLines && !!onAddMajorLine);
   const canDeleteLine = $derived(
     canEditLines &&
@@ -977,9 +1065,9 @@
     if (!showOverlay) return t('Overlay ist ausgeblendet.');
     if (warpMode) {
       if (activeWarpLayer === 'intersections') {
-        return t('Wellenmodus · Kreuzungen: orange Knoten ziehen (Esc beendet).');
+        return t('Wellenmodus · Kreuzungen: Punkt auswählen, dann ziehen (Esc beendet).');
       }
-      return t('Wellenmodus · dicke Linie oder Rahmen anklicken, um einen blauen Punkt zu setzen; Punkte ziehen (Doppelklick löscht, Esc beendet).');
+      return t('Wellenmodus · dicke Linie oder Rahmen anklicken, um einen blauen Punkt zu setzen; Punkt auswählen, dann ziehen (Doppelklick löscht, Esc beendet).');
     }
     if (deleteLineMode) {
       return t('Dicke Linie zum Löschen anklicken (Esc bricht ab).');
@@ -997,16 +1085,22 @@
           })
         : t('Für dieses Bild ist noch kein vollständiges Grid vorhanden.');
     }
+    if (editMode) {
+      if (selectedMajorLine) {
+        return t('Dicke Linie ausgewählt – ziehen oder Pfeiltasten zum Verschieben (Esc beendet).');
+      }
+      if (selectedCornerId) {
+        return t('Ecke ausgewählt – ziehen zum Verschieben (Esc beendet).');
+      }
+      return t('Ecke oder dicke Linie antippen/anklicken, um sie auszuwählen.');
+    }
     if (nextCorner) {
       return t('Ecke {index} von 4: {corner} im Bild anklicken.', {
         index: placedCount + 1,
         corner: t(GRID_CORNER_LABELS[nextCorner]),
       });
     }
-    const hasMajorLines = verticalMajorPositions.length > 0 || horizontalMajorPositions.length > 0;
-    return hasMajorLines
-      ? t('Alle 4 Ecken gesetzt – Ecken und dicke Linien können verschoben werden.')
-      : t('Alle 4 Ecken gesetzt – Marker können verschoben werden.');
+    return t('Alle 4 Ecken gesetzt – zum Verschieben „Verschieben“ aktivieren.');
   });
   const majorLineBadge = $derived.by(() => {
     if (!draggingMajorLine || !grid) return null;
@@ -1084,10 +1178,6 @@
     return String(Math.max(0, Math.round(position * total)));
   }
 
-  function formatPoints(points: NormalizedPoint[]): string {
-    return points.map((point) => `${point.x},${point.y}`).join(' ');
-  }
-
   function distanceToPolyline(
     pointX: number,
     pointY: number,
@@ -1156,8 +1246,30 @@
       }
       return;
     }
-    if (readOnly || !onSetCorner || !nextCorner || !showOverlay) return;
+    if (readOnly || !showOverlay) return;
+    if (warpMode) {
+      clearWarpSelection();
+      return;
+    }
+    if (editMode) {
+      clearSelection();
+      hoveredMajorLine = null;
+      loupe = null;
+      setStageCursor('');
+      return;
+    }
+    if (!onSetCorner || !nextCorner) return;
     onSetCorner(nextCorner, toNormalizedPoint(event.clientX, event.clientY, rect));
+  }
+
+  function handleStageTouchCellPointerDown(event: PointerEvent, rect: DOMRect): void {
+    if (!onCellSweepStart || !assignmentRows || !assignmentColumns) return;
+    if (event.pointerType !== 'touch') return;
+    const hit = cellFromImagePoint(toNormalizedPoint(event.clientX, event.clientY, rect));
+    if (!hit) return;
+    event.preventDefault();
+    sweepPointerId = event.pointerId;
+    onCellSweepStart(hit.cell);
   }
 
   function handleStageRightClick(event: MouseEvent | PointerEvent, rect: DOMRect): void {
@@ -1177,13 +1289,27 @@
   }
 
   function handleMarkerPointerDown(event: PointerEvent, cornerId: GridCornerId): void {
-    if (readOnly || !onSetCorner) return;
+    if (readOnly || !onSetCorner || !editMode) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
 
     event.preventDefault();
     event.stopPropagation();
 
     const rect = getStageRect();
+    if (selectedCornerId !== cornerId) {
+      selectedCornerId = cornerId;
+      selectedMajorLine = null;
+      hoveredMajorLine = null;
+      setStageCursor('');
+      if (rect) {
+        const point = corners[cornerId] ?? toNormalizedPoint(event.clientX, event.clientY, rect);
+        updateLoupeAt(point, event.clientX, event.clientY, rect);
+      } else {
+        loupe = null;
+      }
+      return;
+    }
+
     if (!rect) return;
 
     const point = corners[cornerId] ?? toNormalizedPoint(event.clientX, event.clientY, rect);
@@ -1224,6 +1350,7 @@
     const point = toNormalizedPoint(event.clientX, event.clientY, rect);
     const pointX = point.x * rect.width;
     const pointY = point.y * rect.height;
+    const hitTolerance = event.pointerType === 'touch' ? 22 : 12;
     const segments = getMajorLineSegments(
       grid.corners,
       verticalMajorPositions,
@@ -1247,7 +1374,7 @@
         bestSegment = segment;
       }
     }
-    if (!bestSegment || bestDistance > 12) return null;
+    if (!bestSegment || bestDistance > hitTolerance) return null;
 
     const lines =
       bestSegment.axis === 'vertical' ? verticalMajorPositions : horizontalMajorPositions;
@@ -1429,60 +1556,77 @@
     if (image) image.style.cursor = cursor;
   }
 
+  function toggleEditMode(): void {
+    if (!canEditElements && !editMode) return;
+    editMode = !editMode;
+    addLineMode = null;
+    deleteLineMode = false;
+    warpMode = false;
+    addLinePreview = null;
+    hoveredMajorLine = null;
+    clearSelection();
+    clearWarpSelection();
+    loupe = null;
+    clearDragState();
+    setStageCursor('');
+  }
+
   function toggleAddLineMode(axis: GridAxis): void {
     if (!canAddLine) return;
-    addLineMode = addLineMode === axis ? null : axis;
+    const next = addLineMode === axis ? null : axis;
+    addLineMode = next;
+    if (next) {
+      editMode = false;
+      clearSelection();
+    }
+    clearWarpSelection();
     deleteLineMode = false;
     warpMode = false;
     addLinePreview = null;
     hoveredMajorLine = null;
     loupe = null;
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingWavePoint = null;
-    draggingIntersection = null;
-    draggingBoundaryPoint = null;
-    draggingBoundaryWavePoint = null;
+    clearDragState();
     setStageCursor(addLineMode ? 'crosshair' : '');
   }
 
   function toggleDeleteLineMode(): void {
     if (!canDeleteLine) return;
     deleteLineMode = !deleteLineMode;
+    if (deleteLineMode) {
+      editMode = false;
+      clearSelection();
+    }
+    clearWarpSelection();
     addLineMode = null;
     warpMode = false;
     addLinePreview = null;
     hoveredMajorLine = null;
     loupe = null;
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingWavePoint = null;
-    draggingIntersection = null;
-    draggingBoundaryPoint = null;
-    draggingBoundaryWavePoint = null;
+    clearDragState();
     setStageCursor(deleteLineMode ? 'pointer' : '');
   }
 
   function toggleWarpMode(): void {
     if (!canWarpMode && !warpMode) return;
     warpMode = !warpMode;
+    if (warpMode) {
+      editMode = false;
+      clearSelection();
+    }
+    clearWarpSelection();
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
     hoveredMajorLine = null;
     loupe = null;
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingWavePoint = null;
-    draggingIntersection = null;
-    draggingBoundaryPoint = null;
-    draggingBoundaryWavePoint = null;
+    clearDragState();
     setStageCursor('');
   }
 
   function resetWarp(): void {
     if (!canResetWarp) return;
     onResetWarp?.();
+    clearWarpSelection();
     hoveredMajorLine = null;
     loupe = null;
   }
@@ -1491,10 +1635,8 @@
     if (activeWarpLayer === layer) return;
     activeWarpLayer = layer;
     saveLastWarpLayer(layer);
-    draggingWavePoint = null;
-    draggingIntersection = null;
-    draggingBoundaryPoint = null;
-    draggingBoundaryWavePoint = null;
+    clearWarpSelection();
+    clearWarpDragState();
     loupe = null;
     setStageCursor('');
   }
@@ -1529,18 +1671,21 @@
       grid.majorLineBoundaryWaves,
     );
     if (!gridPoint) return;
+    const nodePoint = mapGridPoint(grid.corners, gridPoint.u, gridPoint.v, grid.warpPoints);
 
     event.preventDefault();
     event.stopPropagation();
+    if (!isWavePointSelected(axis, lineIndex, waveIndex)) {
+      selectedWarpTarget = { kind: 'wave', axis, lineIndex, waveIndex };
+      hoveredMajorLine = null;
+      updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
+      return;
+    }
     const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
     const pointerGrid = unmapGridPoint(grid.corners, pointer, grid.warpPoints);
     const actualAxis = axis === 'vertical' ? gridPoint.u : gridPoint.v;
     const otherCoordinate = axis === 'vertical' ? gridPoint.v : gridPoint.u;
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingIntersection = null;
-    draggingBoundaryPoint = null;
-    draggingBoundaryWavePoint = null;
+    clearDragState();
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
@@ -1556,7 +1701,7 @@
       anchorCoordinate: actualAxis - wave.offset,
       otherCoordinate,
     };
-    updateLoupeAt(gridPoint, event.clientX, event.clientY, rect);
+    updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
   }
 
   function handleWaveKeyDown(
@@ -1570,11 +1715,13 @@
     }
     event.preventDefault();
     event.stopPropagation();
+    clearWarpSelection();
     onRemoveMajorLineWavePoint(axis, lineIndex, waveIndex);
   }
 
   function removeWavePoint(axis: GridAxis, lineIndex: number, waveIndex: number): void {
     if (!onRemoveMajorLineWavePoint) return;
+    clearWarpSelection();
     onRemoveMajorLineWavePoint(axis, lineIndex, waveIndex);
   }
 
@@ -1598,13 +1745,21 @@
 
     event.preventDefault();
     event.stopPropagation();
+    const nodePoint = mapGridPoint(
+      grid.corners,
+      verticalPosition + original.u,
+      horizontalPosition + original.v,
+      grid.warpPoints,
+    );
+    if (!isIntersectionSelected(verticalLineIndex, horizontalLineIndex)) {
+      selectedWarpTarget = { kind: 'intersection', verticalLineIndex, horizontalLineIndex };
+      hoveredMajorLine = null;
+      updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
+      return;
+    }
     const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
     const base = unmapGridPoint(grid.corners, pointer, grid.warpPoints);
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingWavePoint = null;
-    draggingBoundaryPoint = null;
-    draggingBoundaryWavePoint = null;
+    clearDragState();
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
@@ -1618,12 +1773,6 @@
       startU: base.u,
       startV: base.v,
     };
-    const nodePoint = mapGridPoint(
-      grid.corners,
-      verticalPosition + original.u,
-      horizontalPosition + original.v,
-      grid.warpPoints,
-    );
     updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
   }
 
@@ -1674,13 +1823,16 @@
 
     event.preventDefault();
     event.stopPropagation();
+    const nodePoint = mapGridPoint(grid.corners, node.u, node.v, grid.warpPoints);
+    if (!isBoundaryIntersectionSelected(edge, lineIndex)) {
+      selectedWarpTarget = { kind: 'boundaryIntersection', edge, lineIndex };
+      hoveredMajorLine = null;
+      updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
+      return;
+    }
     const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
     const pointerGrid = unmapGridPoint(grid.corners, pointer, grid.warpPoints, false);
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingWavePoint = null;
-    draggingIntersection = null;
-    draggingBoundaryWavePoint = null;
+    clearDragState();
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
@@ -1694,7 +1846,6 @@
       startU: pointerGrid.u,
       startV: pointerGrid.v,
     };
-    const nodePoint = mapGridPoint(grid.corners, node.u, node.v, grid.warpPoints);
     updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
   }
 
@@ -1727,13 +1878,16 @@
 
     event.preventDefault();
     event.stopPropagation();
+    const nodePoint = mapGridPoint(grid.corners, gridPoint.u, gridPoint.v, grid.warpPoints);
+    if (!isBoundaryWaveSelected(edge, waveIndex)) {
+      selectedWarpTarget = { kind: 'boundaryWave', edge, waveIndex };
+      hoveredMajorLine = null;
+      updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
+      return;
+    }
     const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
     const pointerGrid = unmapGridPoint(grid.corners, pointer, grid.warpPoints, false);
-    draggingCorner = null;
-    draggingMajorLine = null;
-    draggingWavePoint = null;
-    draggingIntersection = null;
-    draggingBoundaryPoint = null;
+    clearDragState();
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
@@ -1747,7 +1901,6 @@
       startU: pointerGrid.u,
       startV: pointerGrid.v,
     };
-    const nodePoint = mapGridPoint(grid.corners, gridPoint.u, gridPoint.v, grid.warpPoints);
     updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
   }
 
@@ -1761,25 +1914,27 @@
     }
     event.preventDefault();
     event.stopPropagation();
+    clearWarpSelection();
     onRemoveGridBoundaryWavePoint(edge, waveIndex);
   }
 
   function removeBoundaryWavePoint(edge: GridBoundaryEdge, waveIndex: number): void {
     if (!onRemoveGridBoundaryWavePoint) return;
+    clearWarpSelection();
     onRemoveGridBoundaryWavePoint(edge, waveIndex);
   }
 
   function handleWindowKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && (addLineMode || deleteLineMode || warpMode)) {
+    if (event.key === 'Escape' && (addLineMode || deleteLineMode || warpMode || editMode)) {
       addLineMode = null;
       deleteLineMode = false;
       warpMode = false;
+      editMode = false;
+      clearSelection();
+      clearWarpSelection();
       addLinePreview = null;
       hoveredMajorLine = null;
-      draggingWavePoint = null;
-      draggingIntersection = null;
-      draggingBoundaryPoint = null;
-      draggingBoundaryWavePoint = null;
+      clearDragState();
       loupe = null;
       setStageCursor('');
     }
@@ -1799,6 +1954,7 @@
           const position = Math.min(0.95, Math.max(0.05, side.localT));
           event.preventDefault();
           event.stopPropagation();
+          clearWarpSelection();
           onAddMajorLineWavePoint?.(side.axis, side.lineIndex, side.segmentIndex, position);
           return;
         }
@@ -1813,6 +1969,7 @@
             );
             event.preventDefault();
             event.stopPropagation();
+            clearWarpSelection();
             onAddGridBoundaryWavePoint(boundary.edge, position);
           }
         }
@@ -1844,7 +2001,7 @@
       return;
     }
 
-    const hit = findMajorLineAt(event, rect);
+    const hit = editMode || deleteLineMode ? findMajorLineAt(event, rect) : null;
 
     if (deleteLineMode) {
       if (!hit || !onRemoveMajorLine) return;
@@ -1858,10 +2015,19 @@
       return;
     }
 
-    if (!onMoveMajorLine || !hit) return;
+    if (!editMode || !onMoveMajorLine || !hit) return;
 
     event.preventDefault();
     event.stopPropagation();
+    if (!isMajorLineSelected(hit.axis, hit.lineIndex)) {
+      selectedMajorLine = { axis: hit.axis, lineIndex: hit.lineIndex };
+      selectedCornerId = null;
+      hoveredMajorLine = { axis: hit.axis, lineIndex: hit.lineIndex };
+      updateLoupeAt(hit.linePoint, event.clientX, event.clientY, rect);
+      setStageCursor('grab');
+      return;
+    }
+
     draggingCorner = null;
     draggingMajorLine = {
       axis: hit.axis,
@@ -1881,6 +2047,7 @@
   function handleStagePointerHover(event: PointerEvent): void {
     if (
       readOnly ||
+      !showOverlay ||
       draggingMajorLine ||
       draggingCorner ||
       draggingWavePoint ||
@@ -1936,7 +2103,7 @@
       return;
     }
 
-    if (nextCorner) {
+    if (nextCorner || !editMode) {
       hoveredMajorLine = null;
       setStageCursor('');
       return;
@@ -1945,12 +2112,18 @@
     const rect = getStageRect();
     const hit = rect ? findMajorLineAt(event, rect) : null;
     hoveredMajorLine = hit ? { axis: hit.axis, lineIndex: hit.lineIndex } : null;
-    setStageCursor(hit ? (hit.axis === 'vertical' ? 'ew-resize' : 'ns-resize') : '');
     if (hit && rect) {
       updateLoupeAt(hit.linePoint, event.clientX, event.clientY, rect);
     } else {
       loupe = null;
     }
+    setStageCursor(
+      hit
+        ? isMajorLineSelected(hit.axis, hit.lineIndex)
+          ? 'grab'
+          : 'pointer'
+        : '',
+    );
   }
 
   $effect(() => {
@@ -1984,6 +2157,11 @@
       }
       hoveredMajorLine = null;
       addLinePreview = null;
+      if (!showOverlay) {
+        loupe = null;
+        setStageCursor('');
+        return;
+      }
       setStageCursor(addLineMode ? 'crosshair' : deleteLineMode ? 'pointer' : '');
       if (!draggingCorner) loupe = null;
     };
@@ -2005,7 +2183,7 @@
     lineIndex: number,
     position: number,
   ): void {
-    if (readOnly || !grid) return;
+    if (readOnly || !grid || !editMode || !isMajorLineSelected(axis, lineIndex)) return;
 
     if ((event.key === 'Delete' || event.key === 'Backspace') && onRemoveMajorLine) {
       event.preventDefault();
@@ -2290,21 +2468,17 @@
 
   function toggleOverlay(): void {
     showOverlay = !showOverlay;
+    loupe = null;
+    clearDragState();
+    hoveredMajorLine = null;
+    addLinePreview = null;
     if (!showOverlay) {
-      loupe = null;
-      draggingCorner = null;
-      draggingMajorLine = null;
-      draggingWavePoint = null;
-      draggingIntersection = null;
-      draggingBoundaryPoint = null;
-      draggingBoundaryWavePoint = null;
-      hoveredMajorLine = null;
-      addLineMode = null;
-      deleteLineMode = false;
-      warpMode = false;
-      addLinePreview = null;
       setStageCursor('');
+      return;
     }
+    // Modes and selections stay intact while the overlay is hidden; restore
+    // the matching cursor when it becomes visible again.
+    setStageCursor(addLineMode ? 'crosshair' : deleteLineMode ? 'pointer' : '');
   }
 </script>
 
@@ -2316,29 +2490,28 @@
 />
 
 {#snippet gridArtwork()}
-  {#if lines.length > 0}
-    <svg class="grid-svg" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <clipPath id={gridClipId}>
-          <polygon points={gridClipPoints} />
-        </clipPath>
-      </defs>
-      {#each lines as line, index (index)}
-        <polyline
-          class={line.major ? 'grid-line major' : 'grid-line'}
-          points={formatPoints(line.points)}
-          clip-path={line.boundaryEdge ? undefined : `url(#${gridClipId})`}
-          vector-effect="non-scaling-stroke"
-        />
-      {/each}
-    </svg>
+  {#if gridLineArtwork.length > 0 && grid}
+    {#key `${grid.imageId}:${grid.columns}x${grid.rows}`}
+      <svg
+        class="grid-svg"
+        viewBox={`0 0 ${stageViewWidth} ${stageViewHeight}`}
+        aria-hidden="true"
+      >
+        {#each gridLineArtwork as line, index (index)}
+          <polyline
+            class={line.major ? 'grid-line major' : 'grid-line'}
+            points={line.stagePoints}
+          />
+        {/each}
+      </svg>
+    {/key}
   {:else if placedPoints.length > 1}
-    <svg class="grid-svg" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-      <polyline
-        class="grid-outline"
-        points={placedPoints.map((point) => `${point.x},${point.y}`).join(' ')}
-        vector-effect="non-scaling-stroke"
-      />
+    <svg
+      class="grid-svg"
+      viewBox={`0 0 ${stageViewWidth} ${stageViewHeight}`}
+      aria-hidden="true"
+    >
+      <polyline class="grid-outline" points={placedOutlinePoints} />
     </svg>
   {/if}
 {/snippet}
@@ -2371,7 +2544,7 @@
     <div bind:this={overlayElement} class="grid-overlay" aria-hidden="true">
       {@render gridArtwork()}
     </div>
-    {#if assignmentRows && assignmentColumns && (assignedCells.length > 0 || otherAssignedCells.length > 0 || candidateCells.length > 0 || markedCells.length > 0 || highlightedCells.length > 0)}
+    {#if assignmentRows && assignmentColumns && (assignedCells.length > 0 || otherAssignedCells.length > 0 || candidateCells.length > 0 || unassignedCells.length > 0 || markedCells.length > 0 || highlightedCells.length > 0)}
       <svg
         class="cell-assignment-layer"
         viewBox={`0 0 ${assignmentColumns} ${assignmentRows}`}
@@ -2388,7 +2561,28 @@
             <rect width="0.5" height="0.5" fill="rgb(0 114 178 / 24%)" />
             <path d="M0 0.5 L0.5 0" stroke="#005a8f" stroke-width="0.08" fill="none" />
           </pattern>
+          {#if unassignedCells.length > 0}
+            <pattern
+              id={unassignedCellPatternId}
+              width="0.5"
+              height="0.5"
+              patternUnits="userSpaceOnUse"
+            >
+              <rect width="0.5" height="0.5" fill="rgb(240 228 66 / 34%)" />
+              <path
+                d="M0 0.5 L0.5 0 M0 0 L0.5 0.5"
+                stroke="#8a6d00"
+                stroke-width="0.07"
+                fill="none"
+              />
+            </pattern>
+          {/if}
         </defs>
+        {@render cellOverlay(
+          unassignedCells,
+          'cell-unassigned',
+          `url(#${unassignedCellPatternId})`,
+        )}
         {@render cellOverlay(
           markedCells,
           'cell-marked',
@@ -2416,23 +2610,20 @@
         {/each}
       </svg>
     {/if}
-    {#if majorLineSegments.length > 0 || (addLineMode && addLinePreview)}
+    {#if majorLineArtwork.length > 0 || (addLineMode && addLinePreview)}
       <svg
         class="major-line-handles"
-        viewBox="0 0 1 1"
-        preserveAspectRatio="none"
+        viewBox={`0 0 ${stageViewWidth} ${stageViewHeight}`}
         aria-hidden={readOnly ? 'true' : undefined}
       >
-        {#each majorLineSegments as segment (`${segment.axis}-${segment.lineIndex}`)}
+        {#each majorLineArtwork as segment (`${segment.axis}-${segment.lineIndex}`)}
           {#if readOnly}
-            <polyline
-              class="major-line-visual"
-              points={formatPoints(segment.points)}
-              vector-effect="non-scaling-stroke"
-            />
+            <polyline class="major-line-visual" points={segment.stagePoints} />
           {:else}
             <polyline
               class={`major-line-handle ${segment.axis === 'vertical' ? 'vertical' : 'horizontal'}${
+                isMajorLineSelected(segment.axis, segment.lineIndex) ? ' selected' : ''
+              }${
                 draggingMajorLine?.axis === segment.axis &&
                 draggingMajorLine.lineIndex === segment.lineIndex
                   ? ' dragging'
@@ -2441,8 +2632,7 @@
                     ? ' hovered'
                     : ''
               }`}
-              points={formatPoints(segment.points)}
-              vector-effect="non-scaling-stroke"
+              points={segment.stagePoints}
               role="slider"
               aria-label={segment.axis === 'vertical'
                 ? 'Vertikale dicke Linie verschieben'
@@ -2450,23 +2640,19 @@
               aria-valuemin={0}
               aria-valuemax={1}
               aria-valuenow={Number(segment.position.toFixed(6))}
-              tabindex="0"
+              tabindex={editMode ? 0 : -1}
               onkeydown={(event) =>
                 handleMajorLineKeyDown(event, segment.axis, segment.lineIndex, segment.position)}
             />
           {/if}
         {/each}
         {#if !readOnly && addLineMode && addLinePreview}
-          <polyline
-            class="major-line-preview"
-            points={formatPoints(addLinePreview.points)}
-            vector-effect="non-scaling-stroke"
-          />
+          <polyline class="major-line-preview" points={addLinePreviewPoints} />
         {/if}
       </svg>
     {/if}
     {#each cornerMarkers as { cornerId, index, point } (cornerId)}
-      {#if readOnly || warpMode}
+      {#if readOnly || warpMode || !editMode}
         <span
           class="corner-marker"
           style={`left: ${point.x * 100}%; top: ${point.y * 100}%;`}
@@ -2476,15 +2662,26 @@
         </span>
       {:else}
         <button
-          class={draggingCorner?.cornerId === cornerId
-            ? 'corner-marker interactive dragging'
-            : 'corner-marker interactive'}
+          class={`corner-marker interactive${
+            selectedCornerId === cornerId ? ' selected' : ''
+          }${draggingCorner?.cornerId === cornerId ? ' dragging' : ''}`}
           type="button"
           style={`left: ${point.x * 100}%; top: ${point.y * 100}%;`}
           onpointerdown={(event) => handleMarkerPointerDown(event, cornerId)}
           onclick={(event) => event.stopPropagation()}
-          aria-label={t('Ecke {index} ({corner}) verschieben', { index: index + 1, corner: t(GRID_CORNER_LABELS[cornerId]) })}
-          title={t('Ecke {index} verschieben', { index: index + 1 })}
+          aria-pressed={selectedCornerId === cornerId}
+          aria-label={selectedCornerId === cornerId
+            ? t('Ecke {index} ({corner}) verschieben', {
+                index: index + 1,
+                corner: t(GRID_CORNER_LABELS[cornerId]),
+              })
+            : t('Ecke {index} ({corner}) auswählen', {
+                index: index + 1,
+                corner: t(GRID_CORNER_LABELS[cornerId]),
+              })}
+          title={selectedCornerId === cornerId
+            ? t('Ecke {index} verschieben', { index: index + 1 })
+            : t('Ecke {index} auswählen', { index: index + 1 })}
         >
           {index + 1}
         </button>
@@ -2504,13 +2701,14 @@
     {#if warpMode}
       {#each waveHandles as handle (`${handle.axis}-${handle.lineIndex}-${handle.waveIndex}`)}
         <button
-          class={draggingWavePoint?.axis === handle.axis &&
+          class={`wave-handle${isWavePointSelected(handle.axis, handle.lineIndex, handle.waveIndex) ? ' selected' : ''}${draggingWavePoint?.axis === handle.axis &&
           draggingWavePoint.lineIndex === handle.lineIndex &&
           draggingWavePoint.waveIndex === handle.waveIndex
-            ? 'wave-handle dragging'
-            : 'wave-handle'}
+            ? ' dragging'
+            : ''}`}
           type="button"
           style={`left: ${handle.x * 100}%; top: ${handle.y * 100}%;`}
+          aria-pressed={isWavePointSelected(handle.axis, handle.lineIndex, handle.waveIndex)}
           onpointerdown={(event) =>
             handleWavePointerDown(event, handle.axis, handle.lineIndex, handle.waveIndex)}
           onkeydown={(event) =>
@@ -2529,12 +2727,13 @@
       {/each}
       {#each boundaryWaveHandles as handle (`${handle.edge}-${handle.waveIndex}`)}
         <button
-          class={draggingBoundaryWavePoint?.edge === handle.edge &&
+          class={`wave-handle${isBoundaryWaveSelected(handle.edge, handle.waveIndex) ? ' selected' : ''}${draggingBoundaryWavePoint?.edge === handle.edge &&
           draggingBoundaryWavePoint.waveIndex === handle.waveIndex
-            ? 'wave-handle dragging'
-            : 'wave-handle'}
+            ? ' dragging'
+            : ''}`}
           type="button"
           style={`left: ${handle.x * 100}%; top: ${handle.y * 100}%;`}
+          aria-pressed={isBoundaryWaveSelected(handle.edge, handle.waveIndex)}
           onpointerdown={(event) =>
             handleBoundaryWavePointerDown(event, handle.edge, handle.waveIndex)}
           onkeydown={(event) =>
@@ -2553,12 +2752,15 @@
       {/each}
       {#each intersectionHandles as handle (`${handle.verticalLineIndex}-${handle.horizontalLineIndex}`)}
         <button
-          class={draggingIntersection?.verticalLineIndex === handle.verticalLineIndex &&
-          draggingIntersection.horizontalLineIndex === handle.horizontalLineIndex
-            ? 'intersection-handle dragging'
-            : 'intersection-handle'}
+          class={`intersection-handle${isIntersectionSelected(handle.verticalLineIndex, handle.horizontalLineIndex) ? ' selected' : ''}${
+            draggingIntersection?.verticalLineIndex === handle.verticalLineIndex &&
+            draggingIntersection.horizontalLineIndex === handle.horizontalLineIndex
+              ? ' dragging'
+              : ''
+          }`}
           type="button"
           style={`left: ${handle.x * 100}%; top: ${handle.y * 100}%;`}
+          aria-pressed={isIntersectionSelected(handle.verticalLineIndex, handle.horizontalLineIndex)}
           onpointerdown={(event) =>
             handleIntersectionPointerDown(
               event,
@@ -2574,12 +2776,15 @@
       {/each}
       {#each boundaryIntersectionHandles as handle (`${handle.edge}-${handle.lineIndex}`)}
         <button
-          class={draggingBoundaryPoint?.edge === handle.edge &&
-          draggingBoundaryPoint.lineIndex === handle.lineIndex
-            ? 'intersection-handle dragging'
-            : 'intersection-handle'}
+          class={`intersection-handle${isBoundaryIntersectionSelected(handle.edge, handle.lineIndex) ? ' selected' : ''}${
+            draggingBoundaryPoint?.edge === handle.edge &&
+            draggingBoundaryPoint.lineIndex === handle.lineIndex
+              ? ' dragging'
+              : ''
+          }`}
           type="button"
           style={`left: ${handle.x * 100}%; top: ${handle.y * 100}%;`}
+          aria-pressed={isBoundaryIntersectionSelected(handle.edge, handle.lineIndex)}
           onpointerdown={(event) =>
             handleBoundaryPointerDown(event, handle.edge, handle.lineIndex)}
           onclick={(event) => event.stopPropagation()}
@@ -2599,6 +2804,17 @@
     <div class="canvas-actions">
       <div class="canvas-actions-primary">
         {#if !readOnly}
+          <button
+            class={editMode ? 'button button-small active-toggle' : 'button button-small'}
+            type="button"
+            onclick={toggleEditMode}
+            disabled={!canEditElements}
+            aria-pressed={editMode}
+            title={t('Ecken und dicke Linien auswählen und verschieben')}
+          >
+            <Icon name="pencil" />
+            {t('Verschieben')}
+          </button>
           <button
             class={addLineMode === 'horizontal'
               ? 'button button-small active-toggle'
@@ -2720,6 +2936,8 @@
       {overlay}
       onstageclick={handleStageClick}
       onstagerightclick={handleStageRightClick}
+      onstagepointerdown={handleStageTouchCellPointerDown}
+      disableTouchPan={Boolean(onCellSweepStart)}
       onstagepointermove={handleStagePointerMove}
       onstagepointerleave={handleStagePointerLeave}
     />
@@ -2887,7 +3105,7 @@
 
   .grid-line.major {
     stroke: #9d0208;
-    stroke-width: var(--grid-thick-stroke, 2.4px);
+    stroke-width: var(--grid-thick-stroke, 2px);
   }
 
   .major-line-count {
@@ -2950,6 +3168,11 @@
     stroke-width: 1px;
   }
 
+  .cell-unassigned {
+    stroke: #8a6d00;
+    stroke-width: 1.5px;
+  }
+
   .cell-candidate {
     fill: rgb(213 94 0 / 16%);
     stroke: #d55e00;
@@ -3000,7 +3223,7 @@
   .major-line-handle {
     fill: none;
     stroke: #9d0208;
-    stroke-width: var(--grid-thick-stroke, 2.4px);
+    stroke-width: var(--grid-thick-stroke, 2px);
     pointer-events: none;
   }
 
@@ -3008,14 +3231,19 @@
   .major-line-handle.dragging,
   .major-line-handle:focus-visible {
     stroke: #d62828;
-    stroke-width: var(--grid-thick-hover-stroke, 3.65px);
+    stroke-width: var(--grid-thick-hover-stroke, 3.25px);
     outline: none;
+  }
+
+  .major-line-handle.selected {
+    stroke: #0072b2;
+    stroke-width: var(--grid-thick-selected-stroke, 3.8px);
   }
 
   .major-line-preview {
     fill: none;
     stroke: #d62828;
-    stroke-width: var(--grid-thick-stroke, 2.4px);
+    stroke-width: var(--grid-thick-stroke, 2px);
     stroke-dasharray: 8 5;
     pointer-events: none;
   }
@@ -3036,6 +3264,12 @@
     cursor: grab;
     pointer-events: auto;
     touch-action: none;
+  }
+
+  .wave-handle.selected {
+    box-shadow:
+      0 0 0 3px #ffffff,
+      0 0 0 6px #0072b2;
   }
 
   .wave-handle.dragging {
@@ -3066,6 +3300,12 @@
     cursor: grab;
     pointer-events: auto;
     touch-action: none;
+  }
+
+  .intersection-handle.selected {
+    box-shadow:
+      0 0 0 3px #ffffff,
+      0 0 0 6px #d55e00;
   }
 
   .intersection-handle.dragging {
@@ -3124,6 +3364,12 @@
     touch-action: none;
   }
 
+  .corner-marker.selected {
+    box-shadow:
+      0 0 0 3px #ffffff,
+      0 0 0 6px var(--color-accent);
+  }
+
   .corner-marker.dragging {
     cursor: grabbing;
   }
@@ -3164,5 +3410,22 @@
     width: 100%;
     height: 1px;
     transform: translateY(-0.5px);
+  }
+  @media (pointer: coarse) {
+    .corner-marker {
+      width: 2.5rem;
+      height: 2.5rem;
+      font-size: 0.9rem;
+    }
+
+    .wave-handle,
+    .intersection-handle {
+      width: 2.1rem;
+      height: 2.1rem;
+    }
+
+    .layer-button {
+      min-height: 2.5rem;
+    }
   }
 </style>

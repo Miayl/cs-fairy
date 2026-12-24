@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { isProjectNameTaken } from '../../domain/project/project-name';
+  import { isProjectNameTaken, makeUniqueProjectName } from '../../domain/project/project-name';
+  import type { Project } from '../../domain/project/model';
   import type {
     GridAxis,
     GridBoundaryEdge,
@@ -24,6 +25,7 @@
     getFlossBrandLabel,
   } from '../../domain/project/model';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
+  import { createProjectCopy } from '../../lib/project-transfer/project-import';
   import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import { t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
@@ -72,6 +74,12 @@
   const project = $derived(editor.project);
   let activeStep = $state<ProjectStep>('images');
   let activeStepProjectId: string | null = null;
+  let remoteUpdate = $state<{ kind: 'updated' } | { kind: 'deleted' } | null>(null);
+  let remoteAction = $state<'reload' | 'copy' | null>(null);
+  let remoteError = $state<string | null>(null);
+  let remoteMessage = $state<string | null>(null);
+  let lastDataVersion = -1;
+  let remoteCheckRunning = false;
 
   $effect(() => {
     const current = editor.project;
@@ -84,12 +92,13 @@
     activeStep === 'tracing' || activeStep === 'marking',
   );
   let activeFlossId = $state<string | null>(null);
+  let flossDeselected = $state(false);
   const selectedFlossId = $derived.by(() => {
     const flosses = project?.flosses ?? [];
     if (activeFlossId && flosses.some((floss) => floss.id === activeFlossId)) {
       return activeFlossId;
     }
-    if (activeStep === 'marking') return null;
+    if (activeStep === 'marking' || flossDeselected) return null;
     return flosses[0]?.id ?? null;
   });
 
@@ -144,6 +153,107 @@
     void editor.load(projectId);
   });
 
+  function sameProjectVersion(left: Project, right: Project): boolean {
+    return (
+      left.id === right.id &&
+      left.name === right.name &&
+      left.revision === right.revision &&
+      left.updatedAt === right.updatedAt
+    );
+  }
+
+  async function inspectRemoteUpdate(reported: boolean): Promise<void> {
+    if (remoteCheckRunning || remoteUpdate) return;
+    remoteCheckRunning = true;
+    try {
+      await editor.waitForSaves();
+      const current = editor.project;
+      if (!current) return;
+      const latest = await repository.getProject(projectId);
+      if (!latest) {
+        editor.lock();
+        remoteUpdate = { kind: 'deleted' };
+        return;
+      }
+      if (!reported && sameProjectVersion(current, latest)) return;
+      editor.lock();
+      remoteUpdate = { kind: 'updated' };
+    } catch (error) {
+      console.error('Failed to check for remote project updates', error);
+    } finally {
+      remoteCheckRunning = false;
+    }
+  }
+
+  $effect(() => {
+    const version = syncService.dataVersion;
+    if (version === lastDataVersion) return;
+    lastDataVersion = version;
+    untrack(() => {
+      if (!editor.project || editor.loadStatus !== 'ready' || remoteUpdate) return;
+      const reported = syncService.remoteChangedProjectIds.includes(projectId);
+      void inspectRemoteUpdate(reported);
+    });
+  });
+
+  async function reloadRemoteUpdate(): Promise<void> {
+    if (remoteAction) return;
+    remoteAction = 'reload';
+    remoteError = null;
+    remoteMessage = null;
+    try {
+      remoteUpdate = null;
+      await editor.load(projectId);
+    } finally {
+      remoteAction = null;
+    }
+  }
+
+  async function saveRemoteUpdateAsCopy(): Promise<void> {
+    if (!editor.project || remoteAction) return;
+    remoteAction = 'copy';
+    remoteError = null;
+    remoteMessage = null;
+    const current = editor.project;
+    const wasDeleted = remoteUpdate?.kind === 'deleted';
+    try {
+      const images: Array<{ imageId: string; blob: Blob }> = [];
+      for (const image of current.images) {
+        const blob = await repository.getImageBlob(image.id);
+        if (!blob) {
+          throw new Error(
+            t('Lokale Bilddatei für „{name}“ wurde nicht gefunden.', {
+              name: image.fileName,
+            }),
+          );
+        }
+        images.push({ imageId: image.id, blob });
+      }
+      const copy = createProjectCopy(current, images);
+      const existing = await repository.listProjects();
+      copy.project.name = makeUniqueProjectName(
+        current.name,
+        existing.map((project) => project.name),
+      );
+      await repository.importProject(copy);
+      remoteUpdate = null;
+      if (wasDeleted) {
+        onBack();
+        return;
+      }
+      await editor.load(projectId);
+      remoteMessage = t('Als Kopie „{name}“ gespeichert.', { name: copy.project.name });
+    } catch (cause) {
+      console.error('Failed to save remote-update copy', cause);
+      remoteError =
+        cause instanceof Error && cause.message
+          ? cause.message
+          : t('Kopie konnte nicht gespeichert werden.');
+    } finally {
+      remoteAction = null;
+    }
+  }
+
   function startRename(): void {
     renameValue = editor.project?.name ?? '';
     renameError = null;
@@ -189,6 +299,7 @@
     const floss = createFloss(input);
     if (editor.dispatch({ type: 'addFloss', floss }, 'Add floss')) {
       activeFlossId = floss.id;
+      flossDeselected = false;
     }
   }
 
@@ -198,15 +309,20 @@
 
   function removeFloss(flossId: string): void {
     editor.dispatch({ type: 'removeFloss', flossId }, 'Remove floss');
-    if (activeFlossId === flossId) activeFlossId = null;
+    if (activeFlossId === flossId) {
+      activeFlossId = null;
+      flossDeselected = false;
+    }
   }
 
   function selectFloss(flossId: string): void {
-    if (activeStep === 'marking' && activeFlossId === flossId) {
+    if (selectedFlossId === flossId) {
       activeFlossId = null;
+      flossDeselected = true;
       return;
     }
     activeFlossId = flossId;
+    flossDeselected = false;
   }
 
   function assignGridCells(input: {
@@ -232,6 +348,7 @@
     const label = input.newFloss ? 'Create floss from cell' : 'Assign cells to floss';
     if (editor.dispatch({ type: 'assignGridCells', ...payload }, label) && input.newFloss) {
       activeFlossId = payload.flossId;
+      flossDeselected = false;
     }
   }
 
@@ -318,7 +435,10 @@
     if (!changed) return;
     const added = (editor.project?.flosses ?? []).filter((floss) => !existingIds.has(floss.id));
     const newest = added.at(-1);
-    if (newest) activeFlossId = newest.id;
+    if (newest) {
+      activeFlossId = newest.id;
+      flossDeselected = false;
+    }
   }
 
   function mergeKeyFlossCandidate(
@@ -625,62 +745,120 @@
         <LanguageControl />
         <SyncControl {syncService} />
 
-        {#if canShowLegendImages}
-          <button
-            class="button legend-toggle"
-            type="button"
-            aria-pressed={legendImagesOpen}
-            disabled={keyImages.length === 0}
-            onclick={toggleLegendImages}
-            title={keyImages.length === 0
-              ? t('Keine Legenden vorhanden')
-              : legendImagesOpen
-                ? t('Legenden ausblenden')
-                : t('Legenden einblenden')}
-          >
-            <Icon name={legendImagesOpen ? 'eye-off' : 'eye'} />
-            {legendImagesOpen ? t('Legenden ausblenden') : t('Legenden einblenden')}
-          </button>
-        {/if}
+        <div class="header-save-status">
+          <SaveStatus status={editor.saveStatus} />
+        </div>
+      </div>
+
+      <div class="step-nav-row">
+        <nav class="step-nav" aria-label={t('Prozessschritte')}>
+          {#each PROJECT_STEPS as step (step)}
+            <button
+              class={activeStep === step ? 'step-button active' : 'step-button'}
+              type="button"
+              aria-current={activeStep === step ? 'step' : undefined}
+              onclick={() => selectStep(step)}
+            >
+              {getProjectStepLabel(step)}
+            </button>
+          {/each}
+        </nav>
 
         <div class="history-controls">
+          {#if canShowLegendImages}
+            <button
+              class="button legend-toggle"
+              type="button"
+              aria-pressed={legendImagesOpen}
+              disabled={keyImages.length === 0}
+              onclick={toggleLegendImages}
+              title={keyImages.length === 0
+                ? t('Keine Legenden vorhanden')
+                : legendImagesOpen
+                  ? t('Legenden ausblenden')
+                  : t('Legenden einblenden')}
+            >
+              <Icon name={legendImagesOpen ? 'eye-off' : 'eye'} />
+              {t('Legende')}
+            </button>
+          {/if}
           <button
-            class="button"
+            class="button icon-button history-button"
             type="button"
             onclick={() => editor.undo()}
             disabled={!editor.canUndo}
             title={t('Rückgängig (Strg+Z)')}
             aria-label={t('Rückgängig')}
+            aria-keyshortcuts="Control+Z Meta+Z"
           >
             <Icon name="undo" />
           </button>
           <button
-            class="button"
+            class="button icon-button history-button"
             type="button"
             onclick={() => editor.redo()}
             disabled={!editor.canRedo}
             title={t('Wiederholen (Strg+Shift+Z)')}
             aria-label={t('Wiederholen')}
+            aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y"
           >
             <Icon name="redo" />
           </button>
-          <SaveStatus status={editor.saveStatus} />
         </div>
       </div>
-
-      <nav class="step-nav" aria-label={t('Prozessschritte')}>
-        {#each PROJECT_STEPS as step (step)}
-          <button
-            class={activeStep === step ? 'step-button active' : 'step-button'}
-            type="button"
-            aria-current={activeStep === step ? 'step' : undefined}
-            onclick={() => selectStep(step)}
-          >
-            {getProjectStepLabel(step)}
-          </button>
-        {/each}
-      </nav>
     </header>
+
+    {#if remoteUpdate}
+      <div class="remote-update-banner" role="alert">
+        <div class="remote-update-text">
+          <strong>
+            {remoteUpdate.kind === 'deleted'
+              ? t('Dieses Projekt wurde auf einem anderen Gerät gelöscht.')
+              : t('Neuere Version von einem anderen Gerät verfügbar')}
+          </strong>
+          <p>
+            {remoteUpdate.kind === 'deleted'
+              ? t('Der Editor ist gesperrt, damit keine Änderungen überschrieben werden.')
+              : t('Der Editor ist gesperrt, bis du die neuere Version lädst oder deinen Stand als Kopie speicherst.')}
+          </p>
+          {#if remoteError}
+            <p class="error" role="alert">{remoteError}</p>
+          {/if}
+        </div>
+        <div class="remote-update-actions">
+          {#if remoteUpdate.kind === 'updated'}
+            <button
+              class="button button-primary button-small"
+              type="button"
+              onclick={reloadRemoteUpdate}
+              disabled={remoteAction !== null}
+            >
+              {remoteAction === 'reload' ? t('Wird geladen …') : t('Neu laden')}
+            </button>
+          {/if}
+          <button
+            class="button button-small"
+            type="button"
+            onclick={saveRemoteUpdateAsCopy}
+            disabled={remoteAction !== null}
+          >
+            {remoteAction === 'copy' ? t('Wird gespeichert …') : t('Als Kopie speichern')}
+          </button>
+          {#if remoteUpdate.kind === 'deleted'}
+            <button
+              class="button button-small"
+              type="button"
+              onclick={onBack}
+              disabled={remoteAction !== null}
+            >
+              {t('Zurück zu den Projekten')}
+            </button>
+          {/if}
+        </div>
+      </div>
+    {:else if remoteMessage}
+      <p class="remote-update-message" role="status">{remoteMessage}</p>
+    {/if}
 
     <div class={showFlossSidebar ? 'editor-body' : 'editor-body single-column'}>
       <main class="step-content">
@@ -765,7 +943,7 @@
           onAdd={addFloss}
           onUpdate={updateFloss}
           onRemove={removeFloss}
-          allowDeselect={activeStep === 'marking'}
+          allowDeselect={activeStep === 'tracing' || activeStep === 'marking'}
           keyExtractionCount={pendingKeyFlossCount}
           onOpenKeyExtraction={() => (showKeyExtraction = true)}
         />
@@ -860,15 +1038,57 @@
 
   .history-controls {
     display: flex;
-    flex-wrap: wrap;
+    flex: 0 0 auto;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.35rem;
     margin-left: auto;
+  }
+
+  .history-button {
+    width: 2.75rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    background: var(--color-surface);
+  }
+
+  .legend-toggle {
+    flex: 0 0 auto;
+    height: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0 0.7rem;
+    white-space: nowrap;
+  }
+
+  .history-button :global(svg) {
+    width: 20px;
+    height: 20px;
+  }
+
+  .history-button:not(:disabled) {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .header-save-status {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+  }
+
+  .step-nav-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
   }
 
   .step-nav {
     display: flex;
+    flex: 1 1 auto;
     gap: 0.35rem;
+    min-width: 0;
     overflow-x: auto;
     padding-bottom: 0.15rem;
   }
@@ -903,6 +1123,45 @@
     margin-top: 1.25rem;
   }
 
+  .remote-update-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted, var(--color-bg));
+  }
+
+  .remote-update-text {
+    display: grid;
+    flex: 1 1 18rem;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .remote-update-text p {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+    line-height: 1.35;
+  }
+
+  .remote-update-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .remote-update-message {
+    margin: 1rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+  }
+
   .editor-body.single-column {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -932,18 +1191,27 @@
   }
 
   @media (max-width: 1100px) {
+    .editor-page {
+      width: min(100% - 1.5rem, 80rem);
+    }
+
+    .editor-body {
+      grid-template-columns: minmax(0, 1fr) minmax(13.5rem, 17rem);
+      gap: 0.9rem;
+    }
+
     .step-workspace.legend-open {
       grid-template-columns: minmax(0, 1fr);
     }
   }
 
-  @media (max-width: 900px) {
+  @media (max-width: 700px) {
     .editor-body {
       grid-template-columns: 1fr;
     }
 
-    .history-controls {
-      margin-left: 0;
+    .step-nav-row {
+      gap: 0.45rem;
     }
   }
 </style>

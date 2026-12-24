@@ -452,7 +452,9 @@
     min-width: 0;
     max-height: calc(100vh - 2rem);
     padding: 1.1rem;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
@@ -694,10 +696,40 @@
     color: var(--color-danger);
   }
 
-  @media (max-width: 900px) {
+  /* On tablets/touch devices show existing flosses and their filters before
+     the large add/edit form so switching flosses needs no long scrolling. */
+  @media (max-width: 1100px), (pointer: coarse) {
+    .floss-sidebar > .sidebar-header {
+      order: 0;
+    }
+
+    .floss-sidebar > .list-tools {
+      order: 1;
+    }
+
+    .floss-sidebar > .floss-list,
+    .floss-sidebar > .empty-state {
+      order: 2;
+    }
+
+    .floss-sidebar > .key-extract-button {
+      order: 3;
+    }
+
+    .floss-sidebar > .add-form {
+      order: 4;
+    }
+  }
+
+  @media (max-width: 700px) {
     .floss-sidebar {
       position: static;
-      max-height: min(70vh, 36rem);
+      max-height: none;
+      overflow: visible;
+    }
+
+    .floss-list {
+      max-height: min(55vh, 30rem);
     }
   }
 </style>

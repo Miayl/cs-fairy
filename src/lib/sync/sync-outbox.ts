@@ -33,10 +33,12 @@ export class IndexedDbSyncOutbox {
     );
   }
 
-  async enqueueProject(projectId: string): Promise<void> {
+  async enqueueProject(projectId: string, options: { restore?: boolean } = {}): Promise<void> {
     const database = await this.getDatabase();
     const transaction = database.transaction('syncOutbox', 'readwrite');
     const store = transaction.objectStore('syncOutbox');
+    const existing = await store.get(projectKey(projectId));
+    const restore = options.restore === true || existing?.restore === true;
     await store.delete(deleteKey(projectId));
     await store.put({
       id: projectKey(projectId),
@@ -45,6 +47,7 @@ export class IndexedDbSyncOutbox {
       token: createId(),
       enqueuedAt: new Date().toISOString(),
       attempts: 0,
+      ...(restore ? { restore: true } : {}),
     });
     await transaction.done;
   }
@@ -84,6 +87,11 @@ export class IndexedDbSyncOutbox {
       attempts: 0,
     });
     await transaction.done;
+  }
+
+  async hasPendingDelete(projectId: string): Promise<boolean> {
+    const database = await this.getDatabase();
+    return (await database.get('syncOutbox', deleteKey(projectId))) !== undefined;
   }
 
   async clearProject(projectId: string): Promise<void> {

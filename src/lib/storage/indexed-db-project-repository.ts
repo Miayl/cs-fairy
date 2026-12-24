@@ -35,21 +35,26 @@ import {
   type Project,
   resolveFlossBrand,
 } from '../../domain/project/model';
+import { makeUniqueProjectName } from '../../domain/project/project-name';
 import {
   getStitchSymbolByCharacter,
   normalizeStitchSymbolId,
 } from '../../lib/symbols/stitch-symbols';
 import type { ProjectHistory } from '../history/project-history';
-import { limitHistory } from '../history/project-history';
+import { createEmptyHistory, limitHistory } from '../history/project-history';
 import { APP_DATABASE_NAME, type CsFairyDatabase, openAppDatabase } from './database';
 import {
+  type DeleteProjectOptions,
   type ImportProjectOptions,
   type ImportProjectPayload,
   ProjectAlreadyExistsError,
   type ProjectRepository,
   type RectifiedImageBlobInput,
   type RectifiedImageRecord,
+  type TrashProjectRecord,
 } from './project-repository';
+
+const MAX_TRASH_ENTRIES = 3;
 
 type StoredProject = Project & {
   threads?: Floss[];
@@ -598,13 +603,14 @@ export class IndexedDbProjectRepository implements ProjectRepository {
     const database = await this.getDatabase();
     const { project, history, images, rectifiedImages = [] } = payload;
     const transaction = database.transaction(
-      ['projects', 'projectHistory', 'imageBlobs', 'rectifiedImages'],
+      ['projects', 'projectHistory', 'imageBlobs', 'rectifiedImages', 'projectTrash'],
       'readwrite',
     );
     const projects = transaction.objectStore('projects');
     const histories = transaction.objectStore('projectHistory');
     const blobs = transaction.objectStore('imageBlobs');
     const rectified = transaction.objectStore('rectifiedImages');
+    const trash = transaction.objectStore('projectTrash');
 
     const existingProject = await projects.get(project.id);
     if (existingProject && !options.replaceExisting) {
@@ -652,26 +658,113 @@ export class IndexedDbProjectRepository implements ProjectRepository {
         createdAt,
       });
     }
+    await trash.delete(project.id);
     await transaction.done;
   }
 
-  async deleteProject(projectId: string): Promise<void> {
+  async deleteProject(projectId: string, options: DeleteProjectOptions = {}): Promise<void> {
     const database = await this.getDatabase();
-    const imageIds = await database.getAllKeysFromIndex('imageBlobs', 'by-projectId', projectId);
     const transaction = database.transaction(
-      ['projects', 'projectHistory', 'imageBlobs', 'rectifiedImages'],
+      ['projects', 'projectHistory', 'imageBlobs', 'rectifiedImages', 'projectTrash'],
       'readwrite',
     );
+    const projects = transaction.objectStore('projects');
+    const histories = transaction.objectStore('projectHistory');
+    const blobs = transaction.objectStore('imageBlobs');
+    const rectified = transaction.objectStore('rectifiedImages');
+    const trash = transaction.objectStore('projectTrash');
 
-    transaction.objectStore('projects').delete(projectId);
-    transaction.objectStore('projectHistory').delete(projectId);
+    if (options.archive !== false) {
+      const storedProject = await projects.get(projectId);
+      if (storedProject) {
+        const history = (await histories.get(projectId)) ?? createEmptyHistory(projectId);
+        const imageRecords = await blobs.index('by-projectId').getAll(projectId);
+        const deletedAt = new Date().toISOString();
+        await trash.put({
+          id: projectId,
+          project: normalizeProject(storedProject),
+          history: limitHistory(history),
+          images: imageRecords.map((record) => ({
+            imageId: record.imageId,
+            blob: record.blob,
+          })),
+          deletedAt,
+          source: options.source ?? 'local',
+        });
+        const entries = await trash.getAll();
+        entries.sort(
+          (left, right) =>
+            right.deletedAt.localeCompare(left.deletedAt) || left.id.localeCompare(right.id),
+        );
+        for (const expired of entries.slice(MAX_TRASH_ENTRIES)) {
+          await trash.delete(expired.id);
+        }
+      }
+    }
 
+    const imageIds = (await blobs.index('by-projectId').getAllKeys(projectId)) as string[];
+    projects.delete(projectId);
+    histories.delete(projectId);
     for (const imageId of imageIds) {
-      transaction.objectStore('imageBlobs').delete(imageId);
-      transaction.objectStore('rectifiedImages').delete(imageId);
+      blobs.delete(imageId);
+      rectified.delete(imageId);
     }
 
     await transaction.done;
+  }
+
+  async listTrash(): Promise<TrashProjectRecord[]> {
+    const database = await this.getDatabase();
+    const entries = await database.getAll('projectTrash');
+    return entries.sort(
+      (left, right) =>
+        right.deletedAt.localeCompare(left.deletedAt) || left.id.localeCompare(right.id),
+    );
+  }
+
+  async restoreTrashProject(trashId: string): Promise<Project> {
+    const database = await this.getDatabase();
+    const transaction = database.transaction(
+      ['projects', 'projectHistory', 'imageBlobs', 'projectTrash'],
+      'readwrite',
+    );
+    const projects = transaction.objectStore('projects');
+    const histories = transaction.objectStore('projectHistory');
+    const blobs = transaction.objectStore('imageBlobs');
+    const trash = transaction.objectStore('projectTrash');
+
+    const entry = await trash.get(trashId);
+    if (!entry) throw new Error(`Deleted project ${trashId} was not found.`);
+    if (await projects.get(entry.project.id)) {
+      throw new ProjectAlreadyExistsError(entry.project.id);
+    }
+    const existingNames = (await projects.getAll()).map((candidate) => candidate.name);
+    const restoredAt = new Date().toISOString();
+    const restored: Project = {
+      ...entry.project,
+      name: makeUniqueProjectName(entry.project.name, existingNames),
+      updatedAt: restoredAt,
+      revision: entry.project.revision + 1,
+    };
+
+    await projects.put(restored);
+    await histories.put(limitHistory(entry.history ?? createEmptyHistory(restored.id)));
+    for (const image of entry.images) {
+      await blobs.put({
+        imageId: image.imageId,
+        projectId: restored.id,
+        blob: image.blob,
+        createdAt: restoredAt,
+      });
+    }
+    await trash.delete(trashId);
+    await transaction.done;
+    return restored;
+  }
+
+  async removeTrashEntry(trashId: string): Promise<void> {
+    const database = await this.getDatabase();
+    await database.delete('projectTrash', trashId);
   }
 
   async putImageBlob(imageId: string, projectId: string, blob: Blob): Promise<void> {

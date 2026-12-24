@@ -1,7 +1,7 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 import type { Project } from '../../domain/project/model';
 import type { ProjectHistory } from '../history/project-history';
-import type { RectifiedImageRecord } from './project-repository';
+import type { RectifiedImageRecord, TrashProjectRecord } from './project-repository';
 
 export interface ImageBlobRecord {
   imageId: string;
@@ -21,6 +21,7 @@ export interface SyncOutboxRecord {
   enqueuedAt: string;
   attempts: number;
   lastError?: string;
+  restore?: boolean;
 }
 
 export interface CsFairyDatabase extends DBSchema {
@@ -50,10 +51,14 @@ export interface CsFairyDatabase extends DBSchema {
       'by-projectId': string;
     };
   };
+  projectTrash: {
+    key: string;
+    value: TrashProjectRecord;
+  };
 }
 
 export const APP_DATABASE_NAME = 'cs-fairy';
-export const APP_DATABASE_VERSION = 4;
+export const APP_DATABASE_VERSION = 5;
 
 export function openAppDatabase(
   name: string = APP_DATABASE_NAME,
@@ -89,6 +94,12 @@ export function openAppDatabase(
       // can be included in project export archives.
       if (oldVersion < 4 && !database.objectStoreNames.contains('rectifiedImages')) {
         database.createObjectStore('rectifiedImages', { keyPath: 'imageId' });
+      }
+
+      // Keep the last three deleted projects (state, history and image blobs)
+      // so local or remote deletions can be restored.
+      if (oldVersion < 5 && !database.objectStoreNames.contains('projectTrash')) {
+        database.createObjectStore('projectTrash', { keyPath: 'id' });
       }
     },
   });

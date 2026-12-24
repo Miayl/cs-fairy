@@ -174,6 +174,10 @@
       .map((point) => `${point?.x.toFixed(6)},${point?.y.toFixed(6)}`)
       .join(';');
   });
+  const suggestionKey = $derived(
+    selectedImage && cornerSignature ? `${selectedImage.id}:${cornerSignature}` : null,
+  );
+  let dismissedSuggestionKey = $state<string | null>(null);
 
   function isPristineDefaultGrid(candidate: ImageGrid): boolean {
     return (
@@ -253,6 +257,9 @@
 
     input.value = String(value);
     if (value !== fallback) {
+      // Once the user deliberately adjusts the size, stop offering the
+      // detection suggestion for this corner layout.
+      if (suggestionKey) dismissedSuggestionKey = suggestionKey;
       onSetGridSize(selectedImage.id, { [field]: value });
     }
   }
@@ -262,6 +269,7 @@
   }
 
   function handleResetCorners(): void {
+    dismissedSuggestionKey = null;
     if (selectedImage) onResetGridCorners(selectedImage.id);
   }
 
@@ -457,12 +465,12 @@
           aria-pressed={grid?.straighteningEnabled ?? false}
           title={
             grid?.straighteningEnabled
-              ? t('Begradigung deaktivieren (Originalbild bleibt erhalten)')
+              ? t('Begradigung zurücksetzen (Originalbild bleibt erhalten)')
               : t('Bild anhand des Rasters nicht-destruktiv begradigen')
           }
         >
-          <Icon name="straighten" />
-          {grid?.straighteningEnabled ? t('Begradigt') : t('Begradigen')}
+          <Icon name={grid?.straighteningEnabled ? 'rotate-ccw' : 'straighten'} />
+          {grid?.straighteningEnabled ? t('Begradigung zurücksetzen') : t('Begradigen')}
         </button>
         {#if grid?.straighteningEnabled && isGridComplete(grid.corners)}
           <button
@@ -501,10 +509,12 @@
             })}
           </span>
           {#if grid && (grid.columns !== gridSuggestion.columns || grid.rows !== gridSuggestion.rows)}
-            <button class="button button-small" type="button" onclick={handleApplySuggestion}>
-              <Icon name="check" />
-              {t('Vorschlag übernehmen')}
-            </button>
+            {#if suggestionKey && dismissedSuggestionKey !== suggestionKey}
+              <button class="button button-small" type="button" onclick={handleApplySuggestion}>
+                <Icon name="check" />
+                {t('Vorschlag übernehmen')}
+              </button>
+            {/if}
           {:else}
             <span class="suggestion-applied">{t('übernommen')}</span>
           {/if}

@@ -5,8 +5,8 @@ export interface SupabaseSyncConfig {
   anonKey: string;
 }
 
-const CONFIG_STORAGE_KEY = 'cs-fairy.supabase-sync';
 const MODE_STORAGE_KEY = 'cs-fairy.sync-mode';
+const ENV_NAMES = 'VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY';
 
 function isSecretKey(key: string): boolean {
   if (key.startsWith('sb_secret_')) return true;
@@ -26,19 +26,19 @@ export function normalizeSupabaseSyncConfig(input: SupabaseSyncConfig): Supabase
   const url = input.url.trim().replace(/\/+$/, '');
   const anonKey = input.anonKey.trim();
   if (!url) {
-    throw new Error('Bitte eine Supabase-URL angeben.');
+    throw new Error('Bitte eine Cloud-URL angeben.');
   }
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
-    throw new Error('Die Supabase-URL ist ungültig.');
+    throw new Error('Die Cloud-URL ist ungültig.');
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error('Die Supabase-URL muss mit http:// oder https:// beginnen.');
+    throw new Error('Die Cloud-URL muss mit http:// oder https:// beginnen.');
   }
   if (!anonKey) {
-    throw new Error('Bitte den Supabase-Anon-Key angeben.');
+    throw new Error('Bitte den Cloud-Anon-Key angeben.');
   }
   if (isSecretKey(anonKey)) {
     throw new Error(
@@ -49,29 +49,21 @@ export function normalizeSupabaseSyncConfig(input: SupabaseSyncConfig): Supabase
 }
 
 export function loadSupabaseSyncConfig(): SupabaseSyncConfig | null {
-  try {
-    const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
-    if (raw === null) return defaultSupabaseSyncConfig();
-    if (raw === 'null') return null;
-    const parsed = JSON.parse(raw) as Partial<SupabaseSyncConfig>;
-    if (typeof parsed.url !== 'string' || typeof parsed.anonKey !== 'string') return null;
-    return normalizeSupabaseSyncConfig({ url: parsed.url, anonKey: parsed.anonKey });
-  } catch {
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  if (typeof url !== 'string' || typeof anonKey !== 'string') return null;
+  if (!url.trim() || !anonKey.trim()) {
+    console.error(
+      `Cloud configuration is missing. Set ${ENV_NAMES} in .env.local and restart the app.`,
+    );
     return null;
   }
-}
-
-export function saveSupabaseSyncConfig(config: SupabaseSyncConfig | null): void {
   try {
-    if (!config) {
-      localStorage.setItem(CONFIG_STORAGE_KEY, 'null');
-      return;
-    }
-    const normalized = normalizeSupabaseSyncConfig(config);
-    localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(normalized));
+    return normalizeSupabaseSyncConfig({ url, anonKey });
   } catch (error) {
-    if (error instanceof Error) throw error;
-    throw new Error('Die Supabase-Konfiguration konnte nicht gespeichert werden.');
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Cloud configuration from .env.local is invalid: ${message}`);
+    return null;
   }
 }
 
@@ -89,16 +81,5 @@ export function saveSupabaseSyncMode(mode: SupabaseSyncMode): void {
     localStorage.setItem(MODE_STORAGE_KEY, mode);
   } catch {
     // Storage may be unavailable in restricted browser modes.
-  }
-}
-
-export function defaultSupabaseSyncConfig(): SupabaseSyncConfig | null {
-  const url = import.meta.env.VITE_SUPABASE_URL;
-  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-  if (typeof url !== 'string' || typeof anonKey !== 'string') return null;
-  try {
-    return normalizeSupabaseSyncConfig({ url, anonKey });
-  } catch {
-    return null;
   }
 }

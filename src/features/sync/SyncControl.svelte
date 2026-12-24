@@ -1,6 +1,10 @@
 <script lang="ts">
+  import { formatBytes } from '../../lib/format-bytes';
   import type { SupabaseSyncMode } from '../../lib/sync/supabase-config';
-  import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
+  import type {
+    ImageTransfer,
+    SupabaseSyncService,
+  } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import { getLocale, t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
 
@@ -11,37 +15,49 @@
   let { syncService }: Props = $props();
 
   let dialog = $state<HTMLDialogElement>();
-  let url = $state('');
-  let anonKey = $state('');
   let email = $state('');
   let password = $state('');
   let busy = $state(false);
   let error = $state<string | null>(null);
   let message = $state<string | null>(null);
-  let showSecrets = $state(false);
 
   const statusLabel = $derived.by(() => {
     switch (syncService.status) {
       case 'local-only':
         return syncService.config ? t('Lokal') : t('Nur lokal');
       case 'connecting':
-        return t('Prüfe Anmeldung …');
+        return t('Verbinde …');
       case 'signed-out':
-        return t('Supabase: abgemeldet');
+        return t('Abgemeldet');
       case 'syncing':
         return t('Läuft …');
+      case 'conflict':
+        return t('Konflikt ({count})', { count: syncService.conflicts.length });
       case 'offline':
         return syncService.pendingCount > 0
-          ? t('Offline · {count} ausstehend', { count: syncService.pendingCount })
+          ? t('Offline · {count}', { count: syncService.pendingCount })
           : t('Offline');
       case 'error':
-        return t('Sync-Fehler');
+        return t('Fehler');
       case 'pending':
         return t('{count} ausstehend', { count: syncService.pendingCount });
       case 'synced':
         return t('Aktuell');
     }
   });
+
+  const sizingLabel = $derived(
+    [
+      t('Verbinde …'),
+      t('Abgemeldet'),
+      t('Konflikt ({count})', { count: 99 }),
+      t('Offline · {count}', { count: 999 }),
+      t('Offline'),
+      t('Fehler'),
+      t('{count} ausstehend', { count: 999 }),
+      t('Aktuell'),
+    ].reduce((longest, candidate) => (candidate.length > longest.length ? candidate : longest)),
+  );
 
   const dateFormatter = $derived(
     new Intl.DateTimeFormat(getLocale() === 'de' ? 'de-DE' : 'en-US', {
@@ -54,13 +70,15 @@
     return timestamp ? dateFormatter.format(new Date(timestamp)) : t('noch nie');
   }
 
+  function transferPercent(transfer: ImageTransfer): number {
+    if (transfer.totalBytes <= 0) return 0;
+    return Math.min(100, Math.round((transfer.loadedBytes / transfer.totalBytes) * 100));
+  }
+
   function openDialog(): void {
-    url = syncService.config?.url ?? '';
-    anonKey = syncService.config?.anonKey ?? '';
     password = '';
     error = null;
     message = null;
-    showSecrets = false;
     dialog?.showModal();
   }
 
@@ -80,46 +98,9 @@
       message =
         mode === 'local'
           ? t('Lokaler Modus aktiv – Änderungen werden nur lokal gespeichert.')
-          : t('Supabase-Sync aktiviert.');
+          : t('Cloud-Sync aktiviert.');
     } catch (cause) {
       error = errorText(cause, t('Modus konnte nicht gewechselt werden.'));
-    }
-  }
-
-  async function handleSaveConfig(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
-    busy = true;
-    error = null;
-    message = null;
-    try {
-      await syncService.saveConfig({ url, anonKey });
-      message = t('Supabase-Konfiguration gespeichert.');
-    } catch (cause) {
-      error = errorText(cause, t('Konfiguration konnte nicht gespeichert werden.'));
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function handleClearConfig(): Promise<void> {
-    const confirmed = window.confirm(
-      t('Supabase-Konfiguration wirklich entfernen? Die lokalen Projekte bleiben erhalten.'),
-    );
-    if (!confirmed) return;
-    busy = true;
-    error = null;
-    message = null;
-    try {
-      await syncService.clearConfig();
-      url = '';
-      anonKey = '';
-      email = '';
-      password = '';
-      message = t('Supabase-Konfiguration entfernt. Es wird wieder nur lokal gespeichert.');
-    } catch (cause) {
-      error = errorText(cause, t('Konfiguration konnte nicht entfernt werden.'));
-    } finally {
-      busy = false;
     }
   }
 
@@ -191,10 +172,12 @@
   type="button"
   onclick={openDialog}
   aria-label={t('Synchronisation: {status}', { status: statusLabel })}
-  title={t('Supabase-Synchronisation und Einstellungen')}
+  title={t('Cloud-Synchronisation und Einstellungen')}
 >
   <span class={`sync-dot status-${syncService.status}`} aria-hidden="true"></span>
-  <span>Sync: {statusLabel}</span>
+  <span class="sync-status-text" data-sizer={`Sync: ${sizingLabel}`}>
+    <span>Sync: {statusLabel}</span>
+  </span>
 </button>
 
 <dialog
@@ -204,14 +187,13 @@
   onclose={() => {
     error = null;
     message = null;
-    showSecrets = false;
   }}
 >
   <div class="sync-dialog-header">
     <div>
-      <h2 id="sync-dialog-heading">{t('Supabase-Synchronisation')}</h2>
+      <h2 id="sync-dialog-heading">{t('Cloud-Synchronisation')}</h2>
       <p class="sync-dialog-subtitle">
-        {t('Optionaler Cloud-Sync zwischen Geräten. Ohne Konfiguration bleiben alle Projekte lokal.')}
+        {t('Optionaler Cloud-Sync zwischen Geräten.')}
       </p>
     </div>
     <button
@@ -258,10 +240,10 @@
             disabled={!syncService.config}
             onclick={() => handleModeChange('supabase')}
             title={syncService.config
-              ? t('Mit Supabase synchronisieren')
-              : t('Zuerst Supabase-Konfiguration speichern')}
+              ? t('Mit Cloud synchronisieren')
+              : t('Cloud ist nicht konfiguriert (siehe .env.local).')}
           >
-            Supabase
+            Cloud
           </button>
         </div>
       </fieldset>
@@ -270,11 +252,6 @@
         {statusLabel}
       </p>
       {#if syncService.config}
-        <p class="sync-meta">
-          {t('Projekt')}: <span class="sync-url"
-            >{showSecrets ? syncService.config.url : '••••••••••••'}</span
-          >
-        </p>
         {#if syncService.userEmail}
           <p class="sync-meta">{t('Angemeldet als')} <strong>{syncService.userEmail}</strong></p>
         {/if}
@@ -285,11 +262,11 @@
         {#if syncService.pendingCount > 0}
           {#if syncService.mode === 'local'}
             <p class="sync-hint">
-              {t('Im lokalen Modus werden Änderungen nur lokal gespeichert und vorgemerkt. Beim Wechsel zu Supabase werden sie übertragen.')}
+              {t('Im lokalen Modus werden Änderungen nur lokal gespeichert und vorgemerkt. Beim Wechsel zu Cloud werden sie übertragen.')}
             </p>
           {:else}
             <p class="sync-hint">
-              {t('Ausstehende Änderungen werden automatisch nachgeholt, sobald Supabase erreichbar ist.')}
+              {t('Ausstehende Änderungen werden automatisch nachgeholt, sobald Cloud erreichbar ist.')}
             </p>
           {/if}
         {/if}
@@ -302,7 +279,7 @@
               disabled={busy || syncService.syncing || !syncService.userId}
             >
               <Icon name="rotate-ccw" />
-              {syncService.syncing ? t('Läuft …') : t('Jetzt synchronisieren')}
+              {syncService.syncing ? t('Läuft …') : t('Synchronisieren')}
             </button>
           {/if}
           {#if syncService.userEmail}
@@ -315,70 +292,53 @@
               {t('Abmelden')}
             </button>
           {/if}
-          <button
-            class="button button-small button-danger"
-            type="button"
-            onclick={handleClearConfig}
-            disabled={busy}
-          >
-            {t('Konfiguration entfernen')}
-          </button>
         </div>
+      {:else}
+        <p class="sync-hint">
+          {t('Cloud ist nicht konfiguriert. Setze VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY in .env.local und starte die App neu.')}
+        </p>
       {/if}
     </section>
 
-    <section class="sync-section" aria-labelledby="sync-config-heading">
-      <div class="sync-section-heading">
-        <h3 id="sync-config-heading">{t('Supabase-Projekt')}</h3>
-        <button
-          class="button button-ghost icon-button"
-          type="button"
-          aria-label={showSecrets ? t('URL und Key verbergen') : t('URL und Key anzeigen')}
-          aria-pressed={showSecrets}
-          title={showSecrets ? t('URL und Key verbergen') : t('URL und Key anzeigen')}
-          onclick={() => (showSecrets = !showSecrets)}
-        >
-          <Icon name={showSecrets ? 'eye-off' : 'eye'} />
-        </button>
-      </div>
-      <form class="sync-form" onsubmit={handleSaveConfig}>
-        <label class="field-label">
-          {t('Supabase-URL')}
-          <input
-            class="input"
-            type={showSecrets ? 'url' : 'password'}
-            placeholder="https://dein-projekt.supabase.co"
-            autocomplete="off"
-            bind:value={url}
-            disabled={busy}
-            required
-          />
-        </label>
-        <label class="field-label">
-          {t('Anon-/Publishable-Key')}
-          <input
-            class="input"
-            type={showSecrets ? 'text' : 'password'}
-            spellcheck="false"
-            autocomplete="off"
-            bind:value={anonKey}
-            disabled={busy}
-            required
-          />
-        </label>
-        <div class="sync-actions">
-          <button
-            class="button button-primary button-small icon-button"
-            type="submit"
-            disabled={busy}
-            aria-label={t('Konfiguration speichern')}
-            title={t('Konfiguration speichern')}
-          >
-            <Icon name="save" />
-          </button>
-        </div>
-      </form>
-    </section>
+    {#if syncService.imageTransfers.length > 0}
+      <section class="sync-section" aria-labelledby="sync-transfers-heading">
+        <h3 id="sync-transfers-heading">{t('Bildübertragungen')}</h3>
+        <ul class="sync-transfer-list">
+          {#each syncService.imageTransfers as transfer (transfer.id)}
+            <li
+              class={transfer.status === 'error'
+                ? 'sync-transfer transfer-error'
+                : 'sync-transfer'}
+            >
+              <div class="sync-transfer-head">
+                <span class="sync-transfer-name">{transfer.fileName}</span>
+                <span class="sync-transfer-percent">
+                  {transfer.status === 'error'
+                    ? t('Fehler')
+                    : `${transferPercent(transfer)} %`}
+                </span>
+              </div>
+              {#if transfer.status === 'error'}
+                <p class="error sync-transfer-error">{transfer.error ?? t('Fehler')}</p>
+                <p class="sync-meta">{transfer.projectName} · {transfer.direction === 'upload' ? t('Upload') : t('Download')}</p>
+              {:else}
+                <progress
+                  max={Math.max(transfer.totalBytes, 1)}
+                  value={transfer.loadedBytes}
+                  aria-label={transfer.fileName}
+                ></progress>
+                <p class="sync-meta">
+                  {transfer.direction === 'upload' ? t('Upload') : t('Download')} ·
+                  {formatBytes(transfer.loadedBytes)} / {transfer.totalBytes > 0
+                    ? formatBytes(transfer.totalBytes)
+                    : '?'} · {transfer.projectName}
+                </p>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
 
     {#if syncService.config}
       <section class="sync-section" aria-labelledby="sync-auth-heading">
@@ -423,7 +383,7 @@
               </button>
             </div>
             <p class="sync-hint">
-              {t('Neu hier? Registriere dich mit E-Mail und Passwort. Je nach Supabase-Einstellung musst du die E-Mail-Adresse zuerst bestätigen.')}
+              {t('Neu hier? Registriere dich mit E-Mail und Passwort. Je nach Cloud-Einstellung musst du die E-Mail-Adresse zuerst bestätigen.')}
             </p>
           </form>
         {/if}
@@ -434,7 +394,23 @@
 
 <style>
   .sync-status-button {
-    gap: 0.4rem;
+    flex: 0 0 auto;
+    justify-content: flex-start;
+  }
+
+  .sync-status-text {
+    display: grid;
+  }
+
+  .sync-status-text::before {
+    grid-area: 1 / 1;
+    content: attr(data-sizer);
+    visibility: hidden;
+    white-space: nowrap;
+  }
+
+  .sync-status-text > span {
+    grid-area: 1 / 1;
     white-space: nowrap;
   }
 
@@ -459,7 +435,8 @@
 
   .sync-dot.status-signed-out,
   .sync-dot.status-offline,
-  .sync-dot.status-error {
+  .sync-dot.status-error,
+  .sync-dot.status-conflict {
     background: var(--color-danger, #d55e00);
   }
 
@@ -530,13 +507,6 @@
     font-size: 0.95rem;
   }
 
-  .sync-section-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
   .sync-status-line {
     display: flex;
     align-items: center;
@@ -578,10 +548,6 @@
     line-height: 1.35;
   }
 
-  .sync-url {
-    overflow-wrap: anywhere;
-  }
-
   .sync-hint {
     margin: 0;
     color: var(--color-text-muted);
@@ -598,5 +564,57 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
+  }
+
+  .sync-transfer-list {
+    display: grid;
+    gap: 0.55rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .sync-transfer {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
+
+  .sync-transfer.transfer-error {
+    border-color: var(--color-danger);
+  }
+
+  .sync-transfer-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .sync-transfer-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+    font-size: 0.86rem;
+  }
+
+  .sync-transfer-percent {
+    flex: 0 0 auto;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+  }
+
+  .sync-transfer progress {
+    width: 100%;
+    height: 0.5rem;
+  }
+
+  .sync-transfer-error {
+    margin: 0;
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
   }
 </style>

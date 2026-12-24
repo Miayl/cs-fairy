@@ -47,7 +47,7 @@ describe('sync JSON compression', () => {
 
   it('reports invalid compressed payloads', () => {
     expect(() => decodeSyncJson({ __csFairyGzip: 'not-valid-base64-or-gzip' })).toThrow(
-      'Komprimierte Projektdaten von Supabase konnten nicht gelesen werden.',
+      'Komprimierte Projektdaten von Cloud konnten nicht gelesen werden.',
     );
   });
 
@@ -95,17 +95,17 @@ describe('sync asset extraction', () => {
     const bytes = encodeSyncAssets(assets);
     expect(decodeSyncAssets(bytes)).toEqual(assets);
     expect(() => decodeSyncAssets(new Uint8Array([1, 2, 3]))).toThrow(
-      'Symbol-Assets von Supabase konnten nicht gelesen werden.',
+      'Symbol-Assets von Cloud konnten nicht gelesen werden.',
     );
     expect(() =>
       decodeSyncAssets(encodeSyncAssets({ bad: 1 } as unknown as Record<string, string>)),
-    ).toThrow('Symbol-Assets von Supabase konnten nicht gelesen werden.');
+    ).toThrow('Symbol-Assets von Cloud konnten nicht gelesen werden.');
   });
 
   it('reports missing assets when restoring sentinels', async () => {
     const extracted = await extractSyncAssets({ icon: ICON_DATA_URL });
     expect(() => restoreSyncAssets(extracted.value, {})).toThrow(
-      'Verknüpftes Symbol-Asset fehlt in Supabase.',
+      'Verknüpftes Symbol-Asset fehlt in Cloud.',
     );
   });
 });

@@ -84,6 +84,18 @@ const EN: Record<string, string> = {
   'Ein Projekt mit dem Namen „{name}“ existiert bereits.':
     'A project named “{name}” already exists.',
   'Projekt „{name}“ wirklich löschen?': 'Really delete project “{name}”?',
+  Papierkorb: 'Trash',
+  'Keine gelöschten Projekte.': 'No deleted projects.',
+  'Die zuletzt gelöschten Projekte können wiederhergestellt werden (maximal 3).':
+    'The most recently deleted projects can be restored (maximum 3).',
+  'Gelöscht am': 'Deleted on',
+  'Auf anderem Gerät gelöscht': 'Deleted on another device',
+  'Lokal gelöscht': 'Deleted locally',
+  Wiederherstellen: 'Restore',
+  'Wird wiederhergestellt …': 'Restoring …',
+  'Projekt „{name}“ wurde wiederhergestellt.': 'Project “{name}” was restored.',
+  'Projekt konnte nicht wiederhergestellt werden.': 'Project could not be restored.',
+  'Projekt existiert bereits.': 'Project already exists.',
   'Projekt „{name}“ wurde exportiert.': 'Project “{name}” was exported.',
   'Projekt „{name}“ wurde importiert.': 'Project “{name}” was imported.',
   'Projekt „{name}“ wurde als Kopie importiert.': 'Project “{name}” was imported as a copy.',
@@ -237,25 +249,29 @@ const EN: Record<string, string> = {
   Lokal: 'Local',
   'Nur lokal': 'Local only',
   'Prüfe Anmeldung …': 'Checking sign-in …',
-  'Supabase: abgemeldet': 'Supabase: signed out',
+  'Verbinde …': 'Connecting …',
+  'Cloud: abgemeldet': 'Cloud: signed out',
+  Abgemeldet: 'Signed out',
   'Läuft …': 'Running …',
   'Offline · {count} ausstehend': 'Offline · {count} pending',
+  'Offline · {count}': 'Offline · {count}',
   Offline: 'Offline',
   'Sync-Fehler': 'Sync error',
   '{count} ausstehend': '{count} pending',
   Aktuell: 'Up to date',
+  Synchronisiert: 'Synchronized',
+  Konflikt: 'Conflict',
+  Fehler: 'Error',
+  Bildübertragungen: 'Image transfers',
+  'Bild wird hochgeladen': 'Uploading image',
+  'Bild wird heruntergeladen': 'Downloading image',
+  Upload: 'Upload',
+  Download: 'Download',
   'noch nie': 'never',
   'Lokaler Modus aktiv – Änderungen werden nur lokal gespeichert.':
     'Local mode active – changes are stored locally only.',
-  'Supabase-Sync aktiviert.': 'Supabase sync enabled.',
+  'Cloud-Sync aktiviert.': 'Cloud sync enabled.',
   'Modus konnte nicht gewechselt werden.': 'Could not switch mode.',
-  'Supabase-Konfiguration gespeichert.': 'Supabase configuration saved.',
-  'Konfiguration konnte nicht gespeichert werden.': 'Configuration could not be saved.',
-  'Supabase-Konfiguration wirklich entfernen? Die lokalen Projekte bleiben erhalten.':
-    'Really remove the Supabase configuration? Local projects are kept.',
-  'Supabase-Konfiguration entfernt. Es wird wieder nur lokal gespeichert.':
-    'Supabase configuration removed. Changes are stored locally only again.',
-  'Konfiguration konnte nicht entfernt werden.': 'Configuration could not be removed.',
   'Angemeldet und synchronisiert.': 'Signed in and synchronized.',
   'Anmeldung fehlgeschlagen.': 'Sign-in failed.',
   'Registrierung fehlgeschlagen.': 'Sign-up failed.',
@@ -265,33 +281,26 @@ const EN: Record<string, string> = {
   'Synchronisierung abgeschlossen.': 'Synchronization complete.',
   'Synchronisierung fehlgeschlagen.': 'Synchronization failed.',
   'Synchronisation: {status}': 'Synchronization: {status}',
-  'Supabase-Synchronisation und Einstellungen': 'Supabase synchronization and settings',
-  'Supabase-Synchronisation': 'Supabase synchronization',
-  'Optionaler Cloud-Sync zwischen Geräten. Ohne Konfiguration bleiben alle Projekte lokal.':
-    'Optional cloud sync between devices. Without configuration all projects stay local.',
+  'Cloud-Synchronisation und Einstellungen': 'Cloud synchronization and settings',
+  'Cloud-Synchronisation': 'Cloud synchronization',
+  'Optionaler Cloud-Sync zwischen Geräten.': 'Optional cloud sync between devices.',
   'Synchronisations-Einstellungen schließen': 'Close synchronization settings',
   'Letzter Sync-Fehler': 'Last sync error',
   Status: 'Status',
   Speichermodus: 'Storage mode',
-  'Mit Supabase synchronisieren': 'Synchronize with Supabase',
-  'Zuerst Supabase-Konfiguration speichern': 'Save Supabase configuration first',
-  Projekt: 'Project',
+  'Mit Cloud synchronisieren': 'Synchronize with Cloud',
+  'Cloud ist nicht konfiguriert (siehe .env.local).': 'Cloud is not configured (see .env.local).',
+  'Cloud ist nicht konfiguriert. Setze VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY in .env.local und starte die App neu.':
+    'Cloud is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local and restart the app.',
   'Angemeldet als': 'Signed in as',
   'Ausstehende Änderungen': 'Pending changes',
   'Letzter Sync': 'Last sync',
-  'Im lokalen Modus werden Änderungen nur lokal gespeichert und vorgemerkt. Beim Wechsel zu Supabase werden sie übertragen.':
-    'In local mode changes are stored and queued locally. They are transferred when switching to Supabase.',
-  'Ausstehende Änderungen werden automatisch nachgeholt, sobald Supabase erreichbar ist.':
-    'Pending changes are retried automatically once Supabase is reachable.',
-  'Jetzt synchronisieren': 'Sync now',
+  'Im lokalen Modus werden Änderungen nur lokal gespeichert und vorgemerkt. Beim Wechsel zu Cloud werden sie übertragen.':
+    'In local mode changes are stored and queued locally. They are transferred when switching to Cloud.',
+  'Ausstehende Änderungen werden automatisch nachgeholt, sobald Cloud erreichbar ist.':
+    'Pending changes are retried automatically once Cloud is reachable.',
+  Synchronisieren: 'Sync',
   Abmelden: 'Sign out',
-  'Konfiguration entfernen': 'Remove configuration',
-  'Supabase-Projekt': 'Supabase project',
-  'URL und Key verbergen': 'Hide URL and key',
-  'URL und Key anzeigen': 'Show URL and key',
-  'Supabase-URL': 'Supabase URL',
-  'Anon-/Publishable-Key': 'Anon/publishable key',
-  'Konfiguration speichern': 'Save configuration',
   Anmeldung: 'Sign in',
   'Du bist als': 'You are signed in as',
   'angemeldet.': '.',
@@ -299,16 +308,56 @@ const EN: Record<string, string> = {
   Passwort: 'Password',
   Anmelden: 'Sign in',
   Registrieren: 'Sign up',
-  'Neu hier? Registriere dich mit E-Mail und Passwort. Je nach Supabase-Einstellung musst du die E-Mail-Adresse zuerst bestätigen.':
-    'New here? Sign up with email and password. Depending on your Supabase settings you may need to confirm your email address first.',
+  'Neu hier? Registriere dich mit E-Mail und Passwort. Je nach Cloud-Einstellung musst du die E-Mail-Adresse zuerst bestätigen.':
+    'New here? Sign up with email and password. Depending on your Cloud settings you may need to confirm your email address first.',
+  unbekannt: 'unknown',
+  'Konflikt ({count})': 'Conflict ({count})',
+  'Sync-Konflikte: {count}': 'Sync conflicts: {count}',
+  'Konflikt auflösen': 'Resolve conflict',
+  'Lokale und Cloud-Änderungen weichen voneinander ab': 'Local and cloud changes have diverged',
+  'Das Projekt „{name}“ wurde auf einem anderen Gerät gelöscht. Hier gibt es noch nicht hochgeladene Änderungen.':
+    'Project “{name}” was deleted on another device. There are local changes that have not been uploaded yet.',
+  'Das Projekt „{name}“ wurde auf einem anderen Gerät geändert. Hier gibt es noch nicht hochgeladene Änderungen.':
+    'Project “{name}” was changed on another device. There are local changes that have not been uploaded yet.',
+  'Lokal geändert': 'Local change',
+  'Cloud gelöscht': 'Cloud deletion',
+  'Cloud geändert': 'Cloud change',
+  '„Beide behalten“ übernimmt den Cloud-Stand und speichert deine lokale Fassung als Kopie.':
+    '“Keep both” adopts the cloud version and saves your local version as a copy.',
+  'Cloud-Löschung übernehmen': 'Accept cloud deletion',
+  'Cloud-Stand übernehmen': 'Use cloud version',
+  'Lokalen Stand hochladen': 'Upload local version',
+  'Beide behalten': 'Keep both',
+  Später: 'Later',
+  'Auflösung läuft …': 'Resolving …',
+  'Konflikt konnte nicht aufgelöst werden.': 'Conflict could not be resolved.',
+  'Während der Synchronisierung kann kein Konflikt aufgelöst werden.':
+    'A conflict cannot be resolved while syncing.',
+  'Der Konflikt wurde nicht gefunden.': 'The conflict was not found.',
+  'Das lokale Projekt wurde nicht gefunden.': 'The local project was not found.',
+  'Lokale Bilddatei für „{name}“ wurde nicht gefunden.':
+    'Local image file for “{name}” was not found.',
+  'Neuere Version von einem anderen Gerät verfügbar': 'Newer version available from another device',
+  'Dieses Projekt wurde auf einem anderen Gerät gelöscht.':
+    'This project was deleted on another device.',
+  'Der Editor ist gesperrt, bis du die neuere Version lädst oder deinen Stand als Kopie speicherst.':
+    'The editor is locked until you reload the newer version or save your version as a copy.',
+  'Der Editor ist gesperrt, damit keine Änderungen überschrieben werden.':
+    'The editor is locked to prevent changes from being overwritten.',
+  'Neu laden': 'Reload',
+  'Als Kopie speichern': 'Save as copy',
+  'Wird geladen …': 'Loading …',
+  'Wird gespeichert …': 'Saving …',
+  'Als Kopie „{name}“ gespeichert.': 'Saved as copy “{name}”.',
+  'Kopie konnte nicht gespeichert werden.': 'Could not save copy.',
   'Vollbildansicht: {title}': 'Fullscreen view: {title}',
   'Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben':
     'Double-click to zoom · right-click drag or two fingers to pan',
   'Overlay ist ausgeblendet.': 'Overlay is hidden.',
-  'Wellenmodus · Kreuzungen: orange Knoten ziehen (Esc beendet).':
-    'Wave mode · intersections: drag orange nodes (Esc exits).',
-  'Wellenmodus · dicke Linie oder Rahmen anklicken, um einen blauen Punkt zu setzen; Punkte ziehen (Doppelklick löscht, Esc beendet).':
-    'Wave mode · click a thick line or border to add a blue point; drag points (double-click deletes, Esc exits).',
+  'Wellenmodus · Kreuzungen: Punkt auswählen, dann ziehen (Esc beendet).':
+    'Wave mode · intersections: select a point, then drag (Esc exits).',
+  'Wellenmodus · dicke Linie oder Rahmen anklicken, um einen blauen Punkt zu setzen; Punkt auswählen, dann ziehen (Doppelklick löscht, Esc beendet).':
+    'Wave mode · click a thick line or border to add a blue point; select the point, then drag (double-click deletes, Esc exits).',
   'Dicke Linie zum Löschen anklicken (Esc bricht ab).':
     'Click a thick line to delete it (Esc cancels).',
   '{axis} dicke Linie: Position im Bild anklicken (Esc bricht ab).':
@@ -320,10 +369,18 @@ const EN: Record<string, string> = {
     'No complete grid exists for this image yet.',
   'Ecke {index} von 4: {corner} im Bild anklicken.':
     'Corner {index} of 4: click {corner} in the image.',
-  'Alle 4 Ecken gesetzt – Ecken und dicke Linien können verschoben werden.':
-    'All 4 corners set – corners and thick lines can be moved.',
-  'Alle 4 Ecken gesetzt – Marker können verschoben werden.':
-    'All 4 corners set – markers can be moved.',
+  'Alle 4 Ecken gesetzt – zum Verschieben „Verschieben“ aktivieren.':
+    'All 4 corners set – activate “Move” to move corners or thick lines.',
+  Verschieben: 'Move',
+  'Ecken und dicke Linien auswählen und verschieben': 'Select and move corners and thick lines',
+  'Ecke oder dicke Linie antippen/anklicken, um sie auszuwählen.':
+    'Tap or click a corner or thick line to select it.',
+  'Ecke ausgewählt – ziehen zum Verschieben (Esc beendet).':
+    'Corner selected – drag to move (Esc exits).',
+  'Dicke Linie ausgewählt – ziehen oder Pfeiltasten zum Verschieben (Esc beendet).':
+    'Thick line selected – drag or use arrow keys to move (Esc exits).',
+  'Ecke {index} ({corner}) auswählen': 'Select corner {index} ({corner})',
+  'Ecke {index} auswählen': 'Select corner {index}',
   'Ecke {index} ({corner}) verschieben': 'Move corner {index} ({corner})',
   'Ecke {index} verschieben': 'Move corner {index}',
   'Horizontale dicke Linie hinzufügen': 'Add horizontal thick line',
@@ -388,6 +445,12 @@ const EN: Record<string, string> = {
   'Aktives Garn': 'Active floss',
   'Andere Garne': 'Other flosses',
   Kandidaten: 'Candidates',
+  'Nicht zugeordnet': 'Unassigned',
+  'Noch nicht zugeordnet: {count} von {total} Kästchen':
+    'Not yet assigned: {count} of {total} cells',
+  'Nicht zugeordnete hervorheben': 'Highlight unassigned',
+  'Hervorhebung ausblenden': 'Hide highlight',
+  'Kästchen ohne Zuordnung im Bild hervorheben': 'Highlight cells without assignment in the image',
   'Bild wird geladen …': 'Loading image …',
   'Bild wird begradigt …': 'Straightening image …',
   'Symbole werden analysiert …': 'Analyzing symbols …',
@@ -443,11 +506,11 @@ const EN: Record<string, string> = {
   Spalten: 'Columns',
   'Zeilen: Anzahl der waagerechten Reihen': 'Rows: number of horizontal lines',
   Zeilen: 'Rows',
-  'Begradigung deaktivieren (Originalbild bleibt erhalten)':
-    'Disable straightening (original image is preserved)',
+  'Begradigung zurücksetzen (Originalbild bleibt erhalten)':
+    'Reset straightening (original image is preserved)',
   'Bild anhand des Rasters nicht-destruktiv begradigen':
     'Straighten image non-destructively using the grid',
-  Begradigt: 'Straightened',
+  'Begradigung zurücksetzen': 'Reset straightening',
   Begradigen: 'Straighten',
   'Zur bearbeitbaren Originalansicht wechseln (Begradigung bleibt erhalten)':
     'Switch to editable original view (straightening is preserved)',
@@ -469,72 +532,64 @@ const EN: Record<string, string> = {
   '{name} nach unten verschieben': 'Move {name} down',
   'Nach unten': 'Move down',
   '{name} entfernen': 'Remove {name}',
-  'Bitte eine Supabase-URL angeben.': 'Please enter a Supabase URL.',
-  'Die Supabase-URL ist ungültig.': 'The Supabase URL is invalid.',
-  'Die Supabase-URL muss mit http:// oder https:// beginnen.':
-    'The Supabase URL must start with http:// or https://.',
-  'Bitte den Supabase-Anon-Key angeben.': 'Please enter the Supabase anon key.',
+  'Bitte eine Cloud-URL angeben.': 'Please enter a Cloud URL.',
+  'Die Cloud-URL ist ungültig.': 'The Cloud URL is invalid.',
+  'Die Cloud-URL muss mit http:// oder https:// beginnen.':
+    'The Cloud URL must start with http:// or https://.',
+  'Bitte den Cloud-Anon-Key angeben.': 'Please enter the Cloud anon key.',
   'Bitte den Anon-/Publishable-Key verwenden, niemals den Service-Role-/Secret-Key.':
     'Please use the anon/publishable key, never the service-role/secret key.',
-  'Die Supabase-Konfiguration konnte nicht gespeichert werden.':
-    'The Supabase configuration could not be saved.',
   'Symbol-Assets konnten nicht gehasht werden (Web Crypto fehlt).':
     'Symbol assets could not be hashed (Web Crypto unavailable).',
-  'Verknüpftes Symbol-Asset fehlt in Supabase.': 'Linked symbol asset is missing in Supabase.',
-  'Symbol-Assets von Supabase konnten nicht gelesen werden.':
-    'Symbol assets from Supabase could not be read.',
-  'Komprimierte Projektdaten von Supabase konnten nicht gelesen werden.':
-    'Compressed project data from Supabase could not be read.',
-  'Bitte zuerst die E-Mail-Adresse bestätigen oder im Supabase-Projekt die Bestätigung deaktivieren.':
-    'Please confirm your email address first or disable confirmation in the Supabase project.',
+  'Verknüpftes Symbol-Asset fehlt in Cloud.': 'Linked symbol asset is missing in Cloud.',
+  'Symbol-Assets von Cloud konnten nicht gelesen werden.':
+    'Symbol assets from Cloud could not be read.',
+  'Komprimierte Projektdaten von Cloud konnten nicht gelesen werden.':
+    'Compressed project data from Cloud could not be read.',
+  'Bitte zuerst die E-Mail-Adresse bestätigen oder im Cloud-Projekt die Bestätigung deaktivieren.':
+    'Please confirm your email address first or disable confirmation in the Cloud project.',
   'E-Mail-Adresse oder Passwort ist falsch.': 'Email address or password is incorrect.',
   'Diese E-Mail-Adresse ist bereits registriert.': 'This email address is already registered.',
   'Das Passwort ist zu kurz (mindestens 6 Zeichen).':
     'The password is too short (at least 6 characters).',
-  'Registrierungen sind in diesem Supabase-Projekt deaktiviert.':
-    'Sign-ups are disabled in this Supabase project.',
-  'Ungültige Projektdaten von Supabase erhalten.': 'Invalid project data received from Supabase.',
-  'Ungültige Projekt-ID von Supabase erhalten.': 'Invalid project ID received from Supabase.',
-  'Ungültiger Zeitstempel von Supabase erhalten.': 'Invalid timestamp received from Supabase.',
-  'Ungültige Bilddaten von Supabase erhalten.': 'Invalid image data received from Supabase.',
-  'Verknüpfte Symbol-Assets von Supabase fehlen (Asset-Referenz fehlt).':
-    'Linked symbol assets from Supabase are missing (asset reference missing).',
-  'Symbol-Assets von Supabase sind unvollständig.': 'Symbol assets from Supabase are incomplete.',
-  'Ungültiger Projektzustand von Supabase erhalten.':
-    'Invalid project state received from Supabase.',
-  'Bitte zuerst die Supabase-Konfiguration speichern.':
-    'Please save the Supabase configuration first.',
-  'Keine Supabase-Konfiguration gespeichert.': 'No Supabase configuration saved.',
-  'Der Supabase-Sync ist im lokalen Modus deaktiviert.': 'Supabase sync is disabled in local mode.',
-  'Bitte zuerst bei Supabase anmelden.': 'Please sign in to Supabase first.',
+  'Registrierungen sind in diesem Cloud-Projekt deaktiviert.':
+    'Sign-ups are disabled in this Cloud project.',
+  'Ungültige Projektdaten von Cloud erhalten.': 'Invalid project data received from Cloud.',
+  'Ungültige Projekt-ID von Cloud erhalten.': 'Invalid project ID received from Cloud.',
+  'Ungültiger Zeitstempel von Cloud erhalten.': 'Invalid timestamp received from Cloud.',
+  'Ungültige Bilddaten von Cloud erhalten.': 'Invalid image data received from Cloud.',
+  'Verknüpfte Symbol-Assets von Cloud fehlen (Asset-Referenz fehlt).':
+    'Linked symbol assets from Cloud are missing (asset reference missing).',
+  'Symbol-Assets von Cloud sind unvollständig.': 'Symbol assets from Cloud are incomplete.',
+  'Ungültiger Projektzustand von Cloud erhalten.': 'Invalid project state received from Cloud.',
+  'Der Cloud-Sync ist im lokalen Modus deaktiviert.': 'Cloud sync is disabled in local mode.',
+  'Bitte zuerst bei Cloud anmelden.': 'Please sign in to Cloud first.',
   'Konto erstellt und angemeldet.': 'Account created and signed in.',
   'Konto erstellt. Bitte bestätige die E-Mail-Adresse und melde dich danach an.':
     'Account created. Please confirm your email address and sign in afterwards.',
-  'Supabase-Client konnte nicht geladen werden.': 'Supabase client could not be loaded.',
+  'Cloud-Client konnte nicht geladen werden.': 'Cloud client could not be loaded.',
   'Die Anmeldung dauert zu lange.': 'Sign-in takes too long.',
-  'Supabase-Löschung dauert zu lange.': 'Supabase deletion takes too long.',
-  'Bild-Upload zu Supabase dauert zu lange.': 'Image upload to Supabase takes too long.',
-  'Bild-Metadaten konnten nicht zu Supabase übertragen werden.':
-    'Image metadata could not be transferred to Supabase.',
-  'Supabase-Abfrage dauert zu lange.': 'Supabase query takes too long.',
-  'Symbol-Assets-Upload zu Supabase dauert zu lange.':
-    'Symbol assets upload to Supabase takes too long.',
+  'Cloud-Löschung dauert zu lange.': 'Cloud deletion takes too long.',
+  'Bild-Upload zu Cloud dauert zu lange.': 'Image upload to Cloud takes too long.',
+  'Bild-Metadaten konnten nicht zu Cloud übertragen werden.':
+    'Image metadata could not be transferred to Cloud.',
+  'Cloud-Abfrage dauert zu lange.': 'Cloud query takes too long.',
+  'Symbol-Assets-Upload zu Cloud dauert zu lange.': 'Symbol assets upload to Cloud takes too long.',
   'Symbol-Assets konnten nicht vorbereitet werden.': 'Symbol assets could not be prepared.',
-  'Projekt konnte nicht zu Supabase übertragen werden.':
-    'Project could not be transferred to Supabase.',
-  'Nicht bei Supabase angemeldet.': 'Not signed in to Supabase.',
-  'Symbol-Assets von Supabase konnten nicht geladen werden.':
-    'Symbol assets could not be loaded from Supabase.',
-  'Symbol-Assets konnten nicht von Supabase geladen werden.':
-    'Symbol assets could not be loaded from Supabase.',
-  'Projektliste von Supabase konnte nicht geladen werden.':
-    'Project list could not be loaded from Supabase.',
-  'Projektinhalt von Supabase konnte nicht geladen werden.':
-    'Project content could not be loaded from Supabase.',
+  'Projekt konnte nicht zu Cloud übertragen werden.': 'Project could not be transferred to Cloud.',
+  'Nicht bei Cloud angemeldet.': 'Not signed in to Cloud.',
+  'Symbol-Assets von Cloud konnten nicht geladen werden.':
+    'Symbol assets could not be loaded from Cloud.',
+  'Symbol-Assets konnten nicht von Cloud geladen werden.':
+    'Symbol assets could not be loaded from Cloud.',
+  'Projektliste von Cloud konnte nicht geladen werden.':
+    'Project list could not be loaded from Cloud.',
+  'Projektinhalt von Cloud konnte nicht geladen werden.':
+    'Project content could not be loaded from Cloud.',
   '{message} (Zeitüberschreitung nach {seconds} s)': '{message} (timeout after {seconds} s)',
   'Bilddatei für „{name}“ konnte nicht heruntergeladen werden.':
     'Image file for “{name}” could not be downloaded.',
-  'Supabase-Anmeldung fehlgeschlagen: {message}': 'Supabase sign-in failed: {message}',
+  'Cloud-Anmeldung fehlgeschlagen: {message}': 'Cloud sign-in failed: {message}',
   '{count} Kästchen von links': '{count} cells from left',
   '{count} Kästchen von oben': '{count} cells from top',
   'OCR läuft': 'OCR running',
@@ -544,8 +599,11 @@ const EN: Record<string, string> = {
     'No floss numbers recognized. Choose a tighter region around the legend, check the symbol column and scan again.',
   'Legende konnte nicht gelesen werden. Bitte Bereich prüfen und erneut versuchen.':
     'Legend could not be read. Check the region and try again.',
-  'Im Bild zoomen mit den Zoom-Buttons, Mausrad oder Doppelklick; mit der rechten Maustaste bzw. zwei Fingern verschieben. Legendenbereich mit der linken Maustaste aufziehen.':
-    'Zoom with the zoom buttons, mouse wheel or double-click; pan with the right mouse button or two fingers. Drag with the left mouse button to select the legend region.',
+  'Im Bild zoomen mit den Zoom-Buttons, Mausrad, Doppelklick oder zwei Fingern; mit der rechten Maustaste oder einem Finger verschieben. Am PC den Legendenbereich mit der linken Maustaste aufziehen; auf Touch-Geräten „Bereich markieren“ aktivieren und mit einem Finger aufziehen.':
+    'Zoom with the zoom buttons, mouse wheel, double-click or two fingers; pan with the right mouse button or one finger. On desktop, drag with the left mouse button to select the legend region; on touch devices, enable “Mark region” and drag with one finger.',
+  'Bereich markieren': 'Mark region',
+  'Mit einem Finger den Scanbereich aufziehen; danach wieder verschieben und zoomen':
+    'Drag with one finger to draw the scan region; then pan and zoom again',
   'Noch keine Kandidaten für diese Legende. Markiere den Legendenbereich und starte „Legende scannen“.':
     'No candidates for this legend yet. Select the legend region and start “Scan legend”.',
   'Keinem bestehenden Garn zugeordnet. Nummern, Blend-Nummer und Stichart vor dem Übernehmen prüfen.':
@@ -557,6 +615,11 @@ const EN: Record<string, string> = {
   'Diese Kandidaten bleiben bei erneutem Scan ausgeblendet. Vorschau anklicken, um Symbol und Angaben vergrößert anzusehen. Mit „Entfernen“ verschwinden sie aus dieser Liste und bekommen beim nächsten Scan wieder eine Chance.':
     'These candidates stay hidden on the next scan. Click the preview to enlarge the symbol and details. Use “Remove” to remove them from this list so they get another chance on the next scan.',
   'Anmerkung: Zeilenweise Erkennung mit Marke': 'Note: row-wise detection with brand',
+  'Bildansicht mit Zoom und Verschieben': 'Image view with zoom and pan',
+  'oben links': 'top left',
+  'oben rechts': 'top right',
+  'unten links': 'bottom left',
+  'unten rechts': 'bottom right',
   Sprache: 'Language',
 };
 
