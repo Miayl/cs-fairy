@@ -143,7 +143,9 @@ initially on Firefox and Chromium-based browsers.
     read exclusively at startup from `VITE_SUPABASE_URL` /
     `VITE_SUPABASE_ANON_KEY` (for example in `.env.local`); they are not
     stored in `localStorage` and cannot be edited in the UI. The client is
-    loaded dynamically only when both values are present and valid. On
+    loaded dynamically only when both values are present and valid; the Cloud
+    URL must use HTTPS (HTTP only for localhost) and must not contain
+    credentials, query parameters or fragments. On
     GitHub Pages (`github.io` / `*.github.io`) the configuration is ignored
     and Cloud sync is unavailable; the sync dialog explains this and offers
     only local storage.

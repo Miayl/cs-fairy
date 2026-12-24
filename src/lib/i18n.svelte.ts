@@ -545,6 +545,10 @@ const EN: Record<string, string> = {
   'Die Cloud-URL ist ungültig.': 'The Cloud URL is invalid.',
   'Die Cloud-URL muss mit http:// oder https:// beginnen.':
     'The Cloud URL must start with http:// or https://.',
+  'Die Cloud-URL muss mit https:// beginnen (http:// nur für localhost).':
+    'The Cloud URL must start with https:// (http:// only for localhost).',
+  'Die Cloud-URL darf keine Zugangsdaten, Parameter oder Fragmente enthalten.':
+    'The Cloud URL must not contain credentials, query parameters or fragments.',
   'Bitte den Cloud-Anon-Key angeben.': 'Please enter the Cloud anon key.',
   'Bitte den Anon-/Publishable-Key verwenden, niemals den Service-Role-/Secret-Key.':
     'Please use the anon/publishable key, never the service-role/secret key.',
