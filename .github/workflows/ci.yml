@@ -37,7 +37,7 @@ jobs:
         run: yarn build
 
   e2e:
-    name: Playwright E2E (Firefox)
+    name: Playwright E2E (Firefox + Chromium)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -49,8 +49,8 @@ jobs:
           cache: yarn
       - name: Install dependencies
         run: yarn install --frozen-lockfile
-      - name: Install Playwright Firefox
-        run: yarn playwright install --with-deps firefox
+      - name: Install Playwright Firefox and Chromium
+        run: yarn playwright install --with-deps firefox chromium
       - name: Run E2E tests
         run: yarn test:e2e
       - name: Upload Playwright results

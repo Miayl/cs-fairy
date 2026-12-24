@@ -165,7 +165,10 @@ test('supports touch taps for workflow controls, grid corners, assignment and ma
     return { src: image.src, width: image.naturalWidth, height: image.naturalHeight };
   });
   expect(markingImageInfo).toEqual(assignmentImageInfo);
-  const markingBox = await markingImage.boundingBox();
+  let markingBox = await markingImage.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  });
   expect(markingBox).not.toBeNull();
   if (!markingBox) return;
   const cellPoint = (row: number, column: number) => ({
@@ -204,6 +207,18 @@ test('supports touch taps for workflow controls, grid corners, assignment and ma
   });
   await touchTap(page, firstCell.x, firstCell.y);
   await expect(markedCell).toHaveCount(0);
+
+  // Two quick taps can trigger the double-tap zoom in Chromium; reset to 100 %
+  // before computing cell positions for the area sweep.
+  await touchTapLocator(
+    page,
+    page.locator('.chart-overlay-viewer').getByRole('button', { name: 'Fit', exact: true }),
+  );
+  await expect(page.locator('.chart-overlay-viewer .zoom-value')).toHaveText('100 %');
+  markingBox = await markingImage.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  });
 
   await touchTapLocator(page, page.getByRole('button', { name: 'Area mode', exact: true }));
   const start = cellPoint(6, 0);

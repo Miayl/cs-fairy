@@ -146,10 +146,10 @@ yarn test        # unit tests
 yarn test:watch  # unit tests in watch mode
 ```
 
-Browser tests use Playwright/Firefox with a mocked Supabase backend:
+Browser tests use Playwright/Firefox and Playwright/Chromium with a mocked Supabase backend:
 
 ```bash
-yarn playwright install firefox
+yarn playwright install firefox chromium
 yarn test:e2e
 yarn test:e2e:waterfox   # optional smoke test (WATERFOX_BINARY/FIREFOX_BINARY/GECKODRIVER)
 ```

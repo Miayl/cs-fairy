@@ -17,6 +17,10 @@ export default defineConfig({
       name: 'firefox',
       use: { ...devices['Desktop Firefox'], viewport: { width: 1400, height: 1000 } },
     },
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 1000 } },
+    },
   ],
   webServer: {
     command: 'yarn dev --host localhost --port 5174 --strictPort --bypass-lock',

@@ -3,7 +3,7 @@ name: Release
 on:
   push:
     tags:
-      - 'v*.*.*'
+      - "v*.*.*"
 
 permissions:
   contents: write
@@ -39,8 +39,8 @@ jobs:
         run: yarn lint
       - name: Unit tests
         run: yarn test
-      - name: Install Playwright Firefox
-        run: yarn playwright install --with-deps firefox
+      - name: Install Playwright Firefox and Chromium
+        run: yarn playwright install --with-deps firefox chromium
       - name: Run E2E tests
         run: yarn test:e2e
       - name: Build production bundle
