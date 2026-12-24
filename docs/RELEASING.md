@@ -20,9 +20,11 @@ CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`.
    git push origin v0.2.0
    ```
 
-4. The release workflow verifies the tag, runs checks, unit tests, E2E tests and
-   the production build, then publishes a GitHub Release with generated notes
-   and `cs-fairy-v0.2.0.zip` (the static `dist/` output).
+4. The release workflow verifies that the tag matches `package.json` and
+   points to a commit on `main`, runs checks, unit tests, E2E tests and the
+   production build, then publishes a GitHub Release with generated notes and
+   `cs-fairy-v0.2.0.zip` (the static `dist/` output). A failing check prevents
+   the release from being published.
 
 ## Repository setup
 
@@ -35,6 +37,16 @@ CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`.
 - Require the CI workflow on `main` with a branch ruleset where available.
 - Actions minutes for private repositories count against the plan quota; CI
   cancels superseded runs.
+
+## GitHub Pages
+
+Every push to `main` (and manual `workflow_dispatch`) runs
+`.github/workflows/deploy-pages.yml`: checks, lint, unit tests and build, then
+deploys `dist/` to <https://miayl.github.io/cs-fairy/>. The build sets
+`BASE_PATH=/cs-fairy/` and injects no Supabase configuration, so the deployed
+app is local-only. Repository Settings → Pages → Source must be **GitHub
+Actions**; the repository must be public or on a plan that allows Pages for
+private repositories. Local `yarn dev` and `yarn preview` stay at `/`.
 
 ## Visibility and hosting
 

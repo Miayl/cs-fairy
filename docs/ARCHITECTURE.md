@@ -53,7 +53,9 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 
 - **Config:** `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` at dev/build start
   (`.env.local`); validated, never editable in the UI or stored in
-  `localStorage`. Reject `sb_secret_` and service-role keys.
+  `localStorage`. Reject `sb_secret_` and service-role keys. On GitHub Pages
+  (`github.io` / `*.github.io`) the config is ignored and only local mode is
+  available (`getCloudSyncAvailability` in `supabase-config.ts`).
 - **Client:** `@supabase/supabase-js` is imported lazily only when config
   exists; email/password auth with persisted sessions.
 - **Schema (`supabase/schema.sql`):** `public.projects` (per-user RLS,
@@ -96,9 +98,13 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   and errors. Project cards show sync badges and active/error transfer lines;
   `SyncControl` lists detailed progress; `EditorView` includes a direct
   **Sync now** button next to the status control.
-- **UI:** `SyncControl` shows status/mode/auth/manual sync; global
-  `SyncConflictDialog` handles conflicts and unresolved banners; ProjectsView
-  shows trash below the project list. Connection settings are not shown.
+- **UI:** `SyncControl` shows status/mode/auth/manual sync; the Cloud mode
+  button is disabled when no config is available or Cloud sync is unsupported,
+  and sign-in/registration is hidden in those cases. On GitHub Pages a notice
+  explains that Cloud sync is not supported and only local storage is
+  available. Global `SyncConflictDialog` handles conflicts and unresolved
+  banners; ProjectsView shows trash below the project list. Connection
+  settings are not shown.
 - **Limits:** last-write-wins only applies after an explicit conflict choice;
   open editors never merge remote changes live. Free projects pause after
   ~7 days of inactivity; `.csfairy` remains the independent backup.
