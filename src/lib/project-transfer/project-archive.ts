@@ -99,8 +99,29 @@ function fail(message: string): never {
   throw new ProjectArchiveError(message);
 }
 
+interface ProjectArchiveFileMetadata {
+  path: string;
+  mimeType: string;
+  size: number;
+  sha256?: string;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isArchiveFileMetadata(value: unknown): value is ProjectArchiveFileMetadata {
+  return (
+    isRecord(value) &&
+    typeof value.path === 'string' &&
+    isSafeArchivePath(value.path) &&
+    typeof value.mimeType === 'string' &&
+    value.mimeType.length > 0 &&
+    typeof value.size === 'number' &&
+    Number.isInteger(value.size) &&
+    value.size >= 0 &&
+    (value.sha256 === undefined || typeof value.sha256 === 'string')
+  );
 }
 
 function isSafeArchivePath(path: string): boolean {
@@ -179,14 +200,7 @@ function parseManifest(raw: unknown): ProjectArchiveManifest {
     if (
       typeof entry.imageId !== 'string' ||
       entry.imageId.length === 0 ||
-      typeof entry.path !== 'string' ||
-      !isSafeArchivePath(entry.path) ||
-      typeof entry.mimeType !== 'string' ||
-      entry.mimeType.length === 0 ||
-      typeof entry.size !== 'number' ||
-      !Number.isInteger(entry.size) ||
-      entry.size < 0 ||
-      (entry.sha256 !== undefined && typeof entry.sha256 !== 'string')
+      !isArchiveFileMetadata(entry)
     ) {
       fail('Ein Bildeintrag im manifest.json ist ungültig.');
     }
@@ -223,14 +237,7 @@ function parseManifest(raw: unknown): ProjectArchiveManifest {
         seenRectifiedIds.has(entry.imageId) ||
         typeof entry.gridKey !== 'string' ||
         entry.gridKey.length === 0 ||
-        typeof entry.path !== 'string' ||
-        !isSafeArchivePath(entry.path) ||
-        typeof entry.mimeType !== 'string' ||
-        entry.mimeType.length === 0 ||
-        typeof entry.size !== 'number' ||
-        !Number.isInteger(entry.size) ||
-        entry.size < 0 ||
-        (entry.sha256 !== undefined && typeof entry.sha256 !== 'string') ||
+        !isArchiveFileMetadata(entry) ||
         seenPaths.has(entry.path)
       ) {
         fail('Ein Eintrag für ein begradigtes Bild im manifest.json ist ungültig.');

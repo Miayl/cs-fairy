@@ -4,6 +4,7 @@
     type ImageKind,
     type ProjectImage,
   } from '../../../domain/project/model';
+  import { formatBytes } from '../../../lib/format-bytes';
   import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
@@ -77,12 +78,6 @@
     });
     editDialog?.close();
   }
-
-  function formatFileSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  }
 </script>
 
 <article class="image-card">
@@ -104,7 +99,7 @@
 
   <div class="image-details">
     <h3>{displayName}</h3>
-    <p class="image-meta">{image.width} × {image.height} px · {formatFileSize(image.size)}</p>
+    <p class="image-meta">{image.width} × {image.height} px · {formatBytes(image.size)}</p>
     {#if image.description?.trim()}
       <p class="image-description">{image.description}</p>
     {/if}

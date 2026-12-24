@@ -468,6 +468,13 @@ export class SupabaseSyncService {
     await this.runSync();
   }
 
+  private async applyAuthenticatedSession(session: Session): Promise<void> {
+    this.applySession(session);
+    this.lastError = null;
+    this.offline = false;
+    if (this.syncEnabled) await this.runSync();
+  }
+
   async signIn(email: string, password: string): Promise<void> {
     try {
       const client = this.requireClient();
@@ -476,12 +483,7 @@ export class SupabaseSyncService {
         t('Die Anmeldung dauert zu lange.'),
       );
       if (error) throw new Error(mapAuthError(error.message));
-      if (data.session) {
-        this.applySession(data.session);
-        this.lastError = null;
-        this.offline = false;
-        if (this.syncEnabled) await this.runSync();
-      }
+      if (data.session) await this.applyAuthenticatedSession(data.session);
     } catch (error) {
       logConnectionErrorIfRelevant('sign-in', error);
       throw error;
@@ -497,10 +499,7 @@ export class SupabaseSyncService {
       );
       if (error) throw new Error(mapAuthError(error.message));
       if (data.session) {
-        this.applySession(data.session);
-        this.lastError = null;
-        this.offline = false;
-        if (this.syncEnabled) await this.runSync();
+        await this.applyAuthenticatedSession(data.session);
         return t('Konto erstellt und angemeldet.');
       }
       return t('Konto erstellt. Bitte bestätige die E-Mail-Adresse und melde dich danach an.');

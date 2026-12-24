@@ -311,6 +311,20 @@ function ensureGrid(draft: Draft<Project>, imageId: string): Draft<ImageGrid> | 
   return grid;
 }
 
+function getMajorLineAxis(grid: Draft<ImageGrid>, axis: GridAxis) {
+  return axis === 'vertical'
+    ? {
+        positions: grid.verticalMajorPositions,
+        curves: grid.verticalMajorCurves,
+        waves: grid.verticalMajorWaves,
+      }
+    : {
+        positions: grid.horizontalMajorPositions,
+        curves: grid.horizontalMajorCurves,
+        waves: grid.horizontalMajorWaves,
+      };
+}
+
 export interface FlossChanges {
   stitchType?: StitchTypeId;
   count?: number;
@@ -1077,8 +1091,7 @@ export function applyProjectAction(
       const grid = ensureGrid(draft, action.imageId);
       if (!grid) return;
 
-      const positions =
-        action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
+      const { positions } = getMajorLineAxis(grid, action.axis);
       if (
         !Number.isInteger(action.lineIndex) ||
         action.lineIndex < 0 ||
@@ -1116,13 +1129,10 @@ export function applyProjectAction(
       const grid = ensureGrid(draft, action.imageId);
       if (!grid) return;
 
-      const positions =
-        action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
+      const { positions, curves } = getMajorLineAxis(grid, action.axis);
       const position = getInsertableMajorLinePosition(positions, action.position);
       if (position === null) return;
 
-      const curves =
-        action.axis === 'vertical' ? grid.verticalMajorCurves : grid.horizontalMajorCurves;
       const segmentCount =
         action.axis === 'vertical'
           ? grid.horizontalMajorPositions.length + 1
@@ -1171,8 +1181,7 @@ export function applyProjectAction(
       const grid = ensureGrid(draft, action.imageId);
       if (!grid) return;
 
-      const positions =
-        action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
+      const { positions, curves } = getMajorLineAxis(grid, action.axis);
       if (
         !Number.isInteger(action.lineIndex) ||
         action.lineIndex < 0 ||
@@ -1180,8 +1189,6 @@ export function applyProjectAction(
       ) {
         return;
       }
-      const curves =
-        action.axis === 'vertical' ? grid.verticalMajorCurves : grid.horizontalMajorCurves;
       positions.splice(action.lineIndex, 1);
       curves.splice(action.lineIndex, 1);
       syncMajorLineIndexes(grid, action.axis);
@@ -1214,10 +1221,7 @@ export function applyProjectAction(
       const grid = ensureGrid(draft, action.imageId);
       if (!grid) return;
 
-      const positions =
-        action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
-      const curves =
-        action.axis === 'vertical' ? grid.verticalMajorCurves : grid.horizontalMajorCurves;
+      const { positions, curves } = getMajorLineAxis(grid, action.axis);
       if (
         !Number.isInteger(action.lineIndex) ||
         action.lineIndex < 0 ||
@@ -1248,10 +1252,9 @@ export function applyProjectAction(
       );
       if (!basePoint || !curve || curveIndex >= curve.length) return;
 
+      const axisState = getMajorLineAxis(grid, action.axis);
       const waveOffset = evaluateMajorLineWaves(
-        action.axis === 'vertical'
-          ? (grid.verticalMajorWaves[action.lineIndex] ?? [])
-          : (grid.horizontalMajorWaves[action.lineIndex] ?? []),
+        axisState.waves[action.lineIndex] ?? [],
         action.segmentIndex,
         MAJOR_LINE_CURVE_HANDLE_FRACTIONS[action.handleIndex] ?? 0.5,
       );
@@ -1322,10 +1325,7 @@ export function applyProjectAction(
     case 'addGridMajorLineWavePoint': {
       const grid = ensureGrid(draft, action.imageId);
       if (!grid) return;
-      const positions =
-        action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
-      const waves =
-        action.axis === 'vertical' ? grid.verticalMajorWaves : grid.horizontalMajorWaves;
+      const { positions, waves } = getMajorLineAxis(grid, action.axis);
       const segmentCount =
         action.axis === 'vertical'
           ? grid.horizontalMajorPositions.length + 1
@@ -1356,10 +1356,7 @@ export function applyProjectAction(
     case 'setGridMajorLineWavePoint': {
       const grid = ensureGrid(draft, action.imageId);
       if (!grid) return;
-      const positions =
-        action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
-      const waves =
-        action.axis === 'vertical' ? grid.verticalMajorWaves : grid.horizontalMajorWaves;
+      const { positions, waves } = getMajorLineAxis(grid, action.axis);
       if (
         !Number.isInteger(action.lineIndex) ||
         action.lineIndex < 0 ||
@@ -1399,10 +1396,7 @@ export function applyProjectAction(
     case 'removeGridMajorLineWavePoint': {
       const grid = ensureGrid(draft, action.imageId);
       if (!grid) return;
-      const positions =
-        action.axis === 'vertical' ? grid.verticalMajorPositions : grid.horizontalMajorPositions;
-      const waves =
-        action.axis === 'vertical' ? grid.verticalMajorWaves : grid.horizontalMajorWaves;
+      const { positions, waves } = getMajorLineAxis(grid, action.axis);
       if (
         !Number.isInteger(action.lineIndex) ||
         action.lineIndex < 0 ||
