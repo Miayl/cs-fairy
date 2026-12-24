@@ -59,6 +59,7 @@ describe('transitionProject', () => {
     const floss = {
       id: 'floss-1',
       stitchType: 'cross' as const,
+      count: 2,
       createdAt: '2026-01-01T00:00:00.000Z',
     };
 
@@ -84,6 +85,7 @@ describe('transitionProject', () => {
       floss: {
         id: 'floss-1',
         stitchType: 'cross',
+        count: 2,
         number: '310',
         createdAt: '2026-01-01T00:00:00.000Z',
       },
@@ -186,6 +188,7 @@ describe('transitionProject', () => {
     const floss = {
       id: 'floss-1',
       stitchType: 'cross' as const,
+      count: 2,
       createdAt: '2026-01-01T00:00:00.000Z',
     };
     const withFloss = transitionProject(baseProject, { type: 'addFloss', floss }).project;
@@ -308,6 +311,7 @@ describe('transitionProject', () => {
       floss: {
         id: 'floss-1',
         stitchType: 'cross',
+        count: 2,
         createdAt: '2026-01-01T00:00:00.000Z',
       },
     }).project;
@@ -1341,6 +1345,7 @@ describe('transitionProject', () => {
       floss: {
         id: 'floss-1',
         stitchType: 'cross',
+        count: 2,
         brand: 'anchor',
         createdAt: '2026-01-01T00:00:00.000Z',
       },
@@ -1389,6 +1394,7 @@ describe('transitionProject', () => {
     const newFloss = {
       id: 'floss-2',
       stitchType: 'half' as const,
+      count: 2,
       brand: 'dmc' as const,
       createdAt: '2026-01-01T00:00:00.000Z',
     };
@@ -1466,6 +1472,7 @@ describe('transitionProject', () => {
         floss: {
           id: 'floss-1',
           stitchType: 'cross',
+          count: 2,
           brand: 'anchor',
           createdAt: '2026-01-01T00:00:00.000Z',
         },
@@ -1475,6 +1482,7 @@ describe('transitionProject', () => {
         floss: {
           id: 'floss-2',
           stitchType: 'cross',
+          count: 2,
           brand: 'dmc',
           createdAt: '2026-01-01T00:00:00.000Z',
         },
@@ -1586,6 +1594,7 @@ describe('transitionProject', () => {
         floss: {
           id: 'floss-1',
           stitchType: 'cross',
+          count: 2,
           brand: 'anchor',
           createdAt: '2026-01-01T00:00:00.000Z',
         },
@@ -1595,6 +1604,7 @@ describe('transitionProject', () => {
         floss: {
           id: 'floss-2',
           stitchType: 'half',
+          count: 2,
           brand: 'dmc',
           createdAt: '2026-01-01T00:00:00.000Z',
         },
@@ -1677,6 +1687,7 @@ describe('transitionProject', () => {
       floss: {
         id: 'floss-1',
         stitchType: 'cross',
+        count: 2,
         brand: 'anchor',
         createdAt: '2026-01-01T00:00:00.000Z',
       },
@@ -1813,6 +1824,7 @@ describe('transitionProject', () => {
           keyImageId: keyImage.id,
           brand: 'dmc',
           stitchType: 'cross',
+          count: 2,
           number: '310',
           symbolIcon: 'data:image/png;base64,ONE',
           ocrConfidence: 0.93,
@@ -1822,6 +1834,7 @@ describe('transitionProject', () => {
           keyImageId: keyImage.id,
           brand: 'dmc',
           stitchType: 'cross',
+          count: 2,
           number: '379',
           number2: '5200',
           symbolIcon: 'data:image/png;base64,TWO',
@@ -1831,6 +1844,7 @@ describe('transitionProject', () => {
           keyImageId: keyImage.id,
           brand: 'dmc',
           stitchType: 'half',
+          count: 2,
           number: ' 999 ',
           number2: '',
           ocrConfidence: 2,
@@ -1910,6 +1924,7 @@ describe('transitionProject', () => {
           keyImageId: keyImage.id,
           brand: 'dmc',
           stitchType: 'cross',
+          count: 2,
           number: '310',
         },
         {
@@ -1993,6 +2008,7 @@ describe('transitionProject', () => {
           keyImageId: keyImage.id,
           brand: 'dmc',
           stitchType: 'cross',
+          count: 2,
           number: '310',
           number2: '379',
           symbolIcon: 'data:image/png;base64,FIVE',
@@ -2025,6 +2041,7 @@ describe('transitionProject', () => {
           keyImageId: keyImage.id,
           brand: 'dmc',
           stitchType: 'cross',
+          count: 2,
           number: '310',
           number2: '379',
           symbolIcon: 'data:image/png;base64,SIX',
@@ -2073,6 +2090,7 @@ describe('transitionProject', () => {
           keyImageId: keyImage.id,
           brand: 'dmc',
           stitchType: 'cross',
+          count: 2,
           number: '5200',
         },
         {
@@ -2080,6 +2098,7 @@ describe('transitionProject', () => {
           keyImageId: keyImage.id,
           brand: 'dmc',
           stitchType: 'cross',
+          count: 2,
           number: '310',
         },
       ],
@@ -2108,6 +2127,7 @@ describe('transitionProject', () => {
           keyImageId: keyImage.id,
           brand: 'dmc',
           stitchType: 'cross',
+          count: 2,
           number: '5200',
         },
         {
@@ -2115,6 +2135,7 @@ describe('transitionProject', () => {
           keyImageId: keyImage.id,
           brand: 'dmc',
           stitchType: 'cross',
+          count: 2,
           number: '310',
         },
       ],
@@ -2141,6 +2162,7 @@ describe('transitionProject', () => {
             keyImageId: keyImage.id,
             brand: 'anchor',
             stitchType: 'cross',
+            count: 2,
             number: '18',
           },
         ],

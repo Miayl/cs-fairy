@@ -89,7 +89,10 @@
     new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }),
   );
   const chartMax = $derived(
-    Math.max(1, ...chartBuckets.map((bucket) => Math.max(bucket.marked, bucket.unmarked))),
+    chartBuckets.reduce(
+      (max, bucket) => Math.max(max, bucket.marked, bucket.unmarked),
+      1,
+    ),
   );
   const chartHeading = $derived(
     CHART_SCALES.find((option) => option.id === chartScale)?.heading ??

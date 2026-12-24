@@ -519,7 +519,7 @@ export async function decodeProjectArchive(
     }
     images.push({
       imageId: projectImage.id,
-      blob: new Blob([imageBytes], { type: entry.mimeType }),
+      blob: new Blob([imageBytes as BlobPart], { type: entry.mimeType }),
     });
   }
 
@@ -546,7 +546,7 @@ export async function decodeProjectArchive(
     rectifiedImages.push({
       imageId: projectImage.id,
       gridKey: entry.gridKey,
-      blob: new Blob([rectifiedBytes], { type: entry.mimeType }),
+      blob: new Blob([rectifiedBytes as BlobPart], { type: entry.mimeType }),
     });
   }
 
