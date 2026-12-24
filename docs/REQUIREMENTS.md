@@ -301,6 +301,9 @@ step 2).
   symbols (common cross-stitch characters as well as digits 0–9, uppercase letters A–Z
   and bold uppercase letters as chart symbols; matching against the extracted icon, including
   similarity value) and a searchable symbol overview grouped by categories.
+  Matching normalizes position, size, aspect differences, background/contrast
+  and noise and tolerates rotations up to ±30°, so tilted, filled or
+  low-contrast legend crops still rank the intended symbol first.
   The symbols are rendered as their own SVG paths and are
   independent of installed system fonts. A selected symbol is used as the
   display icon (`symbolId`); the extracted icon remains stored unchanged internally

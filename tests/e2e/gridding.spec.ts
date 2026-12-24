@@ -4518,7 +4518,7 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   await expect(page.locator('.floss-item .floss-vector-icon')).toHaveCount(0);
 });
 
-test('suggests the matching letter N for an extracted N icon', async ({ page }) => {
+test('suggests matching symbols for extracted legend icons', async ({ page }) => {
   test.setTimeout(120_000);
   await createProjectWithImage(page, 'E2E-IconSuggestionN', keyLegendPhotoFixture, 'key');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
@@ -4536,25 +4536,50 @@ test('suggests the matching letter N for an extracted N icon', async ({ page }) 
   await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
   const cards = dialog.locator('.key-candidate-card.new');
   await expect(cards).toHaveCount(42, { timeout: 90_000 });
-  const cardIndex = await cards.evaluateAll((entries) =>
-    entries.findIndex(
-      (card) => (card.querySelector('input') as HTMLInputElement | null)?.value === '110',
-    ),
-  );
-  expect(cardIndex).toBeGreaterThanOrEqual(0);
-  await cards.nth(cardIndex).getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  const targets = ['110', '75', '300', '403'];
+  for (const [index, target] of targets.entries()) {
+    const cardIndex = await cards.evaluateAll(
+      (entries, expected) =>
+        entries.findIndex((card) => {
+          const inputs = card.querySelectorAll('input');
+          return inputs[0]?.value === expected && !inputs[1]?.value;
+        }),
+      target,
+    );
+    expect(cardIndex).toBeGreaterThanOrEqual(0);
+    await cards.nth(cardIndex).getByRole('button', { name: 'Übernehmen', exact: true }).click();
+    await expect(cards).toHaveCount(41 - index);
+  }
   await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
 
-  await page
-    .locator('.floss-item')
-    .getByRole('button', { name: 'Icon von Cross 110 bearbeiten', exact: true })
-    .click();
-  const iconDialog = page.locator('dialog.icon-editor-dialog');
-  await expect(iconDialog).toBeVisible();
-  const suggestions = iconDialog.locator('.suggestion-card');
-  await expect(suggestions).toHaveCount(5, { timeout: 15_000 });
-  await expect(suggestions.first()).toContainText('Buchstabe N');
-  await expect(suggestions.first().locator('svg')).toHaveAttribute('data-symbol-id', 'u004e');
+  const expectations: Array<{ number: string; name: string; id: string }> = [
+    { number: '110', name: 'Buchstabe N', id: 'u004e' },
+    { number: '75', name: 'Buchstabe S', id: 'u0053' },
+    { number: '300', name: 'Buchstabe Y', id: 'u0059' },
+    { number: '403', name: 'Gefülltes Quadrat', id: 'u25a0' },
+  ];
+  for (const expectation of expectations) {
+    await page
+      .locator('.floss-item')
+      .getByRole('button', {
+        name: `Icon von Cross ${expectation.number} bearbeiten`,
+        exact: true,
+      })
+      .click();
+    const iconDialog = page.locator('dialog.icon-editor-dialog');
+    await expect(iconDialog).toBeVisible();
+    const suggestions = iconDialog.locator('.suggestion-card');
+    await expect(suggestions).toHaveCount(5, { timeout: 15_000 });
+    await expect(suggestions.first()).toContainText(expectation.name);
+    await expect(suggestions.first().locator('svg')).toHaveAttribute(
+      'data-symbol-id',
+      expectation.id,
+    );
+    await iconDialog
+      .getByRole('button', { name: 'Icon-Bearbeitung schließen', exact: true })
+      .click();
+    await expect(iconDialog).toHaveCount(0);
+  }
 });
 
 test('extracts all numbered entries from a photographed multi-column key legend', async ({

@@ -2,8 +2,10 @@ import { getStitchSymbolById, STITCH_SYMBOLS, type StitchSymbol } from '../symbo
 import {
   extractIconFeatureFromSource,
   ICON_FEATURE_SIZE,
+  ICON_ROTATION_ANGLES,
   iconFeatureCosineSimilarity,
-  loadIconFeature,
+  loadIconFeatures,
+  rotateIconFeature,
 } from './icon-matching';
 
 export interface StitchSymbolSuggestion {
@@ -13,6 +15,15 @@ export interface StitchSymbolSuggestion {
 
 const SYMBOL_CANVAS_SIZE = 64;
 const symbolFeatureCache = new Map<string, Float32Array>();
+
+function createRotatedReferences(referenceFeature: Float32Array): Float32Array[] {
+  const references = [referenceFeature];
+  for (const angle of ICON_ROTATION_ANGLES) {
+    if (angle === 0) continue;
+    references.push(rotateIconFeature(referenceFeature, angle));
+  }
+  return references;
+}
 
 export function extractStitchSymbolFeature(
   symbolId: string,
@@ -47,21 +58,29 @@ export function extractStitchSymbolFeature(
   return feature;
 }
 
-export function findSimilarStitchSymbolsToFeature(
-  referenceFeature: Float32Array | null,
-  limit = 5,
+function findSimilarSymbolsToReferences(
+  references: Float32Array[],
+  limit: number,
   excludeId?: string,
 ): StitchSymbolSuggestion[] {
-  if (!referenceFeature || limit <= 0) return [];
+  if (references.length === 0 || limit <= 0) return [];
+  const featureSize =
+    references[0] && references[0].length > 0
+      ? Math.round(Math.sqrt(references[0].length))
+      : ICON_FEATURE_SIZE;
   const suggestions: StitchSymbolSuggestion[] = [];
   for (const symbol of STITCH_SYMBOLS) {
     if (symbol.id === excludeId) continue;
-    const feature = extractStitchSymbolFeature(symbol.id);
-    const similarity = Math.max(
-      -1,
-      Math.min(1, iconFeatureCosineSimilarity(referenceFeature, feature)),
-    );
-    suggestions.push({ symbol, similarity });
+    const feature = extractStitchSymbolFeature(symbol.id, featureSize);
+    let similarity = -1;
+    for (const reference of references) {
+      const candidate = iconFeatureCosineSimilarity(reference, feature);
+      if (candidate > similarity) similarity = candidate;
+    }
+    suggestions.push({
+      symbol,
+      similarity: Math.max(-1, Math.min(1, similarity)),
+    });
   }
   suggestions.sort(
     (left, right) =>
@@ -70,12 +89,26 @@ export function findSimilarStitchSymbolsToFeature(
   return suggestions.slice(0, limit);
 }
 
+export function findSimilarStitchSymbolsToFeature(
+  referenceFeature: Float32Array | null,
+  limit = 5,
+  excludeId?: string,
+): StitchSymbolSuggestion[] {
+  if (!referenceFeature || limit <= 0) return [];
+  return findSimilarSymbolsToReferences(
+    createRotatedReferences(referenceFeature),
+    limit,
+    excludeId,
+  );
+}
+
 export async function findSimilarStitchSymbols(
   extractedIconDataUrl: string | undefined,
   limit = 5,
   excludeId?: string,
 ): Promise<StitchSymbolSuggestion[]> {
-  if (!extractedIconDataUrl) return [];
-  const reference = await loadIconFeature(extractedIconDataUrl);
-  return findSimilarStitchSymbolsToFeature(reference, limit, excludeId);
+  if (!extractedIconDataUrl || limit <= 0) return [];
+  const references = await loadIconFeatures(extractedIconDataUrl);
+  if (!references) return [];
+  return findSimilarSymbolsToReferences(references, limit, excludeId);
 }
