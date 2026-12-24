@@ -3,7 +3,7 @@ import { normalizeStitchSymbolId } from '../../lib/symbols/stitch-symbols';
 import type { ImageGrid } from '../gridding/model';
 import { createId } from '../id';
 
-export const PROJECT_STEPS = ['images', 'gridding', 'tracing', 'marking'] as const;
+export const PROJECT_STEPS = ['images', 'gridding', 'tracing', 'marking', 'statistics'] as const;
 
 export type ProjectStep = (typeof PROJECT_STEPS)[number];
 
@@ -12,6 +12,7 @@ const PROJECT_STEP_LABEL_KEYS: Record<ProjectStep, string> = {
   gridding: 'Raster',
   tracing: 'Zuordnung',
   marking: 'Markieren',
+  statistics: 'Statistiken',
 };
 
 export function getProjectStepLabel(step: ProjectStep): string {
@@ -177,6 +178,13 @@ export interface ImageMarking {
   cells: GridCellRef[];
 }
 
+/** Net marking activity recorded for one local calendar date. */
+export interface MarkingActivityDay {
+  date: string;
+  marked: number;
+  unmarked: number;
+}
+
 export function gridCellBaseKey(cell: Pick<GridCellRef, 'row' | 'column'>): string {
   return `${cell.row}:${cell.column}`;
 }
@@ -278,6 +286,7 @@ export interface Project {
   flosses: Floss[];
   assignments: FlossAssignment[];
   markings: ImageMarking[];
+  markingActivity: MarkingActivityDay[];
   keyFlossCandidates: KeyFlossCandidate[];
   keyFlossDiscards: KeyFlossDiscard[];
   symbolThreshold: number;
@@ -351,6 +360,7 @@ export function createProject(name: string, options: CreateProjectOptions = {}):
     flosses: [],
     assignments: [],
     markings: [],
+    markingActivity: [],
     keyFlossCandidates: [],
     keyFlossDiscards: [],
     symbolThreshold: DEFAULT_SYMBOL_THRESHOLD,

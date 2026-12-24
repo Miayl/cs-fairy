@@ -271,6 +271,7 @@ test('defaults to English and switches between English and German', async ({ pag
   await expect(page.getByRole('heading', { name: 'E2E-Language' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Assignment', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Marking', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Statistics', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
 
   await page
@@ -289,6 +290,7 @@ test('defaults to English and switches between English and German', async ({ pag
   );
   await expect(page.getByRole('button', { name: 'Zuordnung', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Markieren', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Statistiken', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rückgängig', exact: true })).toBeVisible();
 
   await page.reload();
@@ -2503,6 +2505,84 @@ test('marks 3/4 stitch triangles in split mode and persists them', async ({ page
       (await normalizedCellPoints(page.locator('.chart-overlay-viewer .cell-marked'))).sort(),
     )
     .toEqual(['0,0 0,1 1,1', '0,0 1,0 1,1', '1,0 2,0 1,1']);
+});
+
+test('shows marking statistics with totals, daily values, undo and persistence', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-Statistics', gridChartFixture);
+  await page.getByRole('button', { name: 'Statistiken', exact: true }).click();
+  await expect(page.locator('.statistics-panel.empty-panel')).toContainText(
+    'Für die Statistiken wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.',
+  );
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingImage = page.locator('.chart-overlay-viewer .image-stage img');
+  await expect(markingImage).toBeVisible();
+  const clickMarkingCell = async (row: number, column: number) => {
+    const box = await markingImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+  await clickMarkingCell(2, 2);
+  await clickMarkingCell(2, 3);
+  await clickMarkingCell(3, 3);
+  await expect(page.locator('.chart-overlay-viewer .cell-marked')).toHaveCount(3);
+
+  await page.getByRole('button', { name: 'Statistiken', exact: true }).click();
+  await expect(page.locator('.step-button.active')).toHaveText('Statistiken');
+  const stats = page.locator('.statistics-step');
+  await expect(stats.locator('.summary-marked .summary-value')).toHaveText('3');
+  await expect(stats.locator('.summary-remaining .summary-value')).toHaveText('297');
+  await expect(stats.locator('.summary-total .summary-value')).toHaveText('300');
+  await expect(stats.locator('.summary-today .summary-value')).toHaveText('3');
+  await expect(stats.locator('.progress-percent')).toHaveText('1 %');
+  await expect(
+    stats.getByRole('progressbar', { name: 'Gesamtfortschritt', exact: true }),
+  ).toHaveAttribute('aria-valuenow', '1');
+  await expect(stats.locator('.daily-column')).toHaveCount(14);
+  const todayKey = await page.evaluate(() => {
+    const date = new Date();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
+  });
+  const todayColumn = stats.locator(`.daily-column[data-date="${todayKey}"]`);
+  const todayRow = stats.locator(`.daily-list-item[data-date="${todayKey}"]`);
+  await expect(todayColumn.locator('.daily-bar-value')).toHaveText('3');
+  await expect(todayColumn).toHaveAttribute('title', /3 markiert/);
+  await expect(todayRow).toContainText('3 markiert');
+  await expect(stats.locator('.metric-item').filter({ hasText: 'Aktive Tage' })).toContainText('1');
+  await expect(
+    stats.locator('.metric-item').filter({ hasText: 'Ø pro aktivem Tag' }),
+  ).toContainText('3');
+  await expect(stats.locator('.statistics-projection')).toContainText('noch ca. 99 aktive Tage');
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(stats.locator('.summary-marked .summary-value')).toHaveText('2');
+  await expect(stats.locator('.summary-remaining .summary-value')).toHaveText('298');
+  await expect(todayColumn.locator('.daily-bar-value')).toHaveText('2');
+  await expect(todayRow).toContainText('2 markiert');
+
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(stats.locator('.summary-marked .summary-value')).toHaveText('3');
+  await expect(todayRow).toContainText('3 markiert');
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Statistiken', exact: true }).click();
+  const persistedStats = page.locator('.statistics-step');
+  await expect(persistedStats.locator('.summary-marked .summary-value')).toHaveText('3');
+  await expect(persistedStats.locator(`.daily-list-item[data-date="${todayKey}"]`)).toContainText(
+    '3 markiert',
+  );
 });
 
 test('removes assigned cells with right click in Zuordnung', async ({ page }) => {

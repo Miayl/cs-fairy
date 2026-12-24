@@ -625,6 +625,43 @@ const EN: Record<string, string> = {
   Farbschema: 'Color scheme',
   Hell: 'Light',
   Dunkel: 'Dark',
+  Statistiken: 'Statistics',
+  'Für die Statistiken wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.':
+    'Statistics require a complete grid in the “Grid” step first.',
+  Gesamtfortschritt: 'Overall progress',
+  'Fortschritt über alle Stickvorlagen mit vollständigem Raster.':
+    'Progress across all charts with a complete grid.',
+  'Markierte Stiche': 'Marked stitches',
+  'Übrige Stiche': 'Remaining stitches',
+  Gesamtstiche: 'Total stitches',
+  'Heute markiert': 'Marked today',
+  'Noch keine Aktivität': 'No activity yet',
+  'Markierte Stiche pro Tag': 'Marked stitches per day',
+  'Die letzten 14 Tage und alle erfassten Tageswerte.':
+    'The last 14 days and all recorded daily values.',
+  'Fortschritt der letzten {count} Tage': 'Progress of the last {count} days',
+  'Erfasste Tageswerte': 'Recorded daily values',
+  'Noch keine Tageswerte erfasst.': 'No daily values recorded yet.',
+  'Weitere Kennzahlen': 'More metrics',
+  'Aktive Tage': 'Active days',
+  'Ø pro aktivem Tag': 'Average per active day',
+  'Aktuelle Serie': 'Current streak',
+  'Längste Serie: {value}': 'Longest streak: {value}',
+  'Bester Tag': 'Best day',
+  'Fortschritt pro Stickvorlage': 'Progress per chart',
+  'Fortschritt für {name}': 'Progress for {name}',
+  '{marked} von {total} Stichen': '{marked} of {total} stitches',
+  '{count} markiert': '{count} marked',
+  '{count} entfernt': '{count} removed',
+  '0 Stiche': '0 stitches',
+  '1 Tag': '1 day',
+  '{count} Tage': '{count} days',
+  'Alle Stiche sind markiert – geschafft!': 'All stitches are marked – well done!',
+  'Markiere Stiche, um eine Hochrechnung zu erhalten.': 'Mark stitches to see an estimate.',
+  'Bei deinem Durchschnitt noch ca. 1 aktiven Tag.':
+    'About 1 more active day at your current average.',
+  'Bei deinem Durchschnitt noch ca. {count} aktive Tage.':
+    'About {count} more active days at your current average.',
 };
 
 function isLocale(value: string | null): value is Locale {

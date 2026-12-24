@@ -40,6 +40,7 @@
   import GriddingStep from './steps/GriddingStep.svelte';
   import ImagesStep from './steps/ImagesStep.svelte';
   import MarkingStep from './steps/MarkingStep.svelte';
+  import StatisticsStep from './steps/StatisticsStep.svelte';
   import TracingStep from './steps/TracingStep.svelte';
 
   interface Props {
@@ -912,7 +913,7 @@
             onResolveCandidates={resolveSymbolCandidates}
             onSetSymbolThreshold={setSymbolThreshold}
           />
-            {:else}
+            {:else if activeStep === 'marking'}
               <MarkingStep
                 images={project.images}
                 grids={project.grids ?? []}
@@ -923,6 +924,13 @@
                 onToggleMarkedCell={toggleMarkedCell}
                 onMarkCells={markGridCells}
                 onUnmarkCells={unmarkGridCells}
+              />
+            {:else}
+              <StatisticsStep
+                images={project.images}
+                grids={project.grids ?? []}
+                markings={project.markings ?? []}
+                markingActivity={project.markingActivity ?? []}
               />
             {/if}
           </div>
