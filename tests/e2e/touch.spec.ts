@@ -495,9 +495,7 @@ test('collapses and restores the floss sidebar on iPad portrait', async ({ page 
   await expect(sidebar).toHaveCount(0);
   await expect(page.locator('.editor-body')).toHaveClass(/single-column/);
   const inlineReopen = page.getByRole('button', { name: 'Garne einblenden', exact: true });
-  await expect(inlineReopen).toBeVisible();
-  const inlineReopenBox = await inlineReopen.boundingBox();
-  expect(inlineReopenBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await expect(inlineReopen).toHaveCount(0);
   await expect(reopen).toBeVisible();
   const reopenBox = await reopen.boundingBox();
   expect(reopenBox?.width ?? 0).toBeGreaterThanOrEqual(43);
@@ -505,18 +503,12 @@ test('collapses and restores the floss sidebar on iPad portrait', async ({ page 
     .poll(() => page.evaluate(() => localStorage.getItem('cs-fairy.show-floss-sidebar')))
     .toBe('false');
 
-  await inlineReopen.click();
+  await reopen.click();
   await expect(sidebar).toBeVisible();
   await expect(collapse).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('cs-fairy.show-floss-sidebar')))
     .toBe('true');
-
-  await collapse.click();
-  await expect(sidebar).toHaveCount(0);
-  await reopen.click();
-  await expect(sidebar).toBeVisible();
-  await expect(collapse).toBeVisible();
 });
 
 test('keeps editor toolbars sticky and hints collapsible on touch', async ({ page }) => {
