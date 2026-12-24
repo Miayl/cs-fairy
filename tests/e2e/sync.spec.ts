@@ -570,17 +570,21 @@ test('keeps the editor header stable when the sync status changes in Zuordnung',
 
   const online = await readLayout();
   expect(online.syncWidth).toBeLessThan(190);
+  expect(online.saveWidth).toBeLessThan(140);
   const headerBox = await page.locator('.editor-header').boundingBox();
   const navBox = await page.locator('.step-nav').boundingBox();
+  const saveBox = await page.locator('.save-status').boundingBox();
   const undoBox = await page.getByRole('button', { name: 'Rückgängig', exact: true }).boundingBox();
   const redoBox = await page
     .getByRole('button', { name: 'Wiederholen', exact: true })
     .boundingBox();
   expect(headerBox).not.toBeNull();
   expect(navBox).not.toBeNull();
+  expect(saveBox).not.toBeNull();
   expect(undoBox).not.toBeNull();
   expect(redoBox).not.toBeNull();
-  if (headerBox && navBox && undoBox && redoBox) {
+  if (headerBox && navBox && saveBox && undoBox && redoBox) {
+    expect(headerBox.x + headerBox.width - saveBox.x).toBeLessThan(140);
     expect(undoBox.width).toBeGreaterThanOrEqual(43.5);
     expect(undoBox.height).toBeGreaterThanOrEqual(43.5);
     expect(redoBox.width).toBeGreaterThanOrEqual(43.5);
