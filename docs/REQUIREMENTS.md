@@ -109,7 +109,9 @@ initially on Firefox and Chromium-based browsers.
     `<userId>/project-assets/<projectId>/<sha256>.json.gz`; asset hashes already
     successfully uploaded are remembered locally and not written to storage again.
     The JSONB columns themselves are stored gzip-compressed/Base64 as a wrapper with
-    an optional asset reference (uncompressed legacy rows remain readable). A project
+    an optional asset reference (uncompressed legacy rows remain readable). Cloud
+    downloads and gzip decompression enforce size limits; oversized or corrupt
+    payloads are rejected before being stored locally. A project
     upsert is skipped if the remote state already carries the same timestamp and
     the same revision (no unnecessary no-op write). Original images are stored in the
     private storage bucket `project-images` under `<userId>/<imageId>.<ext>` with

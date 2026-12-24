@@ -24,6 +24,7 @@ import {
   encodeSyncJson,
   extractSyncAssets,
   getSyncJsonAssetRef,
+  MAX_SYNC_ASSETS_COMPRESSED_BYTES,
   restoreSyncAssets,
 } from './sync-json';
 import type { IndexedDbSyncOutbox } from './sync-outbox';
@@ -31,6 +32,7 @@ import type { IndexedDbSyncOutbox } from './sync-outbox';
 const STORAGE_BUCKET = 'project-images';
 const REQUEST_TIMEOUT_MS = 15000;
 const TRANSFER_TIMEOUT_MS = 60000;
+const MAX_CLOUD_IMAGE_BYTES = 128 * 1024 * 1024;
 const MAX_RETRY_DELAY_MS = 30000;
 const SYNC_DEBOUNCE_MS = 1000;
 const POLL_INTERVAL_MS = 60000;
@@ -948,6 +950,13 @@ export class SupabaseSyncService {
   ): Promise<Blob> {
     const config = this.config;
     const token = this.accessToken;
+    if (Number.isFinite(expectedBytes) && expectedBytes > MAX_CLOUD_IMAGE_BYTES) {
+      throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
+    }
+    const sizeLimit =
+      Number.isFinite(expectedBytes) && expectedBytes > 0
+        ? Math.min(expectedBytes, MAX_CLOUD_IMAGE_BYTES)
+        : MAX_CLOUD_IMAGE_BYTES;
     if (!config || !token || typeof fetch === 'undefined') {
       const result = await withTimeout(
         client.storage.from(STORAGE_BUCKET).download(storagePath),
@@ -959,6 +968,9 @@ export class SupabaseSyncService {
         throw new Error(
           t('Bilddatei für „{name}“ konnte nicht heruntergeladen werden.', { name: fileName }),
         );
+      }
+      if (result.data.size > sizeLimit) {
+        throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
       }
       onProgress(result.data.size, result.data.size || expectedBytes);
       return result.data;
@@ -979,11 +991,17 @@ export class SupabaseSyncService {
         throw storageHttpError(response.status, body);
       }
       const headerLength = Number(response.headers.get('content-length'));
+      if (Number.isFinite(headerLength) && headerLength > 0 && headerLength > sizeLimit) {
+        throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
+      }
       const totalBytes =
         Number.isFinite(headerLength) && headerLength > 0 ? headerLength : expectedBytes;
       const contentType = response.headers.get('content-type') || 'application/octet-stream';
       if (!response.body) {
         const blob = await response.blob();
+        if (blob.size > sizeLimit) {
+          throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
+        }
         onProgress(blob.size, totalBytes || blob.size);
         return new Blob([blob], { type: contentType });
       }
@@ -995,8 +1013,12 @@ export class SupabaseSyncService {
           const { done, value } = await reader.read();
           if (done) break;
           if (!value) continue;
-          chunks.push(value);
           loadedBytes += value.byteLength;
+          if (loadedBytes > sizeLimit) {
+            await reader.cancel().catch(() => undefined);
+            throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
+          }
+          chunks.push(value);
           onProgress(loadedBytes, totalBytes || loadedBytes);
         }
       } finally {
@@ -1396,6 +1418,9 @@ export class SupabaseSyncService {
     if (result.error) throw result.error;
     if (!result.data) {
       throw new Error(t('Symbol-Assets konnten nicht von Cloud geladen werden.'));
+    }
+    if (result.data.size > MAX_SYNC_ASSETS_COMPRESSED_BYTES) {
+      throw new Error(t('Symbol-Assets von Cloud sind zu groß.'));
     }
     return decodeSyncAssets(new Uint8Array(await result.data.arrayBuffer()));
   }

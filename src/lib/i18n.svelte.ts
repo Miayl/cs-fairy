@@ -598,6 +598,8 @@ const EN: Record<string, string> = {
   '{message} (Zeitüberschreitung nach {seconds} s)': '{message} (timeout after {seconds} s)',
   'Bilddatei für „{name}“ konnte nicht heruntergeladen werden.':
     'Image file for “{name}” could not be downloaded.',
+  'Bilddatei für „{name}“ ist zu groß.': 'Image file for “{name}” is too large.',
+  'Symbol-Assets von Cloud sind zu groß.': 'Symbol assets from cloud are too large.',
   'Cloud-Anmeldung fehlgeschlagen: {message}': 'Cloud sign-in failed: {message}',
   '{count} Kästchen von links': '{count} cells from left',
   '{count} Kästchen von oben': '{count} cells from top',

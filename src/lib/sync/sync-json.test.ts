@@ -1,3 +1,4 @@
+import { gzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import {
   collectSyncAssetHashes,
@@ -7,6 +8,7 @@ import {
   encodeSyncJson,
   extractSyncAssets,
   getSyncJsonAssetRef,
+  gunzipWithLimit,
   restoreSyncAssets,
 } from './sync-json';
 
@@ -54,6 +56,12 @@ describe('sync JSON compression', () => {
   it('rejects malformed asset references', () => {
     expect(getSyncJsonAssetRef({ __csFairyAssets: '../../secret' })).toBeNull();
     expect(getSyncJsonAssetRef({ __csFairyAssets: 'abc' })).toBeNull();
+  });
+
+  it('limits decompressed gzip data', () => {
+    const bytes = gzipSync(new TextEncoder().encode('a'.repeat(2000)));
+    expect(new TextDecoder().decode(gunzipWithLimit(bytes, 2000))).toBe('a'.repeat(2000));
+    expect(() => gunzipWithLimit(bytes, 1000)).toThrow('Dekomprimierte Daten sind zu groß.');
   });
 });
 
