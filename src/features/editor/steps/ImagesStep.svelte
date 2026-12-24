@@ -159,7 +159,7 @@
     <p class="drop-hint">{t('Bilder hierher ziehen oder auswählen')}</p>
     <div class="import-controls">
       <label class="field-label inline-field">
-        {t('Bildtyp')}
+        <span>{t('Bildtyp')}</span>
         <select class="input" bind:value={importKind} disabled={importing}>
           <option value="chart">{t('Stickvorlage')}</option>
           <option value="key">{t('Legende')}</option>
@@ -336,12 +336,21 @@
   .import-controls {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     justify-content: center;
     gap: 0.65rem;
   }
 
   .inline-field {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .inline-field .input {
+    width: auto;
     min-width: 9rem;
   }
 
