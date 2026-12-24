@@ -272,6 +272,7 @@ test('defaults to English and switches between English and German', async ({ pag
   await expect(page.getByRole('button', { name: 'Assignment', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Marking', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Statistics', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
 
   await page
@@ -291,6 +292,7 @@ test('defaults to English and switches between English and German', async ({ pag
   await expect(page.getByRole('button', { name: 'Zuordnung', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Markieren', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Statistiken', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Exportieren', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rückgängig', exact: true })).toBeVisible();
 
   await page.reload();
@@ -2780,6 +2782,113 @@ test('allows choosing custom ranges from the first marked stitch without limits'
   await expect(columns).toHaveCount(16);
   await expect(columns.first()).toHaveAttribute('data-date', keys.dayStart);
   await expect(columns.last()).toHaveAttribute('data-date', keys.dayEnd);
+});
+
+test('exports all chart images in one PDF and mixes straightened images with generated grids', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-PdfExport', chartFixture);
+  await page.locator('input[type="file"]').setInputFiles(gridChartFixture);
+  await expect(page.locator('.image-card')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  const exportItems = page.locator('.export-item');
+  await expect(exportItems).toHaveCount(2);
+  await expect(exportItems.nth(0)).toHaveAttribute('data-mode', 'missing');
+  await expect(exportItems.nth(1)).toHaveAttribute('data-mode', 'missing');
+  await expect(exportItems.nth(0).locator('.export-badge')).toHaveText('Raster unvollständig');
+  const exportButton = page.getByRole('button', { name: 'PDF exportieren', exact: true });
+  await expect(exportButton).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('2');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('2');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+
+  await page.locator('.gridding-step .controls-panel select').selectOption({
+    label: 'chart-grid.svg',
+  });
+  await expect(page.locator('.image-stage img')).toBeVisible();
+  await columnsInput.fill('2');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('2');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  await expect(exportItems.nth(0)).toHaveAttribute('data-mode', 'image');
+  await expect(exportItems.nth(1)).toHaveAttribute('data-mode', 'image');
+  await expect(exportItems.nth(0).locator('.export-badge')).toHaveText('Begradigtes Bild');
+  await expect(exportItems.nth(0).locator('.export-item-hint')).toContainText('4 von 4 Kästchen');
+  await expect(exportButton).toBeEnabled();
+
+  const partialDownloadPromise = page.waitForEvent('download');
+  await exportButton.click();
+  const partialDownload = await partialDownloadPromise;
+  expect(partialDownload.suggestedFilename()).toBe('E2E-PdfExport.pdf');
+  const partialPath = await partialDownload.path();
+  expect(partialPath).not.toBeNull();
+  if (!partialPath) return;
+  const partialBytes = readFileSync(partialPath);
+  expect(partialBytes.subarray(0, 8).toString()).toBe('%PDF-1.4');
+  expect(partialBytes.toString('latin1')).toContain('/Count 3');
+  await expect(page.getByText('PDF „E2E-PdfExport.pdf“ wurde exportiert.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const assignmentBox = await assignmentImage.boundingBox();
+  expect(assignmentBox).not.toBeNull();
+  if (!assignmentBox) return;
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  const closeCandidatesWhenReady = async () => {
+    await expect
+      .poll(async () => {
+        if (await candidateDialog.isVisible()) return true;
+        return await page.locator('.candidate-empty-message').isVisible();
+      })
+      .toBe(true);
+    if (await candidateDialog.isVisible()) {
+      await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    }
+  };
+  for (const [nx, ny] of [
+    [0.25, 0.25],
+    [0.75, 0.25],
+    [0.25, 0.75],
+    [0.75, 0.75],
+  ] as const) {
+    await page.mouse.click(
+      assignmentBox.x + assignmentBox.width * nx,
+      assignmentBox.y + assignmentBox.height * ny,
+    );
+    await closeCandidatesWhenReady();
+  }
+  await expect(page.locator('.unassigned-count')).toHaveText(
+    'Noch nicht zugeordnet: 0 von 4 Kästchen',
+  );
+
+  await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  await expect(exportItems.nth(0)).toHaveAttribute('data-mode', 'grid');
+  await expect(exportItems.nth(1)).toHaveAttribute('data-mode', 'image');
+  await expect(exportItems.nth(0).locator('.export-badge')).toHaveText('Sauberes Raster');
+  await expect(exportButton).toBeEnabled();
+  const fullDownloadPromise = page.waitForEvent('download');
+  await exportButton.click();
+  const fullDownload = await fullDownloadPromise;
+  expect(fullDownload.suggestedFilename()).toBe('E2E-PdfExport.pdf');
+  const fullPath = await fullDownload.path();
+  expect(fullPath).not.toBeNull();
+  if (!fullPath) return;
+  const fullBytes = readFileSync(fullPath);
+  expect(fullBytes.subarray(0, 8).toString()).toBe('%PDF-1.4');
+  expect(fullBytes.toString('latin1')).toContain('/Count 3');
+  expect(fullBytes.equals(partialBytes)).toBe(false);
 });
 
 test('removes assigned cells with right click in Zuordnung', async ({ page }) => {

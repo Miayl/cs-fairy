@@ -1,0 +1,265 @@
+<script lang="ts">
+  import { getChartExportSummaries } from '../../../domain/project/export';
+  import type { Project } from '../../../domain/project/model';
+  import { getLocale, t } from '../../../lib/i18n.svelte';
+  import { buildProjectPdf, downloadProjectPdf } from '../../../lib/pdf/chart-pdf';
+  import type { ProjectRepository } from '../../../lib/storage/project-repository';
+  import Icon from '../../../ui/Icon.svelte';
+
+  interface Props {
+    project: Project;
+    repository: ProjectRepository;
+  }
+
+  let { project, repository }: Props = $props();
+
+  const summaries = $derived(getChartExportSummaries(project));
+  const locale = $derived(getLocale() === 'de' ? 'de-DE' : 'en-US');
+  const numberFormatter = $derived(new Intl.NumberFormat(locale));
+
+  let exporting = $state(false);
+  let statusMessage = $state<string | null>(null);
+  let errorMessage = $state<string | null>(null);
+  const exportableCount = $derived(summaries.filter((summary) => summary.completeGrid).length);
+
+  function formatNumber(value: number): string {
+    return numberFormatter.format(value);
+  }
+
+  async function exportPdf(): Promise<void> {
+    if (exportableCount === 0 || exporting) return;
+    exporting = true;
+    statusMessage = null;
+    errorMessage = null;
+    try {
+      const pdf = await buildProjectPdf({ project, repository });
+      downloadProjectPdf(pdf.bytes, pdf.fileName);
+      statusMessage = t('PDF „{name}“ wurde exportiert.', {
+        name: pdf.fileName,
+      });
+    } catch (error) {
+      console.error('Failed to export chart PDF', error);
+      const detail = error instanceof Error && error.message ? ` ${error.message}` : '';
+      errorMessage = `${t('PDF konnte nicht erstellt werden.')}${detail}`;
+    } finally {
+      exporting = false;
+    }
+  }
+</script>
+
+<div class="export-step">
+  <section class="export-panel" aria-labelledby="export-heading">
+    <div class="export-panel-header">
+      <div>
+        <h2 id="export-heading">{t('PDF-Export')}</h2>
+        <p class="export-hint">
+          {t('Alle Stickvorlagen werden in einer gemeinsamen PDF zusammengeführt: Seite 1 enthält die Legende, danach folgt je ein Chartbild als eigene Seite. Bei vollständiger Zuordnung wird ein sauberes Raster mit Symbolen generiert, sonst wird das begradigte Bild verwendet.')}
+        </p>
+      </div>
+      {#if summaries.length > 0}
+        <button
+          class="button button-primary export-all-button"
+          type="button"
+          onclick={exportPdf}
+          disabled={exportableCount === 0 || exporting}
+          title={t('PDF mit allen Chartbildern exportieren')}
+        >
+          <Icon name="download" />
+          {exporting ? t('PDF wird erstellt …') : t('PDF exportieren')}
+        </button>
+      {/if}
+    </div>
+
+    {#if errorMessage}
+      <p class="error" role="alert">{errorMessage}</p>
+    {/if}
+    {#if statusMessage}
+      <p class="export-status" role="status">{statusMessage}</p>
+    {/if}
+
+    {#if summaries.length === 0}
+      <p class="export-empty">{t('Für den Export wird zuerst eine Stickvorlage benötigt.')}</p>
+    {:else}
+      <ul class="export-list">
+        {#each summaries as summary (summary.image.id)}
+          <li
+            class="export-item"
+            data-mode={!summary.completeGrid
+              ? 'missing'
+              : summary.fullyAssigned
+                ? 'grid'
+                : 'image'}
+          >
+            <div class="export-item-info">
+              <div class="export-item-title">
+                <strong>{summary.image.fileName}</strong>
+                {#if summary.grid}
+                  <span class="export-grid-size">
+                    {t('{columns} × {rows} Kästchen', {
+                      columns: formatNumber(summary.grid.columns),
+                      rows: formatNumber(summary.grid.rows),
+                    })}
+                  </span>
+                {/if}
+              </div>
+              {#if !summary.completeGrid}
+                <span class="export-badge missing">{t('Raster unvollständig')}</span>
+                <p class="export-item-hint">
+                  {t('Für den PDF-Export wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt; dieses Bild wird nicht exportiert.')}
+                </p>
+              {:else if summary.fullyAssigned}
+                <span class="export-badge grid">{t('Sauberes Raster')}</span>
+                <p class="export-item-hint">
+                  {t('Alle Kästchen sind zugeordnet – das PDF enthält ein erzeugtes Raster mit Symbolen.')}
+                </p>
+              {:else}
+                <span class="export-badge image">{t('Begradigtes Bild')}</span>
+                <p class="export-item-hint">
+                  {t('Noch {unassigned} von {total} Kästchen sind nicht zugeordnet – das PDF enthält das begradigte Bild.', {
+                    unassigned: formatNumber(summary.unassignedCells),
+                    total: formatNumber(summary.totalCells),
+                  })}
+                </p>
+              {/if}
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+</div>
+
+<style>
+  .export-step {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .export-panel {
+    display: grid;
+    gap: 0.85rem;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .export-panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .export-panel-header > div {
+    flex: 1 1 20rem;
+    min-width: 0;
+  }
+
+  .export-all-button {
+    flex: 0 0 auto;
+    min-height: 2.5rem;
+  }
+
+  .export-panel h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  .export-hint,
+  .export-item-hint,
+  .export-empty,
+  .export-status {
+    margin: 0.3rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+    line-height: 1.4;
+  }
+
+  .export-empty {
+    padding: 1rem;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-sm);
+  }
+
+  .export-status {
+    color: var(--color-success);
+  }
+
+  .export-list {
+    display: grid;
+    gap: 0.65rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .export-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.8rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+  }
+
+  .export-item-info {
+    display: grid;
+    flex: 1 1 18rem;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+
+  .export-item-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .export-item-title strong {
+    overflow-wrap: anywhere;
+  }
+
+  .export-grid-size {
+    color: var(--color-text-muted);
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .export-badge {
+    justify-self: start;
+    padding: 0.12rem 0.5rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .export-badge.grid {
+    border-style: solid;
+    color: var(--color-accent);
+  }
+
+  .export-badge.image {
+    border-style: dashed;
+    color: var(--color-text);
+  }
+
+  .export-badge.missing {
+    border-style: dotted;
+    color: var(--color-danger);
+  }
+
+  @media (max-width: 600px) {
+    .export-all-button {
+      width: 100%;
+    }
+  }
+</style>

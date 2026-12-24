@@ -9,7 +9,7 @@ initially on Firefox.
 ## Basic model
 
 - Users can create **projects**.
-- A project goes through the steps **Images → Grid → Assignment → Marking → Statistics**.
+- A project goes through the steps **Images → Grid → Assignment → Marking → Statistics → Export**.
 - Every process step can be repeated (steps can be run or entered again). Switching
   between steps is pure local navigation: it creates no undo action, changes neither
   `updatedAt` nor `revision`, is not queued in the sync outbox, and does not trigger a
@@ -334,6 +334,23 @@ step 2).
   Projects created before statistics tracking still show totals and progress
   from their stored markings; daily history starts with new marking actions.
 
+## 6. Export
+
+- The **Export** step exports all chart images as **one PDF** (planned later:
+  further formats such as XSD).
+- The PDF contains **page 1: legend** followed by **one chart page per
+  exportable chart image**.
+- The legend lists **all flosses of the project**, sorted by stitch type and
+  then by number. Icons use the assigned vector symbol first, otherwise the
+  extracted symbol image, otherwise the floss text fallback.
+- For each chart page: if the chart image has a complete grid and **every cell
+  is assigned** (full cells or complementary 3/4-stitch halves), the page
+  contains a generated clean grid with major grid lines and the assigned
+  symbols/triangles. Otherwise the page contains the **straightened
+  (rectified) chart image**.
+- Chart images without a complete grid are skipped in the Export step with a
+  hint to finish the grid first.
+
 ## Open points
 
 - **Grid:** Handling of clipped edge cells/partial cells.
@@ -520,6 +537,14 @@ step 2).
   stored compactly in `Project.markingActivity` (sorted `{date, marked,
   unmarked}` entries per active local date), normalized on load, included in
   undo/redo and transferred with project sync/export/import.
+- **Export:** Dedicated Export tab generates one PDF for all chart images:
+  page 1 is the legend (all project flosses sorted by stitch type and number;
+  vector symbol > extracted icon image > text fallback), followed by one chart
+  page per exportable chart image: a generated clean grid when all cells are
+  assigned (including 3/4 split triangles), or the straightened image
+  otherwise. Pages are rendered with Canvas 2D and embedded as lossless
+  Flate-compressed RGB images in a lightweight PDF builder; chart images
+  without a complete grid are skipped with a hint.
 
 ### Still open
 

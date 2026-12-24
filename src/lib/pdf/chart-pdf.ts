@@ -1,0 +1,570 @@
+import type { ImageGrid } from '../../domain/gridding/model';
+import {
+  buildProjectPdfFileName,
+  getChartExportSummaries,
+  sortFlossesForLegend,
+} from '../../domain/project/export';
+import {
+  CELL_PART_CORNERS,
+  CELL_PARTS,
+  type CellPart,
+  type Floss,
+  formatFlossStrandCount,
+  getFlossBrandLabel,
+  getFlossIconText,
+  getFlossNumberLabel,
+  getStitchTypeLabel,
+  gridCellBaseKey,
+  gridCellKey,
+  type Project,
+  type ProjectImage,
+} from '../../domain/project/model';
+import { t } from '../i18n.svelte';
+import { loadImageFromBlob, loadImageFromUrl } from '../image/image-loading';
+import {
+  getRectificationKey,
+  getRectifiedSizeForGrid,
+  renderRectifiedImageCached,
+} from '../image/rectify';
+import type { ProjectRepository } from '../storage/project-repository';
+import { getStitchSymbolById } from '../symbols/stitch-symbols';
+import { buildPdfFromImagePages, type PdfImagePage } from './pdf-builder';
+
+const A4_WIDTH_PT = 595.28;
+const A4_HEIGHT_PT = 841.89;
+const RENDER_DPI = 150;
+const PIXELS_PER_POINT = RENDER_DPI / 72;
+const PAGE_MARGIN_PT = 30;
+const LEGEND_PAGE_MARGIN_PT = 34;
+const FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+const INK = '#111111';
+const GRID_LINE = '#9ca3af';
+const GRID_DIAGONAL = '#6b7280';
+const MAJOR_LINE = '#111827';
+const MUTED_TEXT = '#4b5563';
+
+export type ChartPdfMode = 'image' | 'grid';
+
+export interface BuildChartPdfInput {
+  project: Project;
+  image: ProjectImage;
+  grid: ImageGrid;
+  repository: ProjectRepository;
+}
+
+export interface BuildProjectPdfInput {
+  project: Project;
+  repository: ProjectRepository;
+}
+
+export interface BuiltProjectPdf {
+  bytes: Uint8Array;
+  fileName: string;
+  pageCount: number;
+  chartPageCount: number;
+  modes: Record<string, ChartPdfMode>;
+}
+
+interface PageCanvas {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  widthPt: number;
+  heightPt: number;
+}
+
+interface CellAssignmentLookup {
+  full: Map<string, Floss>;
+  parts: Map<string, Floss>;
+}
+
+function createPageCanvas(orientation: 'portrait' | 'landscape'): PageCanvas {
+  const widthPt = orientation === 'landscape' ? A4_HEIGHT_PT : A4_WIDTH_PT;
+  const heightPt = orientation === 'landscape' ? A4_WIDTH_PT : A4_HEIGHT_PT;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(widthPt * PIXELS_PER_POINT);
+  canvas.height = Math.round(heightPt * PIXELS_PER_POINT);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Canvas is not available.');
+  ctx.setTransform(PIXELS_PER_POINT, 0, 0, PIXELS_PER_POINT, 0, 0);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, widthPt, heightPt);
+  return { canvas, ctx, widthPt, heightPt };
+}
+
+function pageToPdfImage(page: PageCanvas): PdfImagePage {
+  const { ctx, canvas, widthPt, heightPt } = page;
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  const rgb = new Uint8Array(canvas.width * canvas.height * 3);
+  for (let index = 0, target = 0; index < pixels.length; index += 4, target += 3) {
+    const alpha = (pixels[index + 3] ?? 0) / 255;
+    const blend = (channel: number) =>
+      Math.round((pixels[index + channel] ?? 0) * alpha + 255 * (1 - alpha));
+    rgb[target] = blend(0);
+    rgb[target + 1] = blend(1);
+    rgb[target + 2] = blend(2);
+  }
+  return {
+    imageWidth: canvas.width,
+    imageHeight: canvas.height,
+    rgb,
+    pageWidth: widthPt,
+    pageHeight: heightPt,
+  };
+}
+
+function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let end = text.length;
+  while (end > 1 && ctx.measureText(`${text.slice(0, end)}…`).width > maxWidth) {
+    end -= 1;
+  }
+  return `${text.slice(0, end)}…`;
+}
+
+function naturalImageSize(image: HTMLImageElement): { width: number; height: number } {
+  return {
+    width: image.naturalWidth || image.width || 1,
+    height: image.naturalHeight || image.height || 1,
+  };
+}
+
+function drawImageContain(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): void {
+  const { width: imageWidth, height: imageHeight } = naturalImageSize(image);
+  const scale = Math.min(width / imageWidth, height / imageHeight);
+  const drawWidth = imageWidth * scale;
+  const drawHeight = imageHeight * scale;
+  const drawX = x + (width - drawWidth) / 2;
+  const drawY = y + (height - drawHeight) / 2;
+  ctx.drawImage(image, drawX, drawY, drawWidth, drawHeight);
+}
+
+async function loadFlossIconImages(
+  flosses: readonly Floss[],
+): Promise<Map<string, HTMLImageElement>> {
+  const urls = [
+    ...new Set(
+      flosses.map((floss) => floss.symbolIcon).filter((url): url is string => Boolean(url)),
+    ),
+  ];
+  const loaded = await Promise.all(
+    urls.map(async (url) => {
+      try {
+        return [url, await loadImageFromUrl(url, 'Symbol icon could not be loaded.')] as const;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const images = new Map<string, HTMLImageElement>();
+  for (const entry of loaded) {
+    if (entry) images.set(entry[0], entry[1]);
+  }
+  return images;
+}
+
+const vectorPathCache = new Map<string, Path2D>();
+
+function getVectorPath(symbolId: string): Path2D | null {
+  const cached = vectorPathCache.get(symbolId);
+  if (cached) return cached;
+  const symbol = getStitchSymbolById(symbolId);
+  if (!symbol) return null;
+  try {
+    const path = new Path2D(symbol.path);
+    vectorPathCache.set(symbolId, path);
+    return path;
+  } catch {
+    return null;
+  }
+}
+
+function drawFlossIcon(
+  ctx: CanvasRenderingContext2D,
+  floss: Floss,
+  centerX: number,
+  centerY: number,
+  size: number,
+  iconImages: ReadonlyMap<string, HTMLImageElement>,
+): void {
+  const path = floss.symbolId ? getVectorPath(floss.symbolId) : null;
+  if (path) {
+    ctx.save();
+    ctx.translate(centerX - size / 2, centerY - size / 2);
+    ctx.scale(size / 64, size / 64);
+    ctx.fillStyle = INK;
+    ctx.fill(path, 'evenodd');
+    ctx.restore();
+    return;
+  }
+  const image = floss.symbolIcon ? iconImages.get(floss.symbolIcon) : undefined;
+  if (image) {
+    ctx.save();
+    drawImageContain(ctx, image, centerX - size / 2, centerY - size / 2, size, size);
+    ctx.restore();
+    return;
+  }
+
+  const label = getFlossIconText(floss);
+  let fontSize = Math.max(4, size * 0.62);
+  const font = (candidate: number) => `700 ${candidate}px ${FONT_FAMILY}`;
+  ctx.save();
+  ctx.fillStyle = INK;
+  ctx.font = font(fontSize);
+  while (fontSize > 3 && ctx.measureText(label).width > size * 0.95) {
+    fontSize -= 0.5;
+    ctx.font = font(fontSize);
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, centerX, centerY + fontSize * 0.04);
+  ctx.restore();
+}
+
+function renderLegendPage(
+  projectName: string,
+  flosses: readonly Floss[],
+  iconImages: ReadonlyMap<string, HTMLImageElement>,
+): PdfImagePage {
+  const page = createPageCanvas('portrait');
+  const { ctx, widthPt, heightPt } = page;
+  const margin = LEGEND_PAGE_MARGIN_PT;
+  const contentWidth = widthPt - margin * 2;
+
+  ctx.fillStyle = MUTED_TEXT;
+  ctx.font = `600 9px ${FONT_FAMILY}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(fitText(ctx, projectName, contentWidth), margin, margin + 9);
+
+  ctx.fillStyle = INK;
+  ctx.font = `700 22px ${FONT_FAMILY}`;
+  ctx.fillText(t('Legende'), margin, margin + 38);
+
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(margin, margin + 48);
+  ctx.lineTo(widthPt - margin, margin + 48);
+  ctx.stroke();
+
+  const contentTop = margin + 62;
+  const contentBottom = heightPt - margin;
+
+  if (flosses.length === 0) {
+    ctx.fillStyle = MUTED_TEXT;
+    ctx.font = `400 11px ${FONT_FAMILY}`;
+    ctx.fillText(t('Noch kein Garn.'), margin, contentTop + 8);
+    return pageToPdfImage(page);
+  }
+
+  const columns = flosses.length <= 18 ? 1 : flosses.length <= 44 ? 2 : 3;
+  const rowsPerColumn = Math.ceil(flosses.length / columns);
+  const columnGap = 14;
+  const columnWidth = (contentWidth - (columns - 1) * columnGap) / columns;
+  const rowHeight = Math.min(34, (contentBottom - contentTop) / rowsPerColumn);
+  const iconSize = Math.max(9, Math.min(24, rowHeight - 8));
+  const primaryFont = Math.max(6.2, Math.min(9.5, rowHeight * 0.3));
+  const secondaryFont = Math.max(5.6, Math.min(8, rowHeight * 0.25));
+
+  for (const [index, floss] of flosses.entries()) {
+    const column = Math.floor(index / rowsPerColumn);
+    const row = index % rowsPerColumn;
+    const x = margin + column * (columnWidth + columnGap);
+    const y = contentTop + row * rowHeight;
+    const iconY = y + (rowHeight - iconSize) / 2;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = GRID_LINE;
+    ctx.lineWidth = 0.55;
+    ctx.fillRect(x, iconY, iconSize, iconSize);
+    ctx.strokeRect(x, iconY, iconSize, iconSize);
+    drawFlossIcon(ctx, floss, x + iconSize / 2, iconY + iconSize / 2, iconSize * 0.78, iconImages);
+
+    const textX = x + iconSize + 6;
+    const textWidth = Math.max(10, x + columnWidth - textX);
+    const numberLabel = getFlossNumberLabel(floss) || '—';
+
+    ctx.fillStyle = INK;
+    ctx.font = `600 ${primaryFont}px ${FONT_FAMILY}`;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(
+      fitText(ctx, `${getStitchTypeLabel(floss.stitchType)} · ${numberLabel}`, textWidth),
+      textX,
+      y + rowHeight * 0.43,
+    );
+
+    ctx.fillStyle = MUTED_TEXT;
+    ctx.font = `400 ${secondaryFont}px ${FONT_FAMILY}`;
+    ctx.fillText(
+      fitText(
+        ctx,
+        `${getFlossBrandLabel(floss.brand)} · ${formatFlossStrandCount(floss.count)}`,
+        textWidth,
+      ),
+      textX,
+      y + rowHeight * 0.76,
+    );
+  }
+
+  return pageToPdfImage(page);
+}
+
+async function loadRectifiedImage(input: BuildChartPdfInput): Promise<HTMLImageElement> {
+  const { image, grid, repository } = input;
+  const key = getRectificationKey(grid);
+  let rectifiedBlob: Blob | undefined;
+  try {
+    const stored = await repository.getRectifiedImage(image.id);
+    if (stored && stored.gridKey === key) rectifiedBlob = stored.blob;
+  } catch (error) {
+    console.error('Failed to read cached rectified image for PDF', image.id, error);
+  }
+  if (!rectifiedBlob) {
+    const sourceBlob = await repository.getImageBlob(image.id);
+    if (!sourceBlob) {
+      throw new Error(`Bilddatei für „${image.fileName}“ wurde nicht gefunden.`);
+    }
+    const rendered = await renderRectifiedImageCached(sourceBlob, grid);
+    rectifiedBlob = rendered.blob;
+    void repository
+      .putRectifiedImage({ imageId: image.id, gridKey: key, blob: rendered.blob })
+      .catch((error) => {
+        console.error('Failed to cache rectified image for PDF', image.id, error);
+      });
+  }
+  return loadImageFromBlob(rectifiedBlob, 'Begradigtes Bild konnte nicht geladen werden.');
+}
+
+async function renderRectifiedChartPage(input: BuildChartPdfInput): Promise<PdfImagePage> {
+  const image = await loadRectifiedImage(input);
+  const { width, height } = naturalImageSize(image);
+  const aspect = width / height;
+  const page = createPageCanvas(aspect >= 1 ? 'landscape' : 'portrait');
+  const { ctx, widthPt, heightPt } = page;
+  const margin = PAGE_MARGIN_PT;
+  drawImageContain(ctx, image, margin, margin, widthPt - margin * 2, heightPt - margin * 2);
+  return pageToPdfImage(page);
+}
+
+function buildCellAssignmentLookup(
+  project: Project,
+  imageId: string,
+  grid: ImageGrid,
+): CellAssignmentLookup {
+  const flosses = new Map(project.flosses.map((floss) => [floss.id, floss]));
+  const full = new Map<string, Floss>();
+  const parts = new Map<string, Floss>();
+  for (const assignment of project.assignments) {
+    if (assignment.imageId !== imageId) continue;
+    const floss = flosses.get(assignment.flossId);
+    if (!floss) continue;
+    for (const cell of assignment.cells) {
+      if (cell.row < 0 || cell.column < 0 || cell.row >= grid.rows || cell.column >= grid.columns) {
+        continue;
+      }
+      if (cell.part) {
+        parts.set(gridCellKey(cell), floss);
+      } else {
+        full.set(gridCellBaseKey(cell), floss);
+      }
+    }
+  }
+  return { full, parts };
+}
+
+function drawSplitPart(
+  ctx: CanvasRenderingContext2D,
+  part: CellPart,
+  floss: Floss,
+  cellX: number,
+  cellY: number,
+  cellWidth: number,
+  cellHeight: number,
+  iconImages: ReadonlyMap<string, HTMLImageElement>,
+): void {
+  const corners = CELL_PART_CORNERS[part].map(
+    ([x, y]) => [cellX + x * cellWidth, cellY + y * cellHeight] as const,
+  );
+  if (corners.length === 0) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(corners[0]?.[0] ?? cellX, corners[0]?.[1] ?? cellY);
+  for (const corner of corners.slice(1)) ctx.lineTo(corner[0], corner[1]);
+  ctx.closePath();
+  ctx.clip();
+
+  const centerX = corners.reduce((sum, corner) => sum + corner[0], 0) / corners.length;
+  const centerY = corners.reduce((sum, corner) => sum + corner[1], 0) / corners.length;
+  const iconSize = Math.min(cellWidth, cellHeight) * 0.42;
+  drawFlossIcon(ctx, floss, centerX, centerY, iconSize, iconImages);
+  ctx.restore();
+}
+
+function renderGeneratedGridPage(
+  input: BuildChartPdfInput,
+  iconImages: ReadonlyMap<string, HTMLImageElement>,
+): PdfImagePage {
+  const { project, image, grid } = input;
+  const rectifiedSize = getRectifiedSizeForGrid(grid, image.width, image.height);
+  const aspect = rectifiedSize
+    ? rectifiedSize.width / Math.max(1, rectifiedSize.height)
+    : grid.columns / Math.max(1, grid.rows);
+  const page = createPageCanvas(aspect >= 1 ? 'landscape' : 'portrait');
+  const { ctx, widthPt, heightPt } = page;
+  const margin = PAGE_MARGIN_PT;
+  const availableWidth = widthPt - margin * 2;
+  const availableHeight = heightPt - margin * 2;
+  let gridWidth = availableWidth;
+  let gridHeight = gridWidth / aspect;
+  if (gridHeight > availableHeight) {
+    gridHeight = availableHeight;
+    gridWidth = gridHeight * aspect;
+  }
+  const gridX = margin + (availableWidth - gridWidth) / 2;
+  const gridY = margin + (availableHeight - gridHeight) / 2;
+  const cellWidth = gridWidth / grid.columns;
+  const cellHeight = gridHeight / grid.rows;
+  const minCell = Math.min(cellWidth, cellHeight);
+  const lookup = buildCellAssignmentLookup(project, image.id, grid);
+
+  for (let row = 0; row < grid.rows; row += 1) {
+    for (let column = 0; column < grid.columns; column += 1) {
+      const cellX = gridX + column * cellWidth;
+      const cellY = gridY + row * cellHeight;
+      const baseKey = `${row}:${column}`;
+      const fullFloss = lookup.full.get(baseKey);
+      if (fullFloss) {
+        drawFlossIcon(
+          ctx,
+          fullFloss,
+          cellX + cellWidth / 2,
+          cellY + cellHeight / 2,
+          minCell * 0.66,
+          iconImages,
+        );
+        continue;
+      }
+      for (const part of CELL_PARTS) {
+        const floss = lookup.parts.get(`${baseKey}:${part}`);
+        if (!floss) continue;
+        drawSplitPart(ctx, part, floss, cellX, cellY, cellWidth, cellHeight, iconImages);
+      }
+    }
+  }
+
+  const thinLine = Math.max(0.22, Math.min(0.5, minCell * 0.035));
+  const majorLine = Math.max(0.55, Math.min(1.3, minCell * 0.085));
+
+  // Draw split-cell diagonals on top of the clipped symbols so halves stay distinct.
+  ctx.strokeStyle = GRID_DIAGONAL;
+  ctx.lineWidth = thinLine;
+  for (let row = 0; row < grid.rows; row += 1) {
+    for (let column = 0; column < grid.columns; column += 1) {
+      const baseKey = `${row}:${column}`;
+      if (lookup.full.has(baseKey)) continue;
+      const hasBackslash =
+        lookup.parts.has(`${baseKey}:topRight`) || lookup.parts.has(`${baseKey}:bottomLeft`);
+      const hasSlash =
+        lookup.parts.has(`${baseKey}:topLeft`) || lookup.parts.has(`${baseKey}:bottomRight`);
+      const x0 = gridX + column * cellWidth;
+      const y0 = gridY + row * cellHeight;
+      if (hasBackslash) {
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + cellWidth, y0 + cellHeight);
+        ctx.stroke();
+      }
+      if (hasSlash) {
+        ctx.beginPath();
+        ctx.moveTo(x0 + cellWidth, y0);
+        ctx.lineTo(x0, y0 + cellHeight);
+        ctx.stroke();
+      }
+    }
+  }
+
+  const verticalMajor = new Set(grid.verticalMajorIndexes);
+  for (let column = 0; column <= grid.columns; column += 1) {
+    const isMajor = column === 0 || column === grid.columns || verticalMajor.has(column);
+    ctx.strokeStyle = isMajor ? MAJOR_LINE : GRID_LINE;
+    ctx.lineWidth = isMajor ? majorLine : thinLine;
+    ctx.beginPath();
+    ctx.moveTo(gridX + column * cellWidth, gridY);
+    ctx.lineTo(gridX + column * cellWidth, gridY + gridHeight);
+    ctx.stroke();
+  }
+
+  const horizontalMajor = new Set(grid.horizontalMajorIndexes);
+  for (let row = 0; row <= grid.rows; row += 1) {
+    const isMajor = row === 0 || row === grid.rows || horizontalMajor.has(row);
+    ctx.strokeStyle = isMajor ? MAJOR_LINE : GRID_LINE;
+    ctx.lineWidth = isMajor ? majorLine : thinLine;
+    ctx.beginPath();
+    ctx.moveTo(gridX, gridY + row * cellHeight);
+    ctx.lineTo(gridX + gridWidth, gridY + row * cellHeight);
+    ctx.stroke();
+  }
+
+  return pageToPdfImage(page);
+}
+
+export async function buildProjectPdf(input: BuildProjectPdfInput): Promise<BuiltProjectPdf> {
+  const { project, repository } = input;
+  const exportable = getChartExportSummaries(project).filter(
+    (summary): summary is typeof summary & { grid: ImageGrid } =>
+      summary.completeGrid && summary.grid !== undefined,
+  );
+  if (exportable.length === 0) {
+    throw new Error('Für den PDF-Export wird ein vollständiges Raster benötigt.');
+  }
+
+  const sortedFlosses = sortFlossesForLegend(project.flosses);
+  const iconImages = await loadFlossIconImages(sortedFlosses);
+  const pages: PdfImagePage[] = [renderLegendPage(project.name, sortedFlosses, iconImages)];
+  const modes: Record<string, ChartPdfMode> = {};
+
+  for (const summary of exportable) {
+    const chartInput: BuildChartPdfInput = {
+      project,
+      image: summary.image,
+      grid: summary.grid,
+      repository,
+    };
+    if (summary.fullyAssigned) {
+      pages.push(renderGeneratedGridPage(chartInput, iconImages));
+      modes[summary.image.id] = 'grid';
+    } else {
+      pages.push(await renderRectifiedChartPage(chartInput));
+      modes[summary.image.id] = 'image';
+    }
+  }
+
+  const bytes = buildPdfFromImagePages(pages, {
+    title: `${project.name} – Charts`,
+    producer: 'Cross Stitch Fairy',
+  });
+  return {
+    bytes,
+    fileName: buildProjectPdfFileName(project.name),
+    pageCount: pages.length,
+    chartPageCount: exportable.length,
+    modes,
+  };
+}
+
+export function downloadProjectPdf(bytes: Uint8Array, fileName: string): void {
+  const blob = new Blob([bytes as BlobPart], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}

@@ -21,9 +21,9 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 
 ## Modules
 
-- `src/domain` – pure project/grid/floss/marking/statistics models and actions.
+- `src/domain` – pure project/grid/floss/marking/statistics/export models and actions.
 - `src/features` – Projects, Editor steps, Language, Theme and Sync UI.
-- `src/lib` – storage, transfer, sync, i18n, crypto, image analysis.
+- `src/lib` – storage, transfer, sync, i18n, crypto, image analysis, PDF export.
 - `src/ui` – reusable components (icons, dialog/viewport helpers).
 
 ## Local data & trash
@@ -154,6 +154,11 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   keys map to English in `src/lib/i18n.svelte.ts` (`cs-fairy.language`).
 - Theme: dark default, light switchable via header sun/moon buttons; CSS
   variables follow `data-theme` (`cs-fairy.theme`).
+- PDF export: Canvas 2D renders A4 legend and chart pages; `src/lib/pdf/pdf-builder.ts`
+  wraps lossless Flate RGB images into a minimal PDF. One PDF contains the
+  legend page followed by all exportable chart images; each chart page uses the
+  rectified image unless all cells of that image are assigned, in which case a
+  clean grid is generated from assignments (including split 3/4 triangles).
 
 ## Known limits / planned
 
