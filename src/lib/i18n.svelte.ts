@@ -290,6 +290,10 @@ const EN: Record<string, string> = {
   Speichermodus: 'Storage mode',
   'Mit Cloud synchronisieren': 'Synchronize with Cloud',
   'Cloud ist nicht konfiguriert (siehe .env.local).': 'Cloud is not configured (see .env.local).',
+  'Cloud-Sync wird auf GitHub Pages nicht unterstützt.':
+    'Cloud sync is not supported on GitHub Pages.',
+  'Auf GitHub Pages werden Projekte nur lokal in diesem Browser gespeichert.':
+    'On GitHub Pages, projects are stored only locally in this browser.',
   'Cloud ist nicht konfiguriert. Setze VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY in .env.local und starte die App neu.':
     'Cloud is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local and restart the app.',
   'Angemeldet als': 'Signed in as',

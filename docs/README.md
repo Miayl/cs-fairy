@@ -81,6 +81,9 @@ Behavior:
   Remote deletions are archived in trash; restoring revives the cloud row.
 - An open editor locks when a newer remote version arrives and offers
   **Reload** or **Save as copy** — no extra cloud requests.
+- GitHub Pages runs local-only: Cloud sync is unsupported on `*.github.io`,
+  Supabase configuration is ignored, and the Sync dialog explains this instead
+  of offering sign-in.
 - Free Supabase projects pause after ~7 days of inactivity; keep `.csfairy`
   exports as backups.
 

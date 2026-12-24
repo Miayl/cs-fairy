@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  getCloudSyncAvailability,
+  isGitHubPagesHost,
   loadSupabaseSyncConfig,
   loadSupabaseSyncMode,
   normalizeSupabaseSyncConfig,
@@ -95,6 +97,32 @@ describe('Cloud sync config', () => {
       url: 'https://demo.supabase.co',
       anonKey: 'public-anon-key',
     });
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it('detects GitHub Pages hostnames and cloud availability', () => {
+    expect(isGitHubPagesHost('miayl.github.io')).toBe(true);
+    expect(isGitHubPagesHost('miayl.github.io.')).toBe(true);
+    expect(isGitHubPagesHost('github.io')).toBe(true);
+    expect(isGitHubPagesHost('sub.miayl.github.io')).toBe(true);
+    expect(isGitHubPagesHost('notgithub.io')).toBe(false);
+    expect(isGitHubPagesHost('github.io.example.com')).toBe(false);
+    expect(isGitHubPagesHost('localhost')).toBe(false);
+
+    const config = { url: 'https://demo.supabase.co', anonKey: 'public-anon-key' };
+    expect(getCloudSyncAvailability(config, 'localhost')).toBe('available');
+    expect(getCloudSyncAvailability(null, 'localhost')).toBe('not-configured');
+    expect(getCloudSyncAvailability(config, 'miayl.github.io')).toBe('github-pages');
+    expect(getCloudSyncAvailability(null, 'miayl.github.io')).toBe('github-pages');
+  });
+
+  it('ignores Cloud environment values on GitHub Pages without logging', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('window', { location: { hostname: 'miayl.github.io' } });
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://demo.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'public-anon-key');
+
+    expect(loadSupabaseSyncConfig()).toBeNull();
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
