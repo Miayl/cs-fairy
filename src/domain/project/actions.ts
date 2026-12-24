@@ -56,6 +56,7 @@ import {
   type ImageMarking,
   isCellPart,
   isStitchTypeId,
+  isXsdLayout,
   type KeyFlossCandidate,
   type KeyFlossDiscard,
   normalizeFlossCount,
@@ -63,11 +64,13 @@ import {
   normalizeKeyFlossDiscardReason,
   normalizeProjectName,
   normalizeSymbolId,
+  normalizeXsdGridColumns,
   type Project,
   type ProjectImage,
   type ProjectStep,
   resolveFlossBrand,
   type StitchTypeId,
+  type XsdLayout,
 } from './model';
 import { countMarkedBaseCells, getLocalDateKey, recordMarkingActivityDelta } from './statistics';
 
@@ -379,6 +382,8 @@ export type ProjectAction =
   | { type: 'markGridCells'; imageId: string; cells: GridCellRef[] }
   | { type: 'unmarkGridCells'; imageId: string; cells: GridCellRef[] }
   | { type: 'setSymbolThreshold'; threshold: number }
+  | { type: 'setXsdLayout'; layout: XsdLayout }
+  | { type: 'setXsdGridColumns'; columns: number }
   | {
       type: 'setKeyFlossCandidates';
       keyImageId: string;
@@ -788,6 +793,17 @@ export function applyProjectAction(
       const threshold = Math.min(1, Math.max(0, action.threshold));
       if (threshold === draft.symbolThreshold) return;
       draft.symbolThreshold = threshold;
+      break;
+    }
+    case 'setXsdLayout': {
+      if (!isXsdLayout(action.layout) || action.layout === draft.xsdLayout) return;
+      draft.xsdLayout = action.layout;
+      break;
+    }
+    case 'setXsdGridColumns': {
+      const columns = normalizeXsdGridColumns(action.columns);
+      if (columns === draft.xsdGridColumns) return;
+      draft.xsdGridColumns = columns;
       break;
     }
     case 'setKeyFlossCandidates': {

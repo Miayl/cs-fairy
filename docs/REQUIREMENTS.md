@@ -381,8 +381,12 @@ step 2).
 
 - The **Export** step exports all chart images as **one PDF**. Additionally,
   the whole project can be exported as one **Pattern Maker XSD file** (`.xsd`):
-  all chart images with a grid are stacked vertically in image order into one
-  combined grid (width = widest chart, height = sum of rows). The project
+  all chart images with a grid are arranged in image order according to the
+  **XSD layout** chosen in the Images tab: vertically (default, stacked
+  top-to-bottom), horizontally (side-by-side), or in a configurable grid with
+  a column count (default 2; saved with the project). Grid blocks use the
+  widest chart per column and tallest chart per row; charts align top-left
+  inside their block. The project
   flosses become the palette (brand, number, optional blend number, strands and
   the actual Anchor/DMC thread colour and name when the number is known;
   otherwise a deterministic generated colour and the symbol/stitch name),

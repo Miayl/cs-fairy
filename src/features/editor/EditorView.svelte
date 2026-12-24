@@ -19,6 +19,7 @@
     type KeyFlossCandidate,
     type KeyFlossDiscard,
     type ProjectStep,
+    type XsdLayout,
     createFloss,
     flossIdentityKey,
     getImageDisplayName,
@@ -377,6 +378,14 @@
 
   function setSymbolThreshold(threshold: number): void {
     editor.dispatch({ type: 'setSymbolThreshold', threshold }, 'Set symbol threshold');
+  }
+
+  function setXsdLayout(layout: XsdLayout): void {
+    editor.dispatch({ type: 'setXsdLayout', layout }, 'Set XSD layout');
+  }
+
+  function setXsdGridColumns(columns: number): void {
+    editor.dispatch({ type: 'setXsdGridColumns', columns }, 'Set XSD grid columns');
   }
 
   function toggleMarkedCell(imageId: string, cell: GridCellRef): void {
@@ -880,6 +889,10 @@
             images={project.images}
             {repository}
             selectionStorageKey={chartSelectionStorageKey(project.id, 'images')}
+            xsdLayout={project.xsdLayout}
+            xsdGridColumns={project.xsdGridColumns}
+            onSetXsdLayout={setXsdLayout}
+            onSetXsdGridColumns={setXsdGridColumns}
             onImport={importImages}
             onRemoveImage={removeImage}
             onChangeImageKind={changeImageKind}

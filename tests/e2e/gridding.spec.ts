@@ -526,6 +526,49 @@ test('remembers the selected chart image per step across tab switches and reload
   await expectSecondSelected();
 });
 
+test('configures the XSD arrangement of chart images in the Images tab', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-XsdLayout', chartFixture);
+  await page.locator('input[type="file"][accept*="image"]').setInputFiles(gridChartFixture);
+  await expect(page.locator('.image-card')).toHaveCount(2);
+
+  const layoutControls = page.locator('.xsd-layout-controls');
+  const verticalButton = layoutControls.getByRole('button', { name: 'Vertikal', exact: true });
+  const horizontalButton = layoutControls.getByRole('button', {
+    name: 'Horizontal',
+    exact: true,
+  });
+  const gridButton = layoutControls.getByRole('button', {
+    name: 'Rasteranordnung',
+    exact: true,
+  });
+  await expect(verticalButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(horizontalButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(gridButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(layoutControls.getByRole('spinbutton', { name: 'Spalten' })).toHaveCount(0);
+
+  await horizontalButton.click();
+  await expect(horizontalButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(verticalButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(layoutControls.getByRole('spinbutton', { name: 'Spalten' })).toHaveCount(0);
+
+  await gridButton.click();
+  await expect(gridButton).toHaveAttribute('aria-pressed', 'true');
+  const columnsInput = layoutControls.getByRole('spinbutton', { name: 'Spalten' });
+  await expect(columnsInput).toBeVisible();
+  await expect(columnsInput).toHaveValue('2');
+  await layoutControls.getByRole('button', { name: 'Eine Spalte mehr', exact: true }).click();
+  await expect(columnsInput).toHaveValue('3');
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  const reloadedControls = page.locator('.xsd-layout-controls');
+  await expect(
+    reloadedControls.getByRole('button', { name: 'Rasteranordnung', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(reloadedControls.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('3');
+});
+
 test('exports a project as .csfairy and imports it back', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Archiv');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();

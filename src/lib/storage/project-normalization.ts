@@ -34,6 +34,8 @@ import {
   normalizeFlossCount,
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
+  normalizeXsdGridColumns,
+  normalizeXsdLayout,
   type Project,
   type ProjectImage,
   resolveFlossBrand,
@@ -610,6 +612,12 @@ export function normalizeProject(project: Project): Project {
   const storedThreshold = (stored as Partial<Project>).symbolThreshold;
   const symbolThreshold = normalizeSymbolThreshold(storedThreshold);
   const thresholdChanged = symbolThreshold !== storedThreshold;
+  const storedXsdLayout = (stored as Partial<Project>).xsdLayout;
+  const xsdLayout = normalizeXsdLayout(storedXsdLayout);
+  const xsdLayoutChanged = xsdLayout !== storedXsdLayout;
+  const storedXsdGridColumns = (stored as Partial<Project>).xsdGridColumns;
+  const xsdGridColumns = normalizeXsdGridColumns(storedXsdGridColumns);
+  const xsdGridColumnsChanged = xsdGridColumns !== storedXsdGridColumns;
 
   if (
     !imagesChanged &&
@@ -621,7 +629,9 @@ export function normalizeProject(project: Project): Project {
     !markingActivityChanged &&
     !keyFlossCandidatesChanged &&
     !keyFlossDiscardsChanged &&
-    !thresholdChanged
+    !thresholdChanged &&
+    !xsdLayoutChanged &&
+    !xsdGridColumnsChanged
   ) {
     return project;
   }
@@ -637,6 +647,8 @@ export function normalizeProject(project: Project): Project {
     keyFlossCandidates,
     keyFlossDiscards,
     symbolThreshold,
+    xsdLayout,
+    xsdGridColumns,
   };
   delete normalized.threads;
   return normalized;

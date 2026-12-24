@@ -716,6 +716,15 @@ const EN: Record<string, string> = {
   'PDF konnte nicht erstellt werden.': 'PDF could not be created.',
   'Die XSD fasst alle Chartbilder des Projekts in einer Datei zusammen.':
     'The XSD combines all chart images of the project into one file.',
+  'XSD-Anordnung': 'XSD layout',
+  Rasteranordnung: 'Grid layout',
+  'Reihenfolge der Stickvorlagen in der exportierten XSD.':
+    'Order of chart images in the exported XSD.',
+  'Stickvorlagen untereinander anordnen': 'Arrange chart images vertically',
+  'Stickvorlagen nebeneinander anordnen': 'Arrange chart images horizontally',
+  'Stickvorlagen in einem Raster anordnen': 'Arrange chart images in a grid',
+  'Eine Spalte weniger': 'One column less',
+  'Eine Spalte mehr': 'One column more',
   'XSD mit allen Chartbildern exportieren': 'Export XSD with all chart images',
   'Für den XSD-Export muss zuerst mindestens ein Kästchen zugeordnet werden.':
     'At least one cell must be assigned before exporting XSD.',

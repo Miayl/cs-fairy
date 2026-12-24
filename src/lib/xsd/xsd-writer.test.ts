@@ -472,8 +472,10 @@ describe('buildProjectXsd', () => {
     expect(parsed.smallBuffers).toEqual([[36, 0, 0, 0, 2, 0, 0, 1, 0, 0]]);
   });
 
-  it('combines all chart images into one XSD in image order', () => {
-    const { project, grid } = createXsdProject();
+  function addSecondChart(
+    project: ReturnType<typeof createProject>,
+    grid: ReturnType<typeof createImageGrid>,
+  ) {
     const secondImage = {
       id: 'chart-2',
       kind: 'chart' as const,
@@ -498,6 +500,11 @@ describe('buildProjectXsd', () => {
       referenceCells: [],
       dismissedCandidates: [],
     });
+  }
+
+  it('combines all chart images into one XSD in image order', () => {
+    const { project, grid } = createXsdProject();
+    addSecondChart(project, grid);
 
     const result = buildProjectXsd({ project });
     expect(result.fileName).toBe('Kreuzstich.xsd');
@@ -519,6 +526,72 @@ describe('buildProjectXsd', () => {
       0,
     ]);
     expect(parsed.smallBuffers).toHaveLength(1);
+  });
+
+  it('arranges chart grids horizontally', () => {
+    const { project, grid } = createXsdProject();
+    addSecondChart(project, grid);
+    project.xsdLayout = 'horizontal';
+
+    const result = buildProjectXsd({ project });
+    expect(result.width).toBe(5);
+    expect(result.height).toBe(2);
+    const parsed = parseXsd(result.bytes);
+    expect(parsed.cells).toEqual([
+      1 << 16,
+      0,
+      0x0f000000,
+      0x0f000000,
+      0,
+      -2147483648,
+      0x0f000000,
+      0x0f000000,
+      0x0f000000,
+      0x0f000000,
+    ]);
+  });
+
+  it('arranges chart grids in a configurable meta grid', () => {
+    const { project, grid } = createXsdProject();
+    addSecondChart(project, grid);
+    const thirdImage = {
+      id: 'chart-3',
+      kind: 'chart' as const,
+      fileName: 'chart-3.png',
+      displayName: 'Chart C',
+      mimeType: 'image/png',
+      size: 10,
+      width: 100,
+      height: 100,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const thirdGrid = createImageGrid('chart-3');
+    thirdGrid.columns = 1;
+    thirdGrid.rows = 2;
+    project.images = [...project.images, thirdImage];
+    project.grids = [...project.grids, thirdGrid];
+    project.assignments.push({
+      imageId: 'chart-3',
+      flossId: 'floss-anchor',
+      cells: [{ row: 1, column: 0 }],
+      referenceCells: [],
+      dismissedCandidates: [],
+    });
+    project.xsdLayout = 'grid';
+    project.xsdGridColumns = 2;
+
+    const result = buildProjectXsd({ project });
+    expect(result.width).toBe(5);
+    expect(result.height).toBe(4);
+    expect(result.imageCount).toBe(3);
+    const parsed = parseXsd(result.bytes);
+    const expected = new Array<number>(20).fill(0x0f000000);
+    expected[0] = 1 << 16;
+    expected[1] = 0;
+    expected[4] = 0;
+    expected[5] = -2147483648;
+    expected[15] = 0;
+    expect(parsed.cells).toEqual(expected);
   });
 
   it('rejects a project without valid grids', () => {
