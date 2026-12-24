@@ -146,7 +146,14 @@ yarn test        # unit tests
 yarn test:watch  # unit tests in watch mode
 ```
 
-Browser tests use Playwright/Firefox and Playwright/Chromium with a mocked Supabase backend:
+## Browser tests
+
+E2E tests run with Playwright against **Firefox** and **Chromium** with a mocked Supabase backend:
+
+- **Firefox (desktop)**
+- **Chromium (desktop)**
+- **iPad portrait / touch layout** (820×1180, touch input) – covered by the Playwright projects in both Firefox and Chromium
+- **Waterfox/Firefox smoke test** – optional, local
 
 ```bash
 yarn playwright install firefox chromium
