@@ -14,6 +14,7 @@
   import ImageCard from './ImageCard.svelte';
   import ImageLightbox from './ImageLightbox.svelte';
   import XsdLayoutDialog from './XsdLayoutDialog.svelte';
+  import XsdLayoutPreview from './XsdLayoutPreview.svelte';
 
   interface Props {
     images: ProjectImage[];
@@ -195,7 +196,7 @@
   </div>
 
   {#if statusMessage}
-    <p class="status-message" role="status">{statusMessage}</p>
+    <p class="status-message" role="status" aria-live="polite">{statusMessage}</p>
   {/if}
   {#if importErrors.length > 0}
     <ul class="import-errors" role="alert">
@@ -224,10 +225,15 @@
           <strong>{t('XSD-Anordnung')}</strong>
           {t('Bestimmt die Anordnung der Stickvorlagen in der exportierten XSD.')}
         </span>
-        <button class="button button-small" type="button" onclick={() => (layoutDialogOpen = true)}>
-          <Icon name="columns" />
-          {t('Layout ändern')}
-        </button>
+        <div class="xsd-layout-summary-controls">
+          <div class="xsd-layout-summary-preview">
+            <XsdLayoutPreview images={chartImages} {repository} positions={xsdImagePositions} />
+          </div>
+          <button class="button button-small" type="button" onclick={() => (layoutDialogOpen = true)}>
+            <Icon name="columns" />
+            {t('Layout ändern')}
+          </button>
+        </div>
       </div>
     {/if}
 
@@ -392,6 +398,20 @@
     color: var(--color-text-muted);
     font-size: 0.88rem;
     line-height: 1.4;
+  }
+
+  .xsd-layout-summary-controls {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .xsd-layout-summary-preview {
+    display: flex;
+    justify-content: flex-end;
   }
 
   .xsd-layout-summary-text strong {

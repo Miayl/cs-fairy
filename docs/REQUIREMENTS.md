@@ -49,12 +49,28 @@ initially on Firefox and Chromium-based browsers.
   `cs-fairy.show-floss-sidebar`; the active floss remains visible as a compact
   status pill in the toolbars. Grid, Assignment and Marking keep their toolbars
   sticky while editing long charts, with long hints (and legends) collapsible.
-  Language and theme controls are bundled in a touch-friendly **Anzeige** menu
-  with 44 px targets on coarse/narrow layouts. Project cards open from the
-  whole card area, and deletion asks in a dedicated dialog with trash/restore
-  information. The XSD layout dialog keeps header and actions fixed while only
-  its board scrolls. The add-floss control sits at the top and the compact floss
-  list keeps more flosses visible without scrolling far down.
+  In Grid the next corner is shown as a visible progress step (for example
+  **Corner 2 of 4**), image/size and view controls are grouped, and advanced
+  warp tools (waves, intersections, reset) live in a collapsible **Fine
+  adjustment** panel; the detection suggestion uses a clear primary **Apply
+  suggestion** action. Language and theme controls are bundled in a
+  touch-friendly **Anzeige** menu with 44 px targets on coarse/narrow layouts.
+  On touch devices floss actions and secondary image-card actions (move, delete)
+  are available through an always-visible **…** menu while primary actions
+  (select floss, edit, fullscreen) stay visible; deleting a floss uses an
+  in-app confirmation dialog that notes how many assigned cells are removed.
+  Dialogs share the same fixed-header/fixed-footer pattern with a scrolling
+  body, stacked full-width touch footer actions, explicit initial focus and
+  focus return to the trigger; status feedback uses `aria-live` and project
+  messages appear as a toast. Project cards open from the whole card area, and
+  deletion asks in a dedicated dialog with trash/restore information. The XSD
+  layout dialog keeps header and actions fixed while only its board scrolls,
+  and a compact preview of the current XSD arrangement is shown next to
+  **Change layout**. Statistics use readable labels (at least 0.8 rem), offer
+  **Today**/**All time** quick ranges, visible chart scroll arrows/fades for
+  horizontal scrolling, and a collapsible daily list without an inner scroll
+  trap. The add-floss control sits at the top and the compact floss list keeps
+  more flosses visible without scrolling far down.
 - **Every input is saved.**
 - **Unique project names:** Project names are trimmed and compared
   case-insensitively. Creating or renaming to an already used name is rejected with an

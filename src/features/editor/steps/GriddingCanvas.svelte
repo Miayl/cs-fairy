@@ -2863,33 +2863,62 @@
             <Icon name="trash-line" />
             {t('Löschen')}
           </button>
-          <button
-            class={warpMode ? 'button button-small active-toggle' : 'button button-small'}
-            type="button"
-            onclick={toggleWarpMode}
-            disabled={!canWarpMode && !warpMode}
-            aria-pressed={warpMode}
-            title={t('Linien wellen')}
-          >
-            <Icon name="waves" />
-            {t('Wellenmodus')}
-          </button>
-          <button
-            class={warpMode
-              ? 'button button-small'
-              : 'button button-small action-slot-hidden'}
-            type="button"
-            onclick={resetWarp}
-            disabled={!warpMode || !canResetWarp}
-            aria-hidden={!warpMode}
-            tabindex={warpMode ? 0 : -1}
-            title={t('Wellen zurücksetzen')}
-          >
-            <Icon name="reset-waves" />
-            {t('Zurücksetzen')}
-          </button>
         {/if}
       </div>
+      {#if !readOnly}
+        <details class="fine-adjustment">
+          <summary class="button button-small fine-adjustment-toggle">
+            <Icon name="waves" />
+            {t('Feinjustierung')}
+          </summary>
+          <div class="fine-adjustment-body">
+            <div class="fine-adjustment-actions">
+              <button
+                class={warpMode ? 'button button-small active-toggle' : 'button button-small'}
+                type="button"
+                onclick={toggleWarpMode}
+                disabled={!canWarpMode && !warpMode}
+                aria-pressed={warpMode}
+                title={t('Linien wellen')}
+              >
+                <Icon name="waves" />
+                {t('Wellenmodus')}
+              </button>
+              <button
+                class="button button-small"
+                type="button"
+                onclick={resetWarp}
+                disabled={!warpMode || !canResetWarp}
+                title={t('Wellen zurücksetzen')}
+              >
+                <Icon name="reset-waves" />
+                {t('Zurücksetzen')}
+              </button>
+            </div>
+            {#if warpMode}
+              <div
+                class="layer-legend"
+                role="group"
+                aria-label={t('Ebenen der Linienbearbeitung')}
+              >
+                <span class="layer-legend-title">{t('Ebenen:')}</span>
+                {#each WARP_LAYER_BUTTONS as layer (layer.id)}
+                  <button
+                    class="layer-button"
+                    type="button"
+                    aria-pressed={activeWarpLayer === layer.id}
+                    onclick={() => selectWarpLayer(layer.id)}
+                    title={t('Nur {label} anzeigen', { label: t(layer.label) })}
+                  >
+                    <span class={`layer-dot ${layer.dotClass}`}></span>
+                    {t(layer.label)}
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        </details>
+      {/if}
       <div class="canvas-actions-secondary">
         <button
           class="button button-small"
@@ -2910,30 +2939,6 @@
       </div>
     </div>
   </div>
-
-  {#if !readOnly}
-    <div
-      class={warpMode ? 'layer-legend' : 'layer-legend layer-legend-hidden'}
-      role="group"
-      aria-label={t('Ebenen der Linienbearbeitung')}
-      aria-hidden={!warpMode}
-    >
-      <span class="layer-legend-title">{t('Ebenen:')}</span>
-      {#each WARP_LAYER_BUTTONS as layer (layer.id)}
-        <button
-          class="layer-button"
-          type="button"
-          aria-pressed={activeWarpLayer === layer.id}
-          onclick={() => selectWarpLayer(layer.id)}
-          tabindex={warpMode ? 0 : -1}
-          title={t('Nur {label} anzeigen', { label: t(layer.label) })}
-        >
-          <span class={`layer-dot ${layer.dotClass}`}></span>
-          {t(layer.label)}
-        </button>
-      {/each}
-    </div>
-  {/if}
 
   <div class="canvas-viewport">
     <ImageViewport
@@ -2997,10 +3002,44 @@
     margin-left: auto;
   }
 
-  .layer-legend-hidden,
-  .action-slot-hidden {
-    visibility: hidden;
-    pointer-events: none;
+  .fine-adjustment {
+    position: relative;
+  }
+
+  .fine-adjustment > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .fine-adjustment > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .fine-adjustment[open] > summary {
+    border-color: var(--color-accent);
+    background: var(--color-surface-muted);
+  }
+
+  .fine-adjustment-body {
+    position: absolute;
+    top: calc(100% + 0.35rem);
+    left: 0;
+    z-index: 35;
+    display: grid;
+    gap: 0.55rem;
+    width: max-content;
+    max-width: min(26rem, calc(100vw - 2rem));
+    padding: 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 35%));
+  }
+
+  .fine-adjustment-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
   }
 
   .layer-legend {
@@ -3070,8 +3109,8 @@
 
   .canvas-viewport {
     display: flex;
-    height: min(64dvh, 39rem);
-    min-height: 20rem;
+    height: min(70dvh, 44rem);
+    min-height: 22rem;
     overflow: hidden;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);

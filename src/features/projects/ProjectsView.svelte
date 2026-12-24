@@ -28,6 +28,7 @@
   import { getLocale, t } from '../../lib/i18n.svelte';
   import GitHubLink from '../../ui/GitHubLink.svelte';
   import Icon from '../../ui/Icon.svelte';
+  import ModalDialog from '../../ui/ModalDialog.svelte';
   import DisplayMenu from '../../ui/DisplayMenu.svelte';
   import SyncControl from '../sync/SyncControl.svelte';
 
@@ -51,7 +52,7 @@
   let conflictDialog = $state<HTMLDialogElement>();
   let pendingImport = $state.raw<ProjectArchiveData | null>(null);
   let conflictStep = $state<'conflict' | 'confirm-replace'>('conflict');
-  let deleteDialog = $state<HTMLDialogElement>();
+  let deleteDialogOpen = $state(false);
   let pendingDelete = $state<Project | null>(null);
   let deleting = $state(false);
   let trashEntries = $state<TrashProjectRecord[]>([]);
@@ -146,19 +147,17 @@
 
   function requestDelete(project: Project): void {
     pendingDelete = project;
-    void tick().then(() => {
-      if (deleteDialog && !deleteDialog.open) deleteDialog.showModal();
-    });
+    deleteDialogOpen = true;
+  }
+
+  function finishDeleteDialog(): void {
+    deleteDialogOpen = false;
+    pendingDelete = null;
   }
 
   function closeDeleteDialog(): void {
     if (deleting) return;
-    if (deleteDialog?.open) deleteDialog.close();
-    pendingDelete = null;
-  }
-
-  function handleDeleteDialogClick(event: MouseEvent): void {
-    if (event.target === event.currentTarget) closeDeleteDialog();
+    finishDeleteDialog();
   }
 
   async function confirmDelete(): Promise<void> {
@@ -178,8 +177,7 @@
       errorMessage = t('Projekt konnte nicht gelöscht werden.');
     } finally {
       deleting = false;
-      if (deleteDialog?.open) deleteDialog.close();
-      pendingDelete = null;
+      finishDeleteDialog();
     }
   }
 
@@ -341,7 +339,7 @@
     <p class="page-message error" role="alert">{errorMessage}</p>
   {/if}
   {#if statusMessage}
-    <p class="page-message status-message" role="status">{statusMessage}</p>
+    <p class="page-message status-message" role="status" aria-live="polite">{statusMessage}</p>
   {/if}
 
   <section class="create-panel" aria-labelledby="create-heading">
@@ -553,37 +551,31 @@
       </div>
     {/if}
   </dialog>
-  <dialog
-    bind:this={deleteDialog}
-    class="delete-dialog"
-    aria-labelledby="delete-dialog-heading"
-    onclick={handleDeleteDialogClick}
-    onclose={() => {
-      if (!deleting) pendingDelete = null;
-    }}
-  >
-    {#if pendingDelete}
-      <div class="import-dialog-body">
-        <h2 id="delete-dialog-heading">{t('Projekt löschen?')}</h2>
-        <p>
-          {t('Das Projekt „{name}“ wird in den Papierkorb verschoben und kann dort wiederhergestellt werden (die letzten 3 gelöschten Projekte bleiben erhalten).', { name: pendingDelete.name })}
-        </p>
-        <div class="import-dialog-actions">
-          <button class="button" type="button" onclick={closeDeleteDialog} disabled={deleting}>
-            {t('Abbrechen')}
-          </button>
-          <button
-            class="button button-danger"
-            type="button"
-            onclick={confirmDelete}
-            disabled={deleting}
-          >
-            {deleting ? t('Wird gelöscht …') : t('Löschen')}
-          </button>
-        </div>
-      </div>
-    {/if}
-  </dialog>
+  {#if deleteDialogOpen && pendingDelete}
+    <ModalDialog
+      title={t('Projekt löschen?')}
+      class="delete-dialog"
+      size="sm"
+      onClose={closeDeleteDialog}
+    >
+      <p>
+        {t('Das Projekt „{name}“ wird in den Papierkorb verschoben und kann dort wiederhergestellt werden (die letzten 3 gelöschten Projekte bleiben erhalten).', { name: pendingDelete.name })}
+      </p>
+      {#snippet footer()}
+        <button class="button" type="button" onclick={closeDeleteDialog} disabled={deleting} data-autofocus>
+          {t('Abbrechen')}
+        </button>
+        <button
+          class="button button-danger"
+          type="button"
+          onclick={confirmDelete}
+          disabled={deleting}
+        >
+          {deleting ? t('Wird gelöscht …') : t('Löschen')}
+        </button>
+      {/snippet}
+    </ModalDialog>
+  {/if}
 </div>
 
 <style>
@@ -631,7 +623,20 @@
   }
 
   .status-message {
-    color: var(--color-text-muted);
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 70;
+    max-width: min(26rem, calc(100vw - 2rem));
+    margin: 0;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid color-mix(in srgb, var(--color-success) 45%, var(--color-border));
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 35%));
+    font-size: 0.9rem;
+    line-height: 1.35;
   }
 
   .create-panel,
@@ -803,8 +808,7 @@
     gap: 0.5rem;
   }
 
-  .import-dialog,
-  .delete-dialog {
+  .import-dialog {
     width: min(94vw, 30rem);
     padding: 0;
     border: 1px solid var(--color-border);
@@ -814,8 +818,7 @@
     box-shadow: var(--shadow-lg, 0 22px 60px rgb(0 0 0 / 40%));
   }
 
-  .import-dialog::backdrop,
-  .delete-dialog::backdrop {
+  .import-dialog::backdrop {
     background: rgb(20 20 20 / 52%);
   }
 
@@ -825,14 +828,12 @@
     padding: 1.1rem 1.25rem 1.25rem;
   }
 
-  .import-dialog h2,
-  .delete-dialog h2 {
+  .import-dialog h2 {
     margin: 0;
     font-size: 1.1rem;
   }
 
-  .import-dialog p,
-  .delete-dialog p {
+  .import-dialog p {
     margin: 0;
     line-height: 1.4;
   }
@@ -905,5 +906,13 @@
     margin: 0.2rem 0 0;
     color: var(--color-text-muted);
     font-size: 0.82rem;
+  }
+
+  @media (max-width: 520px) {
+    .status-message {
+      left: 1rem;
+      right: 1rem;
+      max-width: none;
+    }
   }
 </style>
