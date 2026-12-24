@@ -2564,6 +2564,40 @@ test('shows marking statistics with totals, daily values, undo and persistence',
   ).toContainText('3');
   await expect(stats.locator('.statistics-projection')).toContainText('noch ca. 99 aktive Tage');
 
+  const scaleToggle = stats.getByRole('group', { name: 'Zeitraum der Balkenanzeige' });
+  const dayScale = scaleToggle.getByRole('button', { name: 'Tage', exact: true });
+  const monthScale = scaleToggle.getByRole('button', { name: 'Monate', exact: true });
+  const yearScale = scaleToggle.getByRole('button', { name: 'Jahre', exact: true });
+  await expect(dayScale).toHaveAttribute('aria-pressed', 'true');
+
+  await monthScale.click();
+  await expect(monthScale).toHaveAttribute('aria-pressed', 'true');
+  await expect(stats.locator('#statistics-daily-heading')).toHaveText('Markierte Stiche pro Monat');
+  await expect(stats.locator('.daily-chart')).toHaveAttribute('data-scale', 'month');
+  await expect(stats.locator('.daily-column')).toHaveCount(12);
+  const currentMonthColumn = stats.locator(`.daily-column[data-date="${todayKey.slice(0, 7)}"]`);
+  await expect(currentMonthColumn.locator('.daily-bar-value')).toHaveText('3');
+  await expect(
+    stats.getByRole('img', { name: 'Fortschritt der letzten 12 Monate', exact: true }),
+  ).toBeVisible();
+
+  await yearScale.click();
+  await expect(yearScale).toHaveAttribute('aria-pressed', 'true');
+  await expect(stats.locator('#statistics-daily-heading')).toHaveText('Markierte Stiche pro Jahr');
+  await expect(stats.locator('.daily-chart')).toHaveAttribute('data-scale', 'year');
+  await expect(stats.locator('.daily-column')).toHaveCount(5);
+  const currentYearColumn = stats.locator(`.daily-column[data-date="${todayKey.slice(0, 4)}"]`);
+  await expect(currentYearColumn.locator('.daily-bar-value')).toHaveText('3');
+  await expect(
+    stats.getByRole('img', { name: 'Fortschritt der letzten 5 Jahre', exact: true }),
+  ).toBeVisible();
+
+  await dayScale.click();
+  await expect(dayScale).toHaveAttribute('aria-pressed', 'true');
+  await expect(stats.locator('#statistics-daily-heading')).toHaveText('Markierte Stiche pro Tag');
+  await expect(stats.locator('.daily-column')).toHaveCount(14);
+  await expect(todayColumn.locator('.daily-bar-value')).toHaveText('3');
+
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(stats.locator('.summary-marked .summary-value')).toHaveText('2');
   await expect(stats.locator('.summary-remaining .summary-value')).toHaveText('298');

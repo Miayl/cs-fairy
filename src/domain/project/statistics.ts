@@ -3,6 +3,8 @@ import { type GridCellRef, gridCellBaseKey, type MarkingActivityDay, type Projec
 
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 export const RECENT_DAY_COUNT = 14;
+export const RECENT_MONTH_COUNT = 12;
+export const MIN_RECENT_YEAR_COUNT = 5;
 
 export function getLocalDateKey(date: Date = new Date()): string {
   const year = date.getFullYear();
@@ -107,6 +109,79 @@ export function countMarkedBaseCells(
   cells: readonly Pick<GridCellRef, 'row' | 'column'>[],
 ): number {
   return new Set(cells.map((cell) => gridCellBaseKey(cell))).size;
+}
+
+export type ActivityChartScale = 'day' | 'month' | 'year';
+
+export interface MarkingChartBucket {
+  key: string;
+  marked: number;
+  unmarked: number;
+}
+
+type ActivityEntry = Pick<MarkingActivityDay, 'date' | 'marked' | 'unmarked'>;
+
+function aggregateActivity(
+  activity: readonly ActivityEntry[],
+  keyForDate: (date: string) => string,
+): Map<string, { marked: number; unmarked: number }> {
+  const buckets = new Map<string, { marked: number; unmarked: number }>();
+  for (const entry of activity) {
+    const key = keyForDate(entry.date);
+    const total = buckets.get(key) ?? { marked: 0, unmarked: 0 };
+    total.marked += entry.marked;
+    total.unmarked += entry.unmarked;
+    buckets.set(key, total);
+  }
+  return buckets;
+}
+
+function toChartBucket(
+  key: string,
+  totals: ReadonlyMap<string, { marked: number; unmarked: number }>,
+): MarkingChartBucket {
+  const total = totals.get(key);
+  return { key, marked: total?.marked ?? 0, unmarked: total?.unmarked ?? 0 };
+}
+
+export function buildMarkingChartBuckets(
+  activity: readonly ActivityEntry[],
+  scale: ActivityChartScale,
+  todayKey: string = getLocalDateKey(),
+): MarkingChartBucket[] {
+  if (scale === 'month') {
+    const totals = aggregateActivity(activity, (date) => date.slice(0, 7));
+    const [todayYear, todayMonth] = todayKey.split('-').map(Number);
+    return Array.from({ length: RECENT_MONTH_COUNT }, (_unused, index) => {
+      const date = new Date(
+        todayYear ?? 1970,
+        (todayMonth ?? 1) - 1 - (RECENT_MONTH_COUNT - 1 - index),
+        1,
+      );
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      return toChartBucket(key, totals);
+    });
+  }
+
+  if (scale === 'year') {
+    const totals = aggregateActivity(activity, (date) => date.slice(0, 4));
+    const todayYear = Number(todayKey.slice(0, 4));
+    let earliestYear = todayYear;
+    for (const entry of activity) {
+      const year = Number(entry.date.slice(0, 4));
+      if (Number.isInteger(year) && year < earliestYear) earliestYear = year;
+    }
+    const yearCount = Math.max(MIN_RECENT_YEAR_COUNT, todayYear - earliestYear + 1);
+    return Array.from({ length: yearCount }, (_unused, index) => {
+      const key = String(todayYear - (yearCount - 1 - index));
+      return toChartBucket(key, totals);
+    });
+  }
+
+  const totals = aggregateActivity(activity, (date) => date);
+  return Array.from({ length: RECENT_DAY_COUNT }, (_unused, index) =>
+    toChartBucket(addDays(todayKey, index - (RECENT_DAY_COUNT - 1)), totals),
+  );
 }
 
 export interface ImageProgress {
@@ -257,15 +332,11 @@ export function getProjectStatistics(
       : averageMarkedPerActiveDay > 0
         ? Math.ceil(remainingStitches / averageMarkedPerActiveDay)
         : null;
-  const recentDays = Array.from({ length: RECENT_DAY_COUNT }, (_unused, index) => {
-    const date = addDays(today, index - (RECENT_DAY_COUNT - 1));
-    const entry = activityByDate.get(date);
-    return {
-      date,
-      marked: entry?.marked ?? 0,
-      unmarked: entry?.unmarked ?? 0,
-    };
-  });
+  const recentDays = buildMarkingChartBuckets(activity, 'day', today).map((bucket) => ({
+    date: bucket.key,
+    marked: bucket.marked,
+    unmarked: bucket.unmarked,
+  }));
   const activityDays = activity
     .map(toActivitySummary)
     .sort((left, right) => right.date.localeCompare(left.date));

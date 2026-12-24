@@ -321,7 +321,8 @@ step 2).
   a progress bar and progress per chart image when there are several.
 - Marking activity is recorded per local calendar date with newly marked and
   removed stitch counts. Statistics show today's marked stitches, the last 14
-  days as a bar chart and all recorded days as a list.
+  days, 12 months or at least 5 years as a switchable bar chart, and all
+  recorded days as a list.
 - Additional metrics: active days (days with newly marked stitches), average
   marked stitches per active day, current and longest streak, best day and an
   estimate of remaining active days at the current average.

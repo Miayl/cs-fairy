@@ -5,8 +5,23 @@
     MarkingActivityDay,
     ProjectImage,
   } from '../../../domain/project/model';
-  import { getProjectStatistics, RECENT_DAY_COUNT } from '../../../domain/project/statistics';
+  import {
+    buildMarkingChartBuckets,
+    type ActivityChartScale,
+    getProjectStatistics,
+    type MarkingChartBucket,
+  } from '../../../domain/project/statistics';
   import { getLocale, t } from '../../../lib/i18n.svelte';
+
+  const CHART_SCALES: ReadonlyArray<{
+    id: ActivityChartScale;
+    label: string;
+    heading: string;
+  }> = [
+    { id: 'day', label: 'Tage', heading: 'Markierte Stiche pro Tag' },
+    { id: 'month', label: 'Monate', heading: 'Markierte Stiche pro Monat' },
+    { id: 'year', label: 'Jahre', heading: 'Markierte Stiche pro Jahr' },
+  ];
 
   interface Props {
     images: ProjectImage[];
@@ -17,8 +32,13 @@
 
   let { images, grids, markings, markingActivity }: Props = $props();
 
+  let chartScale = $state<ActivityChartScale>('day');
+
   const stats = $derived(
     getProjectStatistics({ images, grids, markings, markingActivity }),
+  );
+  const chartBuckets = $derived(
+    buildMarkingChartBuckets(stats.activityDays, chartScale, stats.today),
   );
   const progressPercent = $derived(Math.min(100, Math.max(0, stats.completionPercent)));
   const locale = $derived(getLocale() === 'de' ? 'de-DE' : 'en-US');
@@ -28,9 +48,29 @@
   const shortDateFormatter = $derived(
     new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit' }),
   );
-  const recentMax = $derived(
-    Math.max(1, ...stats.recentDays.map((day) => Math.max(day.marked, day.unmarked))),
+  const shortMonthFormatter = $derived(
+    new Intl.DateTimeFormat(locale, { month: 'short', year: '2-digit' }),
   );
+  const longMonthFormatter = $derived(
+    new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }),
+  );
+  const chartMax = $derived(
+    Math.max(1, ...chartBuckets.map((bucket) => Math.max(bucket.marked, bucket.unmarked))),
+  );
+  const chartHeading = $derived(
+    CHART_SCALES.find((option) => option.id === chartScale)?.heading ??
+      'Markierte Stiche pro Tag',
+  );
+  const chartAriaLabel = $derived.by(() => {
+    const count = chartBuckets.length;
+    if (chartScale === 'month') {
+      return t('Fortschritt der letzten {count} Monate', { count });
+    }
+    if (chartScale === 'year') {
+      return t('Fortschritt der letzten {count} Jahre', { count });
+    }
+    return t('Fortschritt der letzten {count} Tage', { count });
+  });
 
   function formatNumber(value: number): string {
     return numberFormatter.format(value);
@@ -57,6 +97,29 @@
     return shortDateFormatter.format(parseDateKey(dateKey));
   }
 
+  function parseMonthKey(monthKey: string): Date {
+    const [year, month] = monthKey.split('-').map(Number);
+    return new Date(year ?? 1970, (month ?? 1) - 1, 1);
+  }
+
+  function formatBucketShort(key: string): string {
+    if (chartScale === 'month') return shortMonthFormatter.format(parseMonthKey(key));
+    if (chartScale === 'year') return key;
+    return formatShortDate(key);
+  }
+
+  function formatBucketLong(key: string): string {
+    if (chartScale === 'month') return longMonthFormatter.format(parseMonthKey(key));
+    if (chartScale === 'year') return key;
+    return formatDate(key);
+  }
+
+  function isCurrentBucket(key: string): boolean {
+    if (chartScale === 'month') return key === stats.today.slice(0, 7);
+    if (chartScale === 'year') return key === stats.today.slice(0, 4);
+    return key === stats.today;
+  }
+
   function formatDays(count: number): string {
     return count === 1 ? t('1 Tag') : t('{count} Tage', { count: formatNumber(count) });
   }
@@ -71,20 +134,20 @@
     return formatDate(stats.today);
   }
 
-  function barPercent(day: MarkingActivityDay): number {
-    if (day.marked <= 0) return 0;
-    return Math.max(6, (day.marked / recentMax) * 100);
+  function barPercent(bucket: MarkingChartBucket): number {
+    if (bucket.marked <= 0) return 0;
+    return Math.max(6, (bucket.marked / chartMax) * 100);
   }
 
-  function dayLabel(day: MarkingActivityDay): string {
-    const parts = [formatDate(day.date)];
-    if (day.marked > 0) {
-      parts.push(t('{count} markiert', { count: formatNumber(day.marked) }));
+  function bucketLabel(bucket: MarkingChartBucket): string {
+    const parts = [formatBucketLong(bucket.key)];
+    if (bucket.marked > 0) {
+      parts.push(t('{count} markiert', { count: formatNumber(bucket.marked) }));
     }
-    if (day.unmarked > 0) {
-      parts.push(t('{count} entfernt', { count: formatNumber(day.unmarked) }));
+    if (bucket.unmarked > 0) {
+      parts.push(t('{count} entfernt', { count: formatNumber(bucket.unmarked) }));
     }
-    if (day.marked === 0 && day.unmarked === 0) {
+    if (bucket.marked === 0 && bucket.unmarked === 0) {
       parts.push(t('0 Stiche'));
     }
     return parts.join(' · ');
@@ -158,31 +221,53 @@
     </section>
 
     <section class="statistics-panel" aria-labelledby="statistics-daily-heading">
-      <h2 id="statistics-daily-heading">{t('Markierte Stiche pro Tag')}</h2>
-      <p class="statistics-hint">
-        {t('Die letzten 14 Tage und alle erfassten Tageswerte.')}
-      </p>
+      <div class="panel-header">
+        <div>
+          <h2 id="statistics-daily-heading">{t(chartHeading)}</h2>
+          <p class="statistics-hint">
+            {t('Markierte und entfernte Stiche je Zeitraum; darunter alle erfassten Tageswerte.')}
+          </p>
+        </div>
+        <div class="period-toggle" role="group" aria-label={t('Zeitraum der Balkenanzeige')}>
+          {#each CHART_SCALES as option (option.id)}
+            <button
+              class={chartScale === option.id
+                ? 'button button-small active-toggle'
+                : 'button button-small'}
+              type="button"
+              aria-pressed={chartScale === option.id}
+              onclick={() => (chartScale = option.id)}
+            >
+              {t(option.label)}
+            </button>
+          {/each}
+        </div>
+      </div>
       <div
-        class="daily-chart"
+        class={`daily-chart scale-${chartScale}`}
         role="img"
-        aria-label={t('Fortschritt der letzten {count} Tage', { count: RECENT_DAY_COUNT })}
+        aria-label={chartAriaLabel}
+        data-scale={chartScale}
+        style={`--chart-count: ${chartBuckets.length}`}
       >
-        {#each stats.recentDays as day (day.date)}
+        {#each chartBuckets as bucket (bucket.key)}
           <div
-            class={`daily-column${day.date === stats.today ? ' today' : ''}`}
-            data-date={day.date}
-            title={dayLabel(day)}
+            class={`daily-column${isCurrentBucket(bucket.key) ? ' today' : ''}`}
+            data-date={bucket.key}
+            title={bucketLabel(bucket)}
           >
-            <span class="daily-bar-value">{day.marked > 0 ? formatNumber(day.marked) : ''}</span>
+            <span class="daily-bar-value">
+              {bucket.marked > 0 ? formatNumber(bucket.marked) : ''}
+            </span>
             <div class="daily-bar-track">
               <div
-                class={`daily-bar${day.marked === 0 ? ' empty' : ''}${
-                  day.unmarked > 0 ? ' has-removals' : ''
+                class={`daily-bar${bucket.marked === 0 ? ' empty' : ''}${
+                  bucket.unmarked > 0 ? ' has-removals' : ''
                 }`}
-                style={`height: ${barPercent(day)}%`}
+                style={`height: ${barPercent(bucket)}%`}
               ></div>
             </div>
-            <span class="daily-date">{formatShortDate(day.date)}</span>
+            <span class="daily-date">{formatBucketShort(bucket.key)}</span>
           </div>
         {/each}
       </div>
@@ -378,16 +463,35 @@
     font-size: 0.76rem;
   }
 
+  .panel-header .statistics-hint {
+    margin-bottom: 0;
+  }
+
+  .period-toggle {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
   .daily-chart {
     display: grid;
-    grid-template-columns: repeat(14, minmax(1.35rem, 1fr));
+    grid-template-columns: repeat(var(--chart-count, 14), minmax(1.35rem, 1fr));
     gap: 0.3rem;
     align-items: end;
+    margin-top: 0.75rem;
     padding: 0.75rem 0.4rem 0.4rem;
     overflow-x: auto;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-bg);
+  }
+
+  .daily-chart.scale-month {
+    grid-template-columns: repeat(var(--chart-count, 12), minmax(2.8rem, 1fr));
+  }
+
+  .daily-chart.scale-year {
+    grid-template-columns: repeat(var(--chart-count, 5), minmax(2.4rem, 1fr));
   }
 
   .daily-column {

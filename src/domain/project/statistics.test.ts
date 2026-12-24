@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createImageGrid } from '../gridding/model';
 import { createProject, type MarkingActivityDay, type ProjectImage } from './model';
 import {
+  buildMarkingChartBuckets,
   countMarkedBaseCells,
   getLocalDateKey,
   getProjectStatistics,
@@ -102,6 +103,69 @@ describe('marking activity helpers', () => {
         { row: 2, column: 1 },
       ]),
     ).toBe(3);
+  });
+
+  it('aggregates chart buckets for days, months and years', () => {
+    const activity = [
+      { date: '2026-01-10', marked: 3, unmarked: 1 },
+      { date: '2026-01-07', marked: 2, unmarked: 0 },
+      { date: '2025-12-31', marked: 4, unmarked: 1 },
+      { date: '2025-12-01', marked: 1, unmarked: 0 },
+      { date: '2025-02-15', marked: 5, unmarked: 0 },
+      { date: '2025-01-20', marked: 7, unmarked: 0 },
+      { date: '2020-05-05', marked: 9, unmarked: 0 },
+    ];
+
+    const days = buildMarkingChartBuckets(activity, 'day', '2026-01-10');
+    expect(days).toHaveLength(14);
+    expect(days[0]).toEqual({ key: '2025-12-28', marked: 0, unmarked: 0 });
+    expect(days.at(-1)).toEqual({ key: '2026-01-10', marked: 3, unmarked: 1 });
+    expect(days.find((bucket) => bucket.key === '2025-12-31')).toEqual({
+      key: '2025-12-31',
+      marked: 4,
+      unmarked: 1,
+    });
+
+    const months = buildMarkingChartBuckets(activity, 'month', '2026-01-10');
+    expect(months.map((bucket) => bucket.key)).toEqual([
+      '2025-02',
+      '2025-03',
+      '2025-04',
+      '2025-05',
+      '2025-06',
+      '2025-07',
+      '2025-08',
+      '2025-09',
+      '2025-10',
+      '2025-11',
+      '2025-12',
+      '2026-01',
+    ]);
+    expect(months[0]).toEqual({ key: '2025-02', marked: 5, unmarked: 0 });
+    expect(months.at(-2)).toEqual({ key: '2025-12', marked: 5, unmarked: 1 });
+    expect(months.at(-1)).toEqual({ key: '2026-01', marked: 5, unmarked: 1 });
+
+    const years = buildMarkingChartBuckets(activity, 'year', '2026-01-10');
+    expect(years.map((bucket) => bucket.key)).toEqual([
+      '2020',
+      '2021',
+      '2022',
+      '2023',
+      '2024',
+      '2025',
+      '2026',
+    ]);
+    expect(years[0]).toEqual({ key: '2020', marked: 9, unmarked: 0 });
+    expect(years.at(-2)).toEqual({ key: '2025', marked: 17, unmarked: 1 });
+    expect(years.at(-1)).toEqual({ key: '2026', marked: 5, unmarked: 1 });
+
+    expect(buildMarkingChartBuckets([], 'year', '2026-01-10').map((bucket) => bucket.key)).toEqual([
+      '2022',
+      '2023',
+      '2024',
+      '2025',
+      '2026',
+    ]);
   });
 });
 
