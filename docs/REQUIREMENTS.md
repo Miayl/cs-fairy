@@ -35,10 +35,12 @@ initially on Firefox and Chromium-based browsers.
   in Marking can be painted by touch drag. Coarse-pointer devices receive
   larger touch targets (44 px controls), form inputs use 16 px text to prevent
   iOS/iPadOS focus zoom, and layouts adapt to iPad portrait/landscape without
-  horizontal overflow. In Assignment and Marking the floss sidebar remains
-  beside the canvas on tablet widths (including portrait) and puts the existing
-  floss list and filters before the add form, so another floss can be selected
-  without scrolling far down.
+  horizontal overflow. Header controls and workflow step tabs use a compact
+  layout so all steps remain visible without horizontal scrolling on iPad
+  portrait and mini widths. In Assignment and Marking the floss sidebar remains
+  beside the canvas on tablet widths (including portrait); the add-floss control
+  sits at the top and the compact floss list keeps more flosses visible without
+  scrolling far down.
 - **Every input is saved.**
 - **Unique project names:** Project names are trimmed and compared
   case-insensitively. Creating or renaming to an already used name is rejected with an

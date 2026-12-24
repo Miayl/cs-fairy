@@ -406,3 +406,37 @@ test('shows the existing floss list in the sidebar at iPad portrait width', asyn
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
   ).toBe(true);
 });
+
+test('keeps all workflow steps visible without horizontal scrolling on iPad', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-IPadSteps');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.locator('.editor-header').waitFor();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+
+  const nav = page.locator('.step-nav');
+  const assertStepsFit = async () => {
+    const metrics = await nav.evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+    const navBox = await nav.boundingBox();
+    const steps = page.locator('.step-button');
+    const lastBox = await steps.last().boundingBox();
+    expect(navBox).not.toBeNull();
+    expect(lastBox).not.toBeNull();
+    if (navBox && lastBox) {
+      expect(lastBox.x + lastBox.width).toBeLessThanOrEqual(navBox.x + navBox.width + 1);
+    }
+  };
+
+  await assertStepsFit();
+  const headerBox = await page.locator('.editor-header').boundingBox();
+  expect(headerBox).not.toBeNull();
+  if (headerBox) expect(headerBox.height).toBeLessThan(130);
+
+  await page.setViewportSize({ width: 744, height: 1133 });
+  await assertStepsFit();
+});
