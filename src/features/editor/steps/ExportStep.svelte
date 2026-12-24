@@ -122,6 +122,7 @@
             type="button"
             onclick={exportXsd}
             disabled={!hasAssignments || exporting || exportingXsd}
+            aria-describedby={!hasAssignments ? 'xsd-export-hint' : undefined}
             title={hasAssignments
               ? t('XSD mit allen Chartbildern exportieren')
               : t('Für den XSD-Export muss zuerst mindestens ein Kästchen zugeordnet werden.')}
@@ -132,6 +133,12 @@
         </div>
       {/if}
     </div>
+
+    {#if summaries.length > 0 && !hasAssignments}
+      <p id="xsd-export-hint" class="export-action-hint" role="status">
+        {t('Für den XSD-Export muss zuerst mindestens ein Kästchen zugeordnet werden.')}
+      </p>
+    {/if}
 
     {#if errorMessage}
       <p class="error" role="alert">{errorMessage}</p>
@@ -257,6 +264,13 @@
   .export-panel h2 {
     margin: 0;
     font-size: 1.1rem;
+  }
+
+  .export-action-hint {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+    line-height: 1.4;
   }
 
   .export-hint,

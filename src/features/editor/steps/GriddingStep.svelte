@@ -576,11 +576,14 @@
   }
 
   .controls-panel {
+    position: sticky;
+    top: 0.5rem;
+    z-index: 6;
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
     gap: 0.75rem;
-    padding: 1rem;
+    padding: 0.75rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);

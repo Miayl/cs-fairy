@@ -609,8 +609,10 @@ test('exports a project as .csfairy and imports it back', async ({ page }) => {
   expect(archiveEntries).not.toContain('history.json');
   await expect(page.locator('.status-message')).toContainText('wurde exportiert');
 
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Projekt E2E-Archiv löschen', exact: true }).click();
+  const deleteDialog = page.locator('dialog.delete-dialog');
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByRole('button', { name: 'Löschen', exact: true }).click();
   await expect(page.locator('.project-card')).toHaveCount(0);
 
   await page.getByLabel('Projektdatei auswählen').setInputFiles(downloadPath);
@@ -686,7 +688,7 @@ test('keeps project names unique on creation and rename', async ({ page }) => {
   const nameInput = page.getByLabel('Projektname');
   const createButton = page.getByRole('button', { name: 'Projekt anlegen', exact: true });
   await expect(createButton.locator('svg[data-icon="plus"]')).toBeVisible();
-  await expect(createButton).toHaveText('');
+  await expect(createButton).toContainText('Anlegen');
 
   await nameInput.fill('E2E-Eindeutig');
   await createButton.click();
@@ -2147,10 +2149,12 @@ test('exports and imports cached rectified images in .csfairy archives', async (
   expect(manifest.entries?.rectifiedImages).toHaveLength(1);
   expect(manifest.entries?.rectifiedImages?.[0]?.path).toBe(rectifiedPaths[0]);
 
-  page.once('dialog', (dialog) => dialog.accept());
   await page
     .getByRole('button', { name: 'Projekt E2E-RectifiedArchive löschen', exact: true })
     .click();
+  const deleteDialog = page.locator('dialog.delete-dialog');
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByRole('button', { name: 'Löschen', exact: true }).click();
   await expect(page.locator('.project-card')).toHaveCount(0);
   await expect.poll(async () => (await getStoredRectifiedSummaries(page)).length).toBe(0);
 
@@ -3111,6 +3115,8 @@ test('exports the whole project as one XSD and warns when it is incomplete', asy
   const xsdButton = page.getByRole('button', { name: 'XSD exportieren', exact: true });
   await expect(xsdButton).toHaveCount(1);
   await expect(xsdButton).toBeDisabled();
+  await expect(xsdButton).toHaveAttribute('aria-describedby', 'xsd-export-hint');
+  await expect(page.locator('#xsd-export-hint')).toBeVisible();
   await expect(page.locator('.export-xsd-warning')).toBeVisible();
 
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
@@ -3162,6 +3168,7 @@ test('exports the whole project as one XSD and warns when it is incomplete', asy
   );
 
   await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  await expect(page.locator('#xsd-export-hint')).toHaveCount(0);
   await expect(page.locator('.export-xsd-warning')).toHaveCount(0);
   await expect(xsdButton).toBeEnabled();
   const downloadPromise = page.waitForEvent('download');

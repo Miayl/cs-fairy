@@ -6,9 +6,12 @@
   } from '../../../domain/gridding/model';
   import {
     cellPartFromCornerPoint,
+    type Floss,
     type FlossAssignment,
     type GridCellRef,
+    getFlossBrandLabel,
     getImageDisplayName,
+    getStitchTypeLabel,
     gridCellBaseKey,
     gridCellKey,
     type ImageMarking,
@@ -23,6 +26,7 @@
   interface Props {
     images: ProjectImage[];
     grids: ImageGrid[];
+    flosses: Floss[];
     assignments: FlossAssignment[];
     markings: ImageMarking[];
     activeFlossId: string | null;
@@ -36,6 +40,7 @@
   let {
     images,
     grids,
+    flosses,
     assignments,
     markings,
     activeFlossId,
@@ -69,6 +74,9 @@
   let lastSweepCell: GridCellRef | null = null;
 
   const selectedGrid = $derived(view.grid);
+  const activeFloss = $derived(
+    flosses.find((floss) => floss.id === activeFlossId) ?? null,
+  );
   const gridComplete = $derived(!!selectedGrid && isGridComplete(selectedGrid.corners));
   const currentMarkingCells = $derived(
     view.selectedImage
@@ -302,19 +310,32 @@
             })}
           </span>
         {/if}
+        {#if activeFloss}
+          <span class="marking-active-floss">
+            <strong>{t('Aktives Garn:')}</strong>
+            {getStitchTypeLabel(activeFloss.stitchType)} · {getFlossBrandLabel(activeFloss.brand)}{activeFloss.number
+              ? ` · ${activeFloss.number}`
+              : ''}
+          </span>
+        {:else}
+          <span class="marking-active-floss muted">{t('Kein Garn aktiv')}</span>
+        {/if}
       </div>
 
-      <p class="marking-hint">
-        {#if splitMode}
-          {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.')}
-        {:else if toolMode === 'area'}
-          {t('Mit gedrückter Maustaste über die Kästchen ziehen, um sie als fertig zu markieren.')}
-        {:else if toolMode === 'erase'}
-          {t('Kästchen anklicken oder mit gedrückter Maustaste überstreichen, um Markierungen zu entfernen. Rechtsklick entfernt eine Markierung.')}
-        {:else}
-          {t('Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt eine Markierung.')}
-        {/if}
-      </p>
+      <details class="toolbar-help">
+        <summary>{t('Hinweis')}</summary>
+        <p class="marking-hint">
+          {#if splitMode}
+            {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.')}
+          {:else if toolMode === 'area'}
+            {t('Mit gedrückter Maustaste über die Kästchen ziehen, um sie als fertig zu markieren.')}
+          {:else if toolMode === 'erase'}
+            {t('Kästchen anklicken oder mit gedrückter Maustaste überstreichen, um Markierungen zu entfernen. Rechtsklick entfernt eine Markierung.')}
+          {:else}
+            {t('Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt eine Markierung.')}
+          {/if}
+        </p>
+      </details>
 
       <div class="marking-legend" aria-label={t('Farblegende')}>
         <span class="legend-item">
@@ -375,12 +396,61 @@
   }
 
   .marking-toolbar {
+    position: sticky;
+    top: 0.5rem;
+    z-index: 6;
     display: grid;
-    gap: 0.55rem;
-    padding: 0.85rem;
+    gap: 0.5rem;
+    padding: 0.75rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .marking-active-floss {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-bg);
+    color: var(--color-text-muted);
+    font-size: 0.82rem;
+    line-height: 1.3;
+  }
+
+  .marking-active-floss strong {
+    color: var(--color-text);
+  }
+
+  .marking-active-floss.muted {
+    font-style: italic;
+  }
+
+  .toolbar-help {
+    color: var(--color-text-muted);
+    font-size: 0.84rem;
+    line-height: 1.35;
+  }
+
+  .toolbar-help summary {
+    width: fit-content;
+    cursor: pointer;
+    color: var(--color-text-muted);
+    font-weight: 600;
+    user-select: none;
+  }
+
+  .toolbar-help[open] summary {
+    margin-bottom: 0.3rem;
+    color: var(--color-text);
+  }
+
+  .toolbar-help .marking-hint {
+    margin: 0;
   }
 
   .image-field {
