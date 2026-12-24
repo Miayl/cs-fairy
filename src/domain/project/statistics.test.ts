@@ -6,6 +6,7 @@ import {
   countMarkedBaseCells,
   getDefaultMarkingChartRange,
   getLocalDateKey,
+  getMarkingChartBounds,
   getProjectStatistics,
   normalizeMarkingActivity,
   normalizeMarkingChartRange,
@@ -208,19 +209,79 @@ describe('marking activity helpers', () => {
     ]);
   });
 
-  it('normalizes custom chart ranges against today and scale limits', () => {
+  it('normalizes custom chart ranges and bounds them to the first marked stitch', () => {
     expect(
       normalizeMarkingChartRange('day', { start: '2026-01-10', end: '2026-01-20' }, '2026-01-10'),
     ).toEqual({ start: '2026-01-10', end: '2026-01-10' });
     expect(
       normalizeMarkingChartRange('day', { start: '2024-01-01', end: '2026-01-10' }, '2026-01-10'),
-    ).toEqual({ start: '2025-01-10', end: '2026-01-10' });
+    ).toEqual({ start: '2024-01-01', end: '2026-01-10' });
     expect(
       normalizeMarkingChartRange('month', { start: '2010-01', end: '2030-01' }, '2026-01-10'),
-    ).toEqual({ start: '2016-02', end: '2026-01' });
+    ).toEqual({ start: '2010-01', end: '2026-01' });
     expect(
       normalizeMarkingChartRange('year', { start: '1950', end: '2030' }, '2026-01-10'),
-    ).toEqual({ start: '1977', end: '2026' });
+    ).toEqual({ start: '1950', end: '2026' });
+    expect(
+      normalizeMarkingChartRange('day', { start: '2024-01-01', end: '2026-01-10' }, '2026-01-10', {
+        min: '2025-06-01',
+        max: '2026-01-10',
+      }),
+    ).toEqual({ start: '2025-06-01', end: '2026-01-10' });
+    expect(
+      normalizeMarkingChartRange('year', { start: '1950', end: '2030' }, '2026-01-10', {
+        min: '2000',
+        max: '2026',
+      }),
+    ).toEqual({ start: '2000', end: '2026' });
+  });
+
+  it('derives chart bounds from the first marked stitch and bounds standard defaults', () => {
+    const activity = [
+      { date: '2024-03-15', marked: 4, unmarked: 0 },
+      { date: '2026-01-10', marked: 3, unmarked: 1 },
+    ];
+    expect(getMarkingChartBounds('day', activity, '2026-01-10')).toEqual({
+      min: '2024-03-15',
+      max: '2026-01-10',
+    });
+    expect(getMarkingChartBounds('month', activity, '2026-01-10')).toEqual({
+      min: '2024-03',
+      max: '2026-01',
+    });
+    expect(getMarkingChartBounds('year', activity, '2026-01-10')).toEqual({
+      min: '2024',
+      max: '2026',
+    });
+    expect(getMarkingChartBounds('day', [], '2026-01-10')).toEqual({
+      min: '2026-01-10',
+      max: '2026-01-10',
+    });
+    expect(getMarkingChartBounds('month', [], '2026-01-10')).toEqual({
+      min: '2026-01',
+      max: '2026-01',
+    });
+    expect(getMarkingChartBounds('year', [], '2026-01-10')).toEqual({
+      min: '2026',
+      max: '2026',
+    });
+
+    expect(getDefaultMarkingChartRange('day', '2026-01-10', '2026-01-08')).toEqual({
+      start: '2026-01-08',
+      end: '2026-01-10',
+    });
+    expect(getDefaultMarkingChartRange('month', '2026-01-10', '2025-12')).toEqual({
+      start: '2025-12',
+      end: '2026-01',
+    });
+    expect(getDefaultMarkingChartRange('year', '2026-01-10', '2025')).toEqual({
+      start: '2025',
+      end: '2026',
+    });
+    expect(getDefaultMarkingChartRange('day', '2026-01-10', '2020-01-01')).toEqual({
+      start: '2025-12-28',
+      end: '2026-01-10',
+    });
   });
 });
 

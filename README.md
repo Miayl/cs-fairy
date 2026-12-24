@@ -29,7 +29,8 @@ yarn preview   # serve dist/ locally
   toggle, paint or erase finished cells, 3/4 split triangles and highlight the
   active floss.
 - **Statistics:** totals and remaining stitches, daily/monthly/yearly marking
-  bars with selectable ranges, average, streaks and per-chart progress.
+  bars with custom ranges starting at the first marked stitch, average, streaks
+  and per-chart progress.
 - **Assignment & Flosses:** 3/4 stitches, symbol matching with candidates,
   unassigned-cell count and highlight, OCR legend extraction, 259 vector
   symbols, filters and icon editor. Flosses can be activated and deactivated

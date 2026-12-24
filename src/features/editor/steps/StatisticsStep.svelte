@@ -9,6 +9,7 @@
     buildMarkingChartBuckets,
     type ActivityChartScale,
     getDefaultMarkingChartRange,
+    getMarkingChartBounds,
     getProjectStatistics,
     type MarkingChartBucket,
     type MarkingChartRange,
@@ -41,43 +42,24 @@
   const stats = $derived(
     getProjectStatistics({ images, grids, markings, markingActivity }),
   );
+  const chartBounds = $derived(
+    getMarkingChartBounds(chartScale, stats.activityDays, stats.today),
+  );
   const activeRange = $derived.by(() => {
     const candidate =
-      rangeOverrides[chartScale] ?? getDefaultMarkingChartRange(chartScale, stats.today);
-    return normalizeMarkingChartRange(chartScale, candidate, stats.today);
+      rangeOverrides[chartScale] ??
+      getDefaultMarkingChartRange(chartScale, stats.today, chartBounds.min);
+    return normalizeMarkingChartRange(chartScale, candidate, stats.today, chartBounds);
   });
   const chartBuckets = $derived(
     buildMarkingChartBuckets(stats.activityDays, chartScale, activeRange),
   );
   const periodOptions = $derived.by(() => {
     if (chartScale === 'day') return [];
-    const todayPeriod = chartScale === 'month' ? stats.today.slice(0, 7) : stats.today.slice(0, 4);
-    const defaultStart = getDefaultMarkingChartRange(chartScale, stats.today).start;
-    const earliestDate = stats.activityDays.at(-1)?.date;
-    const earliestPeriod = earliestDate
-      ? chartScale === 'month'
-        ? earliestDate.slice(0, 7)
-        : earliestDate.slice(0, 4)
-      : defaultStart;
-    const minPeriod =
-      [defaultStart, earliestPeriod, activeRange.start].sort()[0] ?? defaultStart;
-    const optionRange = normalizeMarkingChartRange(
-      chartScale,
-      { start: minPeriod, end: todayPeriod },
-      stats.today,
-    );
-    return buildMarkingChartBuckets([], chartScale, optionRange).map((bucket) => bucket.key);
-  });
-  const dayMinDate = $derived.by(() => {
-    const defaultRange = getDefaultMarkingChartRange('day', stats.today);
-    const earliestDate = stats.activityDays.at(-1)?.date;
-    const candidate =
-      earliestDate && earliestDate < defaultRange.start ? earliestDate : defaultRange.start;
-    return normalizeMarkingChartRange(
-      'day',
-      { start: candidate, end: stats.today },
-      stats.today,
-    ).start;
+    return buildMarkingChartBuckets([], chartScale, {
+      start: chartBounds.min,
+      end: chartBounds.max,
+    }).map((bucket) => bucket.key);
   });
   const progressPercent = $derived(Math.min(100, Math.max(0, stats.completionPercent)));
   const locale = $derived(getLocale() === 'de' ? 'de-DE' : 'en-US');
@@ -154,7 +136,7 @@
       value > current.end ? { start: value, end: value } : { start: value, end: current.end };
     rangeOverrides = {
       ...rangeOverrides,
-      [chartScale]: normalizeMarkingChartRange(chartScale, range, stats.today),
+      [chartScale]: normalizeMarkingChartRange(chartScale, range, stats.today, chartBounds),
     };
   }
 
@@ -165,7 +147,7 @@
       value < current.start ? { start: value, end: value } : { start: current.start, end: value };
     rangeOverrides = {
       ...rangeOverrides,
-      [chartScale]: normalizeMarkingChartRange(chartScale, range, stats.today),
+      [chartScale]: normalizeMarkingChartRange(chartScale, range, stats.today, chartBounds),
     };
   }
 
@@ -319,8 +301,8 @@
               class="input range-input"
               type="date"
               value={activeRange.start}
-              min={dayMinDate}
-              max={stats.today}
+              min={chartBounds.min}
+              max={chartBounds.max}
               onchange={(event) => updateRangeStart(event.currentTarget.value)}
             />
           {:else if chartScale === 'month'}
@@ -355,8 +337,8 @@
               class="input range-input"
               type="date"
               value={activeRange.end}
-              min={dayMinDate}
-              max={stats.today}
+              min={chartBounds.min}
+              max={chartBounds.max}
               onchange={(event) => updateRangeEnd(event.currentTarget.value)}
             />
           {:else if chartScale === 'month'}
