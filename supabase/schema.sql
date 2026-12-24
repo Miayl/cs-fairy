@@ -110,6 +110,24 @@ create policy "Users delete own project image files"
     and (storage.foldername(name))[1] = auth.uid()::text
   );
 
+-- Realtime change hints for immediate cross-device sync. The client still
+-- pulls project data through the normal authenticated queries and RLS.
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+    and not exists (
+      select 1
+      from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = 'projects'
+    )
+  then
+    execute 'alter publication supabase_realtime add table public.projects';
+  end if;
+end
+$$;
+
 -- Project JSON/history are gzip-compressed and large inline image assets are
 -- stored separately in the bucket, so upserts stay small. Raise the PostgREST
 -- role timeout from Supabase's 8 s default to 60 s as an extra safety margin

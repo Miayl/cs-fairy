@@ -11,14 +11,11 @@
   let { syncService }: Props = $props();
 
   let dialog = $state<HTMLDialogElement>();
-  let url = $state('');
-  let anonKey = $state('');
   let email = $state('');
   let password = $state('');
   let busy = $state(false);
   let error = $state<string | null>(null);
   let message = $state<string | null>(null);
-  let showSecrets = $state(false);
 
   const statusLabel = $derived.by(() => {
     switch (syncService.status) {
@@ -27,9 +24,11 @@
       case 'connecting':
         return t('Prüfe Anmeldung …');
       case 'signed-out':
-        return t('Supabase: abgemeldet');
+        return t('Cloud: abgemeldet');
       case 'syncing':
         return t('Läuft …');
+      case 'conflict':
+        return t('Konflikt ({count})', { count: syncService.conflicts.length });
       case 'offline':
         return syncService.pendingCount > 0
           ? t('Offline · {count} ausstehend', { count: syncService.pendingCount })
@@ -55,12 +54,9 @@
   }
 
   function openDialog(): void {
-    url = syncService.config?.url ?? '';
-    anonKey = syncService.config?.anonKey ?? '';
     password = '';
     error = null;
     message = null;
-    showSecrets = false;
     dialog?.showModal();
   }
 
@@ -80,46 +76,9 @@
       message =
         mode === 'local'
           ? t('Lokaler Modus aktiv – Änderungen werden nur lokal gespeichert.')
-          : t('Supabase-Sync aktiviert.');
+          : t('Cloud-Sync aktiviert.');
     } catch (cause) {
       error = errorText(cause, t('Modus konnte nicht gewechselt werden.'));
-    }
-  }
-
-  async function handleSaveConfig(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
-    busy = true;
-    error = null;
-    message = null;
-    try {
-      await syncService.saveConfig({ url, anonKey });
-      message = t('Supabase-Konfiguration gespeichert.');
-    } catch (cause) {
-      error = errorText(cause, t('Konfiguration konnte nicht gespeichert werden.'));
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function handleClearConfig(): Promise<void> {
-    const confirmed = window.confirm(
-      t('Supabase-Konfiguration wirklich entfernen? Die lokalen Projekte bleiben erhalten.'),
-    );
-    if (!confirmed) return;
-    busy = true;
-    error = null;
-    message = null;
-    try {
-      await syncService.clearConfig();
-      url = '';
-      anonKey = '';
-      email = '';
-      password = '';
-      message = t('Supabase-Konfiguration entfernt. Es wird wieder nur lokal gespeichert.');
-    } catch (cause) {
-      error = errorText(cause, t('Konfiguration konnte nicht entfernt werden.'));
-    } finally {
-      busy = false;
     }
   }
 
@@ -191,7 +150,7 @@
   type="button"
   onclick={openDialog}
   aria-label={t('Synchronisation: {status}', { status: statusLabel })}
-  title={t('Supabase-Synchronisation und Einstellungen')}
+  title={t('Cloud-Synchronisation und Einstellungen')}
 >
   <span class={`sync-dot status-${syncService.status}`} aria-hidden="true"></span>
   <span>Sync: {statusLabel}</span>
@@ -204,14 +163,13 @@
   onclose={() => {
     error = null;
     message = null;
-    showSecrets = false;
   }}
 >
   <div class="sync-dialog-header">
     <div>
-      <h2 id="sync-dialog-heading">{t('Supabase-Synchronisation')}</h2>
+      <h2 id="sync-dialog-heading">{t('Cloud-Synchronisation')}</h2>
       <p class="sync-dialog-subtitle">
-        {t('Optionaler Cloud-Sync zwischen Geräten. Ohne Konfiguration bleiben alle Projekte lokal.')}
+        {t('Optionaler Cloud-Sync zwischen Geräten.')}
       </p>
     </div>
     <button
@@ -258,10 +216,10 @@
             disabled={!syncService.config}
             onclick={() => handleModeChange('supabase')}
             title={syncService.config
-              ? t('Mit Supabase synchronisieren')
-              : t('Zuerst Supabase-Konfiguration speichern')}
+              ? t('Mit Cloud synchronisieren')
+              : t('Cloud ist nicht konfiguriert (siehe .env.local).')}
           >
-            Supabase
+            Cloud
           </button>
         </div>
       </fieldset>
@@ -270,11 +228,6 @@
         {statusLabel}
       </p>
       {#if syncService.config}
-        <p class="sync-meta">
-          {t('Projekt')}: <span class="sync-url"
-            >{showSecrets ? syncService.config.url : '••••••••••••'}</span
-          >
-        </p>
         {#if syncService.userEmail}
           <p class="sync-meta">{t('Angemeldet als')} <strong>{syncService.userEmail}</strong></p>
         {/if}
@@ -285,11 +238,11 @@
         {#if syncService.pendingCount > 0}
           {#if syncService.mode === 'local'}
             <p class="sync-hint">
-              {t('Im lokalen Modus werden Änderungen nur lokal gespeichert und vorgemerkt. Beim Wechsel zu Supabase werden sie übertragen.')}
+              {t('Im lokalen Modus werden Änderungen nur lokal gespeichert und vorgemerkt. Beim Wechsel zu Cloud werden sie übertragen.')}
             </p>
           {:else}
             <p class="sync-hint">
-              {t('Ausstehende Änderungen werden automatisch nachgeholt, sobald Supabase erreichbar ist.')}
+              {t('Ausstehende Änderungen werden automatisch nachgeholt, sobald Cloud erreichbar ist.')}
             </p>
           {/if}
         {/if}
@@ -315,69 +268,12 @@
               {t('Abmelden')}
             </button>
           {/if}
-          <button
-            class="button button-small button-danger"
-            type="button"
-            onclick={handleClearConfig}
-            disabled={busy}
-          >
-            {t('Konfiguration entfernen')}
-          </button>
         </div>
+      {:else}
+        <p class="sync-hint">
+          {t('Cloud ist nicht konfiguriert. Setze VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY in .env.local und starte die App neu.')}
+        </p>
       {/if}
-    </section>
-
-    <section class="sync-section" aria-labelledby="sync-config-heading">
-      <div class="sync-section-heading">
-        <h3 id="sync-config-heading">{t('Supabase-Projekt')}</h3>
-        <button
-          class="button button-ghost icon-button"
-          type="button"
-          aria-label={showSecrets ? t('URL und Key verbergen') : t('URL und Key anzeigen')}
-          aria-pressed={showSecrets}
-          title={showSecrets ? t('URL und Key verbergen') : t('URL und Key anzeigen')}
-          onclick={() => (showSecrets = !showSecrets)}
-        >
-          <Icon name={showSecrets ? 'eye-off' : 'eye'} />
-        </button>
-      </div>
-      <form class="sync-form" onsubmit={handleSaveConfig}>
-        <label class="field-label">
-          {t('Supabase-URL')}
-          <input
-            class="input"
-            type={showSecrets ? 'url' : 'password'}
-            placeholder="https://dein-projekt.supabase.co"
-            autocomplete="off"
-            bind:value={url}
-            disabled={busy}
-            required
-          />
-        </label>
-        <label class="field-label">
-          {t('Anon-/Publishable-Key')}
-          <input
-            class="input"
-            type={showSecrets ? 'text' : 'password'}
-            spellcheck="false"
-            autocomplete="off"
-            bind:value={anonKey}
-            disabled={busy}
-            required
-          />
-        </label>
-        <div class="sync-actions">
-          <button
-            class="button button-primary button-small icon-button"
-            type="submit"
-            disabled={busy}
-            aria-label={t('Konfiguration speichern')}
-            title={t('Konfiguration speichern')}
-          >
-            <Icon name="save" />
-          </button>
-        </div>
-      </form>
     </section>
 
     {#if syncService.config}
@@ -423,7 +319,7 @@
               </button>
             </div>
             <p class="sync-hint">
-              {t('Neu hier? Registriere dich mit E-Mail und Passwort. Je nach Supabase-Einstellung musst du die E-Mail-Adresse zuerst bestätigen.')}
+              {t('Neu hier? Registriere dich mit E-Mail und Passwort. Je nach Cloud-Einstellung musst du die E-Mail-Adresse zuerst bestätigen.')}
             </p>
           </form>
         {/if}
@@ -459,7 +355,8 @@
 
   .sync-dot.status-signed-out,
   .sync-dot.status-offline,
-  .sync-dot.status-error {
+  .sync-dot.status-error,
+  .sync-dot.status-conflict {
     background: var(--color-danger, #d55e00);
   }
 
@@ -530,13 +427,6 @@
     font-size: 0.95rem;
   }
 
-  .sync-section-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
   .sync-status-line {
     display: flex;
     align-items: center;
@@ -576,10 +466,6 @@
     color: var(--color-text-muted);
     font-size: 0.85rem;
     line-height: 1.35;
-  }
-
-  .sync-url {
-    overflow-wrap: anywhere;
   }
 
   .sync-hint {

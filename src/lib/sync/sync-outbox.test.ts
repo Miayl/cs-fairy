@@ -84,6 +84,30 @@ describe('IndexedDbSyncOutbox', () => {
     expect(await outbox.list()).toEqual([]);
   });
 
+  it('preserves the restore flag across later project updates', async () => {
+    const outbox = createOutbox();
+    await outbox.enqueueProject('project-1', { restore: true });
+    expect((await outbox.list())[0]).toMatchObject({ restore: true });
+    await outbox.enqueueProject('project-1');
+    expect((await outbox.list())[0]).toMatchObject({ restore: true });
+
+    await outbox.enqueueProject('project-2');
+    expect(
+      (await outbox.list()).find((item) => item.projectId === 'project-2')?.restore,
+    ).toBeUndefined();
+  });
+
+  it('reports pending delete jobs per project', async () => {
+    const outbox = createOutbox();
+    await outbox.enqueueProject('project-1');
+    expect(await outbox.hasPendingDelete('project-1')).toBe(false);
+    await outbox.enqueueDelete('project-1');
+    expect(await outbox.hasPendingDelete('project-1')).toBe(true);
+    expect(await outbox.hasPendingDelete('project-2')).toBe(false);
+    await outbox.enqueueProject('project-1');
+    expect(await outbox.hasPendingDelete('project-1')).toBe(false);
+  });
+
   it('clears all pending entries for a project', async () => {
     const outbox = createOutbox();
     await outbox.enqueueProject('project-1');

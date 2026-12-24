@@ -84,6 +84,18 @@ const EN: Record<string, string> = {
   'Ein Projekt mit dem Namen „{name}“ existiert bereits.':
     'A project named “{name}” already exists.',
   'Projekt „{name}“ wirklich löschen?': 'Really delete project “{name}”?',
+  Papierkorb: 'Trash',
+  'Keine gelöschten Projekte.': 'No deleted projects.',
+  'Die zuletzt gelöschten Projekte können wiederhergestellt werden (maximal 3).':
+    'The most recently deleted projects can be restored (maximum 3).',
+  'Gelöscht am': 'Deleted on',
+  'Auf anderem Gerät gelöscht': 'Deleted on another device',
+  'Lokal gelöscht': 'Deleted locally',
+  Wiederherstellen: 'Restore',
+  'Wird wiederhergestellt …': 'Restoring …',
+  'Projekt „{name}“ wurde wiederhergestellt.': 'Project “{name}” was restored.',
+  'Projekt konnte nicht wiederhergestellt werden.': 'Project could not be restored.',
+  'Projekt existiert bereits.': 'Project already exists.',
   'Projekt „{name}“ wurde exportiert.': 'Project “{name}” was exported.',
   'Projekt „{name}“ wurde importiert.': 'Project “{name}” was imported.',
   'Projekt „{name}“ wurde als Kopie importiert.': 'Project “{name}” was imported as a copy.',
@@ -237,7 +249,7 @@ const EN: Record<string, string> = {
   Lokal: 'Local',
   'Nur lokal': 'Local only',
   'Prüfe Anmeldung …': 'Checking sign-in …',
-  'Supabase: abgemeldet': 'Supabase: signed out',
+  'Cloud: abgemeldet': 'Cloud: signed out',
   'Läuft …': 'Running …',
   'Offline · {count} ausstehend': 'Offline · {count} pending',
   Offline: 'Offline',
@@ -247,15 +259,8 @@ const EN: Record<string, string> = {
   'noch nie': 'never',
   'Lokaler Modus aktiv – Änderungen werden nur lokal gespeichert.':
     'Local mode active – changes are stored locally only.',
-  'Supabase-Sync aktiviert.': 'Supabase sync enabled.',
+  'Cloud-Sync aktiviert.': 'Cloud sync enabled.',
   'Modus konnte nicht gewechselt werden.': 'Could not switch mode.',
-  'Supabase-Konfiguration gespeichert.': 'Supabase configuration saved.',
-  'Konfiguration konnte nicht gespeichert werden.': 'Configuration could not be saved.',
-  'Supabase-Konfiguration wirklich entfernen? Die lokalen Projekte bleiben erhalten.':
-    'Really remove the Supabase configuration? Local projects are kept.',
-  'Supabase-Konfiguration entfernt. Es wird wieder nur lokal gespeichert.':
-    'Supabase configuration removed. Changes are stored locally only again.',
-  'Konfiguration konnte nicht entfernt werden.': 'Configuration could not be removed.',
   'Angemeldet und synchronisiert.': 'Signed in and synchronized.',
   'Anmeldung fehlgeschlagen.': 'Sign-in failed.',
   'Registrierung fehlgeschlagen.': 'Sign-up failed.',
@@ -265,33 +270,26 @@ const EN: Record<string, string> = {
   'Synchronisierung abgeschlossen.': 'Synchronization complete.',
   'Synchronisierung fehlgeschlagen.': 'Synchronization failed.',
   'Synchronisation: {status}': 'Synchronization: {status}',
-  'Supabase-Synchronisation und Einstellungen': 'Supabase synchronization and settings',
-  'Supabase-Synchronisation': 'Supabase synchronization',
-  'Optionaler Cloud-Sync zwischen Geräten. Ohne Konfiguration bleiben alle Projekte lokal.':
-    'Optional cloud sync between devices. Without configuration all projects stay local.',
+  'Cloud-Synchronisation und Einstellungen': 'Cloud synchronization and settings',
+  'Cloud-Synchronisation': 'Cloud synchronization',
+  'Optionaler Cloud-Sync zwischen Geräten.': 'Optional cloud sync between devices.',
   'Synchronisations-Einstellungen schließen': 'Close synchronization settings',
   'Letzter Sync-Fehler': 'Last sync error',
   Status: 'Status',
   Speichermodus: 'Storage mode',
-  'Mit Supabase synchronisieren': 'Synchronize with Supabase',
-  'Zuerst Supabase-Konfiguration speichern': 'Save Supabase configuration first',
-  Projekt: 'Project',
+  'Mit Cloud synchronisieren': 'Synchronize with Cloud',
+  'Cloud ist nicht konfiguriert (siehe .env.local).': 'Cloud is not configured (see .env.local).',
+  'Cloud ist nicht konfiguriert. Setze VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY in .env.local und starte die App neu.':
+    'Cloud is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local and restart the app.',
   'Angemeldet als': 'Signed in as',
   'Ausstehende Änderungen': 'Pending changes',
   'Letzter Sync': 'Last sync',
-  'Im lokalen Modus werden Änderungen nur lokal gespeichert und vorgemerkt. Beim Wechsel zu Supabase werden sie übertragen.':
-    'In local mode changes are stored and queued locally. They are transferred when switching to Supabase.',
-  'Ausstehende Änderungen werden automatisch nachgeholt, sobald Supabase erreichbar ist.':
-    'Pending changes are retried automatically once Supabase is reachable.',
+  'Im lokalen Modus werden Änderungen nur lokal gespeichert und vorgemerkt. Beim Wechsel zu Cloud werden sie übertragen.':
+    'In local mode changes are stored and queued locally. They are transferred when switching to Cloud.',
+  'Ausstehende Änderungen werden automatisch nachgeholt, sobald Cloud erreichbar ist.':
+    'Pending changes are retried automatically once Cloud is reachable.',
   'Jetzt synchronisieren': 'Sync now',
   Abmelden: 'Sign out',
-  'Konfiguration entfernen': 'Remove configuration',
-  'Supabase-Projekt': 'Supabase project',
-  'URL und Key verbergen': 'Hide URL and key',
-  'URL und Key anzeigen': 'Show URL and key',
-  'Supabase-URL': 'Supabase URL',
-  'Anon-/Publishable-Key': 'Anon/publishable key',
-  'Konfiguration speichern': 'Save configuration',
   Anmeldung: 'Sign in',
   'Du bist als': 'You are signed in as',
   'angemeldet.': '.',
@@ -299,8 +297,48 @@ const EN: Record<string, string> = {
   Passwort: 'Password',
   Anmelden: 'Sign in',
   Registrieren: 'Sign up',
-  'Neu hier? Registriere dich mit E-Mail und Passwort. Je nach Supabase-Einstellung musst du die E-Mail-Adresse zuerst bestätigen.':
-    'New here? Sign up with email and password. Depending on your Supabase settings you may need to confirm your email address first.',
+  'Neu hier? Registriere dich mit E-Mail und Passwort. Je nach Cloud-Einstellung musst du die E-Mail-Adresse zuerst bestätigen.':
+    'New here? Sign up with email and password. Depending on your Cloud settings you may need to confirm your email address first.',
+  unbekannt: 'unknown',
+  'Konflikt ({count})': 'Conflict ({count})',
+  'Sync-Konflikte: {count}': 'Sync conflicts: {count}',
+  'Konflikt auflösen': 'Resolve conflict',
+  'Lokale und Cloud-Änderungen weichen voneinander ab': 'Local and cloud changes have diverged',
+  'Das Projekt „{name}“ wurde auf einem anderen Gerät gelöscht. Hier gibt es noch nicht hochgeladene Änderungen.':
+    'Project “{name}” was deleted on another device. There are local changes that have not been uploaded yet.',
+  'Das Projekt „{name}“ wurde auf einem anderen Gerät geändert. Hier gibt es noch nicht hochgeladene Änderungen.':
+    'Project “{name}” was changed on another device. There are local changes that have not been uploaded yet.',
+  'Lokal geändert': 'Local change',
+  'Cloud gelöscht': 'Cloud deletion',
+  'Cloud geändert': 'Cloud change',
+  '„Beide behalten“ übernimmt den Cloud-Stand und speichert deine lokale Fassung als Kopie.':
+    '“Keep both” adopts the cloud version and saves your local version as a copy.',
+  'Cloud-Löschung übernehmen': 'Accept cloud deletion',
+  'Cloud-Stand übernehmen': 'Use cloud version',
+  'Lokalen Stand hochladen': 'Upload local version',
+  'Beide behalten': 'Keep both',
+  Später: 'Later',
+  'Auflösung läuft …': 'Resolving …',
+  'Konflikt konnte nicht aufgelöst werden.': 'Conflict could not be resolved.',
+  'Während der Synchronisierung kann kein Konflikt aufgelöst werden.':
+    'A conflict cannot be resolved while syncing.',
+  'Der Konflikt wurde nicht gefunden.': 'The conflict was not found.',
+  'Das lokale Projekt wurde nicht gefunden.': 'The local project was not found.',
+  'Lokale Bilddatei für „{name}“ wurde nicht gefunden.':
+    'Local image file for “{name}” was not found.',
+  'Neuere Version von einem anderen Gerät verfügbar': 'Newer version available from another device',
+  'Dieses Projekt wurde auf einem anderen Gerät gelöscht.':
+    'This project was deleted on another device.',
+  'Der Editor ist gesperrt, bis du die neuere Version lädst oder deinen Stand als Kopie speicherst.':
+    'The editor is locked until you reload the newer version or save your version as a copy.',
+  'Der Editor ist gesperrt, damit keine Änderungen überschrieben werden.':
+    'The editor is locked to prevent changes from being overwritten.',
+  'Neu laden': 'Reload',
+  'Als Kopie speichern': 'Save as copy',
+  'Wird geladen …': 'Loading …',
+  'Wird gespeichert …': 'Saving …',
+  'Als Kopie „{name}“ gespeichert.': 'Saved as copy “{name}”.',
+  'Kopie konnte nicht gespeichert werden.': 'Could not save copy.',
   'Vollbildansicht: {title}': 'Fullscreen view: {title}',
   'Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben':
     'Double-click to zoom · right-click drag or two fingers to pan',
@@ -469,72 +507,64 @@ const EN: Record<string, string> = {
   '{name} nach unten verschieben': 'Move {name} down',
   'Nach unten': 'Move down',
   '{name} entfernen': 'Remove {name}',
-  'Bitte eine Supabase-URL angeben.': 'Please enter a Supabase URL.',
-  'Die Supabase-URL ist ungültig.': 'The Supabase URL is invalid.',
-  'Die Supabase-URL muss mit http:// oder https:// beginnen.':
-    'The Supabase URL must start with http:// or https://.',
-  'Bitte den Supabase-Anon-Key angeben.': 'Please enter the Supabase anon key.',
+  'Bitte eine Cloud-URL angeben.': 'Please enter a Cloud URL.',
+  'Die Cloud-URL ist ungültig.': 'The Cloud URL is invalid.',
+  'Die Cloud-URL muss mit http:// oder https:// beginnen.':
+    'The Cloud URL must start with http:// or https://.',
+  'Bitte den Cloud-Anon-Key angeben.': 'Please enter the Cloud anon key.',
   'Bitte den Anon-/Publishable-Key verwenden, niemals den Service-Role-/Secret-Key.':
     'Please use the anon/publishable key, never the service-role/secret key.',
-  'Die Supabase-Konfiguration konnte nicht gespeichert werden.':
-    'The Supabase configuration could not be saved.',
   'Symbol-Assets konnten nicht gehasht werden (Web Crypto fehlt).':
     'Symbol assets could not be hashed (Web Crypto unavailable).',
-  'Verknüpftes Symbol-Asset fehlt in Supabase.': 'Linked symbol asset is missing in Supabase.',
-  'Symbol-Assets von Supabase konnten nicht gelesen werden.':
-    'Symbol assets from Supabase could not be read.',
-  'Komprimierte Projektdaten von Supabase konnten nicht gelesen werden.':
-    'Compressed project data from Supabase could not be read.',
-  'Bitte zuerst die E-Mail-Adresse bestätigen oder im Supabase-Projekt die Bestätigung deaktivieren.':
-    'Please confirm your email address first or disable confirmation in the Supabase project.',
+  'Verknüpftes Symbol-Asset fehlt in Cloud.': 'Linked symbol asset is missing in Cloud.',
+  'Symbol-Assets von Cloud konnten nicht gelesen werden.':
+    'Symbol assets from Cloud could not be read.',
+  'Komprimierte Projektdaten von Cloud konnten nicht gelesen werden.':
+    'Compressed project data from Cloud could not be read.',
+  'Bitte zuerst die E-Mail-Adresse bestätigen oder im Cloud-Projekt die Bestätigung deaktivieren.':
+    'Please confirm your email address first or disable confirmation in the Cloud project.',
   'E-Mail-Adresse oder Passwort ist falsch.': 'Email address or password is incorrect.',
   'Diese E-Mail-Adresse ist bereits registriert.': 'This email address is already registered.',
   'Das Passwort ist zu kurz (mindestens 6 Zeichen).':
     'The password is too short (at least 6 characters).',
-  'Registrierungen sind in diesem Supabase-Projekt deaktiviert.':
-    'Sign-ups are disabled in this Supabase project.',
-  'Ungültige Projektdaten von Supabase erhalten.': 'Invalid project data received from Supabase.',
-  'Ungültige Projekt-ID von Supabase erhalten.': 'Invalid project ID received from Supabase.',
-  'Ungültiger Zeitstempel von Supabase erhalten.': 'Invalid timestamp received from Supabase.',
-  'Ungültige Bilddaten von Supabase erhalten.': 'Invalid image data received from Supabase.',
-  'Verknüpfte Symbol-Assets von Supabase fehlen (Asset-Referenz fehlt).':
-    'Linked symbol assets from Supabase are missing (asset reference missing).',
-  'Symbol-Assets von Supabase sind unvollständig.': 'Symbol assets from Supabase are incomplete.',
-  'Ungültiger Projektzustand von Supabase erhalten.':
-    'Invalid project state received from Supabase.',
-  'Bitte zuerst die Supabase-Konfiguration speichern.':
-    'Please save the Supabase configuration first.',
-  'Keine Supabase-Konfiguration gespeichert.': 'No Supabase configuration saved.',
-  'Der Supabase-Sync ist im lokalen Modus deaktiviert.': 'Supabase sync is disabled in local mode.',
-  'Bitte zuerst bei Supabase anmelden.': 'Please sign in to Supabase first.',
+  'Registrierungen sind in diesem Cloud-Projekt deaktiviert.':
+    'Sign-ups are disabled in this Cloud project.',
+  'Ungültige Projektdaten von Cloud erhalten.': 'Invalid project data received from Cloud.',
+  'Ungültige Projekt-ID von Cloud erhalten.': 'Invalid project ID received from Cloud.',
+  'Ungültiger Zeitstempel von Cloud erhalten.': 'Invalid timestamp received from Cloud.',
+  'Ungültige Bilddaten von Cloud erhalten.': 'Invalid image data received from Cloud.',
+  'Verknüpfte Symbol-Assets von Cloud fehlen (Asset-Referenz fehlt).':
+    'Linked symbol assets from Cloud are missing (asset reference missing).',
+  'Symbol-Assets von Cloud sind unvollständig.': 'Symbol assets from Cloud are incomplete.',
+  'Ungültiger Projektzustand von Cloud erhalten.': 'Invalid project state received from Cloud.',
+  'Der Cloud-Sync ist im lokalen Modus deaktiviert.': 'Cloud sync is disabled in local mode.',
+  'Bitte zuerst bei Cloud anmelden.': 'Please sign in to Cloud first.',
   'Konto erstellt und angemeldet.': 'Account created and signed in.',
   'Konto erstellt. Bitte bestätige die E-Mail-Adresse und melde dich danach an.':
     'Account created. Please confirm your email address and sign in afterwards.',
-  'Supabase-Client konnte nicht geladen werden.': 'Supabase client could not be loaded.',
+  'Cloud-Client konnte nicht geladen werden.': 'Cloud client could not be loaded.',
   'Die Anmeldung dauert zu lange.': 'Sign-in takes too long.',
-  'Supabase-Löschung dauert zu lange.': 'Supabase deletion takes too long.',
-  'Bild-Upload zu Supabase dauert zu lange.': 'Image upload to Supabase takes too long.',
-  'Bild-Metadaten konnten nicht zu Supabase übertragen werden.':
-    'Image metadata could not be transferred to Supabase.',
-  'Supabase-Abfrage dauert zu lange.': 'Supabase query takes too long.',
-  'Symbol-Assets-Upload zu Supabase dauert zu lange.':
-    'Symbol assets upload to Supabase takes too long.',
+  'Cloud-Löschung dauert zu lange.': 'Cloud deletion takes too long.',
+  'Bild-Upload zu Cloud dauert zu lange.': 'Image upload to Cloud takes too long.',
+  'Bild-Metadaten konnten nicht zu Cloud übertragen werden.':
+    'Image metadata could not be transferred to Cloud.',
+  'Cloud-Abfrage dauert zu lange.': 'Cloud query takes too long.',
+  'Symbol-Assets-Upload zu Cloud dauert zu lange.': 'Symbol assets upload to Cloud takes too long.',
   'Symbol-Assets konnten nicht vorbereitet werden.': 'Symbol assets could not be prepared.',
-  'Projekt konnte nicht zu Supabase übertragen werden.':
-    'Project could not be transferred to Supabase.',
-  'Nicht bei Supabase angemeldet.': 'Not signed in to Supabase.',
-  'Symbol-Assets von Supabase konnten nicht geladen werden.':
-    'Symbol assets could not be loaded from Supabase.',
-  'Symbol-Assets konnten nicht von Supabase geladen werden.':
-    'Symbol assets could not be loaded from Supabase.',
-  'Projektliste von Supabase konnte nicht geladen werden.':
-    'Project list could not be loaded from Supabase.',
-  'Projektinhalt von Supabase konnte nicht geladen werden.':
-    'Project content could not be loaded from Supabase.',
+  'Projekt konnte nicht zu Cloud übertragen werden.': 'Project could not be transferred to Cloud.',
+  'Nicht bei Cloud angemeldet.': 'Not signed in to Cloud.',
+  'Symbol-Assets von Cloud konnten nicht geladen werden.':
+    'Symbol assets could not be loaded from Cloud.',
+  'Symbol-Assets konnten nicht von Cloud geladen werden.':
+    'Symbol assets could not be loaded from Cloud.',
+  'Projektliste von Cloud konnte nicht geladen werden.':
+    'Project list could not be loaded from Cloud.',
+  'Projektinhalt von Cloud konnte nicht geladen werden.':
+    'Project content could not be loaded from Cloud.',
   '{message} (Zeitüberschreitung nach {seconds} s)': '{message} (timeout after {seconds} s)',
   'Bilddatei für „{name}“ konnte nicht heruntergeladen werden.':
     'Image file for “{name}” could not be downloaded.',
-  'Supabase-Anmeldung fehlgeschlagen: {message}': 'Supabase sign-in failed: {message}',
+  'Cloud-Anmeldung fehlgeschlagen: {message}': 'Cloud sign-in failed: {message}',
   '{count} Kästchen von links': '{count} cells from left',
   '{count} Kästchen von oben': '{count} cells from top',
   'OCR läuft': 'OCR running',

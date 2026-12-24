@@ -236,8 +236,8 @@ test('defaults to English and switches between English and German', async ({ pag
     'false',
   );
   await expect(language.locator('svg.language-flag')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Synchronization: Local only', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Supabase synchronization' })).toBeVisible();
+  await page.getByRole('button', { name: /^Synchronization: / }).click();
+  await expect(page.getByRole('heading', { name: 'Cloud synchronization' })).toBeVisible();
   await page.getByRole('button', { name: 'Close synchronization settings', exact: true }).click();
 
   await page.getByLabel('Project name', { exact: true }).fill('E2E-Language');

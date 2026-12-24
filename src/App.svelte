@@ -1,6 +1,7 @@
 <script lang="ts">
   import EditorView from './features/editor/EditorView.svelte';
   import ProjectsView from './features/projects/ProjectsView.svelte';
+  import SyncConflictDialog from './features/sync/SyncConflictDialog.svelte';
   import { IndexedDbProjectRepository } from './lib/storage/indexed-db-project-repository';
   import { SupabaseSyncService } from './lib/sync/supabase-sync-service.svelte';
   import { IndexedDbSyncOutbox } from './lib/sync/sync-outbox';
@@ -21,6 +22,10 @@
   function backToProjects() {
     selectedProjectId = null;
   }
+
+  function handleConflictResolved(projectId: string) {
+    if (selectedProjectId === projectId) selectedProjectId = null;
+  }
 </script>
 
 {#if selectedProjectId}
@@ -30,3 +35,5 @@
 {:else}
   <ProjectsView {repository} {syncService} onOpen={openProject} />
 {/if}
+
+<SyncConflictDialog {syncService} onResolved={handleConflictResolved} />

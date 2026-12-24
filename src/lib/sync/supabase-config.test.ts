@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { normalizeSupabaseSyncConfig } from './supabase-config';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  loadSupabaseSyncConfig,
+  loadSupabaseSyncMode,
+  normalizeSupabaseSyncConfig,
+  saveSupabaseSyncMode,
+} from './supabase-config';
 
 function fakeJwt(role: string): string {
   const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
@@ -7,7 +12,29 @@ function fakeJwt(role: string): string {
   return `${header}.${payload}.signature`;
 }
 
-describe('Supabase sync config', () => {
+function mockLocalStorage(initial: Record<string, string> = {}): Map<string, string> {
+  const store = new Map(Object.entries(initial));
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      store.set(key, String(value));
+    },
+  });
+  return store;
+}
+
+beforeEach(() => {
+  vi.stubEnv('VITE_SUPABASE_URL', '');
+  vi.stubEnv('VITE_SUPABASE_ANON_KEY', '');
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('Cloud sync config', () => {
   it('trims values and removes trailing slashes', () => {
     expect(
       normalizeSupabaseSyncConfig({
@@ -22,17 +49,17 @@ describe('Supabase sync config', () => {
 
   it('validates URL and key and rejects secret keys', () => {
     expect(() => normalizeSupabaseSyncConfig({ url: '', anonKey: 'key' })).toThrow(
-      'Bitte eine Supabase-URL angeben.',
+      'Bitte eine Cloud-URL angeben.',
     );
     expect(() => normalizeSupabaseSyncConfig({ url: 'not a url', anonKey: 'key' })).toThrow(
-      'Die Supabase-URL ist ungültig.',
+      'Die Cloud-URL ist ungültig.',
     );
     expect(() =>
       normalizeSupabaseSyncConfig({ url: 'ftp://demo.supabase.co', anonKey: 'key' }),
-    ).toThrow('Die Supabase-URL muss mit http:// oder https:// beginnen.');
+    ).toThrow('Die Cloud-URL muss mit http:// oder https:// beginnen.');
     expect(() =>
       normalizeSupabaseSyncConfig({ url: 'https://demo.supabase.co', anonKey: '  ' }),
-    ).toThrow('Bitte den Supabase-Anon-Key angeben.');
+    ).toThrow('Bitte den Cloud-Anon-Key angeben.');
     expect(() =>
       normalizeSupabaseSyncConfig({
         url: 'https://demo.supabase.co',
@@ -51,5 +78,63 @@ describe('Supabase sync config', () => {
         anonKey: fakeJwt('anon'),
       }).anonKey,
     ).toBe(fakeJwt('anon'));
+  });
+
+  it('loads the connection from Vite environment variables and ignores legacy localStorage config', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockLocalStorage({
+      'cs-fairy.supabase-sync': JSON.stringify({
+        url: 'https://legacy.supabase.co',
+        anonKey: 'legacy-anon-key',
+      }),
+    });
+    vi.stubEnv('VITE_SUPABASE_URL', ' https://demo.supabase.co/ ');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', ' public-anon-key ');
+
+    expect(loadSupabaseSyncConfig()).toEqual({
+      url: 'https://demo.supabase.co',
+      anonKey: 'public-anon-key',
+    });
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it('returns null and logs when Cloud environment values are empty', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockLocalStorage({
+      'cs-fairy.supabase-sync': JSON.stringify({
+        url: 'https://legacy.supabase.co',
+        anonKey: 'legacy-anon-key',
+      }),
+    });
+
+    expect(loadSupabaseSyncConfig()).toBeNull();
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY'),
+    );
+  });
+
+  it('returns null and logs when Cloud environment values are invalid', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://demo.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'sb_secret_do_not_use');
+
+    expect(loadSupabaseSyncConfig()).toBeNull();
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('Cloud configuration from .env.local is invalid'),
+    );
+  });
+
+  it('defaults to local mode without config and Cloud mode with config', () => {
+    const storage = mockLocalStorage();
+    expect(loadSupabaseSyncMode(false)).toBe('local');
+    expect(loadSupabaseSyncMode(true)).toBe('supabase');
+
+    saveSupabaseSyncMode('local');
+    expect(storage.get('cs-fairy.sync-mode')).toBe('local');
+    expect(loadSupabaseSyncMode(true)).toBe('local');
+    expect(loadSupabaseSyncMode(false)).toBe('local');
+
+    saveSupabaseSyncMode('supabase');
+    expect(loadSupabaseSyncMode(true)).toBe('supabase');
   });
 });

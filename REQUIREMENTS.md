@@ -67,20 +67,28 @@ initially on Firefox.
     **Replace** requires a second explicit confirmation with a note that the local
     project including images and local history will be permanently deleted.
 - **Synchronization (optional):** Projects can be synchronized between devices via
-  **Supabase Cloud** (free tier). For this, the Supabase URL and anon/publishable
-  key are stored in the sync dialog and sign-in via email/password (incl. registration)
-  is used; the service-role/secret key is not allowed. URL and key are masked and
-  shown together in plaintext only after clicking the eye icon.
+  **Supabase Cloud** (free tier). Connection settings are read at startup from
+  `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (e.g. `.env.local`), are
+  not editable in the UI, and reject the service-role/secret key. Sign-in via
+  email/password (including registration) uses the Supabase client.
   - **Local-first & queue:** IndexedDB remains the local source; every
     input is saved locally immediately and additionally queued in a persistent
     outbox (`syncOutbox`). Repeated saves of the same
     project are consolidated, images are queued once. If Supabase is
     unreachable or paused, the app continues working locally; the
     sync status shows pending changes, retry attempts run with
-    backoff (additionally on online/visibility change, 60 s poll only when the tab
-    is visible, and “Sync now”). Brief successive
+    backoff (additionally on online/visibility/focus changes, page restore and
+    Supabase Realtime change hints, plus 60 s poll only when the tab is visible
+    and “Sync now”). Brief successive
     local changes are bundled via a 1 s debounce before
     being written.
+  - **Remote updates in an open editor:** When a sync pull changes or deletes
+    the currently open project, `EditorView` locks the controller (blocking
+    edits, undo/redo and image imports) and shows a banner offering **Reload**
+    or **Save as copy**. Reload re-reads the project from local IndexedDB;
+    saving a copy uses `createProjectCopy`, queues it for upload, then reloads
+    the updated project (or returns to the project list after remote deletion).
+    This adds no extra Supabase requests.
   - **Transmission:** Only the project state (without local undo/redo history)
     is mirrored into `public.projects`; embedded data URL assets (symbol icons,
     legend previews) are first extracted and stored as separate compressed,
@@ -99,27 +107,31 @@ initially on Firefox.
     `authenticated` to 60 s (default 8 s) and reloads PostgREST; the old
     `history_json` column is removed so that the project upsert no longer rewrites
     large history values.
-  - **Conflicts/deletions:** Last-write-wins based on `updatedAt`; tombstones
-    (`deleted_at`) propagate deletions. Colliding remote names are made
-    locally unique with `(2)`, `(3)` etc. Deleted local projects are
-    marked remotely as tombstones.
+  - **Conflicts/deletions:** Pending local edits are compared against the last
+    synced remote base (`cs-fairy.sync-base:<userId>:<projectId>`). If the
+    remote project changed or was deleted meanwhile, sync registers a conflict
+    for that project and skips it until the user chooses **Use cloud version**,
+    **Upload local version**, or **Keep both** (adopt cloud at the original ID
+    and save the local version as a uniquely named copy with new IDs).
+    Tombstones (`deleted_at`) propagate deletions when there is no local
+    conflict. Colliding remote names are made locally unique with `(2)`,
+    `(3)` etc. Deleted local projects are marked remotely as tombstones.
   - **Free-tier note:** Supabase pauses free projects after about 7 days of
     low activity (warning emails; data is retained and can be resumed in the
     dashboard within the recovery window – currently 1 year).
     `.csfairy` exports remain independent backups.
-  - **Configuration/secrets:** URL and anon key are stored locally
-    (`localStorage`) or optionally pre-filled via `VITE_SUPABASE_URL` /
-    `VITE_SUPABASE_ANON_KEY`; the client is loaded dynamically only when
-    configuration is present.
+  - **Configuration/secrets:** The Supabase URL and anon/publishable key are
+    read exclusively at startup from `VITE_SUPABASE_URL` /
+    `VITE_SUPABASE_ANON_KEY` (for example in `.env.local`); they are not
+    stored in `localStorage` and cannot be edited in the UI. The client is
+    loaded dynamically only when both values are present and valid.
   - **Storage mode switchable:** In the sync dialog, you can switch between **Local** and
     **Supabase**. The mode is persisted locally
-    (`cs-fairy.sync-mode`); if configuration is present, Supabase is
-    the default, without configuration local. In local mode, credentials,
-    sign-in and pending outbox entries are retained, but nothing is
-    synchronized; local changes continue to be queued and are automatically
-    transferred when switching back to Supabase. “Save configuration”
-    activates Supabase mode, “Remove configuration” switches
-    to local.
+    (`cs-fairy.sync-mode`); if an environment configuration is present,
+    Supabase is the default, without configuration local. In local mode,
+    credentials, sign-in and pending outbox entries are retained, but nothing
+    is synchronized; local changes continue to be queued and are automatically
+    transferred when switching back to Supabase.
 
 ## 1. Images
 
@@ -274,9 +286,7 @@ step 2).
 ## Open points
 
 - **Grid:** Handling of clipped edge cells/partial cells.
-- **Storage & sync:** PWA/offline support; the optional
-  cross-device sync via Supabase Cloud is implemented, conflict copies
-  instead of last-write-wins remain a possible later improvement.
+- **Storage & sync:** PWA/offline support.
 
 ## Current implementation status
 
@@ -287,22 +297,26 @@ step 2).
   project names (duplicates on creation/renaming are rejected); local
   storage in IndexedDB including history; undo/redo via button and
   keyboard (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`), limited to the last 30
-  actions. Export as `.csfairy` file (versioned manifest, project state,
+  actions. Deleted projects (local or remote) are archived locally with
+  project state, history and images; the trash keeps the 3 most recently
+  deleted projects and offers restore (reviving the project in Supabase sync).
+  Export as `.csfairy` file (versioned manifest, project state,
   original images; without history) and import with checks, atomic writing
   and conflict dialog (**Import as copy** with newly assigned IDs or
   **Replace** with a second safety confirmation); imported projects start
   with empty local history. Colliding import names automatically receive
   `(2)`, `(3)` etc.
-  - **Supabase Cloud sync (optional):** Settings/dialog with masked
-    URL and masked anon/publishable key (secret/service-role keys are
-    rejected; an eye icon shows both together in plaintext),
-    email/password sign-in and registration; status display in
-    project overview and editor; local IndexedDB + persistent outbox with
-    consolidation and backoff; push/pull of project state (without history)
-    and images via `public.projects`, `public.project_images` and the
+  - **Supabase Cloud sync (optional):** Connection settings read exclusively
+    from `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` at startup (not
+    editable in the UI); email/password sign-in and registration; status
+    display in project overview and editor; local IndexedDB + persistent
+    outbox with consolidation and backoff; push/pull of project state (without
+    history) and images via `public.projects`, `public.project_images` and the
     private bucket `project-images`; RLS policies and schema in
-    `supabase/schema.sql`; last-write-wins, tombstones, unique names;
-    `.csfairy` remains an independent backup.
+    `supabase/schema.sql`; tombstones, unique names, and a conflict dialog
+    offering **Cloud version**, **Local version** or **Keep both** (local copy)
+    when local and remote changes diverge; `.csfairy` remains an independent
+    backup.
 - **Images:** Import via file selection or drag & drop, chart image/legend type,
   sorting, removing, fullscreen view with zoom and pan, overlay,
   HEIC/HEIF conversion to PNG, legends as reference and extraction source.
@@ -447,6 +461,6 @@ step 2).
 ### Still open
 
 - Excerpt from the requirements list “Open points” above as well as the areas
-  not yet implemented: PWA/offline and conflict copies during sync.
+  not yet implemented: PWA/offline support.
   Offline transfer via `.csfairy` file and the optional
   Supabase Cloud sync are implemented.

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { isProjectNameTaken } from '../../domain/project/project-name';
+  import { isProjectNameTaken, makeUniqueProjectName } from '../../domain/project/project-name';
+  import type { Project } from '../../domain/project/model';
   import type {
     GridAxis,
     GridBoundaryEdge,
@@ -24,6 +25,7 @@
     getFlossBrandLabel,
   } from '../../domain/project/model';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
+  import { createProjectCopy } from '../../lib/project-transfer/project-import';
   import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import { t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
@@ -72,6 +74,12 @@
   const project = $derived(editor.project);
   let activeStep = $state<ProjectStep>('images');
   let activeStepProjectId: string | null = null;
+  let remoteUpdate = $state<{ kind: 'updated' } | { kind: 'deleted' } | null>(null);
+  let remoteAction = $state<'reload' | 'copy' | null>(null);
+  let remoteError = $state<string | null>(null);
+  let remoteMessage = $state<string | null>(null);
+  let lastDataVersion = -1;
+  let remoteCheckRunning = false;
 
   $effect(() => {
     const current = editor.project;
@@ -143,6 +151,107 @@
   onMount(() => {
     void editor.load(projectId);
   });
+
+  function sameProjectVersion(left: Project, right: Project): boolean {
+    return (
+      left.id === right.id &&
+      left.name === right.name &&
+      left.revision === right.revision &&
+      left.updatedAt === right.updatedAt
+    );
+  }
+
+  async function inspectRemoteUpdate(reported: boolean): Promise<void> {
+    if (remoteCheckRunning || remoteUpdate) return;
+    remoteCheckRunning = true;
+    try {
+      await editor.waitForSaves();
+      const current = editor.project;
+      if (!current) return;
+      const latest = await repository.getProject(projectId);
+      if (!latest) {
+        editor.lock();
+        remoteUpdate = { kind: 'deleted' };
+        return;
+      }
+      if (!reported && sameProjectVersion(current, latest)) return;
+      editor.lock();
+      remoteUpdate = { kind: 'updated' };
+    } catch (error) {
+      console.error('Failed to check for remote project updates', error);
+    } finally {
+      remoteCheckRunning = false;
+    }
+  }
+
+  $effect(() => {
+    const version = syncService.dataVersion;
+    if (version === lastDataVersion) return;
+    lastDataVersion = version;
+    untrack(() => {
+      if (!editor.project || editor.loadStatus !== 'ready' || remoteUpdate) return;
+      const reported = syncService.remoteChangedProjectIds.includes(projectId);
+      void inspectRemoteUpdate(reported);
+    });
+  });
+
+  async function reloadRemoteUpdate(): Promise<void> {
+    if (remoteAction) return;
+    remoteAction = 'reload';
+    remoteError = null;
+    remoteMessage = null;
+    try {
+      remoteUpdate = null;
+      await editor.load(projectId);
+    } finally {
+      remoteAction = null;
+    }
+  }
+
+  async function saveRemoteUpdateAsCopy(): Promise<void> {
+    if (!editor.project || remoteAction) return;
+    remoteAction = 'copy';
+    remoteError = null;
+    remoteMessage = null;
+    const current = editor.project;
+    const wasDeleted = remoteUpdate?.kind === 'deleted';
+    try {
+      const images: Array<{ imageId: string; blob: Blob }> = [];
+      for (const image of current.images) {
+        const blob = await repository.getImageBlob(image.id);
+        if (!blob) {
+          throw new Error(
+            t('Lokale Bilddatei für „{name}“ wurde nicht gefunden.', {
+              name: image.fileName,
+            }),
+          );
+        }
+        images.push({ imageId: image.id, blob });
+      }
+      const copy = createProjectCopy(current, images);
+      const existing = await repository.listProjects();
+      copy.project.name = makeUniqueProjectName(
+        current.name,
+        existing.map((project) => project.name),
+      );
+      await repository.importProject(copy);
+      remoteUpdate = null;
+      if (wasDeleted) {
+        onBack();
+        return;
+      }
+      await editor.load(projectId);
+      remoteMessage = t('Als Kopie „{name}“ gespeichert.', { name: copy.project.name });
+    } catch (cause) {
+      console.error('Failed to save remote-update copy', cause);
+      remoteError =
+        cause instanceof Error && cause.message
+          ? cause.message
+          : t('Kopie konnte nicht gespeichert werden.');
+    } finally {
+      remoteAction = null;
+    }
+  }
 
   function startRename(): void {
     renameValue = editor.project?.name ?? '';
@@ -682,6 +791,58 @@
       </nav>
     </header>
 
+    {#if remoteUpdate}
+      <div class="remote-update-banner" role="alert">
+        <div class="remote-update-text">
+          <strong>
+            {remoteUpdate.kind === 'deleted'
+              ? t('Dieses Projekt wurde auf einem anderen Gerät gelöscht.')
+              : t('Neuere Version von einem anderen Gerät verfügbar')}
+          </strong>
+          <p>
+            {remoteUpdate.kind === 'deleted'
+              ? t('Der Editor ist gesperrt, damit keine Änderungen überschrieben werden.')
+              : t('Der Editor ist gesperrt, bis du die neuere Version lädst oder deinen Stand als Kopie speicherst.')}
+          </p>
+          {#if remoteError}
+            <p class="error" role="alert">{remoteError}</p>
+          {/if}
+        </div>
+        <div class="remote-update-actions">
+          {#if remoteUpdate.kind === 'updated'}
+            <button
+              class="button button-primary button-small"
+              type="button"
+              onclick={reloadRemoteUpdate}
+              disabled={remoteAction !== null}
+            >
+              {remoteAction === 'reload' ? t('Wird geladen …') : t('Neu laden')}
+            </button>
+          {/if}
+          <button
+            class="button button-small"
+            type="button"
+            onclick={saveRemoteUpdateAsCopy}
+            disabled={remoteAction !== null}
+          >
+            {remoteAction === 'copy' ? t('Wird gespeichert …') : t('Als Kopie speichern')}
+          </button>
+          {#if remoteUpdate.kind === 'deleted'}
+            <button
+              class="button button-small"
+              type="button"
+              onclick={onBack}
+              disabled={remoteAction !== null}
+            >
+              {t('Zurück zu den Projekten')}
+            </button>
+          {/if}
+        </div>
+      </div>
+    {:else if remoteMessage}
+      <p class="remote-update-message" role="status">{remoteMessage}</p>
+    {/if}
+
     <div class={showFlossSidebar ? 'editor-body' : 'editor-body single-column'}>
       <main class="step-content">
         <div class={legendImagesOpen ? 'step-workspace legend-open' : 'step-workspace'}>
@@ -901,6 +1062,45 @@
     align-items: start;
     gap: 1.25rem;
     margin-top: 1.25rem;
+  }
+
+  .remote-update-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted, var(--color-bg));
+  }
+
+  .remote-update-text {
+    display: grid;
+    flex: 1 1 18rem;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .remote-update-text p {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+    line-height: 1.35;
+  }
+
+  .remote-update-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .remote-update-message {
+    margin: 1rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
   }
 
   .editor-body.single-column {

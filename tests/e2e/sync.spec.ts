@@ -11,6 +11,8 @@ import {
 const chartFixture = fileURLToPath(new URL('./fixtures/chart.svg', import.meta.url));
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const STORAGE_BUCKET = 'project-images';
+const TEST_SUPABASE_URL = 'https://mock-supabase.test';
+const TEST_SUPABASE_STORAGE_KEY = 'sb-mock-supabase-auth-token';
 
 interface MockProjectRow {
   project_id: string;
@@ -36,6 +38,24 @@ class MockSupabase {
   readonly images = new Map<string, MockImageRow>();
   readonly storage = new Map<string, Uint8Array>();
   projectUpserts = 0;
+  private projectsListGate: {
+    promise: Promise<void>;
+    release: () => void;
+    markHit: () => void;
+  } | null = null;
+
+  holdNextProjectsList(): { requested: Promise<void>; release: () => void } {
+    let release!: () => void;
+    let markHit!: () => void;
+    const promise = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const requested = new Promise<void>((resolve) => {
+      markHit = resolve;
+    });
+    this.projectsListGate = { promise, release, markHit };
+    return { requested, release };
+  }
 
   async handle(route: Route): Promise<void> {
     if (this.offline) {
@@ -65,15 +85,30 @@ class MockSupabase {
           rows = rows.filter((row) => row.project_id === id);
         }
         rows.sort((left, right) => left.project_id.localeCompare(right.project_id));
-        if (select === 'updated_at' || select === 'updated_at,revision') {
+        const metaColumns = new Set(['project_id', 'name', 'revision', 'updated_at', 'deleted_at']);
+        const columns = select
+          .split(',')
+          .map((column) => column.trim())
+          .filter(Boolean);
+        if (columns.length > 0 && columns.every((column) => metaColumns.has(column))) {
+          if (
+            this.projectsListGate &&
+            select === 'project_id,name,revision,updated_at,deleted_at'
+          ) {
+            const gate = this.projectsListGate;
+            this.projectsListGate = null;
+            gate.markHit();
+            await gate.promise;
+          }
+          const projected = rows.map((row) =>
+            Object.fromEntries(
+              columns.map((column) => [column, row[column as keyof MockProjectRow]]),
+            ),
+          );
           await route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify(
-              select === 'updated_at'
-                ? rows.map((row) => ({ updated_at: row.updated_at }))
-                : rows.map((row) => ({ updated_at: row.updated_at, revision: row.revision })),
-            ),
+            body: JSON.stringify(projected),
           });
           return;
         }
@@ -226,25 +261,164 @@ function createSession() {
   };
 }
 
-async function prepareSyncStorage(
+async function prepareSignedInSession(
   page: Page,
-  url: string,
   options: { signedIn?: boolean } = {},
 ): Promise<void> {
   const session = createSession();
   await page.addInitScript(
-    ({ supabaseUrl, sessionValue, signedIn }) => {
-      localStorage.setItem(
-        'cs-fairy.supabase-sync',
-        JSON.stringify({ url: supabaseUrl, anonKey: 'test-anon-key' }),
-      );
+    ({ storageKey, sessionValue, signedIn }) => {
       if (signedIn) {
-        const host = new URL(supabaseUrl).hostname.split('.')[0];
-        localStorage.setItem(`sb-${host}-auth-token`, JSON.stringify(sessionValue));
+        localStorage.setItem(storageKey, JSON.stringify(sessionValue));
       }
     },
-    { supabaseUrl: url, sessionValue: session, signedIn: options.signedIn !== false },
+    {
+      storageKey: TEST_SUPABASE_STORAGE_KEY,
+      sessionValue: session,
+      signedIn: options.signedIn !== false,
+    },
   );
+}
+
+function createRemoteProject(id: string, name: string, timestamp: string, revision = 1) {
+  return {
+    schemaVersion: 1,
+    id,
+    name,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    revision,
+    activeStep: 'images',
+    images: [],
+    grids: [],
+    flosses: [],
+    assignments: [],
+    markings: [],
+    keyFlossCandidates: [],
+    keyFlossDiscards: [],
+    symbolThreshold: 0.8,
+  };
+}
+
+function setRemoteProject(
+  backend: MockSupabase,
+  project: ReturnType<typeof createRemoteProject>,
+  timestamp: string,
+  revision = project.revision,
+): void {
+  backend.projects.set(project.id, {
+    project_id: project.id,
+    name: project.name,
+    revision,
+    updated_at: timestamp,
+    deleted_at: null,
+    project_json: project,
+  });
+}
+
+async function mutateLocalProjectAndQueue(
+  page: Page,
+  projectId: string,
+  changes: { name: string; updatedAt: string; revision: number },
+): Promise<void> {
+  await page.evaluate(
+    async ({ projectId, changes }) => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('cs-fairy');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error ?? new Error('Database open failed'));
+      });
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const transaction = database.transaction(['projects', 'syncOutbox'], 'readwrite');
+          const projects = transaction.objectStore('projects');
+          const outbox = transaction.objectStore('syncOutbox');
+          const request = projects.get(projectId);
+          request.onsuccess = () => {
+            const project = request.result as Record<string, unknown> | undefined;
+            if (!project) {
+              transaction.abort();
+              reject(new Error('Local project missing'));
+              return;
+            }
+            project.name = changes.name;
+            project.updatedAt = changes.updatedAt;
+            project.revision = changes.revision;
+            projects.put(project);
+            outbox.put({
+              id: `project:${projectId}`,
+              kind: 'project',
+              projectId,
+              token: crypto.randomUUID(),
+              enqueuedAt: changes.updatedAt,
+              attempts: 0,
+            });
+          };
+          request.onerror = () => reject(request.error ?? new Error('Project read failed'));
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error ?? new Error('Transaction failed'));
+          transaction.onabort = () => reject(transaction.error ?? new Error('Transaction aborted'));
+        });
+      } finally {
+        database.close();
+      }
+    },
+    { projectId, changes },
+  );
+}
+
+async function openConflictScenario(
+  page: Page,
+  backend: MockSupabase,
+  options: {
+    projectId: string;
+    initialName: string;
+    localName: string;
+    cloudName?: string;
+    deleteRemote?: boolean;
+  },
+) {
+  const initialTime = '2026-01-02T03:04:05.000Z';
+  const localTime = '2026-01-02T04:00:00.000Z';
+  const remoteTime = '2026-01-02T05:00:00.000Z';
+  setRemoteProject(
+    backend,
+    createRemoteProject(options.projectId, options.initialName, initialTime, 1),
+    initialTime,
+    1,
+  );
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+  await page.goto('/');
+  await expect(page.locator('.project-card h3')).toHaveText(options.initialName);
+
+  await mutateLocalProjectAndQueue(page, options.projectId, {
+    name: options.localName,
+    updatedAt: localTime,
+    revision: 2,
+  });
+
+  if (options.deleteRemote) {
+    const row = backend.projects.get(options.projectId);
+    if (!row) throw new Error('Remote project missing');
+    row.deleted_at = remoteTime;
+    row.updated_at = remoteTime;
+    row.revision = 2;
+  } else {
+    const cloudProject = createRemoteProject(
+      options.projectId,
+      options.cloudName ?? options.initialName,
+      remoteTime,
+      3,
+    );
+    cloudProject.createdAt = initialTime;
+    setRemoteProject(backend, cloudProject, remoteTime, 3);
+  }
+
+  await page.reload();
+  const dialog = page.locator('dialog.conflict-dialog');
+  await expect(dialog).toBeVisible();
+  return { dialog, projectId: options.projectId, localTime, remoteTime };
 }
 
 test.beforeEach(async ({ page }) => {
@@ -259,8 +433,8 @@ test('switches between local and Supabase mode and syncs queued changes on retur
   page,
 }) => {
   const backend = new MockSupabase();
-  await prepareSyncStorage(page, 'https://mock-supabase.test');
-  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
 
   await page.goto('/');
   const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
@@ -270,7 +444,7 @@ test('switches between local and Supabase mode and syncs queued changes on retur
   await expect(dialog).toBeVisible();
 
   const localButton = dialog.getByRole('button', { name: 'Lokal', exact: true });
-  const supabaseButton = dialog.getByRole('button', { name: 'Supabase', exact: true });
+  const supabaseButton = dialog.getByRole('button', { name: 'Cloud', exact: true });
   await expect(supabaseButton).toHaveAttribute('aria-pressed', 'true');
 
   await localButton.click();
@@ -304,60 +478,31 @@ test('switches between local and Supabase mode and syncs queued changes on retur
   await expect(syncButton).toContainText('Sync: Aktuell');
 });
 
-test('configures Supabase and signs in through the sync settings dialog', async ({ page }) => {
+test('uses env-configured Supabase and signs in through the sync settings dialog', async ({
+  page,
+}) => {
   const backend = new MockSupabase();
-  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
   await page.goto('/');
 
   const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
-  await expect(syncButton).toContainText('Sync: Nur lokal');
+  await expect(syncButton).toContainText('Sync: Cloud: abgemeldet');
   await syncButton.click();
   const dialog = page.locator('dialog.sync-dialog');
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Cloud-Synchronisation' })).toBeVisible();
+  await expect(dialog).toContainText('Optionaler Cloud-Sync zwischen Geräten.');
+  await expect(dialog).not.toContainText('Umgebungskonfiguration');
 
-  const urlInput = dialog.getByLabel('Supabase-URL');
-  const keyInput = dialog.getByLabel('Anon-/Publishable-Key');
-  await expect(urlInput).toHaveAttribute('type', 'password');
-  await expect(keyInput).toHaveAttribute('type', 'password');
-  const toggleSecrets = dialog.getByRole('button', { name: 'URL und Key anzeigen', exact: true });
-  await expect(toggleSecrets.locator('svg[data-icon="eye"]')).toBeVisible();
-  await toggleSecrets.click();
-  await expect(urlInput).toHaveAttribute('type', 'url');
-  await expect(keyInput).toHaveAttribute('type', 'text');
-  const hideSecrets = dialog.getByRole('button', { name: 'URL und Key verbergen', exact: true });
-  await expect(hideSecrets.locator('svg[data-icon="eye-off"]')).toBeVisible();
-  await hideSecrets.click();
-  await expect(urlInput).toHaveAttribute('type', 'password');
-  await expect(keyInput).toHaveAttribute('type', 'password');
-
-  await urlInput.fill('https://mock-supabase.test');
-  await keyInput.fill('sb_secret_do_not_use');
-  const saveConfigButton = dialog.getByRole('button', {
-    name: 'Konfiguration speichern',
-    exact: true,
-  });
-  await expect(saveConfigButton.locator('svg[data-icon="save"]')).toBeVisible();
-  await expect(saveConfigButton).toHaveText('');
-  await saveConfigButton.click();
-  await expect(dialog.locator('.sync-message.error')).toContainText(
-    'Bitte den Anon-/Publishable-Key verwenden, niemals den Service-Role-/Secret-Key.',
-  );
-  await expect(syncButton).toContainText('Sync: Nur lokal');
-
-  await keyInput.fill('test-anon-key');
-  await dialog.getByRole('button', { name: 'Konfiguration speichern' }).click();
-  await expect(dialog.locator('.sync-message')).toContainText(
-    'Supabase-Konfiguration gespeichert.',
-  );
-  await expect(dialog.locator('.sync-status-line')).toContainText('Supabase: abgemeldet');
-  await expect(dialog.locator('.sync-url')).toHaveText('••••••••••••');
-  await expect(dialog.getByText('Nur der öffentliche Anon-/Publishable-Key')).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'URL und Key anzeigen', exact: true }).click();
-  await expect(dialog.locator('.sync-url')).toHaveText('https://mock-supabase.test');
-  await expect(urlInput).toHaveValue('https://mock-supabase.test');
-  await expect(keyInput).toHaveValue('test-anon-key');
-  await dialog.getByRole('button', { name: 'URL und Key verbergen', exact: true }).click();
-  await expect(dialog.locator('.sync-url')).toHaveText('••••••••••••');
+  await expect(dialog.getByLabel('Cloud-URL')).toHaveCount(0);
+  await expect(dialog.getByLabel('Anon-/Publishable-Key')).toHaveCount(0);
+  await expect(
+    dialog.getByRole('button', { name: 'Konfiguration speichern', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    dialog.getByRole('button', { name: 'Konfiguration entfernen', exact: true }),
+  ).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: /URL und Key/ })).toHaveCount(0);
 
   await dialog.getByLabel('E-Mail').fill('sync-test@example.com');
   await dialog.getByLabel('Passwort').fill('secret123');
@@ -368,20 +513,27 @@ test('configures Supabase and signs in through the sync settings dialog', async 
 
   await dialog.getByRole('button', { name: 'Abmelden', exact: true }).click();
   await expect(dialog.locator('.sync-message')).toContainText('Abgemeldet');
-  await expect(dialog.locator('.sync-status-line')).toContainText('Supabase: abgemeldet');
+  await expect(dialog.locator('.sync-status-line')).toContainText('Cloud: abgemeldet');
 });
 
-test('falls back to local storage and queues changes while Supabase is unreachable', async ({
+test('falls back to local mode and queues changes while Supabase is unreachable', async ({
   page,
 }) => {
+  const consoleErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
   const backend = new MockSupabase();
   backend.offline = true;
-  await prepareSyncStorage(page, 'https://mock-supabase.test');
-  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
 
   await page.goto('/');
   const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
   await expect(syncButton).toContainText('Sync: Offline', { timeout: 15000 });
+  await expect
+    .poll(() => consoleErrors.some((text) => text.includes('Cloud connection error (sync)')))
+    .toBe(true);
 
   await page.getByLabel('Projektname').fill('E2E-Offline-Projekt');
   await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
@@ -393,7 +545,7 @@ test('falls back to local storage and queues changes while Supabase is unreachab
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('Ausstehende Änderungen: 1');
   await expect(dialog).toContainText(
-    'Ausstehende Änderungen werden automatisch nachgeholt, sobald Supabase erreichbar ist.',
+    'Ausstehende Änderungen werden automatisch nachgeholt, sobald Cloud erreichbar ist.',
   );
 
   backend.offline = false;
@@ -474,8 +626,8 @@ test('pulls and pushes projects and images through a mocked Supabase backend', a
   });
   backend.storage.set(remoteStoragePath, chartBytes);
 
-  await prepareSyncStorage(page, 'https://mock-supabase.test');
-  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
 
   await page.goto('/');
   const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
@@ -553,8 +705,8 @@ test('reads compressed project JSON pushed by another device', async ({ page }) 
     project_json: encodeSyncJson(remoteProject),
   });
 
-  await prepareSyncStorage(page, 'https://mock-supabase.test');
-  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
 
   await page.goto('/');
   await expect(page.locator('.project-card')).toHaveCount(1);
@@ -570,13 +722,13 @@ test('extracts inline image assets into Storage and restores them on another dev
   const icon =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3G1QAAAABJRU5ErkJggg==';
   const preview = `data:image/png;base64,${'A'.repeat(12000)}`;
-  await prepareSyncStorage(page, 'https://mock-supabase.test');
+  await prepareSignedInSession(page);
   await page.addInitScript(() => {
     if (localStorage.getItem('e2e-asset-seeded')) return;
     localStorage.setItem('cs-fairy.sync-mode', 'local');
     localStorage.setItem('e2e-asset-seeded', '1');
   });
-  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
 
   await page.goto('/');
   const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
@@ -759,10 +911,413 @@ test('extracts inline image assets into Storage and restores them on another dev
   expect(restored.historyPastLength).toBe(0);
 });
 
+test('syncs on window focus and pageshow', async ({ page }) => {
+  const backend = new MockSupabase();
+  const projectId = '00000000-0000-4000-8000-000000000050';
+  const initialTime = '2026-01-02T03:04:05.000Z';
+  const focusTime = '2026-01-02T04:00:00.000Z';
+  const pageshowTime = '2026-01-02T05:00:00.000Z';
+  const initial = createRemoteProject(projectId, 'Fokus-Projekt', initialTime, 1);
+  setRemoteProject(backend, initial, initialTime, 1);
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+  await page.goto('/');
+  await expect(page.locator('.project-card h3')).toHaveText('Fokus-Projekt');
+
+  const focused = createRemoteProject(projectId, 'Nach Fokus', focusTime, 2);
+  focused.createdAt = initialTime;
+  setRemoteProject(backend, focused, focusTime, 2);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('.project-card h3')).toHaveText('Nach Fokus');
+
+  const restored = createRemoteProject(projectId, 'Nach Pageshow', pageshowTime, 3);
+  restored.createdAt = initialTime;
+  setRemoteProject(backend, restored, pageshowTime, 3);
+  await page.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+  );
+  await expect(page.locator('.project-card h3')).toHaveText('Nach Pageshow');
+});
+
+test('restores a locally deleted project from trash and revives it in the cloud', async ({
+  page,
+}) => {
+  const backend = new MockSupabase();
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+  await page.goto('/');
+
+  await page.getByLabel('Projektname').fill('Trash-Projekt');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Trash-Projekt' })).toBeVisible();
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+  await expect(page.locator('.project-card h3')).toHaveText('Trash-Projekt');
+  await expect.poll(() => backend.projects.size).toBe(1);
+  const projectId = [...backend.projects.keys()][0];
+  if (!projectId) throw new Error('Remote project missing');
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Projekt Trash-Projekt löschen', exact: true }).click();
+  await expect(page.locator('.project-card')).toHaveCount(0);
+  const trashSection = page.locator('section.trash-section');
+  await expect(trashSection).toContainText('Trash-Projekt');
+  await expect(trashSection).toContainText('Lokal gelöscht');
+  await expect.poll(() => backend.projects.get(projectId)?.deleted_at ?? null).not.toBeNull();
+
+  await trashSection.getByRole('button', { name: 'Wiederherstellen', exact: true }).click();
+  await expect(page.locator('.project-card h3')).toHaveText('Trash-Projekt');
+  await expect(page.locator('.page-message')).toContainText('wurde wiederhergestellt');
+  await expect(trashSection).toContainText('Keine gelöschten Projekte.');
+  await expect.poll(() => backend.projects.get(projectId)?.deleted_at ?? null).toBeNull();
+  await expect.poll(() => backend.projects.get(projectId)?.revision ?? 1).toBeGreaterThan(1);
+  await expect(page.getByRole('button', { name: /^Synchronisation:/ })).toContainText(
+    'Sync: Aktuell',
+  );
+});
+
+test('deleting a project during an in-flight sync does not make it reappear', async ({ page }) => {
+  const backend = new MockSupabase();
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+  await page.goto('/');
+
+  await page.getByLabel('Projektname').fill('Race-Projekt');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Race-Projekt' })).toBeVisible();
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+  await expect(page.locator('.project-card h3')).toHaveText('Race-Projekt');
+  await expect.poll(() => backend.projects.size).toBe(1);
+  const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
+  await expect(syncButton).toContainText('Sync: Aktuell');
+  const projectId = [...backend.projects.keys()][0];
+  if (!projectId) throw new Error('Remote project missing');
+
+  await page.evaluate(() => {
+    const state = { sawZero: false, reappeared: false };
+    (window as unknown as { __trashRace: typeof state }).__trashRace = state;
+    const observer = new MutationObserver(() => {
+      const count = document.querySelectorAll('.project-card').length;
+      if (count === 0) state.sawZero = true;
+      else if (state.sawZero) state.reappeared = true;
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+
+  const gate = backend.holdNextProjectsList();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await gate.requested;
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Projekt Race-Projekt löschen', exact: true }).click();
+  await expect(page.locator('.project-card')).toHaveCount(0);
+  await expect(page.locator('section.trash-section')).toContainText('Race-Projekt');
+
+  gate.release();
+  await expect.poll(() => backend.projects.get(projectId)?.deleted_at ?? null).not.toBeNull();
+  await expect(syncButton).toContainText('Sync: Aktuell');
+  await expect(page.locator('.project-card')).toHaveCount(0);
+  await expect(page.locator('section.trash-section')).toContainText('Race-Projekt');
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { __trashRace: { sawZero: boolean; reappeared: boolean } })
+          .__trashRace,
+    ),
+  ).toEqual({ sawZero: true, reappeared: false });
+});
+
+test('keeps a remotely deleted project in trash and restores it', async ({ page }) => {
+  const backend = new MockSupabase();
+  const projectId = '00000000-0000-4000-8000-000000000054';
+  const initialTime = '2026-01-02T03:04:05.000Z';
+  const remoteTime = '2026-01-02T04:00:00.000Z';
+  setRemoteProject(
+    backend,
+    createRemoteProject(projectId, 'Remote-Trash', initialTime, 1),
+    initialTime,
+    1,
+  );
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+  await page.goto('/');
+  await expect(page.locator('.project-card h3')).toHaveText('Remote-Trash');
+
+  const row = backend.projects.get(projectId);
+  if (!row) throw new Error('Remote project missing');
+  row.deleted_at = remoteTime;
+  row.updated_at = remoteTime;
+  row.revision = 2;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('.project-card')).toHaveCount(0);
+  const trashSection = page.locator('section.trash-section');
+  await expect(trashSection).toContainText('Remote-Trash');
+  await expect(trashSection).toContainText('Auf anderem Gerät gelöscht');
+
+  await trashSection.getByRole('button', { name: 'Wiederherstellen', exact: true }).click();
+  await expect(page.locator('.project-card h3')).toHaveText('Remote-Trash');
+  await expect(trashSection).toContainText('Keine gelöschten Projekte.');
+  await expect.poll(() => backend.projects.get(projectId)?.deleted_at ?? null).toBeNull();
+  await expect(page.getByRole('button', { name: /^Synchronisation:/ })).toContainText(
+    'Sync: Aktuell',
+  );
+});
+
+test('shows a remote update banner in an open editor and reloads safely', async ({ page }) => {
+  const backend = new MockSupabase();
+  const projectId = '00000000-0000-4000-8000-000000000051';
+  const initialTime = '2026-01-02T03:04:05.000Z';
+  const remoteTime = '2026-01-02T04:00:00.000Z';
+  setRemoteProject(
+    backend,
+    createRemoteProject(projectId, 'Editor-Projekt', initialTime, 1),
+    initialTime,
+    1,
+  );
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+  await page.goto('/');
+  await expect(page.locator('.project-card h3')).toHaveText('Editor-Projekt');
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Editor-Projekt' })).toBeVisible();
+
+  const updated = createRemoteProject(projectId, 'Remote Neu', remoteTime, 2);
+  updated.createdAt = initialTime;
+  setRemoteProject(backend, updated, remoteTime, 2);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+
+  await expect(
+    page.getByText('Neuere Version von einem anderen Gerät verfügbar', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Editor-Projekt' })).toBeVisible();
+  await page.getByRole('button', { name: 'Neu laden', exact: true }).click();
+  await expect(
+    page.getByText('Neuere Version von einem anderen Gerät verfügbar', { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Remote Neu' })).toBeVisible();
+});
+
+test('can save the open editor state as a copy before loading the remote update', async ({
+  page,
+}) => {
+  const backend = new MockSupabase();
+  const projectId = '00000000-0000-4000-8000-000000000052';
+  const initialTime = '2026-01-02T03:04:05.000Z';
+  const remoteTime = '2026-01-02T04:00:00.000Z';
+  setRemoteProject(
+    backend,
+    createRemoteProject(projectId, 'Editor-Projekt', initialTime, 1),
+    initialTime,
+    1,
+  );
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Editor-Projekt' })).toBeVisible();
+
+  const updated = createRemoteProject(projectId, 'Remote Neu', remoteTime, 2);
+  updated.createdAt = initialTime;
+  setRemoteProject(backend, updated, remoteTime, 2);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(
+    page.getByText('Neuere Version von einem anderen Gerät verfügbar', { exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Als Kopie speichern', exact: true }).click();
+  await expect(
+    page.getByText('Neuere Version von einem anderen Gerät verfügbar', { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Remote Neu' })).toBeVisible();
+  await expect(page.getByText('Als Kopie „Editor-Projekt“ gespeichert.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+  await expect
+    .poll(async () => (await page.locator('.project-card h3').allTextContents()).sort())
+    .toEqual(['Editor-Projekt', 'Remote Neu']);
+  await expect
+    .poll(() => [...backend.projects.values()].map((project) => project.name).sort())
+    .toEqual(['Editor-Projekt', 'Remote Neu']);
+});
+
+test('locks an open editor when the project was deleted remotely', async ({ page }) => {
+  const backend = new MockSupabase();
+  const projectId = '00000000-0000-4000-8000-000000000053';
+  const initialTime = '2026-01-02T03:04:05.000Z';
+  const remoteTime = '2026-01-02T04:00:00.000Z';
+  setRemoteProject(
+    backend,
+    createRemoteProject(projectId, 'Editor-Projekt', initialTime, 1),
+    initialTime,
+    1,
+  );
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Editor-Projekt' })).toBeVisible();
+
+  const row = backend.projects.get(projectId);
+  if (!row) throw new Error('Remote project missing');
+  row.deleted_at = remoteTime;
+  row.updated_at = remoteTime;
+  row.revision = 2;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+
+  await expect(
+    page.getByText('Dieses Projekt wurde auf einem anderen Gerät gelöscht.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Zurück zu den Projekten', exact: true }).click();
+  await expect(page.locator('.project-card')).toHaveCount(0);
+});
+
+test('offers a conflict dialog and keeps both versions as a copy', async ({ page }) => {
+  const backend = new MockSupabase();
+  const { dialog, projectId } = await openConflictScenario(page, backend, {
+    projectId: '00000000-0000-4000-8000-000000000045',
+    initialName: 'Konflikt-Projekt',
+    localName: 'Lokale Fassung',
+    cloudName: 'Cloud-Fassung',
+  });
+  const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
+
+  await expect(syncButton).toContainText('Sync: Konflikt (1)');
+  await expect(dialog).toContainText('Lokale Fassung');
+  await expect(dialog).toContainText(
+    'wurde auf einem anderen Gerät geändert. Hier gibt es noch nicht hochgeladene Änderungen.',
+  );
+
+  await dialog.getByRole('button', { name: 'Später', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  const banner = page.locator('.sync-conflict-banner');
+  await expect(banner).toContainText('Sync-Konflikte: 1');
+  await banner.getByRole('button', { name: 'Konflikt auflösen', exact: true }).click();
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Beide behalten', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('.project-card')).toHaveCount(2);
+  await expect
+    .poll(async () => (await page.locator('.project-card h3').allTextContents()).sort())
+    .toEqual(['Cloud-Fassung', 'Lokale Fassung']);
+  await expect
+    .poll(() => [...backend.projects.values()].map((project) => project.name).sort())
+    .toEqual(['Cloud-Fassung', 'Lokale Fassung']);
+
+  const original = backend.projects.get(projectId);
+  expect(original).toMatchObject({
+    name: 'Cloud-Fassung',
+    revision: 3,
+    updated_at: '2026-01-02T05:00:00.000Z',
+  });
+  const copy = [...backend.projects.values()].find((project) => project.project_id !== projectId);
+  expect(copy).toMatchObject({ name: 'Lokale Fassung', revision: 1 });
+  await expect(syncButton).toContainText('Sync: Aktuell');
+});
+
+test('resolves a conflict by taking the cloud version', async ({ page }) => {
+  const backend = new MockSupabase();
+  const { dialog, projectId } = await openConflictScenario(page, backend, {
+    projectId: '00000000-0000-4000-8000-000000000046',
+    initialName: 'Konflikt-Projekt',
+    localName: 'Lokale Fassung',
+    cloudName: 'Cloud-Fassung',
+  });
+
+  await dialog.getByRole('button', { name: 'Cloud-Stand übernehmen', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('.project-card')).toHaveCount(1);
+  await expect(page.locator('.project-card h3')).toHaveText('Cloud-Fassung');
+  expect(backend.projects.size).toBe(1);
+  expect(backend.projects.get(projectId)).toMatchObject({
+    name: 'Cloud-Fassung',
+    revision: 3,
+  });
+  expect(backend.projectUpserts).toBe(0);
+  await expect(page.locator('.sync-conflict-banner')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Synchronisation:/ })).toContainText(
+    'Sync: Aktuell',
+  );
+});
+
+test('resolves a conflict by uploading the local version', async ({ page }) => {
+  const backend = new MockSupabase();
+  const { dialog, projectId } = await openConflictScenario(page, backend, {
+    projectId: '00000000-0000-4000-8000-000000000047',
+    initialName: 'Konflikt-Projekt',
+    localName: 'Lokale Fassung',
+    cloudName: 'Cloud-Fassung',
+  });
+
+  await dialog.getByRole('button', { name: 'Lokalen Stand hochladen', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('.project-card')).toHaveCount(1);
+  await expect(page.locator('.project-card h3')).toHaveText('Lokale Fassung');
+  await expect
+    .poll(() => backend.projects.get(projectId))
+    .toMatchObject({
+      name: 'Lokale Fassung',
+      revision: 2,
+      updated_at: '2026-01-02T04:00:00.000Z',
+      deleted_at: null,
+    });
+  expect(backend.projectUpserts).toBe(1);
+  await expect(page.getByRole('button', { name: /^Synchronisation:/ })).toContainText(
+    'Sync: Aktuell',
+  );
+});
+
+test('offers conflict resolution when the remote project was deleted', async ({ page }) => {
+  const backend = new MockSupabase();
+  const { dialog, projectId, remoteTime } = await openConflictScenario(page, backend, {
+    projectId: '00000000-0000-4000-8000-000000000048',
+    initialName: 'Gelöschtes Projekt',
+    localName: 'Lokale Fassung',
+    deleteRemote: true,
+  });
+
+  await expect(dialog).toContainText(
+    'wurde auf einem anderen Gerät gelöscht. Hier gibt es noch nicht hochgeladene Änderungen.',
+  );
+  await dialog.getByRole('button', { name: 'Cloud-Löschung übernehmen', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('.project-card')).toHaveCount(0);
+  expect(backend.projects.get(projectId)?.deleted_at).toBe(remoteTime);
+  await expect(page.getByRole('button', { name: /^Synchronisation:/ })).toContainText(
+    'Sync: Aktuell',
+  );
+});
+
+test('revives a remotely deleted project when uploading the local version', async ({ page }) => {
+  const backend = new MockSupabase();
+  const { dialog, projectId, localTime } = await openConflictScenario(page, backend, {
+    projectId: '00000000-0000-4000-8000-000000000049',
+    initialName: 'Gelöschtes Projekt',
+    localName: 'Lokale Fassung',
+    deleteRemote: true,
+  });
+
+  await dialog.getByRole('button', { name: 'Lokalen Stand hochladen', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('.project-card')).toHaveCount(1);
+  await expect(page.locator('.project-card h3')).toHaveText('Lokale Fassung');
+  await expect
+    .poll(() => backend.projects.get(projectId))
+    .toMatchObject({
+      name: 'Lokale Fassung',
+      revision: 2,
+      updated_at: localTime,
+      deleted_at: null,
+    });
+  await expect(page.getByRole('button', { name: /^Synchronisation:/ })).toContainText(
+    'Sync: Aktuell',
+  );
+});
+
 test('does not sync when only switching between workflow steps', async ({ page }) => {
   const backend = new MockSupabase();
-  await prepareSyncStorage(page, 'https://mock-supabase.test');
-  await page.route('https://mock-supabase.test/**', (route) => backend.handle(route));
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
 
   await page.goto('/');
   const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });

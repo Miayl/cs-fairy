@@ -12,6 +12,9 @@
 
 - Code comments, `README.md`, `REQUIREMENTS.md`, `ARCHITECTURE.md` and
   `AGENTS.md` are in English.
+- `README.md` and `ARCHITECTURE.md` must stay short and crisp: focus on
+  orientation, quick start and key decisions. Use compact bullets instead of
+  long prose and leave detailed behavior/specs to `REQUIREMENTS.md` or code.
 - UI text supports English (default) and German, selectable via the language
   switcher in the app header.
 

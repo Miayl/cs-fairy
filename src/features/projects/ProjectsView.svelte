@@ -13,7 +13,11 @@
     importProjectArchive,
     type ProjectImportMode,
   } from '../../lib/project-transfer/project-import';
-  import type { ProjectRepository } from '../../lib/storage/project-repository';
+  import {
+    ProjectAlreadyExistsError,
+    type ProjectRepository,
+    type TrashProjectRecord,
+  } from '../../lib/storage/project-repository';
   import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import { getLocale, t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
@@ -40,6 +44,9 @@
   let conflictDialog = $state<HTMLDialogElement>();
   let pendingImport = $state.raw<ProjectArchiveData | null>(null);
   let conflictStep = $state<'conflict' | 'confirm-replace'>('conflict');
+  let trashEntries = $state<TrashProjectRecord[]>([]);
+  let trashError = $state<string | null>(null);
+  let restoringTrashId = $state<string | null>(null);
 
   const dateFormatter = $derived(
     new Intl.DateTimeFormat(getLocale() === 'de' ? 'de-DE' : 'en-US', {
@@ -57,7 +64,12 @@
     errorMessage = null;
 
     try {
-      projects = await repository.listProjects();
+      const [nextProjects, nextTrash] = await Promise.all([
+        repository.listProjects(),
+        repository.listTrash(),
+      ]);
+      projects = nextProjects;
+      trashEntries = nextTrash;
     } catch (error) {
       console.error('Failed to load projects', error);
       errorMessage = t('Projekte konnten nicht geladen werden.');
@@ -98,12 +110,34 @@
     if (!confirmed) return;
 
     errorMessage = null;
+    statusMessage = null;
     try {
       await repository.deleteProject(project.id);
-      projects = projects.filter((candidate) => candidate.id !== project.id);
+      await refreshProjects();
     } catch (error) {
       console.error('Failed to delete project', error);
       errorMessage = t('Projekt konnte nicht gelöscht werden.');
+    }
+  }
+
+  async function restoreTrashProject(entry: TrashProjectRecord): Promise<void> {
+    if (restoringTrashId) return;
+    restoringTrashId = entry.id;
+    trashError = null;
+    errorMessage = null;
+    statusMessage = null;
+    try {
+      const restored = await repository.restoreTrashProject(entry.id);
+      await refreshProjects();
+      statusMessage = t('Projekt „{name}“ wurde wiederhergestellt.', { name: restored.name });
+    } catch (error) {
+      console.error('Failed to restore project', error);
+      trashError =
+        error instanceof ProjectAlreadyExistsError
+          ? t('Projekt existiert bereits.')
+          : errorText(error, t('Projekt konnte nicht wiederhergestellt werden.'));
+    } finally {
+      restoringTrashId = null;
     }
   }
 
@@ -116,7 +150,12 @@
   }
 
   async function refreshProjects(): Promise<void> {
-    projects = await repository.listProjects();
+    const [nextProjects, nextTrash] = await Promise.all([
+      repository.listProjects(),
+      repository.listTrash(),
+    ]);
+    projects = nextProjects;
+    trashEntries = nextTrash;
   }
 
   async function handleExport(project: Project): Promise<void> {
@@ -208,8 +247,8 @@
 
   $effect(() => {
     if (syncService.dataVersion > 0) {
-      void repository.listProjects().then((nextProjects) => {
-        projects = nextProjects;
+      void refreshProjects().catch((error) => {
+        console.error('Failed to reload projects after sync', error);
       });
     }
   });
@@ -314,6 +353,44 @@
                 <Icon name="trash" />
               </button>
             </div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+
+  <section class="trash-section" aria-labelledby="trash-heading">
+    <h2 id="trash-heading">{t('Papierkorb')}</h2>
+    {#if trashError}
+      <p class="page-message error" role="alert">{trashError}</p>
+    {/if}
+    {#if trashEntries.length === 0}
+      <p class="trash-empty">{t('Keine gelöschten Projekte.')}</p>
+    {:else}
+      <p class="trash-hint">
+        {t('Die zuletzt gelöschten Projekte können wiederhergestellt werden (maximal 3).')}
+      </p>
+      <ul class="trash-list">
+        {#each trashEntries as entry (entry.id)}
+          <li class="trash-item">
+            <div class="trash-item-body">
+              <h3>{entry.project.name}</h3>
+              <p>
+                {t('Gelöscht am')}: {formatDate(entry.deletedAt)} · {entry.source === 'remote'
+                  ? t('Auf anderem Gerät gelöscht')
+                  : t('Lokal gelöscht')}
+              </p>
+            </div>
+            <button
+              class="button button-small"
+              type="button"
+              onclick={() => restoreTrashProject(entry)}
+              disabled={restoringTrashId !== null}
+            >
+              {restoringTrashId === entry.id
+                ? t('Wird wiederhergestellt …')
+                : t('Wiederherstellen')}
+            </button>
           </li>
         {/each}
       </ul>
@@ -551,5 +628,62 @@
     justify-content: flex-end;
     gap: 0.5rem;
     margin-top: 0.35rem;
+  }
+
+  .trash-section {
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .trash-empty {
+    margin: 0;
+    padding: 1rem 1.25rem;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-md);
+    color: var(--color-text-muted);
+  }
+
+  .trash-hint {
+    margin: 0 0 0.75rem;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+  }
+
+  .trash-list {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .trash-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.9rem 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .trash-item-body {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  .trash-item h3 {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: 0.98rem;
+  }
+
+  .trash-item p {
+    margin: 0.2rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.82rem;
   }
 </style>
