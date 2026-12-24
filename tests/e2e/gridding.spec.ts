@@ -3024,7 +3024,7 @@ test('exports all chart images in one PDF and mixes straightened images with gen
   await expect(exportItems.nth(0)).toHaveAttribute('data-mode', 'image');
   await expect(imageModeButton).toHaveAttribute('aria-pressed', 'true');
   await expect(exportItems.nth(0).locator('.export-item-hint')).toContainText(
-    'stattdessen das begradigte Bild exportiert',
+    'das PDF enthält für dieses Chartbild stattdessen das begradigte Bild',
   );
   await gridModeButton.click();
   await expect(exportItems.nth(0)).toHaveAttribute('data-mode', 'grid');

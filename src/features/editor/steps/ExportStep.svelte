@@ -200,7 +200,7 @@
                   <p class="export-item-hint">
                     {imageMode(summary) === 'grid'
                       ? t('Alle Kästchen sind zugeordnet – das PDF enthält ein erzeugtes Raster mit Symbolen.')
-                      : t('Alle Kästchen sind zugeordnet – für dieses Chartbild wird stattdessen das begradigte Bild exportiert.')}
+                      : t('Alle Kästchen sind zugeordnet – das PDF enthält für dieses Chartbild stattdessen das begradigte Bild.')}
                   </p>
                 </div>
               {:else}
