@@ -38,6 +38,7 @@
   import LegendImagesPanel from './LegendImagesPanel.svelte';
   import SaveStatus from './SaveStatus.svelte';
   import GriddingStep from './steps/GriddingStep.svelte';
+  import ExportStep from './steps/ExportStep.svelte';
   import ImagesStep from './steps/ImagesStep.svelte';
   import MarkingStep from './steps/MarkingStep.svelte';
   import StatisticsStep from './steps/StatisticsStep.svelte';
@@ -925,13 +926,15 @@
                 onMarkCells={markGridCells}
                 onUnmarkCells={unmarkGridCells}
               />
-            {:else}
+            {:else if activeStep === 'statistics'}
               <StatisticsStep
                 images={project.images}
                 grids={project.grids ?? []}
                 markings={project.markings ?? []}
                 markingActivity={project.markingActivity ?? []}
               />
+            {:else}
+              <ExportStep {project} {repository} />
             {/if}
           </div>
           {#if legendImagesOpen}

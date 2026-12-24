@@ -670,6 +670,31 @@ const EN: Record<string, string> = {
     'About 1 more active day at your current average.',
   'Bei deinem Durchschnitt noch ca. {count} aktive Tage.':
     'About {count} more active days at your current average.',
+  'PDF-Export': 'PDF export',
+  'Alle Stickvorlagen kommen in eine PDF. Passen Legende und erstes Chart gemeinsam auf Seite 1, teilen sie sich diese; sonst bleibt die Legende allein. Vollständig zugeordnete Charts werden als sauberes Symbolraster exportiert, sonst als begradigtes Bild.':
+    'All chart images are combined into one PDF. If the legend and first chart fit together on page 1, they share it; otherwise the legend stays on its own. Fully assigned charts are exported as a clean symbol grid, otherwise as the straightened image.',
+  'PDF mit allen Chartbildern exportieren': 'Export PDF with all chart images',
+  'Darstellung für {name}': 'Display for {name}',
+  'Exportieren als:': 'Export as:',
+  'Für den Export wird zuerst eine Stickvorlage benötigt.':
+    'A chart image is required for export first.',
+  '{columns} × {rows} Kästchen': '{columns} × {rows} cells',
+  'Raster unvollständig': 'Grid incomplete',
+  'Für den PDF-Export wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt; dieses Bild wird nicht exportiert.':
+    'PDF export requires a complete grid in the “Grid” step first; this image is not exported.',
+  'Sauberes Raster': 'Clean grid',
+  'Alle Kästchen sind zugeordnet – das PDF enthält ein erzeugtes Raster mit Symbolen.':
+    'All cells are assigned – the PDF contains a generated grid with symbols.',
+  'Alle Kästchen sind zugeordnet – für dieses Chartbild wird stattdessen das begradigte Bild exportiert.':
+    'All cells are assigned – the straightened image is exported for this chart image instead.',
+  'Begradigtes Bild': 'Straightened image',
+  'Noch {unassigned} von {total} Kästchen sind nicht zugeordnet – das PDF enthält das begradigte Bild.':
+    '{unassigned} of {total} cells are not assigned yet – the PDF contains the straightened image.',
+  'PDF wird erstellt …': 'Creating PDF …',
+  'PDF exportieren': 'Export PDF',
+  'PDF „{name}“ wurde exportiert.': 'PDF “{name}” was exported.',
+  'PDF konnte nicht erstellt werden.': 'PDF could not be created.',
+  'Bilddatei für „{name}“ wurde nicht gefunden.': 'Image file for “{name}” was not found.',
 };
 
 function isLocale(value: string | null): value is Locale {
