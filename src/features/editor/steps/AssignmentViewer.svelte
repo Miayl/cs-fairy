@@ -159,7 +159,7 @@
       imageLogLabel: 'tracing image',
       rectificationLogLabel: 'tracing image',
       requireStraighteningEnabled: false,
-      selectionStorageKey,
+      getSelectionStorageKey: () => selectionStorageKey,
     },
   );
   const chartImages = $derived(chartView.chartImages);

@@ -349,6 +349,7 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded?.keyFlossCandidates).toEqual([]);
     expect(loaded?.keyFlossDiscards).toEqual([]);
     expect(loaded?.symbolThreshold).toBe(0.8);
+    expect(loaded?.xsdImagePositions).toEqual([]);
     expect(loaded && 'threads' in loaded).toBe(false);
   });
 

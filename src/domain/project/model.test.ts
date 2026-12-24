@@ -74,6 +74,7 @@ describe('createProject', () => {
       keyFlossCandidates: [],
       keyFlossDiscards: [],
       symbolThreshold: 0.8,
+      xsdImagePositions: [],
     });
   });
 

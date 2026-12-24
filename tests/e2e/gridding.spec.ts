@@ -526,6 +526,66 @@ test('remembers the selected chart image per step across tab switches and reload
   await expectSecondSelected();
 });
 
+test('arranges chart images in the visual XSD layout dialog', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-XsdLayout', chartFixture);
+  await page.locator('input[type="file"][accept*="image"]').setInputFiles(gridChartFixture);
+  await expect(page.locator('.image-card')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Layout ändern', exact: true }).click();
+  const dialog = page.locator('dialog.xsd-layout-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'XSD-Layout', exact: true })).toBeVisible();
+  const firstTile = dialog.getByRole('button', {
+    name: 'chart.svg, Zeile 1, Spalte 1',
+    exact: true,
+  });
+  const secondTile = dialog.getByRole('button', {
+    name: 'chart-grid.svg, Zeile 2, Spalte 1',
+    exact: true,
+  });
+  await expect(firstTile).toBeVisible();
+  await expect(secondTile).toBeVisible();
+  await expect(dialog.locator('.xsd-layout-cell.occupied')).toHaveCount(2);
+
+  await secondTile.click();
+  await expect(secondTile).toHaveAttribute('aria-pressed', 'true');
+  await dialog
+    .getByRole('button', { name: 'Leeres Kästchen, Zeile 1, Spalte 2', exact: true })
+    .click();
+  const movedSecondTile = dialog.getByRole('button', {
+    name: 'chart-grid.svg, Zeile 1, Spalte 2',
+    exact: true,
+  });
+  await expect(movedSecondTile).toBeVisible();
+  await expect(movedSecondTile).toHaveAttribute('aria-pressed', 'false');
+
+  await dialog.getByRole('button', { name: 'chart.svg, Zeile 1, Spalte 1', exact: true }).click();
+  await movedSecondTile.click();
+  await expect(
+    dialog.getByRole('button', { name: 'chart-grid.svg, Zeile 1, Spalte 1', exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'chart.svg, Zeile 1, Spalte 2', exact: true }),
+  ).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Layout ändern', exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'chart-grid.svg, Zeile 1, Spalte 1', exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'chart.svg, Zeile 1, Spalte 2', exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+});
+
 test('exports a project as .csfairy and imports it back', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Archiv');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();

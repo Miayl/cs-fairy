@@ -68,8 +68,10 @@ import {
   type ProjectStep,
   resolveFlossBrand,
   type StitchTypeId,
+  type XsdImagePosition,
 } from './model';
 import { countMarkedBaseCells, getLocalDateKey, recordMarkingActivityDelta } from './statistics';
+import { normalizeXsdImagePositions, sameXsdImagePositions } from './xsd-layout';
 
 enablePatches();
 
@@ -379,6 +381,7 @@ export type ProjectAction =
   | { type: 'markGridCells'; imageId: string; cells: GridCellRef[] }
   | { type: 'unmarkGridCells'; imageId: string; cells: GridCellRef[] }
   | { type: 'setSymbolThreshold'; threshold: number }
+  | { type: 'setXsdImagePositions'; positions: XsdImagePosition[] }
   | {
       type: 'setKeyFlossCandidates';
       keyImageId: string;
@@ -790,6 +793,12 @@ export function applyProjectAction(
       draft.symbolThreshold = threshold;
       break;
     }
+    case 'setXsdImagePositions': {
+      const positions = normalizeXsdImagePositions(action.positions, draft.images);
+      if (sameXsdImagePositions(positions, draft.xsdImagePositions)) return;
+      draft.xsdImagePositions = positions;
+      break;
+    }
     case 'setKeyFlossCandidates': {
       const image = draft.images.find((candidate) => candidate.id === action.keyImageId);
       if (image?.kind !== 'key') return;
@@ -989,6 +998,9 @@ export function applyProjectAction(
         (discard) => discard.keyImageId !== action.imageId,
       );
       draft.markings = draft.markings.filter((marking) => marking.imageId !== action.imageId);
+      draft.xsdImagePositions = draft.xsdImagePositions.filter(
+        (position) => position.imageId !== action.imageId,
+      );
       break;
     }
     case 'setImageKind': {
@@ -1005,6 +1017,9 @@ export function applyProjectAction(
       }
       if (action.kind !== 'chart') {
         draft.markings = draft.markings.filter((marking) => marking.imageId !== action.imageId);
+        draft.xsdImagePositions = draft.xsdImagePositions.filter(
+          (position) => position.imageId !== action.imageId,
+        );
       }
       break;
     }

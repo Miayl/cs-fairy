@@ -288,6 +288,12 @@ export function formatFlossStrandCount(count: number): string {
   return `${count} ${count === 1 ? t('Faden') : t('Fäden')}`;
 }
 
+export interface XsdImagePosition {
+  imageId: string;
+  row: number;
+  column: number;
+}
+
 export interface Project {
   schemaVersion: 1;
   id: string;
@@ -305,6 +311,7 @@ export interface Project {
   keyFlossCandidates: KeyFlossCandidate[];
   keyFlossDiscards: KeyFlossDiscard[];
   symbolThreshold: number;
+  xsdImagePositions: XsdImagePosition[];
 }
 
 export function normalizeProjectName(name: string): string {
@@ -379,6 +386,7 @@ export function createProject(name: string, options: CreateProjectOptions = {}):
     keyFlossCandidates: [],
     keyFlossDiscards: [],
     symbolThreshold: DEFAULT_SYMBOL_THRESHOLD,
+    xsdImagePositions: [],
   };
 }
 
