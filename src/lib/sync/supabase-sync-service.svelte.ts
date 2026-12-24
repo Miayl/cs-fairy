@@ -4,8 +4,12 @@ import { makeUniqueProjectName } from '../../domain/project/project-name';
 import { sha256Hex } from '../crypto/sha256';
 import { createEmptyHistory } from '../history/project-history';
 import { t } from '../i18n.svelte';
+import { extensionForImageMimeType } from '../images/image-mime';
 import { createProjectCopy } from '../project-transfer/project-import';
+import { isSafeImageMimeType, isSafeStorageId, isSafeStoragePath } from '../security/validation';
+import { normalizeProject } from '../storage/project-normalization';
 import type { ProjectRepository } from '../storage/project-repository';
+import { isRecord } from '../type-guards';
 import {
   type CloudSyncAvailability,
   getCloudSyncAvailability,
@@ -24,6 +28,7 @@ import {
   encodeSyncJson,
   extractSyncAssets,
   getSyncJsonAssetRef,
+  MAX_SYNC_ASSETS_COMPRESSED_BYTES,
   restoreSyncAssets,
 } from './sync-json';
 import type { IndexedDbSyncOutbox } from './sync-outbox';
@@ -31,24 +36,13 @@ import type { IndexedDbSyncOutbox } from './sync-outbox';
 const STORAGE_BUCKET = 'project-images';
 const REQUEST_TIMEOUT_MS = 15000;
 const TRANSFER_TIMEOUT_MS = 60000;
+const MAX_CLOUD_IMAGE_BYTES = 128 * 1024 * 1024;
 const MAX_RETRY_DELAY_MS = 30000;
 const SYNC_DEBOUNCE_MS = 1000;
 const POLL_INTERVAL_MS = 60000;
 const PAGE_SIZE = 500;
 const UPLOADED_ASSET_KEY_PREFIX = 'cs-fairy.sync-asset:';
 const REALTIME_ENABLED = import.meta.env.VITE_SUPABASE_REALTIME !== 'off';
-
-const MIME_EXTENSIONS: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/jpg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/bmp': 'bmp',
-  'image/svg+xml': 'svg',
-  'image/heic': 'heic',
-  'image/heif': 'heif',
-};
 
 export type SupabaseSyncStatus =
   | 'local-only'
@@ -118,10 +112,6 @@ interface RemoteImageRow {
 interface RemoteState {
   projects: Map<string, RemoteProjectMeta>;
   images: Map<string, RemoteImageRow>;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function errorMessage(error: unknown): string {
@@ -291,6 +281,8 @@ async function parseRemoteProject(
   }
   if (
     !isRecord(rawProject) ||
+    typeof rawProject.id !== 'string' ||
+    !isSafeStorageId(rawProject.id) ||
     rawProject.id !== row.project_id ||
     typeof rawProject.name !== 'string' ||
     typeof rawProject.updatedAt !== 'string' ||
@@ -302,10 +294,13 @@ async function parseRemoteProject(
   ) {
     throw new Error(t('Ungültiger Projektzustand von Cloud erhalten.'));
   }
-  return structuredClone(rawProject) as unknown as Project;
+  return normalizeProject(structuredClone(rawProject) as unknown as Project);
 }
 
 function projectAssetsStoragePath(userId: string, projectId: string, assetRef: string): string {
+  if (!isSafeStorageId(userId) || !isSafeStorageId(projectId) || !/^[0-9a-f]{64}$/.test(assetRef)) {
+    throw new Error(t('Ungültige Cloud-Speicher-ID.'));
+  }
   return `${userId}/project-assets/${projectId}/${assetRef}.json.gz`;
 }
 
@@ -327,11 +322,6 @@ function writeUploadedAssetRef(userId: string, projectId: string, assetRef: stri
   } catch {
     // Local storage may be unavailable; the next push simply uploads again.
   }
-}
-
-function extensionForMimeType(mimeType: string): string {
-  const normalized = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
-  return MIME_EXTENSIONS[normalized] ?? 'bin';
 }
 
 export class SupabaseSyncService {
@@ -864,10 +854,21 @@ export class SupabaseSyncService {
   private storageObjectUrl(storagePath: string): string {
     const config = this.config;
     if (!config) throw new Error(t('Cloud ist nicht konfiguriert (siehe .env.local).'));
-    const encodedPath = storagePath
-      .split('/')
-      .map((segment) => encodeURIComponent(segment))
-      .join('/');
+    const segments = storagePath.split('/');
+    if (
+      segments.length < 2 ||
+      segments.some(
+        (segment) =>
+          segment.length === 0 ||
+          segment === '.' ||
+          segment === '..' ||
+          segment.includes('\\') ||
+          segment.includes('\0'),
+      )
+    ) {
+      throw new Error(t('Ungültiger Cloud-Speicherpfad.'));
+    }
+    const encodedPath = segments.map((segment) => encodeURIComponent(segment)).join('/');
     return `${config.url.replace(/\/+$/, '')}/storage/v1/object/${STORAGE_BUCKET}/${encodedPath}`;
   }
 
@@ -880,6 +881,13 @@ export class SupabaseSyncService {
   ): Promise<void> {
     const config = this.config;
     const token = this.accessToken;
+    const userId = this.userId;
+    if (!userId || !isSafeStoragePath(storagePath, userId)) {
+      throw new Error(t('Ungültiger Cloud-Speicherpfad.'));
+    }
+    if (!isSafeImageMimeType(mimeType.split(';')[0]?.trim() ?? '')) {
+      throw new Error(t('Ungültiger Bildtyp für Cloud-Speicher.'));
+    }
     if (!config || !token || typeof XMLHttpRequest === 'undefined') {
       const upload = await withTimeout(
         client.storage.from(STORAGE_BUCKET).upload(storagePath, bytes, {
@@ -948,6 +956,17 @@ export class SupabaseSyncService {
   ): Promise<Blob> {
     const config = this.config;
     const token = this.accessToken;
+    const userId = this.userId;
+    if (!userId || !isSafeStoragePath(storagePath, userId)) {
+      throw new Error(t('Ungültiger Cloud-Speicherpfad.'));
+    }
+    if (Number.isFinite(expectedBytes) && expectedBytes > MAX_CLOUD_IMAGE_BYTES) {
+      throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
+    }
+    const sizeLimit =
+      Number.isFinite(expectedBytes) && expectedBytes > 0
+        ? Math.min(expectedBytes, MAX_CLOUD_IMAGE_BYTES)
+        : MAX_CLOUD_IMAGE_BYTES;
     if (!config || !token || typeof fetch === 'undefined') {
       const result = await withTimeout(
         client.storage.from(STORAGE_BUCKET).download(storagePath),
@@ -959,6 +978,9 @@ export class SupabaseSyncService {
         throw new Error(
           t('Bilddatei für „{name}“ konnte nicht heruntergeladen werden.', { name: fileName }),
         );
+      }
+      if (result.data.size > sizeLimit) {
+        throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
       }
       onProgress(result.data.size, result.data.size || expectedBytes);
       return result.data;
@@ -979,11 +1001,17 @@ export class SupabaseSyncService {
         throw storageHttpError(response.status, body);
       }
       const headerLength = Number(response.headers.get('content-length'));
+      if (Number.isFinite(headerLength) && headerLength > 0 && headerLength > sizeLimit) {
+        throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
+      }
       const totalBytes =
         Number.isFinite(headerLength) && headerLength > 0 ? headerLength : expectedBytes;
       const contentType = response.headers.get('content-type') || 'application/octet-stream';
       if (!response.body) {
         const blob = await response.blob();
+        if (blob.size > sizeLimit) {
+          throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
+        }
         onProgress(blob.size, totalBytes || blob.size);
         return new Blob([blob], { type: contentType });
       }
@@ -995,8 +1023,12 @@ export class SupabaseSyncService {
           const { done, value } = await reader.read();
           if (done) break;
           if (!value) continue;
-          chunks.push(value);
           loadedBytes += value.byteLength;
+          if (loadedBytes > sizeLimit) {
+            await reader.cancel().catch(() => undefined);
+            throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
+          }
+          chunks.push(value);
           onProgress(loadedBytes, totalBytes || loadedBytes);
         }
       } finally {
@@ -1093,6 +1125,9 @@ export class SupabaseSyncService {
     const client = this.requireClient();
     const userId = this.userId;
     if (!item.imageId || !userId) return true;
+    if (!isSafeStorageId(item.imageId)) {
+      throw new Error(t('Ungültige Cloud-Speicher-ID.'));
+    }
     const project = await this.repository.getProject(item.projectId);
     if (!project) return true;
     const projectImage = project.images.find((image) => image.id === item.imageId);
@@ -1111,7 +1146,7 @@ export class SupabaseSyncService {
       const bytes = new Uint8Array(await blob.arrayBuffer());
       const mimeType = projectImage.mimeType || blob.type || 'application/octet-stream';
       const sha256 = await sha256Hex(bytes);
-      const storagePath = `${userId}/${item.imageId}.${extensionForMimeType(mimeType)}`;
+      const storagePath = `${userId}/${item.imageId}.${extensionForImageMimeType(mimeType)}`;
 
       await this.uploadStorageFile(
         storagePath,
@@ -1396,6 +1431,9 @@ export class SupabaseSyncService {
     if (result.error) throw result.error;
     if (!result.data) {
       throw new Error(t('Symbol-Assets konnten nicht von Cloud geladen werden.'));
+    }
+    if (result.data.size > MAX_SYNC_ASSETS_COMPRESSED_BYTES) {
+      throw new Error(t('Symbol-Assets von Cloud sind zu groß.'));
     }
     return decodeSyncAssets(new Uint8Array(await result.data.arrayBuffer()));
   }

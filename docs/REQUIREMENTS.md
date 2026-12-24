@@ -64,9 +64,12 @@ initially on Firefox and Chromium-based browsers.
     New optional fields/entries can be added without increasing the version;
     incompatible changes increase `formatVersion`. Archives with a newer
     format or project version are rejected with a clear message.
-  - **Import:** checks format, version, safe paths, size limits,
-    checksums and image references and atomically writes the project, empty local
-    history and images to IndexedDB. Imported projects start without undo history.
+  - **Import:** checks format, version, safe paths, safe project/image IDs,
+    image MIME types, size limits, checksums and image references, normalizes
+    imported project collections and strips unsafe or external image/icon URLs
+    (inline icons must be bounded PNG/JPEG/WebP data URLs), and atomically writes
+    the project, empty local history and images to IndexedDB. Imported projects
+    start without undo history.
   - **ID conflict:** If the project ID already exists, a dialog appears with
     **Import as copy** (new project and image IDs including
     rewritten references; history starts empty) and **Replace**.
@@ -109,7 +112,10 @@ initially on Firefox and Chromium-based browsers.
     `<userId>/project-assets/<projectId>/<sha256>.json.gz`; asset hashes already
     successfully uploaded are remembered locally and not written to storage again.
     The JSONB columns themselves are stored gzip-compressed/Base64 as a wrapper with
-    an optional asset reference (uncompressed legacy rows remain readable). A project
+    an optional asset reference (uncompressed legacy rows remain readable). Cloud
+    downloads, storage IDs/paths and gzip decompression enforce validation and
+    size limits; oversized, path-unsafe or corrupt payloads are rejected before
+    being stored locally. A project
     upsert is skipped if the remote state already carries the same timestamp and
     the same revision (no unnecessary no-op write). Original images are stored in the
     private storage bucket `project-images` under `<userId>/<imageId>.<ext>` with
@@ -137,7 +143,9 @@ initially on Firefox and Chromium-based browsers.
     read exclusively at startup from `VITE_SUPABASE_URL` /
     `VITE_SUPABASE_ANON_KEY` (for example in `.env.local`); they are not
     stored in `localStorage` and cannot be edited in the UI. The client is
-    loaded dynamically only when both values are present and valid. On
+    loaded dynamically only when both values are present and valid; the Cloud
+    URL must use HTTPS (HTTP only for localhost) and must not contain
+    credentials, query parameters or fragments. On
     GitHub Pages (`github.io` / `*.github.io`) the configuration is ignored
     and Cloud sync is unavailable; the sync dialog explains this and offers
     only local storage.
@@ -151,7 +159,8 @@ initially on Firefox and Chromium-based browsers.
 
 ## 1. Images
 
-- Select local image files and add them to the project.
+- Select local image files and add them to the project. Direct imports enforce
+  file-size, dimension and pixel-count limits before decoding/HEIC conversion.
 - Each image can have an optional **display name** (falls back to the original
   file name) and an optional **description/comment**; both can be edited in
   the image card, are kept in the project (archive/sync), shown on the card
@@ -242,8 +251,10 @@ step 2).
     which panning resumes automatically.
   - One brand per scan; stitch type defaults to Cross and is editable
     per candidate before applying. Symbol column selectable left or right.
-  - OCR runs locally in the browser in a Web Worker; the library is loaded lazily,
-    the recognition model on the first scan.
+  - OCR runs locally in the browser in a Web Worker; the library, WASM core
+    and recognition model are bundled with the app and served from the same
+    origin (no third-party CDN requests; the app enforces a Content-Security
+    Policy).
   - For each recognized row, number, optional blend number and a
     symbol crop are suggested as a candidate. Photographed legends with multiple
     columns/boxes and framed symbols are also recognized: symbol boxes are found

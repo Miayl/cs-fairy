@@ -23,7 +23,8 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 
 - `src/domain` – pure project/grid/floss/marking/statistics/export models and actions.
 - `src/features` – Projects, Editor steps, Language, Theme and Sync UI.
-- `src/lib` – storage, transfer, sync, i18n, crypto, image analysis, PDF export.
+- `src/lib` – storage, transfer, sync, i18n, crypto, image analysis, PDF export,
+  security validation and shared type/error helpers.
 - `src/ui` – reusable components (icons, dialog/viewport helpers).
 
 ## Local data & trash
@@ -53,7 +54,9 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 
 - **Config:** `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` at dev/build start
   (`.env.local`); validated, never editable in the UI or stored in
-  `localStorage`. Reject `sb_secret_` and service-role keys. On GitHub Pages
+  `localStorage`. Requires HTTPS (HTTP only for localhost) and rejects
+  credentials/query/fragment components plus `sb_secret_` and service-role
+  keys. On GitHub Pages
   (`github.io` / `*.github.io`) the config is ignored and only local mode is
   available (`getCloudSyncAvailability` in `supabase-config.ts`).
 - **Client:** `@supabase/supabase-js` is imported lazily only when config
@@ -70,7 +73,9 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 - **Payloads:** undo history is never uploaded. Inline image data URLs are
   replaced by asset refs and stored as compressed content-addressed blobs under
   `<userId>/project-assets/<projectId>/<sha256>.json.gz`; project JSON is
-  gzip+Base64 compressed. Images use `<userId>/<imageId>.<ext>`. Uploaded asset
+  gzip+Base64 compressed. Images use `<userId>/<imageId>.<ext>`. Storage IDs
+  and paths, image MIME types and gzip output sizes are validated/limited;
+  remote projects are normalized before local storage. Uploaded asset
   hashes are cached locally; equal remote `updated_at`+`revision` skips upserts.
 - **Sync flow:** drain outbox → fetch metadata pages (500) → reconcile local
   projects/images → download newer/missing project content and images. Pending
@@ -115,8 +120,10 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   entries, sizes, optional SHA-256), `project.json`, original `images/` and
   optional cached `rectified/` PNGs. Undo history is excluded; legacy
   `history.json` archives import with empty history.
-- Import validates versions, paths, sizes (512 MiB archive / 1 GiB unpacked /
-  2048 images), checksums and references before atomic IndexedDB import.
+- Import validates versions, paths, safe project/image IDs, image MIME types,
+  sizes (512 MiB archive / 1 GiB unpacked / 2048 images), checksums and
+  references, then normalizes the project (stripping external/unsafe icon URLs
+  and malformed entries) before atomic IndexedDB import.
 - ID conflicts offer **Import as copy** (new project/image IDs, rewritten
   references) or **Replace** with confirmation. Unique names use `(2)`, `(3)`, ….
 
@@ -127,8 +134,12 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   straightened result. Results are cached in an in-memory LRU and persisted
   in `rectifiedImages` keyed by image ID + geometry key; Supabase does not sync
   these derived caches.
-- OCR uses lazy Tesseract.js workers over selected legend regions; candidates
-  are reviewed/merged/dismissed.
+- OCR uses lazy Tesseract.js workers over selected legend regions; worker,
+  LSTM WASM core and English model (`@tesseract.js-data/eng`) are copied from
+  `node_modules` into `public/ocr/` by `scripts/sync-ocr-assets.mjs` and served
+  same-origin (no CDN requests). `index.html` enforces a CSP whose connect-src
+  is derived from the configured Supabase origin at build/dev time.
+  Candidates are reviewed/merged/dismissed.
 - Symbol matching normalizes 12×12 grayscale cell features and compares them
   against manually assigned reference cells (cosine similarity, default
   threshold 80 %, adjustable), including triangle features for 3/4 stitches.
@@ -180,3 +191,6 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 - Partial edge cells are not yet modeled.
 - No PWA manifest/service worker yet.
 - Open editors show a lock/reload banner instead of live-merging remote changes.
+- GitHub Pages can only set CSP/referrer policies via HTML meta tags, not
+  response headers such as `frame-ancestors`/HSTS; Supabase sessions use
+  `localStorage` (protected by the CSP and strict project/asset validation).

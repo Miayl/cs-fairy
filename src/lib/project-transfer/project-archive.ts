@@ -2,6 +2,10 @@ import { strFromU8, strToU8, unzipSync, type Zippable, zipSync } from 'fflate';
 import packageInfo from '../../../package.json';
 import type { Project } from '../../domain/project/model';
 import { sha256Hex } from '../crypto/sha256';
+import { extensionForImageMimeType } from '../images/image-mime';
+import { isSafeImageMimeType, isSafeStorageId } from '../security/validation';
+import { normalizeProject } from '../storage/project-normalization';
+import { isRecord } from '../type-guards';
 
 export const PROJECT_ARCHIVE_FORMAT = 'cs-fairy-project';
 export const PROJECT_ARCHIVE_FORMAT_VERSION = 1;
@@ -14,18 +18,6 @@ const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 const MAX_PROJECT_BYTES = 64 * 1024 * 1024;
 const MAX_IMAGE_ENTRIES = 2048;
 const MAX_RECTIFIED_IMAGE_BYTES = 64 * 1024 * 1024;
-
-const MIME_EXTENSIONS: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/jpg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/bmp': 'bmp',
-  'image/svg+xml': 'svg',
-  'image/heic': 'heic',
-  'image/heif': 'heif',
-};
 
 export class ProjectArchiveError extends Error {
   constructor(message: string) {
@@ -106,17 +98,12 @@ interface ProjectArchiveFileMetadata {
   sha256?: string;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function isArchiveFileMetadata(value: unknown): value is ProjectArchiveFileMetadata {
   return (
     isRecord(value) &&
     typeof value.path === 'string' &&
     isSafeArchivePath(value.path) &&
-    typeof value.mimeType === 'string' &&
-    value.mimeType.length > 0 &&
+    isSafeImageMimeType(value.mimeType) &&
     typeof value.size === 'number' &&
     Number.isInteger(value.size) &&
     value.size >= 0 &&
@@ -133,11 +120,6 @@ function isSafeArchivePath(path: string): boolean {
 
 function sanitizePathSegment(value: string): string {
   return value.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
-}
-
-function extensionForMimeType(mimeType: string): string {
-  const normalized = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
-  return MIME_EXTENSIONS[normalized] ?? 'bin';
 }
 
 function parseJson(bytes: Uint8Array, label: string): unknown {
@@ -278,7 +260,7 @@ function isProjectPayload(value: unknown): value is Project {
   if (!isRecord(value)) return false;
   return (
     typeof value.id === 'string' &&
-    value.id.length > 0 &&
+    isSafeStorageId(value.id) &&
     typeof value.name === 'string' &&
     typeof value.schemaVersion === 'number' &&
     Number.isInteger(value.schemaVersion) &&
@@ -305,7 +287,7 @@ export async function buildProjectArchive(input: BuildProjectArchiveInput): Prom
     const bytes = new Uint8Array(await blob.arrayBuffer());
     const mimeType = projectImage.mimeType || blob.type || 'application/octet-stream';
     const safeId = sanitizePathSegment(projectImage.id) || `image-${index + 1}`;
-    const path = `images/${String(index + 1).padStart(3, '0')}-${safeId}.${extensionForMimeType(mimeType)}`;
+    const path = `images/${String(index + 1).padStart(3, '0')}-${safeId}.${extensionForImageMimeType(mimeType)}`;
     const sha256 = await sha256Hex(bytes);
     files[path] = [bytes, { level: 0 }];
     manifestImages.push({
@@ -334,7 +316,7 @@ export async function buildProjectArchive(input: BuildProjectArchiveInput): Prom
       const bytes = new Uint8Array(await rectified.blob.arrayBuffer());
       const mimeType = rectified.blob.type || 'image/png';
       const safeId = sanitizePathSegment(rectified.imageId) || `image-${index + 1}`;
-      const path = `rectified/${String(index + 1).padStart(3, '0')}-${safeId}.${extensionForMimeType(mimeType)}`;
+      const path = `rectified/${String(index + 1).padStart(3, '0')}-${safeId}.${extensionForImageMimeType(mimeType)}`;
       const sha256 = await sha256Hex(bytes);
       files[path] = [bytes, { level: 0 }];
       manifestRectifiedImages.push({
@@ -495,11 +477,11 @@ export async function decodeProjectArchive(
     if (
       !isRecord(image) ||
       typeof image.id !== 'string' ||
-      image.id.length === 0 ||
+      !isSafeStorageId(image.id) ||
       typeof image.fileName !== 'string' ||
       (image.displayName !== undefined && typeof image.displayName !== 'string') ||
       (image.description !== undefined && typeof image.description !== 'string') ||
-      typeof image.mimeType !== 'string' ||
+      !isSafeImageMimeType(image.mimeType) ||
       typeof image.size !== 'number' ||
       typeof image.width !== 'number' ||
       typeof image.height !== 'number' ||
@@ -570,7 +552,7 @@ export async function decodeProjectArchive(
 
   return {
     manifest,
-    project: rawProject,
+    project: normalizeProject(rawProject),
     images,
     rectifiedImages,
   };

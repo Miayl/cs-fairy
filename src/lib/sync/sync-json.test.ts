@@ -1,3 +1,4 @@
+import { gzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import {
   collectSyncAssetHashes,
@@ -7,6 +8,7 @@ import {
   encodeSyncJson,
   extractSyncAssets,
   getSyncJsonAssetRef,
+  gunzipWithLimit,
   restoreSyncAssets,
 } from './sync-json';
 
@@ -55,6 +57,12 @@ describe('sync JSON compression', () => {
     expect(getSyncJsonAssetRef({ __csFairyAssets: '../../secret' })).toBeNull();
     expect(getSyncJsonAssetRef({ __csFairyAssets: 'abc' })).toBeNull();
   });
+
+  it('limits decompressed gzip data', () => {
+    const bytes = gzipSync(new TextEncoder().encode('a'.repeat(2000)));
+    expect(new TextDecoder().decode(gunzipWithLimit(bytes, 2000))).toBe('a'.repeat(2000));
+    expect(() => gunzipWithLimit(bytes, 1000)).toThrow('Dekomprimierte Daten sind zu groß.');
+  });
 });
 
 describe('sync asset extraction', () => {
@@ -102,10 +110,14 @@ describe('sync asset extraction', () => {
     ).toThrow('Symbol-Assets von Cloud konnten nicht gelesen werden.');
   });
 
-  it('reports missing assets when restoring sentinels', async () => {
+  it('reports missing or invalid assets when restoring sentinels', async () => {
     const extracted = await extractSyncAssets({ icon: ICON_DATA_URL });
     expect(() => restoreSyncAssets(extracted.value, {})).toThrow(
       'Verknüpftes Symbol-Asset fehlt in Cloud.',
     );
+    const hash = Object.keys(extracted.assets)[0] ?? '';
+    expect(() =>
+      restoreSyncAssets(extracted.value, { [hash]: 'https://tracker.example/icon.png' }),
+    ).toThrow('Verknüpftes Symbol-Asset fehlt in Cloud.');
   });
 });
