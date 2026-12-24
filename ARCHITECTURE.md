@@ -113,7 +113,8 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 ## Images & recognition
 
 - Original images stay unchanged; straightening maps the current grid geometry
-  bilinearly in Canvas 2D. Results are cached in an in-memory LRU and persisted
+  bilinearly in Canvas 2D. Assignment and Marking always display the
+  straightened result. Results are cached in an in-memory LRU and persisted
   in `rectifiedImages` keyed by image ID + geometry key; Supabase does not sync
   these derived caches.
 - OCR uses lazy Tesseract.js workers over selected legend regions; candidates

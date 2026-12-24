@@ -359,6 +359,8 @@ describe('IndexedDbProjectRepository', () => {
         cells: [
           { row: 1, column: 2 },
           { row: 1, column: 2, part: 'topRight' },
+          { row: 2, column: 3, part: 'topRight' },
+          { row: 2, column: 3, part: 'bottomLeft' },
           { row: 3, column: 4 },
         ],
       },
@@ -373,6 +375,8 @@ describe('IndexedDbProjectRepository', () => {
         imageId: 'image-chart',
         cells: [
           { row: 1, column: 2 },
+          { row: 2, column: 3, part: 'topRight' },
+          { row: 2, column: 3, part: 'bottomLeft' },
           { row: 3, column: 4 },
         ],
       },

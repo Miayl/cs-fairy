@@ -2145,16 +2145,49 @@ describe('transitionProject', () => {
       cell: { row: 1, column: 2, part: 'topRight' },
     });
     expect(toggled.project.markings).toEqual([
-      { imageId: 'image-1', cells: [{ row: 1, column: 2 }] },
+      { imageId: 'image-1', cells: [{ row: 1, column: 2, part: 'topRight' }] },
+    ]);
+
+    const splitPair = transitionProject(toggled.project, {
+      type: 'toggleMarkedCell',
+      imageId: 'image-1',
+      cell: { row: 1, column: 2, part: 'bottomLeft' },
+    });
+    expect(splitPair.project.markings).toEqual([
+      {
+        imageId: 'image-1',
+        cells: [
+          { row: 1, column: 2, part: 'topRight' },
+          { row: 1, column: 2, part: 'bottomLeft' },
+        ],
+      },
+    ]);
+
+    const splitConflict = transitionProject(splitPair.project, {
+      type: 'toggleMarkedCell',
+      imageId: 'image-1',
+      cell: { row: 1, column: 2, part: 'topLeft' },
+    });
+    expect(splitConflict.project.markings).toEqual([
+      { imageId: 'image-1', cells: [{ row: 1, column: 2, part: 'topLeft' }] },
     ]);
 
     const unmarked = transitionProject(toggled.project, {
       type: 'toggleMarkedCell',
       imageId: 'image-1',
-      cell: { row: 1, column: 2 },
+      cell: { row: 1, column: 2, part: 'topRight' },
     });
     expect(unmarked.project.markings).toEqual([]);
     expect(unmarked.patches.length).toBeGreaterThan(0);
+
+    const fullReplacement = transitionProject(splitPair.project, {
+      type: 'markGridCells',
+      imageId: 'image-1',
+      cells: [{ row: 1, column: 2 }],
+    });
+    expect(fullReplacement.project.markings).toEqual([
+      { imageId: 'image-1', cells: [{ row: 1, column: 2 }] },
+    ]);
 
     const invalid = transitionProject(project, {
       type: 'toggleMarkedCell',

@@ -24,6 +24,7 @@ import {
   type FlossAssignment,
   type GridCellRef,
   gridCellKey,
+  gridCellRefsConflict,
   type ImageMarking,
   isCellPart,
   isStitchTypeId,
@@ -267,7 +268,6 @@ function normalizeAssignments(value: unknown): FlossAssignment[] {
 
 function normalizeMarkedCellList(value: unknown): GridCellRef[] | null {
   if (!Array.isArray(value)) return null;
-  const seen = new Set<string>();
   const result: GridCellRef[] = [];
   let changed = false;
   for (const candidate of value) {
@@ -275,14 +275,13 @@ function normalizeMarkedCellList(value: unknown): GridCellRef[] | null {
       changed = true;
       continue;
     }
-    if (candidate.part !== undefined) changed = true;
-    const cell: GridCellRef = { row: candidate.row, column: candidate.column };
-    const key = gridCellKey(cell);
-    if (seen.has(key)) {
+    const cell: GridCellRef = candidate.part
+      ? { row: candidate.row, column: candidate.column, part: candidate.part }
+      : { row: candidate.row, column: candidate.column };
+    if (result.some((existing) => gridCellRefsConflict(existing, cell))) {
       changed = true;
       continue;
     }
-    seen.add(key);
     result.push(cell);
   }
   return changed ? result : (value as GridCellRef[]);

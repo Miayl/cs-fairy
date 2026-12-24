@@ -1446,18 +1446,6 @@
     gap: 0.4rem;
   }
 
-  .key-image-tools .active-toggle {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
-    color: var(--color-accent-contrast);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 35%, transparent);
-  }
-
-  .key-image-tools .active-toggle:hover:not(:disabled) {
-    border-color: var(--color-accent-strong);
-    background: var(--color-accent-strong);
-  }
-
   .key-image-viewport {
     height: 18rem;
     overflow: hidden;

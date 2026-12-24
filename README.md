@@ -26,7 +26,8 @@ yarn preview   # serve dist/ locally
   selection before dragging. Selecting any target shows the magnifier right
   away.
 - **Straighten & Marking:** non-destructive rectification with cached PNGs;
-  toggle, paint or erase finished cells and highlight the active floss.
+  toggle, paint or erase finished cells, 3/4 split triangles and highlight the
+  active floss.
 - **Assignment & Flosses:** 3/4 stitches, symbol matching with candidates,
   unassigned-cell count and highlight, OCR legend extraction, 259 vector
   symbols, filters and icon editor. Flosses can be activated and deactivated

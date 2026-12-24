@@ -135,6 +135,21 @@ button:disabled {
   background: transparent;
 }
 
+/* Active toggle buttons remain clearly distinct even while hovered or with
+   sticky touch hover on iPadOS. */
+.button.active-toggle {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+.button.active-toggle:hover:not(:disabled) {
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-strong);
+  color: var(--color-accent-contrast);
+}
+
 .button-danger {
   border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
   color: var(--color-danger);
