@@ -622,6 +622,9 @@ const EN: Record<string, string> = {
   'unten links': 'bottom left',
   'unten rechts': 'bottom right',
   Sprache: 'Language',
+  Farbschema: 'Color scheme',
+  Hell: 'Light',
+  Dunkel: 'Dark',
 };
 
 function isLocale(value: string | null): value is Locale {

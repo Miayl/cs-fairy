@@ -30,6 +30,7 @@
   import { t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
   import LanguageControl from '../LanguageControl.svelte';
+  import ThemeControl from '../ThemeControl.svelte';
   import SyncControl from '../sync/SyncControl.svelte';
   import { ProjectEditorController } from './ProjectEditorController.svelte.ts';
   import FlossSidebar from './FlossSidebar.svelte';
@@ -743,6 +744,7 @@
         </div>
 
         <LanguageControl />
+        <ThemeControl />
         <SyncControl {syncService} />
 
         <div class="header-save-status">

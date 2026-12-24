@@ -242,6 +242,7 @@ test('defaults to English and switches between English and German', async ({ pag
     sessionStorage.setItem('e2e-language-touched', '1');
   });
   await page.goto('/');
+  await expect(page).toHaveTitle('Cross Stitch Fairy');
   await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create project', exact: true })).toBeVisible();
   const language = page.getByRole('group', { name: 'Language', exact: true });
@@ -254,6 +255,13 @@ test('defaults to English and switches between English and German', async ({ pag
     'false',
   );
   await expect(language.locator('svg.language-flag')).toHaveCount(2);
+  const englishColorScheme = page.getByRole('group', { name: 'Color scheme', exact: true });
+  await expect(
+    englishColorScheme.getByRole('button', { name: 'Dark', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    englishColorScheme.getByRole('button', { name: 'Light', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: /^Synchronization: / }).click();
   await expect(page.getByRole('heading', { name: 'Cloud synchronization' })).toBeVisible();
   await page.getByRole('button', { name: 'Close synchronization settings', exact: true }).click();
@@ -274,6 +282,11 @@ test('defaults to English and switches between English and German', async ({ pag
       .getByRole('group', { name: 'Sprache', exact: true })
       .getByRole('button', { name: 'Deutsch', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
+  const colorScheme = page.getByRole('group', { name: 'Farbschema', exact: true });
+  await expect(colorScheme.getByRole('button', { name: 'Dunkel', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.getByRole('button', { name: 'Zuordnung', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Markieren', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rückgängig', exact: true })).toBeVisible();
@@ -295,6 +308,84 @@ test('defaults to English and switches between English and German', async ({ pag
       .getByRole('group', { name: 'Language', exact: true })
       .getByRole('button', { name: 'English', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('defaults to dark theme and switches persistently between light and dark', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Neues Projekt' })).toBeVisible();
+
+  const readAppearance = () =>
+    page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      return {
+        theme: document.documentElement.dataset.theme,
+        colorScheme: root.colorScheme,
+        background: root.getPropertyValue('--color-bg').trim(),
+      };
+    });
+
+  const colorScheme = page.getByRole('group', { name: 'Farbschema', exact: true });
+  const lightButton = colorScheme.getByRole('button', { name: 'Hell', exact: true });
+  const darkButton = colorScheme.getByRole('button', { name: 'Dunkel', exact: true });
+  await expect(darkButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(lightButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(colorScheme.locator('svg[data-icon]')).toHaveCount(2);
+  expect(await readAppearance()).toEqual({
+    theme: 'dark',
+    colorScheme: 'dark',
+    background: '#191817',
+  });
+
+  await lightButton.click();
+  await expect(lightButton).toHaveAttribute('aria-pressed', 'true');
+  await expect
+    .poll(readAppearance)
+    .toEqual({ theme: 'light', colorScheme: 'light', background: '#f4f2ee' });
+  expect(await page.evaluate(() => localStorage.getItem('cs-fairy.theme'))).toBe('light');
+
+  await page.getByLabel('Projektname').fill('E2E-Theme');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'E2E-Theme' })).toBeVisible();
+  const editorColorScheme = page
+    .locator('.editor-header')
+    .getByRole('group', { name: 'Farbschema', exact: true });
+  await expect(
+    editorColorScheme.getByRole('button', { name: 'Hell', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Neues Projekt' })).toBeVisible();
+  await expect
+    .poll(readAppearance)
+    .toEqual({ theme: 'light', colorScheme: 'light', background: '#f4f2ee' });
+  await expect(colorScheme.getByRole('button', { name: 'Hell', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'E2E-Theme' })).toBeVisible();
+
+  const editorDarkButton = page
+    .locator('.editor-header')
+    .getByRole('button', { name: 'Dunkel', exact: true });
+  await editorDarkButton.click();
+  await expect
+    .poll(readAppearance)
+    .toEqual({ theme: 'dark', colorScheme: 'dark', background: '#191817' });
+  expect(await page.evaluate(() => localStorage.getItem('cs-fairy.theme'))).toBe('dark');
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Neues Projekt' })).toBeVisible();
+  await expect
+    .poll(readAppearance)
+    .toEqual({ theme: 'dark', colorScheme: 'dark', background: '#191817' });
+  await expect(colorScheme.getByRole('button', { name: 'Dunkel', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 });
 
 test('exports a project as .csfairy and imports it back', async ({ page }) => {
