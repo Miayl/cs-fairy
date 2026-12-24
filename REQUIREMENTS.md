@@ -24,6 +24,10 @@ initially on Firefox.
   header of the project overview and the editor; the selection is stored locally under
   `cs-fairy.language` and restored on the next launch. Imported/legacy project content
   and symbol names may remain German.
+- **Appearance:** Dark is the default; a light theme can be selected at any time
+  via sun/moon buttons in the header of the project overview and the editor.
+  The selection is stored locally under `cs-fairy.theme` and restored on the
+  next launch.
 - **Touch & iPad:** All controls are operable by touch. Tapping works for
   workflow steps, dialog buttons, grid corners, assignment cells and marking
   cells; image views support one-finger pan and two-finger pinch zoom. Grid

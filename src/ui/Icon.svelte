@@ -25,6 +25,8 @@
       | 'diagonal-slash'
       | 'split-cell'
       | 'straighten'
+      | 'sun'
+      | 'moon'
       | 'trash'
       | 'trash-line'
       | 'undo'
@@ -145,6 +147,18 @@
     <path d="M5 4h14l2 16H3L5 4Z" />
     <path d="M12 4v16" />
     <path d="M4 12h16" />
+  {:else if name === 'sun'}
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2" />
+    <path d="M12 20v2" />
+    <path d="m4.93 4.93 1.42 1.42" />
+    <path d="m17.65 17.65 1.42 1.42" />
+    <path d="M2 12h2" />
+    <path d="M20 12h2" />
+    <path d="m6.35 17.65-1.42 1.42" />
+    <path d="m19.07 4.93-1.42 1.42" />
+  {:else if name === 'moon'}
+    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
   {:else if name === 'split-cell'}
     <rect x="4" y="4" width="16" height="16" rx="1.5" />
     <path d="M20 4 4 20" />
