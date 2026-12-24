@@ -35,6 +35,50 @@ async function createProjectWithChart(page: Page, name: string): Promise<void> {
   await createProjectWithImage(page, name, chartFixture);
 }
 
+async function normalizedCellPoints(locator: Locator, columns = 20, rows = 15): Promise<string[]> {
+  return locator.evaluateAll(
+    (elements, dims) =>
+      elements.map((element) => {
+        const viewBox = element.ownerSVGElement?.viewBox.baseVal;
+        if (!viewBox) return '';
+        const cellWidth = viewBox.width / dims.columns;
+        const cellHeight = viewBox.height / dims.rows;
+        return (element.getAttribute('points') ?? '')
+          .trim()
+          .split(/\s+/)
+          .map((entry) => entry.split(',').map(Number))
+          .map(
+            ([x = 0, y = 0]) =>
+              `${Number((x / cellWidth).toFixed(4))},${Number((y / cellHeight).toFixed(4))}`,
+          )
+          .join(' ');
+      }),
+    { columns, rows },
+  );
+}
+
+async function normalizedCellRect(
+  locator: Locator,
+  columns = 20,
+  rows = 15,
+): Promise<{ x: number; y: number; width: number; height: number } | null> {
+  return locator.evaluate(
+    (element, dims) => {
+      const viewBox = element.ownerSVGElement?.viewBox.baseVal;
+      if (!viewBox) return null;
+      const cellWidth = viewBox.width / dims.columns;
+      const cellHeight = viewBox.height / dims.rows;
+      return {
+        x: Number(element.getAttribute('x')) / cellWidth,
+        y: Number(element.getAttribute('y')) / cellHeight,
+        width: Number(element.getAttribute('width')) / cellWidth,
+        height: Number(element.getAttribute('height')) / cellHeight,
+      };
+    },
+    { columns, rows },
+  );
+}
+
 interface StoredRectifiedSummary {
   imageId: string;
   gridKey: string;
@@ -1721,6 +1765,53 @@ test('persists rectified images and reuses them in Raster, Zuordnung and Markier
     .toBe('37x23');
 });
 
+test('uses the straightened chart image for marking even when straightening is off', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-MarkingStraightened', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('button', { name: 'Begradigen', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+
+  const readVisibleStageImage = () =>
+    page.locator('.image-stage img').evaluate((element) => {
+      const image = element as HTMLImageElement;
+      return { src: image.src, width: image.naturalWidth, height: image.naturalHeight };
+    });
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  await expect.poll(async () => (await readVisibleStageImage()).width).toBe(400);
+  const assignmentImageInfo = await readVisibleStageImage();
+  expect(`${assignmentImageInfo.width}x${assignmentImageInfo.height}`).toBe('400x300');
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingViewer = page.locator('.chart-overlay-viewer');
+  const markingImage = markingViewer.locator('.image-stage img');
+  await expect(markingImage).toBeVisible();
+  expect(await readVisibleStageImage()).toEqual(assignmentImageInfo);
+
+  const markingBox = await markingImage.boundingBox();
+  expect(markingBox).not.toBeNull();
+  if (!markingBox) return;
+  await page.mouse.click(
+    markingBox.x + markingBox.width * (2.5 / 20),
+    markingBox.y + markingBox.height * (2.5 / 15),
+  );
+  const markedCell = markingViewer.locator('.cell-marked');
+  await expect(markedCell).toHaveCount(1);
+  expect(await normalizedCellRect(markedCell)).toMatchObject({
+    x: 2,
+    y: 2,
+    width: 1,
+    height: 1,
+  });
+});
+
 test('exports and imports cached rectified images in .csfairy archives', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-RectifiedArchive');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
@@ -2127,6 +2218,36 @@ test('marks cells, highlights active floss cells and paints in area mode', async
   await clickMarkingCell(2, 2);
   await expect(markingViewer.locator('.cell-marked')).toHaveCount(1);
   await expect(markingViewer.locator('.marking-count')).toContainText('1 von 300 Kästchen');
+  const rawMarkedGeometry = await markingViewer.locator('.cell-marked').evaluate((element) => {
+    const svg = element.ownerSVGElement;
+    const stage = svg?.closest('.image-stage');
+    const viewBox = svg?.viewBox.baseVal;
+    const rect = element as SVGRectElement;
+    if (!svg || !stage || !viewBox) return null;
+    return {
+      x: Number(rect.getAttribute('x')) - (viewBox.width / 20) * 2,
+      y: Number(rect.getAttribute('y')) - (viewBox.height / 15) * 2,
+      width: Number(rect.getAttribute('width')) - viewBox.width / 20,
+      height: Number(rect.getAttribute('height')) - viewBox.height / 15,
+      viewBoxX: viewBox.x,
+      viewBoxY: viewBox.y,
+      viewBoxWidth: viewBox.width - stage.clientWidth,
+      viewBoxHeight: viewBox.height - stage.clientHeight,
+      vectorEffect: rect.getAttribute('vector-effect'),
+    };
+  });
+  expect(rawMarkedGeometry).not.toBeNull();
+  if (rawMarkedGeometry) {
+    expect(rawMarkedGeometry.x).toBeCloseTo(0, 3);
+    expect(rawMarkedGeometry.y).toBeCloseTo(0, 3);
+    expect(rawMarkedGeometry.width).toBeCloseTo(0, 3);
+    expect(rawMarkedGeometry.height).toBeCloseTo(0, 3);
+    expect(rawMarkedGeometry.viewBoxX).toBe(0);
+    expect(rawMarkedGeometry.viewBoxY).toBe(0);
+    expect(rawMarkedGeometry.viewBoxWidth).toBeCloseTo(0, 0);
+    expect(rawMarkedGeometry.viewBoxHeight).toBeCloseTo(0, 0);
+    expect(rawMarkedGeometry.vectorEffect).toBeNull();
+  }
   await rightClickMarkingCell(2, 2);
   await expect(markingViewer.locator('.cell-marked')).toHaveCount(0);
   await expect(markingViewer.locator('.marking-count')).toContainText('0 von 300 Kästchen');
@@ -2205,6 +2326,92 @@ test('marks cells, highlights active floss cells and paints in area mode', async
   await page.getByRole('button', { name: 'Markieren', exact: true }).click();
   await expect(page.locator('.chart-overlay-viewer .image-stage img')).toBeVisible();
   await expect(page.locator('.chart-overlay-viewer .cell-marked')).toHaveCount(2);
+});
+
+test('marks 3/4 stitch triangles in split mode and persists them', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-MarkingSplits', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingViewer = page.locator('.chart-overlay-viewer');
+  const markingImage = markingViewer.locator('.image-stage img');
+  await expect(markingImage).toBeVisible();
+
+  const clickAt = async (
+    row: number,
+    column: number,
+    localX: number,
+    localY: number,
+    button: 'left' | 'right' = 'left',
+  ) => {
+    const box = await markingImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + localX) / 20),
+      box.y + box.height * ((row + localY) / 15),
+      { button },
+    );
+  };
+
+  const splitButton = markingViewer.getByRole('button', { name: '3/4-Stich', exact: true });
+  const readBackground = (locator: ReturnType<typeof page.getByRole>) =>
+    locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const inactiveSplitBackground = await readBackground(splitButton);
+  await expect(splitButton).toHaveAttribute('aria-pressed', 'false');
+  await splitButton.click();
+  await expect(splitButton).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => readBackground(splitButton)).not.toBe(inactiveSplitBackground);
+  await expect
+    .poll(() => splitButton.evaluate((element) => getComputedStyle(element).boxShadow))
+    .not.toBe('none');
+  const inactiveAreaBackground = await readBackground(
+    markingViewer.getByRole('button', { name: 'Flächenmodus', exact: true }),
+  );
+  await markingViewer.getByRole('button', { name: 'Flächenmodus', exact: true }).click();
+  await expect(splitButton).toHaveAttribute('aria-pressed', 'false');
+  await expect
+    .poll(() =>
+      readBackground(markingViewer.getByRole('button', { name: 'Flächenmodus', exact: true })),
+    )
+    .not.toBe(inactiveAreaBackground);
+  await markingViewer.getByRole('button', { name: '3/4-Stich', exact: true }).click();
+  await expect(markingViewer.locator('.marking-hint')).toHaveText(
+    'In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.',
+  );
+
+  await clickAt(0, 0, 0.75, 0.25);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(1);
+  expect(await normalizedCellPoints(markingViewer.locator('.cell-marked'))).toEqual([
+    '0,0 1,0 1,1',
+  ]);
+  await expect(markingViewer.locator('.marking-count')).toContainText('1 von 300 Kästchen');
+
+  await clickAt(0, 0, 0.25, 0.75);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
+  await expect(markingViewer.locator('.marking-count')).toContainText('1 von 300 Kästchen');
+  await clickAt(0, 1, 0.25, 0.25);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(3);
+  await expect(markingViewer.locator('.marking-count')).toContainText('2 von 300 Kästchen');
+
+  await clickAt(0, 0, 0.25, 0.75, 'right');
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
+  await expect
+    .poll(async () => (await normalizedCellPoints(markingViewer.locator('.cell-marked'))).sort())
+    .toEqual(['0,0 1,0 1,1', '1,0 2,0 1,1']);
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(3);
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expect(page.locator('.chart-overlay-viewer .image-stage img')).toBeVisible();
+  await expect
+    .poll(async () =>
+      (await normalizedCellPoints(page.locator('.chart-overlay-viewer .cell-marked'))).sort(),
+    )
+    .toEqual(['0,0 0,1 1,1', '0,0 1,0 1,1', '1,0 2,0 1,1']);
 });
 
 test('removes assigned cells with right click in Zuordnung', async ({ page }) => {
@@ -2494,8 +2701,18 @@ test('keeps cells of other flosses visible in another color and shows a color le
   await expect(candidateDialog).not.toBeVisible();
 
   await page.locator('.floss-select').first().click();
-  await expect(page.locator('.cell-assigned')).toHaveAttribute('x', '0');
-  await expect(page.locator('.cell-assigned-other')).toHaveAttribute('x', '2');
+  expect(await normalizedCellRect(page.locator('.cell-assigned'))).toMatchObject({
+    x: 0,
+    y: 0,
+    width: 1,
+    height: 1,
+  });
+  expect(await normalizedCellRect(page.locator('.cell-assigned-other'))).toMatchObject({
+    x: 2,
+    y: 0,
+    width: 1,
+    height: 1,
+  });
   const activeFill = await page
     .locator('.cell-assigned')
     .evaluate((element) => getComputedStyle(element).fill);
@@ -2531,28 +2748,20 @@ test('assigns diagonal 3/4 stitch halves in split mode and removes them per tria
   };
   const candidateDialog = page.locator('dialog.candidate-dialog');
   const splitButton = page.getByRole('button', { name: '3/4-Stich', exact: true });
-  const backslashButton = page.getByRole('button', {
-    name: 'Diagonale von oben links nach unten rechts',
-    exact: true,
-  });
-  const slashButton = page.getByRole('button', {
-    name: 'Diagonale von oben rechts nach unten links',
-    exact: true,
-  });
 
   await expect(splitButton).toHaveAttribute('aria-pressed', 'false');
-  await expect(backslashButton).toHaveCount(0);
   await splitButton.click();
   await expect(splitButton).toHaveAttribute('aria-pressed', 'true');
-  await expect(backslashButton).toHaveAttribute('aria-pressed', 'true');
-  await expect(slashButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(
+    page.getByRole('button', { name: 'Diagonale von oben links nach unten rechts' }),
+  ).toHaveCount(0);
   await expect(page.locator('.assignment-hint')).toHaveText(
-    'Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.',
+    'In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.',
   );
 
   await clickInCell(0, 0, 0.75, 0.25);
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
-  await expect(page.locator('.cell-assigned')).toHaveAttribute('points', '0,0 1,0 1,1');
+  expect(await normalizedCellPoints(page.locator('.cell-assigned'))).toEqual(['0,0 1,0 1,1']);
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-item')).toContainText('1 Kästchen');
   await expect(candidateDialog).toBeVisible();
@@ -2581,39 +2790,29 @@ test('assigns diagonal 3/4 stitch halves in split mode and removes them per tria
   await expect(page.locator('.floss-item')).toHaveCount(2);
   await expect(page.locator('.cell-assigned')).toHaveCount(0);
   await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
-  await expect(page.locator('.cell-assigned-other')).toHaveAttribute('points', '0,0 1,0 1,1');
+  expect(await normalizedCellPoints(page.locator('.cell-assigned-other'))).toEqual(['0,0 1,0 1,1']);
 
   await clickInCell(0, 0, 0.25, 0.75);
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
-  await expect(page.locator('.cell-assigned')).toHaveAttribute('points', '0,0 0,1 1,1');
+  expect(await normalizedCellPoints(page.locator('.cell-assigned'))).toEqual(['0,0 0,1 1,1']);
   await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
   await expect(candidateDialog).toBeVisible();
   await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(candidateDialog).not.toBeVisible();
 
-  await slashButton.click();
-  await expect(slashButton).toHaveAttribute('aria-pressed', 'true');
-  await expect(backslashButton).toHaveAttribute('aria-pressed', 'false');
   await clickInCell(0, 1, 0.25, 0.25);
   await expect(page.locator('.cell-assigned')).toHaveCount(2);
   await expect(candidateDialog).toBeVisible();
   await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(candidateDialog).not.toBeVisible();
   await expect
-    .poll(async () =>
-      page
-        .locator('.cell-assigned')
-        .evaluateAll((elements) =>
-          elements.map((element) => element.getAttribute('points')).sort(),
-        ),
-    )
+    .poll(async () => (await normalizedCellPoints(page.locator('.cell-assigned'))).sort())
     .toEqual(['0,0 0,1 1,1', '1,0 2,0 1,1']);
 
   const removeButton = page.getByRole('button', { name: 'Entfernen', exact: true });
   await removeButton.click();
   await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
   await expect(splitButton).toHaveAttribute('aria-pressed', 'false');
-  await expect(backslashButton).toHaveCount(0);
   await expect(page.locator('.assignment-hint')).toContainText(
     'Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen.',
   );

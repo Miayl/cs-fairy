@@ -194,14 +194,15 @@ step 2).
 - **Unassigned overview:** Assignment shows how many cells are not yet fully
   assigned. A toggle highlights those cells in the image; for split cells only
   the missing triangle half is highlighted.
-- **3/4 stitches (split cells):** Dedicated **3/4 stitch** mode with selectable
-  diagonal (from top-left to bottom-right or from top-right to bottom-
-  left). A click assigns the clicked triangle half to the active floss;
-  the complementary half remains free for another floss. Full cells and
-  partial cells are mutually exclusive, and another diagonal replaces
-  existing assignments of the cell. Symbol detection uses the respective
-  triangular crop and shows candidates with triangle indication; **Remove**
-  removes clicked halves individually.
+- **3/4 stitches (split cells):** Dedicated **3/4 stitch** mode; no separate
+  diagonal selection is needed. Clicking/tapping near a cell corner assigns the
+  triangle anchored at that corner (top-left, top-right, bottom-left or
+  bottom-right) to the active floss; the complementary triangle of the same
+  diagonal remains free for another floss. Full cells and partial cells are
+  mutually exclusive, and a conflicting diagonal replaces existing assignments
+  of the cell. Symbol detection uses the respective triangular crop and shows
+  candidates with triangle indication; **Remove** removes clicked halves
+  individually.
 - **Remove mode:** There is a mode to remove assigned cells from the active
   floss again by click. On PC, right-clicking an assigned cell or triangle removes
   the assignment directly (also for a different floss); right-click dragging continues to pan
@@ -296,10 +297,18 @@ step 2).
 - Clicking a cell marks it in color as “finished stitched”; clicking
   again removes the mark. On PC, right-clicking a cell removes its
   mark (right-click dragging still pans).
+- **3/4 stitch mode:** Dedicated split mode; clicking near a cell corner
+  marks the triangle anchored at that corner (top-left, top-right,
+  bottom-left or bottom-right) as finished. Clicking the triangle again or
+  right-clicking it removes only that triangle. The complementary triangle
+  remains free for another mark, and the marked-cell count counts unique
+  cells.
 - **Remove mode:** There is a mode to remove marks by click or a
-  dragged stroke across multiple cells.
+  dragged stroke across multiple cells; a full-cell removal also clears
+  split-triangle marks in that cell.
 - **Area mode:** There is a mode to draw an area; the
   swept cells are marked as finished (dragging with the mouse button held).
+  Sweeping a full cell replaces conflicting split-triangle marks in that cell.
 
 ## Open points
 
@@ -364,8 +373,10 @@ step 2).
     original view and read-only straightened view; the straightened
     PNG is stored in IndexedDB (`rectifiedImages`) matching the grid geometry,
     kept in memory (LRU) and reused in Grid,
-    Assignment and Marking without recalculation. Optionally it is
-    exported/imported in the `.csfairy` archive; only changed
+    Assignment and Marking without recalculation. Assignment and Marking
+    always use the straightened view so cell overlays and clicks match the
+    chart grid, even while the grid's straightening toggle stays off.
+    Optionally it is exported/imported in the `.csfairy` archive; only changed
     geometry or missing cache triggers a new calculation.
   - Compatibility with older stored 3×3 mesh/curve data
     (normalization on load, shared reset).
@@ -462,8 +473,9 @@ step 2).
     available to the app as their own library.
 
 - **Marking:** For each chart image, the finished marked cells are
-  stored in `Project.markings` (full cells, normalized and
-  deduplicated). A click on a cell toggles the mark; in
+  stored in `Project.markings` (full cells and split triangles, normalized and
+  deduplicated). A click on a cell toggles the mark; in the **3/4 stitch
+  mode**, a click near a cell corner toggles the triangle anchored there; in
   **Area mode**, the swept cells are marked as finished while dragging with an
   interpolated line and applied in an undoable action; in **Remove mode**,
   marks are removed by click or dragged stroke in an undoable action, as well as by

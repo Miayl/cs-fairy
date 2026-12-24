@@ -5,8 +5,10 @@
     isGridComplete,
   } from '../../../domain/gridding/model';
   import {
+    cellPartFromCornerPoint,
     type FlossAssignment,
     type GridCellRef,
+    gridCellBaseKey,
     gridCellKey,
     type ImageMarking,
     type ProjectImage,
@@ -45,10 +47,17 @@
     () => images,
     () => grids,
     () => repository,
-    { imageLogLabel: 'grid image', rectificationLogLabel: 'overlay image' },
+    {
+      imageLogLabel: 'grid image',
+      rectificationLogLabel: 'overlay image',
+      // Marking always uses the straightened chart image once the grid is
+      // complete, just like Assignment, so cell overlays stay aligned.
+      requireStraighteningEnabled: false,
+    },
   );
 
   let toolMode = $state<'toggle' | 'area' | 'erase'>('toggle');
+  let splitMode = $state(false);
   let sweepCells = $state<GridCellRef[]>([]);
   let sweepKeys = new Set<string>();
   let sweepImageId: string | null = null;
@@ -65,13 +74,22 @@
   const displayedMarkedCells = $derived.by(() => {
     const merged = new Map<string, GridCellRef>();
     for (const cell of currentMarkingCells) merged.set(gridCellKey(cell), cell);
+    const sweepBaseKeys = new Set(sweepCells.map((cell) => gridCellBaseKey(cell)));
     if (sweepMode === 'erase') {
-      for (const cell of sweepCells) merged.delete(gridCellKey(cell));
+      for (const [key, cell] of [...merged]) {
+        if (sweepBaseKeys.has(gridCellBaseKey(cell))) merged.delete(key);
+      }
     } else if (sweepMode === 'area') {
+      for (const [key, cell] of [...merged]) {
+        if (cell.part && sweepBaseKeys.has(gridCellBaseKey(cell))) merged.delete(key);
+      }
       for (const cell of sweepCells) merged.set(gridCellKey(cell), cell);
     }
     return [...merged.values()];
   });
+  const markedCellCount = $derived(
+    new Set(currentMarkingCells.map((cell) => gridCellBaseKey(cell))).size,
+  );
   const highlightedCells = $derived.by(() => {
     const image = view.selectedImage;
     if (!image || !activeFlossId) return [];
@@ -97,19 +115,47 @@
 
   function toggleTool(mode: 'area' | 'erase'): void {
     clearSweep();
+    splitMode = false;
     toolMode = toolMode === mode ? 'toggle' : mode;
   }
 
-  function handleCellClick(cell: GridCellRef): void {
-    const image = view.selectedImage;
-    if (!image || !selectedGrid) return;
-    onToggleMarkedCell(image.id, { row: cell.row, column: cell.column });
+  function toggleSplitMode(): void {
+    clearSweep();
+    splitMode = !splitMode;
+    if (splitMode) toolMode = 'toggle';
   }
 
-  function handleCellRightClick(cell: GridCellRef): void {
+  function markingCellAt(
+    cell: GridCellRef,
+    localPoint: { x: number; y: number },
+  ): GridCellRef {
+    return splitMode
+      ? {
+          row: cell.row,
+          column: cell.column,
+          part: cellPartFromCornerPoint(localPoint.x, localPoint.y),
+        }
+      : { row: cell.row, column: cell.column };
+  }
+
+  function handleCellClick(
+    cell: GridCellRef,
+    _event?: MouseEvent | PointerEvent,
+    localPoint: { x: number; y: number } = { x: 0.5, y: 0.5 },
+  ): void {
     const image = view.selectedImage;
     if (!image || !selectedGrid) return;
-    onUnmarkCells(image.id, [{ row: cell.row, column: cell.column }]);
+    onToggleMarkedCell(image.id, markingCellAt(cell, localPoint));
+  }
+
+  function handleCellRightClick(
+    cell: GridCellRef,
+    _event?: MouseEvent | PointerEvent,
+    localPoint: { x: number; y: number } = { x: 0.5, y: 0.5 },
+  ): void {
+    const image = view.selectedImage;
+    if (!image || !selectedGrid) return;
+    onUnmarkCells(image.id, [markingCellAt(cell, localPoint)]);
   }
 
   function addSweepCell(cell: GridCellRef): void {
@@ -215,6 +261,16 @@
 
       <div class="marking-controls">
         <button
+          class={splitMode ? 'button button-small active-toggle' : 'button button-small'}
+          type="button"
+          onclick={toggleSplitMode}
+          aria-pressed={splitMode}
+          title={t('3/4-Stiche als geteilte Dreiecke an der angeklickten Kästchenecke markieren')}
+        >
+          <Icon name="split-cell" />
+          {t('3/4-Stich')}
+        </button>
+        <button
           class={toolMode === 'area' ? 'button button-small active-toggle' : 'button button-small'}
           type="button"
           onclick={() => toggleTool('area')}
@@ -237,7 +293,7 @@
         {#if selectedGrid && gridComplete}
           <span class="marking-count" role="status">
             {t('{marked} von {total} Kästchen markiert', {
-              marked: currentMarkingCells.length,
+              marked: markedCellCount,
               total: selectedGrid.rows * selectedGrid.columns,
             })}
           </span>
@@ -245,7 +301,9 @@
       </div>
 
       <p class="marking-hint">
-        {#if toolMode === 'area'}
+        {#if splitMode}
+          {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.')}
+        {:else if toolMode === 'area'}
           {t('Mit gedrückter Maustaste über die Kästchen ziehen, um sie als fertig zu markieren.')}
         {:else if toolMode === 'erase'}
           {t('Kästchen anklicken oder mit gedrückter Maustaste überstreichen, um Markierungen zu entfernen. Rechtsklick entfernt eine Markierung.')}
@@ -262,7 +320,7 @@
         {#if activeFlossId}
           <span class="legend-item">
             <span class="legend-swatch legend-highlighted" aria-hidden="true"></span>
-            {t('Kästchen des aktiven Garns (Garn erneut anklicken zum Abwählen)')}
+            {t('Kästchen des aktiven Garns')}
           </span>
         {:else}
           <span class="legend-item legend-muted">
@@ -278,25 +336,15 @@
       <p class="error" role="alert">{view.imageError}</p>
     {:else if view.imageUrl && view.selectedImage}
       {#if selectedGrid && gridComplete}
-        {#if view.currentRectifyKey}
-          {#if view.rectifyError}
-            <p class="error" role="alert">{view.rectifyError}</p>
-          {:else if view.rectifying || !view.displayedRectifiedUrl}
-            <p class="status-text">{t('Bild wird begradigt …')}</p>
-          {:else}
-            {@render markingCanvas(
-              view.displayedRectifiedUrl,
-              view.selectedImage.fileName,
-              createStraightenedGrid(selectedGrid),
-              selectedGrid.rows,
-              selectedGrid.columns,
-            )}
-          {/if}
+        {#if view.rectifyError}
+          <p class="error" role="alert">{view.rectifyError}</p>
+        {:else if view.rectifying || !view.displayedRectifiedUrl}
+          <p class="status-text">{t('Bild wird begradigt …')}</p>
         {:else}
           {@render markingCanvas(
-            view.imageUrl,
+            view.displayedRectifiedUrl,
             view.selectedImage.fileName,
-            selectedGrid,
+            createStraightenedGrid(selectedGrid),
             selectedGrid.rows,
             selectedGrid.columns,
           )}
