@@ -2531,23 +2531,15 @@ test('assigns diagonal 3/4 stitch halves in split mode and removes them per tria
   };
   const candidateDialog = page.locator('dialog.candidate-dialog');
   const splitButton = page.getByRole('button', { name: '3/4-Stich', exact: true });
-  const backslashButton = page.getByRole('button', {
-    name: 'Diagonale von oben links nach unten rechts',
-    exact: true,
-  });
-  const slashButton = page.getByRole('button', {
-    name: 'Diagonale von oben rechts nach unten links',
-    exact: true,
-  });
 
   await expect(splitButton).toHaveAttribute('aria-pressed', 'false');
-  await expect(backslashButton).toHaveCount(0);
   await splitButton.click();
   await expect(splitButton).toHaveAttribute('aria-pressed', 'true');
-  await expect(backslashButton).toHaveAttribute('aria-pressed', 'true');
-  await expect(slashButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(
+    page.getByRole('button', { name: 'Diagonale von oben links nach unten rechts' }),
+  ).toHaveCount(0);
   await expect(page.locator('.assignment-hint')).toHaveText(
-    'Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.',
+    'In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.',
   );
 
   await clickInCell(0, 0, 0.75, 0.25);
@@ -2591,9 +2583,6 @@ test('assigns diagonal 3/4 stitch halves in split mode and removes them per tria
   await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(candidateDialog).not.toBeVisible();
 
-  await slashButton.click();
-  await expect(slashButton).toHaveAttribute('aria-pressed', 'true');
-  await expect(backslashButton).toHaveAttribute('aria-pressed', 'false');
   await clickInCell(0, 1, 0.25, 0.25);
   await expect(page.locator('.cell-assigned')).toHaveCount(2);
   await expect(candidateDialog).toBeVisible();
@@ -2613,7 +2602,6 @@ test('assigns diagonal 3/4 stitch halves in split mode and removes them per tria
   await removeButton.click();
   await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
   await expect(splitButton).toHaveAttribute('aria-pressed', 'false');
-  await expect(backslashButton).toHaveCount(0);
   await expect(page.locator('.assignment-hint')).toContainText(
     'Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen.',
   );

@@ -420,14 +420,14 @@ const EN: Record<string, string> = {
     'A chart image is required for assignment first.',
   Erkennungsschwelle: 'Detection threshold',
   'Aktives Garn:': 'Active floss:',
-  'Noch kein Garn ausgewählt – Klick auf ein Dreieck legt ein neues Garn an.':
-    'No floss selected – click a triangle to create a new floss.',
+  'Noch kein Garn ausgewählt – Klick in die Ecke eines Kästchens legt ein neues Garn an.':
+    'No floss selected – click a corner area of a cell to create a new floss.',
   'Noch kein Garn ausgewählt – Klick auf ein Kästchen legt ein neues Garn an.':
     'No floss selected – click a cell to create a new floss.',
   'Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen. Rechtsklick entfernt eine Zuordnung.':
     'Click assigned cells or triangles in the image to remove them from the active floss. Right-click removes an assignment.',
-  'Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.':
-    'Click a triangle in a cell to assign it to the active floss. Right-click removes an assignment.',
+  'In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.':
+    'Click the corner area of a cell (e.g. top left) to assign the triangle at that corner to the active floss. Right-click removes an assignment.',
   'Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.':
     'Click a cell to assign it to the active floss. Right-click removes an assignment.',
   '{count} Kandidaten': '{count} candidates',
@@ -436,11 +436,9 @@ const EN: Record<string, string> = {
   'Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen':
     'Click assigned cells or triangles in the image to remove them from the active floss',
   Zuordnungsmodus: 'Assignment mode',
-  '3/4-Stiche als geteilte Dreiecke zuordnen': 'Assign 3/4 stitches as split triangles',
+  '3/4-Stiche als geteilte Dreiecke an der angeklickten Kästchenecke zuordnen':
+    'Assign 3/4 stitches as split triangles at the clicked cell corner',
   '3/4-Stich': '3/4 stitch',
-  'Diagonale wählen': 'Choose diagonal',
-  'Diagonale von oben links nach unten rechts': 'Diagonal from top-left to bottom-right',
-  'Diagonale von oben rechts nach unten links': 'Diagonal from top-right to bottom-left',
   Farblegende: 'Color legend',
   'Aktives Garn': 'Active floss',
   'Andere Garne': 'Other flosses',

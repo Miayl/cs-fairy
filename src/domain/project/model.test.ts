@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CELL_PARTS,
-  cellPartFromPoint,
+  cellPartFromCornerPoint,
   createFloss,
   createProject,
   FLOSS_BRANDS,
@@ -22,11 +22,11 @@ import {
 const fixedDate = new Date('2026-01-02T03:04:05.000Z');
 
 describe('cell parts', () => {
-  it('maps points to the selected diagonal and tests triangle containment', () => {
-    expect(cellPartFromPoint('backslash', 0.75, 0.25)).toBe('topRight');
-    expect(cellPartFromPoint('backslash', 0.25, 0.75)).toBe('bottomLeft');
-    expect(cellPartFromPoint('slash', 0.25, 0.25)).toBe('topLeft');
-    expect(cellPartFromPoint('slash', 0.75, 0.75)).toBe('bottomRight');
+  it('maps click points to the triangle at the nearest cell corner and tests triangle containment', () => {
+    expect(cellPartFromCornerPoint(0.25, 0.25)).toBe('topLeft');
+    expect(cellPartFromCornerPoint(0.75, 0.25)).toBe('topRight');
+    expect(cellPartFromCornerPoint(0.25, 0.75)).toBe('bottomLeft');
+    expect(cellPartFromCornerPoint(0.75, 0.75)).toBe('bottomRight');
 
     expect(isPointInCellPart('topRight', 0.75, 0.25)).toBe(true);
     expect(isPointInCellPart('topRight', 0.25, 0.75)).toBe(false);

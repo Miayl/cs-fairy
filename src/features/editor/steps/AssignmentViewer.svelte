@@ -7,8 +7,7 @@
   import {
     CELL_PARTS,
     type CellPart,
-    type CellSplit,
-    cellPartFromPoint,
+    cellPartFromCornerPoint,
     createFloss,
     type Floss,
     type FlossAssignment,
@@ -141,7 +140,6 @@
   let analysisCanvas: HTMLCanvasElement | null = null;
   let removeMode = $state(false);
   let splitMode = $state(false);
-  let splitDiagonal = $state<CellSplit>('backslash');
   let highlightUnassigned = $state(false);
   let thresholdPercent = $state(80);
   let candidateDialog = $state<HTMLDialogElement>();
@@ -299,10 +297,6 @@
     if (splitMode) removeMode = false;
   }
 
-  function setSplitDiagonal(diagonal: CellSplit): void {
-    splitDiagonal = diagonal;
-  }
-
   function handleThresholdInput(event: Event): void {
     thresholdPercent = Number((event.currentTarget as HTMLInputElement).value);
   }
@@ -336,7 +330,7 @@
       ? {
           row: cell.row,
           column: cell.column,
-          part: cellPartFromPoint(splitDiagonal, localPoint.x, localPoint.y),
+          part: cellPartFromCornerPoint(localPoint.x, localPoint.y),
         }
       : { row: cell.row, column: cell.column };
 
@@ -512,7 +506,7 @@
             </strong>
           </span>
         {:else}
-          {#if splitMode}{t('Noch kein Garn ausgewählt – Klick auf ein Dreieck legt ein neues Garn an.')}{:else}{t('Noch kein Garn ausgewählt – Klick auf ein Kästchen legt ein neues Garn an.')}{/if}
+          {#if splitMode}{t('Noch kein Garn ausgewählt – Klick in die Ecke eines Kästchens legt ein neues Garn an.')}{:else}{t('Noch kein Garn ausgewählt – Klick auf ein Kästchen legt ein neues Garn an.')}{/if}
         {/if}
       </div>
     </div>
@@ -548,7 +542,7 @@
         {#if removeMode && activeFloss}
           {t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen. Rechtsklick entfernt eine Zuordnung.')}
         {:else if splitMode}
-          {t('Dreieck im Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
+          {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
         {:else}
           {t('Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
         {/if}
@@ -581,39 +575,11 @@
             type="button"
             aria-pressed={splitMode}
             onclick={toggleSplitMode}
-            title={t('3/4-Stiche als geteilte Dreiecke zuordnen')}
+            title={t('3/4-Stiche als geteilte Dreiecke an der angeklickten Kästchenecke zuordnen')}
           >
             <Icon name="split-cell" />
             {t('3/4-Stich')}
           </button>
-          {#if splitMode}
-            <div class="split-diagonal" role="group" aria-label={t('Diagonale wählen')}>
-              <button
-                class={splitDiagonal === 'backslash'
-                  ? 'button button-small icon-button active-toggle'
-                  : 'button button-small icon-button'}
-                type="button"
-                aria-pressed={splitDiagonal === 'backslash'}
-                aria-label={t('Diagonale von oben links nach unten rechts')}
-                title={t('Diagonale von oben links nach unten rechts')}
-                onclick={() => setSplitDiagonal('backslash')}
-              >
-                <Icon name="diagonal-backslash" />
-              </button>
-              <button
-                class={splitDiagonal === 'slash'
-                  ? 'button button-small icon-button active-toggle'
-                  : 'button button-small icon-button'}
-                type="button"
-                aria-pressed={splitDiagonal === 'slash'}
-                aria-label={t('Diagonale von oben rechts nach unten links')}
-                title={t('Diagonale von oben rechts nach unten links')}
-                onclick={() => setSplitDiagonal('slash')}
-              >
-                <Icon name="diagonal-slash" />
-              </button>
-            </div>
-          {/if}
         </div>
       </div>
     </div>
@@ -842,13 +808,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
-  }
-
-  .split-diagonal {
-    display: inline-flex;
-    gap: 0.25rem;
-    padding-left: 0.35rem;
-    border-left: 1px solid var(--color-border);
   }
 
   .active-toggle {

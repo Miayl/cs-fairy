@@ -194,14 +194,15 @@ step 2).
 - **Unassigned overview:** Assignment shows how many cells are not yet fully
   assigned. A toggle highlights those cells in the image; for split cells only
   the missing triangle half is highlighted.
-- **3/4 stitches (split cells):** Dedicated **3/4 stitch** mode with selectable
-  diagonal (from top-left to bottom-right or from top-right to bottom-
-  left). A click assigns the clicked triangle half to the active floss;
-  the complementary half remains free for another floss. Full cells and
-  partial cells are mutually exclusive, and another diagonal replaces
-  existing assignments of the cell. Symbol detection uses the respective
-  triangular crop and shows candidates with triangle indication; **Remove**
-  removes clicked halves individually.
+- **3/4 stitches (split cells):** Dedicated **3/4 stitch** mode; no separate
+  diagonal selection is needed. Clicking/tapping near a cell corner assigns the
+  triangle anchored at that corner (top-left, top-right, bottom-left or
+  bottom-right) to the active floss; the complementary triangle of the same
+  diagonal remains free for another floss. Full cells and partial cells are
+  mutually exclusive, and a conflicting diagonal replaces existing assignments
+  of the cell. Symbol detection uses the respective triangular crop and shows
+  candidates with triangle indication; **Remove** removes clicked halves
+  individually.
 - **Remove mode:** There is a mode to remove assigned cells from the active
   floss again by click. On PC, right-clicking an assigned cell or triangle removes
   the assignment directly (also for a different floss); right-click dragging continues to pan

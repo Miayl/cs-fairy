@@ -136,11 +136,12 @@ export function getCellPartSplit(part: CellPart): CellSplit {
   return part === 'topLeft' || part === 'bottomRight' ? 'slash' : 'backslash';
 }
 
-export function cellPartFromPoint(split: CellSplit, x: number, y: number): CellPart {
-  if (split === 'backslash') {
-    return y <= x ? 'topRight' : 'bottomLeft';
-  }
-  return x + y <= 1 ? 'topLeft' : 'bottomRight';
+/** Chooses the triangle anchored at the nearest cell corner for a click point. */
+export function cellPartFromCornerPoint(x: number, y: number): CellPart {
+  const left = x < 0.5;
+  const top = y < 0.5;
+  if (top) return left ? 'topLeft' : 'topRight';
+  return left ? 'bottomLeft' : 'bottomRight';
 }
 
 export function isPointInCellPart(part: CellPart, x: number, y: number): boolean {
