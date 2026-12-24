@@ -280,13 +280,15 @@ step 2).
   cell. Stitch type, strand count in short form
   (e.g. “Cross · 2 strands”) and optional number are visible there at a glance;
   the form fields are still called “Strand count”. Above the
-  list are a search across stitch type, brand, number, blend number and
-  icon name,
-  categorical filters by stitch type and strand count, the option
+  list is a compact search across stitch type, brand, number, blend number and
+  icon name; categorical filters by stitch type and strand count, the option
   “Only without cells” for flosses without assigned cells, and a
   sorting option (Default, Stitch type, Number, Stitch type & number; numbers
-  numeric, entries without number last) with reset; the creation form is
-  compact and two-column. As soon as cells are assigned to the floss,
+  numeric, entries without number last) with reset live in a collapsible
+  filter panel; the creation form is compact and two-column. Floss cards use
+  compact single-row layout where space allows so more entries fit into the
+  sidebar at once; on touch devices the action buttons are shown on the
+  active floss. As soon as cells are assigned to the floss,
   the entry also shows the number of assigned cells
   (e.g. “3 cells”); with 0 assignments the row is omitted.
   Newly created flosses (manually or via legend import) automatically become

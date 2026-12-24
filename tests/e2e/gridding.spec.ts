@@ -3817,7 +3817,13 @@ test('filters and sorts flosses and searches stitch type, number and blend numbe
   await expect(page.locator('.floss-item')).toHaveCount(5);
 
   const sidebar = page.locator('.floss-sidebar');
+  const filterToggle = sidebar.getByRole('button', { name: 'Filter', exact: true });
   const search = sidebar.getByRole('searchbox', { name: 'Suche', exact: true });
+  await expect(
+    sidebar.getByRole('combobox', { name: 'Stichart filtern', exact: true }),
+  ).toHaveCount(0);
+  await filterToggle.click();
+  await expect(filterToggle).toHaveAttribute('aria-expanded', 'true');
   const stitchFilter = sidebar.getByRole('combobox', { name: 'Stichart filtern', exact: true });
   const countFilter = sidebar.getByRole('combobox', {
     name: 'Anzahl Fäden filtern',
@@ -3932,6 +3938,7 @@ test('filters flosses without assigned cells', async ({ page }) => {
   await expect(candidateDialog).not.toBeVisible();
 
   const sidebar = page.locator('.floss-sidebar');
+  await sidebar.getByRole('button', { name: 'Filter', exact: true }).click();
   const unassignedFilter = sidebar.getByRole('checkbox', {
     name: 'Nur ohne Kästchen',
     exact: true,

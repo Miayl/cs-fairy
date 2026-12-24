@@ -25,6 +25,7 @@ const EN: Record<string, string> = {
     'Export extracted icons as JSON for the vector workflow',
   'Garne aus Legende extrahieren': 'Extract flosses from legend',
   Suche: 'Search',
+  Filter: 'Filter',
   'Stichart, Nummer, Blend-Nr., Icon-Name': 'Stitch type, number, blend no., icon name',
   'Stichart filtern': 'Filter by stitch type',
   Alle: 'All',
