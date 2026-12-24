@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type { FlossChanges } from '../../domain/project/actions';
   import {
     filterAndSortFlosses,
@@ -112,7 +112,7 @@
   let editNumber = $state('');
   let editNumber2 = $state('');
   let addError = $state<string | null>(null);
-  let addFormOpen = $state(flosses.length === 0);
+  let addFormOpen = $state(untrack(() => flosses.length === 0));
 
   $effect(() => {
     const activeId = activeFlossId;
@@ -144,12 +144,12 @@
     });
   });
 
-  function registerFlossItem(node: HTMLLIElement, flossId: string) {
-    flossItemElements.set(flossId, node);
-    return {
-      destroy() {
+  function registerFlossItem(flossId: string) {
+    return (node: HTMLLIElement) => {
+      flossItemElements.set(flossId, node);
+      return () => {
         if (flossItemElements.get(flossId) === node) flossItemElements.delete(flossId);
-      },
+      };
     };
   }
 
@@ -426,7 +426,7 @@
       {#each visibleFlosses as floss (floss.id)}
         <li
           class={activeFlossId === floss.id ? 'floss-item active' : 'floss-item'}
-          use:registerFlossItem={floss.id}
+          {@attach registerFlossItem(floss.id)}
         >
           {#if editingId === floss.id}
             <form class="edit-form" onsubmit={(event) => handleSave(event, floss.id)}>
