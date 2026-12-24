@@ -20,9 +20,11 @@ CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`.
    git push origin v0.2.0
    ```
 
-4. The release workflow verifies the tag, runs checks, unit tests, E2E tests and
-   the production build, then publishes a GitHub Release with generated notes
-   and `cs-fairy-v0.2.0.zip` (the static `dist/` output).
+4. The release workflow verifies that the tag matches `package.json` and
+   points to a commit on `main`, runs checks, unit tests, E2E tests and the
+   production build, then publishes a GitHub Release with generated notes and
+   `cs-fairy-v0.2.0.zip` (the static `dist/` output). A failing check prevents
+   the release from being published.
 
 ## Repository setup
 
