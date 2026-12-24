@@ -7,6 +7,7 @@
   interface Props {
     src: string;
     title: string;
+    description?: string;
     onClose: () => void;
   }
 
@@ -16,7 +17,7 @@
     resetZoom: () => void;
   }
 
-  let { src, title, onClose }: Props = $props();
+  let { src, title, description, onClose }: Props = $props();
 
   let dialogElement: HTMLDialogElement | undefined = $state();
   let viewport = $state<ImageViewportHandle | undefined>();
@@ -58,7 +59,12 @@
 >
   <div class="lightbox-content">
     <header class="lightbox-header">
-      <h2>{title}</h2>
+      <div class="lightbox-title">
+        <h2>{title}</h2>
+        {#if description?.trim()}
+          <p class="lightbox-description">{description}</p>
+        {/if}
+      </div>
       <div class="lightbox-controls">
         <ZoomControls
           {zoom}
@@ -133,10 +139,23 @@
     gap: 0.75rem;
   }
 
+  .lightbox-title {
+    min-width: 0;
+  }
+
   .lightbox-header h2 {
     margin: 0;
     overflow-wrap: anywhere;
     font-size: 1.1rem;
+  }
+
+  .lightbox-description {
+    margin: 0.25rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
   }
 
   .lightbox-controls {

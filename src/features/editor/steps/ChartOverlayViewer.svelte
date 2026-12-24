@@ -8,6 +8,7 @@
     cellPartFromCornerPoint,
     type FlossAssignment,
     type GridCellRef,
+    getImageDisplayName,
     gridCellBaseKey,
     gridCellKey,
     type ImageMarking,
@@ -254,7 +255,7 @@
         {t('Stickvorlage')}
         <select class="input" value={view.selectedImage?.id ?? ''} onchange={handleImageSelect}>
           {#each view.chartImages as image (image.id)}
-            <option value={image.id}>{image.fileName}</option>
+            <option value={image.id}>{getImageDisplayName(image)}</option>
           {/each}
         </select>
       </label>
@@ -343,7 +344,7 @@
         {:else}
           {@render markingCanvas(
             view.displayedRectifiedUrl,
-            view.selectedImage.fileName,
+            getImageDisplayName(view.selectedImage),
             createStraightenedGrid(selectedGrid),
             selectedGrid.rows,
             selectedGrid.columns,
@@ -355,7 +356,7 @@
         </p>
         <GriddingCanvas
           src={view.imageUrl}
-          fileName={view.selectedImage.fileName}
+          fileName={getImageDisplayName(view.selectedImage)}
           grid={selectedGrid}
           readOnly
         />

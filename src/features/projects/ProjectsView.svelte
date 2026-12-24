@@ -25,6 +25,7 @@
     type SupabaseSyncService,
   } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import { getLocale, t } from '../../lib/i18n.svelte';
+  import GitHubLink from '../../ui/GitHubLink.svelte';
   import Icon from '../../ui/Icon.svelte';
   import LanguageControl from '../LanguageControl.svelte';
   import ThemeControl from '../ThemeControl.svelte';
@@ -104,12 +105,7 @@
     errorMessage = null;
 
     try {
-      const [nextProjects, nextTrash] = await Promise.all([
-        repository.listProjects(),
-        repository.listTrash(),
-      ]);
-      projects = nextProjects;
-      trashEntries = nextTrash;
+      await refreshProjects();
     } catch (error) {
       console.error('Failed to load projects', error);
       errorMessage = t('Projekte konnten nicht geladen werden.');
@@ -455,6 +451,10 @@
     {/if}
   </section>
 
+  <footer class="page-footer">
+    <GitHubLink />
+  </footer>
+
   <dialog
     class="import-dialog"
     bind:this={conflictDialog}
@@ -546,6 +546,14 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
+  }
+
+  .page-footer {
+    display: flex;
+    justify-content: center;
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-border);
   }
 
   .page-header h1 {

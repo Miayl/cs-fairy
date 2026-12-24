@@ -17,6 +17,7 @@
     getFlossBrandLabel,
     getFlossIconText,
     getFlossNumberLabel,
+    getImageDisplayName,
     getStitchTypeLabel,
     isStitchTypeId,
     keyFlossCandidateId,
@@ -694,7 +695,7 @@
               disabled={scanning}
             >
               {#each keyImages as image (image.id)}
-                <option value={image.id}>{image.fileName}</option>
+                <option value={image.id}>{getImageDisplayName(image)}</option>
               {/each}
             </select>
           </label>
@@ -768,7 +769,7 @@
               {:else if keyImage.url && selectedKeyImage}
                 <ImageViewport
                   src={keyImage.url}
-                  alt={selectedKeyImage.fileName}
+                  alt={getImageDisplayName(selectedKeyImage)}
                   title={t('Legendenbereich in der Legende markieren')}
                   bind:zoom={keyPreviewZoom}
                   overlay={regionOverlay}

@@ -1,5 +1,5 @@
 import type { RealtimeChannel, Session, SupabaseClient } from '@supabase/supabase-js';
-import type { Project } from '../../domain/project/model';
+import { getImageDisplayName, type Project } from '../../domain/project/model';
 import { makeUniqueProjectName } from '../../domain/project/project-name';
 import { sha256Hex } from '../crypto/sha256';
 import { createEmptyHistory } from '../history/project-history';
@@ -468,6 +468,13 @@ export class SupabaseSyncService {
     await this.runSync();
   }
 
+  private async applyAuthenticatedSession(session: Session): Promise<void> {
+    this.applySession(session);
+    this.lastError = null;
+    this.offline = false;
+    if (this.syncEnabled) await this.runSync();
+  }
+
   async signIn(email: string, password: string): Promise<void> {
     try {
       const client = this.requireClient();
@@ -476,12 +483,7 @@ export class SupabaseSyncService {
         t('Die Anmeldung dauert zu lange.'),
       );
       if (error) throw new Error(mapAuthError(error.message));
-      if (data.session) {
-        this.applySession(data.session);
-        this.lastError = null;
-        this.offline = false;
-        if (this.syncEnabled) await this.runSync();
-      }
+      if (data.session) await this.applyAuthenticatedSession(data.session);
     } catch (error) {
       logConnectionErrorIfRelevant('sign-in', error);
       throw error;
@@ -497,10 +499,7 @@ export class SupabaseSyncService {
       );
       if (error) throw new Error(mapAuthError(error.message));
       if (data.session) {
-        this.applySession(data.session);
-        this.lastError = null;
-        this.offline = false;
-        if (this.syncEnabled) await this.runSync();
+        await this.applyAuthenticatedSession(data.session);
         return t('Konto erstellt und angemeldet.');
       }
       return t('Konto erstellt. Bitte bestätige die E-Mail-Adresse und melde dich danach an.');
@@ -1104,7 +1103,7 @@ export class SupabaseSyncService {
       projectId: item.projectId,
       projectName: project.name,
       imageId: item.imageId,
-      fileName: projectImage.fileName,
+      fileName: getImageDisplayName(projectImage),
       direction: 'upload',
       totalBytes: blob.size,
     });
@@ -1359,7 +1358,9 @@ export class SupabaseSyncService {
       const blob = await this.repository.getImageBlob(image.id);
       if (!blob) {
         throw new Error(
-          t('Lokale Bilddatei für „{name}“ wurde nicht gefunden.', { name: image.fileName }),
+          t('Lokale Bilddatei für „{name}“ wurde nicht gefunden.', {
+            name: getImageDisplayName(image),
+          }),
         );
       }
       images.push({ imageId: image.id, blob });
@@ -1521,7 +1522,7 @@ export class SupabaseSyncService {
         projectId: project.id,
         projectName: project.name,
         imageId: image.id,
-        fileName: image.fileName,
+        fileName: getImageDisplayName(image),
         direction: 'download',
         totalBytes: remote.size,
       });
@@ -1529,7 +1530,7 @@ export class SupabaseSyncService {
         const downloaded = await this.downloadStorageFile(
           remote.storage_path,
           remote.size,
-          image.fileName,
+          getImageDisplayName(image),
           (loaded, total) => this.updateImageTransfer(transferId, loaded, total),
           client,
         );

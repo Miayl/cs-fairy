@@ -1,5 +1,10 @@
 <script lang="ts">
-  import type { ImageKind, ProjectImage } from '../../../domain/project/model';
+  import {
+    getImageDisplayName,
+    type ImageKind,
+    type ProjectImage,
+  } from '../../../domain/project/model';
+  import { formatBytes } from '../../../lib/format-bytes';
   import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
@@ -12,6 +17,10 @@
     canMoveDown: boolean;
     onOpen: (image: ProjectImage, url: string) => void;
     onKindChange: (imageId: string, kind: ImageKind) => void;
+    onUpdateDetails: (
+      imageId: string,
+      changes: { displayName?: string; description?: string },
+    ) => void;
     onMove: (imageId: string, direction: 'up' | 'down') => void;
     onRemove: (imageId: string) => void;
   }
@@ -23,11 +32,16 @@
     canMoveDown,
     onOpen,
     onKindChange,
+    onUpdateDetails,
     onMove,
     onRemove,
   }: Props = $props();
 
   let selectedKind = $state<ImageKind>('chart');
+  let editDialog = $state<HTMLDialogElement>();
+  let editDisplayName = $state('');
+  let editDescription = $state('');
+  const displayName = $derived(getImageDisplayName(image));
   const preview = createImageBlobResource(() => repository, () => image.id, {
     notFoundError: t('Vorschau nicht verfügbar'),
     loadError: t('Vorschau nicht verfügbar'),
@@ -46,10 +60,23 @@
     if (preview.url) onOpen(image, preview.url);
   }
 
-  function formatFileSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  function openEditDialog(): void {
+    editDisplayName = image.displayName ?? '';
+    editDescription = image.description ?? '';
+    editDialog?.showModal();
+  }
+
+  function closeEditDialog(): void {
+    editDialog?.close();
+  }
+
+  function handleEditSubmit(event: SubmitEvent): void {
+    event.preventDefault();
+    onUpdateDetails(image.id, {
+      displayName: editDisplayName,
+      description: editDescription,
+    });
+    editDialog?.close();
   }
 </script>
 
@@ -59,7 +86,7 @@
     type="button"
     onclick={handleOpen}
     disabled={!preview.url}
-    aria-label={t('{name} im Vollbild ansehen', { name: image.fileName })}
+    aria-label={t('{name} im Vollbild ansehen', { name: displayName })}
   >
     {#if preview.url}
       <img src={preview.url} alt="" />
@@ -71,8 +98,11 @@
   </button>
 
   <div class="image-details">
-    <h3>{image.fileName}</h3>
-    <p class="image-meta">{image.width} × {image.height} px · {formatFileSize(image.size)}</p>
+    <h3>{displayName}</h3>
+    <p class="image-meta">{image.width} × {image.height} px · {formatBytes(image.size)}</p>
+    {#if image.description?.trim()}
+      <p class="image-description">{image.description}</p>
+    {/if}
 
     <label class="field-label compact-field">
       {t('Bildtyp')}
@@ -88,7 +118,7 @@
         type="button"
         onclick={handleOpen}
         disabled={!preview.url}
-        aria-label={t('{name} im Vollbild ansehen', { name: image.fileName })}
+        aria-label={t('{name} im Vollbild ansehen', { name: displayName })}
         title={t('Vollbild')}
       >
         <Icon name="expand" />
@@ -96,9 +126,18 @@
       <button
         class="button button-small icon-button"
         type="button"
+        onclick={openEditDialog}
+        aria-label={t('Bild bearbeiten')}
+        title={t('Bild bearbeiten')}
+      >
+        <Icon name="pencil" />
+      </button>
+      <button
+        class="button button-small icon-button"
+        type="button"
         onclick={() => onMove(image.id, 'up')}
         disabled={!canMoveUp}
-        aria-label={t('{name} nach oben verschieben', { name: image.fileName })}
+        aria-label={t('{name} nach oben verschieben', { name: displayName })}
         title={t('Nach oben')}
       >
         <Icon name="arrow-up" />
@@ -108,7 +147,7 @@
         type="button"
         onclick={() => onMove(image.id, 'down')}
         disabled={!canMoveDown}
-        aria-label={t('{name} nach unten verschieben', { name: image.fileName })}
+        aria-label={t('{name} nach unten verschieben', { name: displayName })}
         title={t('Nach unten')}
       >
         <Icon name="arrow-down" />
@@ -117,7 +156,7 @@
         class="button button-small icon-button danger-text"
         type="button"
         onclick={() => onRemove(image.id)}
-        aria-label={t('{name} entfernen', { name: image.fileName })}
+        aria-label={t('{name} entfernen', { name: displayName })}
         title={t('Entfernen')}
       >
         <Icon name="trash" />
@@ -125,6 +164,51 @@
     </div>
   </div>
 </article>
+
+<dialog
+  bind:this={editDialog}
+  class="image-edit-dialog"
+  aria-labelledby={`image-edit-heading-${image.id}`}
+>
+  <form class="image-edit-form" onsubmit={handleEditSubmit}>
+    <div class="dialog-header">
+      <div>
+        <h2 id={`image-edit-heading-${image.id}`}>{t('Bild bearbeiten')}</h2>
+        <p class="dialog-subtitle">
+          {t('Originaldatei: {name}', { name: image.fileName })}
+        </p>
+      </div>
+      <button
+        class="button button-ghost icon-button"
+        type="button"
+        onclick={closeEditDialog}
+        aria-label={t('Schließen')}
+        title={t('Schließen')}
+      >
+        <Icon name="close" />
+      </button>
+    </div>
+    <div class="dialog-body">
+      <label class="field-label">
+        {t('Anzeigename (optional)')}
+        <input
+          class="input"
+          type="text"
+          bind:value={editDisplayName}
+          placeholder={image.fileName}
+        />
+      </label>
+      <label class="field-label">
+        {t('Beschreibung / Kommentar (optional)')}
+        <textarea class="input" rows="4" bind:value={editDescription}></textarea>
+      </label>
+    </div>
+    <div class="dialog-footer">
+      <button class="button" type="button" onclick={closeEditDialog}>{t('Abbrechen')}</button>
+      <button class="button button-primary" type="submit">{t('Speichern')}</button>
+    </div>
+  </form>
+</dialog>
 
 <style>
   .image-card {
@@ -182,6 +266,15 @@
     font-size: 0.85rem;
   }
 
+  .image-description {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 0.88rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
   .compact-field {
     max-width: 12rem;
     font-size: 0.82rem;
@@ -201,6 +294,64 @@
 
   .danger-text {
     color: var(--color-danger);
+  }
+
+  .image-edit-dialog {
+    width: min(92vw, 32rem);
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: 0 22px 60px rgb(0 0 0 / 40%);
+  }
+
+  .image-edit-dialog::backdrop {
+    background: rgb(20 20 20 / 52%);
+  }
+
+  .image-edit-form {
+    display: grid;
+  }
+
+  .dialog-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.95rem 1.1rem 0.8rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .dialog-header h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  .dialog-subtitle {
+    margin: 0.25rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+
+  .dialog-body {
+    display: grid;
+    gap: 0.75rem;
+    padding: 1rem 1.1rem;
+  }
+
+  .dialog-body textarea.input {
+    min-height: 6rem;
+    resize: vertical;
+  }
+
+  .dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.8rem 1.1rem;
+    border-top: 1px solid var(--color-border);
   }
 
   @media (max-width: 560px) {

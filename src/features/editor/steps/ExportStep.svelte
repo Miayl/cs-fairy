@@ -5,7 +5,7 @@
     getChartExportSummaries,
     resolveChartExportMode,
   } from '../../../domain/project/export';
-  import type { Project } from '../../../domain/project/model';
+  import { getImageDisplayName, type Project } from '../../../domain/project/model';
   import { getLocale, t } from '../../../lib/i18n.svelte';
   import { buildProjectPdf, downloadProjectPdf } from '../../../lib/pdf/chart-pdf';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
@@ -106,7 +106,7 @@
           >
             <div class="export-item-info">
               <div class="export-item-title">
-                <strong>{summary.image.fileName}</strong>
+                <strong>{getImageDisplayName(summary.image)}</strong>
                 {#if summary.grid}
                   <span class="export-grid-size">
                     {t('{columns} × {rows} Kästchen', {
@@ -125,7 +125,9 @@
                 <div
                   class="export-mode-choice"
                   role="group"
-                  aria-label={t('Darstellung für {name}', { name: summary.image.fileName })}
+                  aria-label={t('Darstellung für {name}', {
+                    name: getImageDisplayName(summary.image),
+                  })}
                 >
                   <span class="export-mode-label">{t('Exportieren als:')}</span>
                   <div class="export-mode-buttons">

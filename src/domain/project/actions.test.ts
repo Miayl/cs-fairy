@@ -368,6 +368,47 @@ describe('transitionProject', () => {
     ).toHaveLength(0);
   });
 
+  it('updates and clears image display name and description with trimmed input', () => {
+    const withImage = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+    }).project;
+
+    const updated = transitionProject(withImage, {
+      type: 'updateImageDetails',
+      imageId: chartImage.id,
+      displayName: '  Cover chart  ',
+      description: '  Front page\nCheck colors  ',
+    });
+    expect(updated.project.images[0]).toMatchObject({
+      fileName: 'chart.png',
+      displayName: 'Cover chart',
+      description: 'Front page\nCheck colors',
+    });
+
+    const partial = transitionProject(updated.project, {
+      type: 'updateImageDetails',
+      imageId: chartImage.id,
+      displayName: '  ',
+    });
+    expect(partial.project.images[0]?.displayName).toBeUndefined();
+    expect(partial.project.images[0]?.description).toBe('Front page\nCheck colors');
+
+    const cleared = transitionProject(partial.project, {
+      type: 'updateImageDetails',
+      imageId: chartImage.id,
+      description: '',
+    });
+    expect(cleared.project.images[0]?.description).toBeUndefined();
+    expect(
+      transitionProject(cleared.project, {
+        type: 'updateImageDetails',
+        imageId: 'missing',
+        displayName: 'Nope',
+      }).patches,
+    ).toHaveLength(0);
+  });
+
   it('moves images within the project order', () => {
     const secondImage: ProjectImage = { ...chartImage, id: 'image-2', fileName: 'second.png' };
     const thirdImage: ProjectImage = { ...chartImage, id: 'image-3', fileName: 'third.png' };

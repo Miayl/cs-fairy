@@ -416,6 +416,72 @@ test('defaults to dark theme and switches persistently between light and dark', 
   );
 });
 
+test('links to the GitHub repository from projects and editor views', async ({ page }) => {
+  await page.goto('/');
+  const projectLink = page.getByRole('link', { name: 'Quellcode auf GitHub', exact: true });
+  await expect(projectLink).toHaveAttribute('href', 'https://github.com/Miayl/cs-fairy/');
+  await expect(projectLink).toHaveAttribute('target', '_blank');
+  await expect(projectLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+  await createProjectWithChart(page, 'E2E-GitHubLink');
+  const editorLink = page.getByRole('link', { name: 'Quellcode auf GitHub', exact: true });
+  await expect(editorLink).toHaveAttribute('href', 'https://github.com/Miayl/cs-fairy/');
+  await expect(editorLink).toHaveAttribute('target', '_blank');
+});
+
+test('renames an image and stores a description with undo and persistence', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-ImageDetails', chartFixture);
+  const imageCard = page.locator('.image-card').first();
+  await expect(imageCard.locator('h3')).toHaveText('chart.svg');
+  await imageCard.getByRole('button', { name: 'Bild bearbeiten', exact: true }).click();
+  const editDialog = page.locator('dialog.image-edit-dialog');
+  await expect(editDialog).toBeVisible();
+  await editDialog.getByLabel('Anzeigename (optional)', { exact: true }).fill('  Cover chart  ');
+  await editDialog
+    .getByLabel('Beschreibung / Kommentar (optional)', { exact: true })
+    .fill('  Front page\nCheck colors  ');
+  await editDialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(editDialog).not.toBeVisible();
+  await expect(imageCard.locator('h3')).toHaveText('Cover chart');
+  await expect(imageCard.locator('.image-description')).toContainText('Front page');
+  await expect(imageCard.locator('.image-description')).toContainText('Check colors');
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(imageCard.locator('h3')).toHaveText('chart.svg');
+  await expect(imageCard.locator('.image-description')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(imageCard.locator('h3')).toHaveText('Cover chart');
+  await expect(imageCard.locator('.image-description')).toContainText('Front page');
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Stickvorlage' }).locator('option')).toHaveText(
+    'Cover chart',
+  );
+  await page.getByRole('button', { name: 'Bilder', exact: true }).click();
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await expect(imageCard.locator('h3')).toHaveText('Cover chart');
+  await expect(imageCard.locator('.image-description')).toContainText('Check colors');
+
+  await imageCard.getByTitle('Vollbild').click();
+  const lightbox = page.locator('dialog.lightbox');
+  await expect(lightbox).toBeVisible();
+  await expect(lightbox.getByRole('heading', { name: 'Cover chart' })).toBeVisible();
+  await expect(lightbox.locator('.lightbox-description')).toContainText('Front page');
+  await lightbox.getByRole('button', { name: 'Schließen', exact: true }).click();
+
+  await imageCard.getByRole('button', { name: 'Bild bearbeiten', exact: true }).click();
+  await expect(editDialog).toBeVisible();
+  await editDialog.getByLabel('Anzeigename (optional)', { exact: true }).fill('');
+  await editDialog.getByLabel('Beschreibung / Kommentar (optional)', { exact: true }).fill('');
+  await editDialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(editDialog).not.toBeVisible();
+  await expect(imageCard.locator('h3')).toHaveText('chart.svg');
+  await expect(imageCard.locator('.image-description')).toHaveCount(0);
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+});
+
 test('exports a project as .csfairy and imports it back', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Archiv');
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
@@ -2283,7 +2349,7 @@ test('marks cells, highlights active floss cells and paints in area mode', async
   await assignmentFlossSelect.click();
   await expect(assignmentFlossItems.nth(1)).not.toHaveClass(/active/);
   await expect(page.locator('.assignment-active')).toContainText(
-    'Noch kein Garn ausgewählt – Klick auf ein Kästchen legt ein neues Garn an.',
+    'Noch kein Garn ausgewählt – bereits zugeordnete Kästchen aktivieren ihr Garn, andere Klicks legen ein neues Garn an.',
   );
   await assignmentFlossSelect.click();
   await expect(assignmentFlossItems.nth(1)).toHaveClass(/active/);
@@ -3043,6 +3109,128 @@ test('exports generated grids as vector PDF content with symbols and split stitc
   expect(content).toContain('W n');
   expect(content).toContain('BT');
   expect(content).toContain('/F2 ');
+});
+
+test('activates the assigned floss when clicking an assigned cell without active floss', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-ActivateAssigned', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  const closeCandidates = async () => {
+    if (await candidateDialog.isVisible()) {
+      await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    }
+  };
+  const clickCell = async (row: number, column: number) => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+
+  await clickCell(0, 0);
+  await closeCandidates();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('999');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  await expect(page.locator('.floss-item').nth(1)).toHaveClass(/active/);
+  await clickCell(0, 1);
+  await closeCandidates();
+
+  const flossItems = page.locator('.floss-item');
+  await flossItems.nth(1).locator('.floss-select').click();
+  await expect(flossItems.nth(1)).not.toHaveClass(/active/);
+  await expect(page.locator('.assignment-active')).toContainText('Noch kein Garn ausgewählt');
+
+  await clickCell(0, 0);
+  await expect(flossItems.nth(0)).toHaveClass(/active/);
+  await expect(flossItems.nth(1)).not.toHaveClass(/active/);
+  await expect(page.locator('.assignment-active')).toContainText('Aktives Garn:');
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+
+  await flossItems.nth(0).locator('.floss-select').click();
+  await expect(page.locator('.assignment-active')).toContainText('Noch kein Garn ausgewählt');
+  await clickCell(0, 1);
+  await expect(flossItems.nth(1)).toHaveClass(/active/);
+  await expect(flossItems.nth(0)).not.toHaveClass(/active/);
+});
+
+test('scrolls the floss sidebar to the floss activated by clicking an assigned cell', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-ActivateScroll', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+
+  const addButton = page.getByRole('button', { name: 'Garn hinzufügen', exact: true });
+  const addNumber = page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true });
+  for (let index = 0; index < 20; index += 1) {
+    await addNumber.fill(String(index + 1));
+    await addButton.click();
+  }
+  const flossItems = page.locator('.floss-item');
+  await expect(flossItems).toHaveCount(20);
+  await expect(flossItems.last()).toHaveClass(/active/);
+  const list = page.locator('.floss-list');
+  await expect.poll(async () => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+  const box = await assignmentImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  const clickAssignedCell = async () => {
+    await page.mouse.click(box.x + box.width * (0.5 / 20), box.y + box.height * (0.5 / 15));
+  };
+
+  await clickAssignedCell();
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  await expect
+    .poll(async () => {
+      if (await candidateDialog.isVisible()) return true;
+      return await page.locator('.candidate-empty-message').isVisible();
+    })
+    .toBe(true);
+  if (await candidateDialog.isVisible()) {
+    await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  }
+
+  await flossItems.last().locator('.floss-select').click();
+  await expect(page.locator('.assignment-active')).toContainText('Noch kein Garn ausgewählt');
+  await list.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await expect.poll(async () => list.evaluate((element) => element.scrollTop)).toBe(0);
+
+  await clickAssignedCell();
+  await expect(flossItems.last()).toHaveClass(/active/);
+  await expect
+    .poll(async () =>
+      list.evaluate((element) => {
+        const item = element.querySelector('.floss-item:last-child');
+        if (!item) return false;
+        const listRect = element.getBoundingClientRect();
+        const itemRect = item.getBoundingClientRect();
+        return itemRect.top >= listRect.top - 1 && itemRect.bottom <= listRect.bottom + 1;
+      }),
+    )
+    .toBe(true);
 });
 
 test('removes assigned cells with right click in Zuordnung', async ({ page }) => {
@@ -3805,6 +3993,9 @@ test('scrolls long floss lists inside the sidebar without scrolling the page', a
   expect(layout.overflowY).toBe('auto');
   expect(layout.scrollHeight).toBeGreaterThan(layout.clientHeight);
 
+  await list.evaluate((element) => {
+    element.scrollTop = 0;
+  });
   await list.hover();
   const before = await page.evaluate(() => ({
     pageScroll: window.scrollY,

@@ -1,5 +1,11 @@
 import { isGridComplete } from '../gridding/model';
-import { type GridCellRef, gridCellBaseKey, type MarkingActivityDay, type Project } from './model';
+import {
+  type GridCellRef,
+  getImageDisplayName,
+  gridCellBaseKey,
+  type MarkingActivityDay,
+  type Project,
+} from './model';
 
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 export const RECENT_DAY_COUNT = 14;
@@ -278,7 +284,7 @@ export function buildMarkingChartBuckets(
 
 export interface ImageProgress {
   imageId: string;
-  fileName: string;
+  name: string;
   totalStitches: number;
   markedStitches: number;
   remainingStitches: number;
@@ -390,7 +396,7 @@ export function getProjectStatistics(
     markedStitches += imageMarked;
     chartProgress.push({
       imageId: image.id,
-      fileName: image.fileName,
+      name: getImageDisplayName(image),
       totalStitches: imageTotal,
       markedStitches: imageMarked,
       remainingStitches: imageRemaining,

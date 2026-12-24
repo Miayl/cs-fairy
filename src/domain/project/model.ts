@@ -87,11 +87,18 @@ export interface ProjectImage {
   id: string;
   kind: ImageKind;
   fileName: string;
+  displayName?: string;
+  description?: string;
   mimeType: string;
   size: number;
   width: number;
   height: number;
   createdAt: string;
+}
+
+export function getImageDisplayName(image: Pick<ProjectImage, 'displayName' | 'fileName'>): string {
+  const displayName = image.displayName?.trim();
+  return displayName ? displayName : image.fileName;
 }
 
 export const DEFAULT_SYMBOL_THRESHOLD = 0.8;

@@ -21,6 +21,7 @@
     type ProjectStep,
     createFloss,
     flossIdentityKey,
+    getImageDisplayName,
     getProjectStepLabel,
     getFlossBrandLabel,
   } from '../../domain/project/model';
@@ -28,6 +29,7 @@
   import { createProjectCopy } from '../../lib/project-transfer/project-import';
   import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import { t } from '../../lib/i18n.svelte';
+  import GitHubLink from '../../ui/GitHubLink.svelte';
   import Icon from '../../ui/Icon.svelte';
   import LanguageControl from '../LanguageControl.svelte';
   import ThemeControl from '../ThemeControl.svelte';
@@ -226,7 +228,7 @@
         if (!blob) {
           throw new Error(
             t('Lokale Bilddatei für „{name}“ wurde nicht gefunden.', {
-              name: image.fileName,
+              name: getImageDisplayName(image),
             }),
           );
         }
@@ -316,6 +318,12 @@
       activeFlossId = null;
       flossDeselected = false;
     }
+  }
+
+  function activateFloss(flossId: string): void {
+    if (!editor.project?.flosses.some((floss) => floss.id === flossId)) return;
+    activeFlossId = flossId;
+    flossDeselected = false;
   }
 
   function selectFloss(flossId: string): void {
@@ -465,6 +473,16 @@
 
   function changeImageKind(imageId: string, kind: ImageKind): void {
     editor.dispatch({ type: 'setImageKind', imageId, kind }, 'Change image kind');
+  }
+
+  function updateImageDetails(
+    imageId: string,
+    changes: { displayName?: string; description?: string },
+  ): void {
+    editor.dispatch(
+      { type: 'updateImageDetails', imageId, ...changes },
+      'Update image details',
+    );
   }
 
   function moveImage(imageId: string, toIndex: number): void {
@@ -875,6 +893,7 @@
             onImport={importImages}
             onRemoveImage={removeImage}
             onChangeImageKind={changeImageKind}
+            onUpdateImageDetails={updateImageDetails}
             onMoveImage={moveImage}
           />
         {:else if activeStep === 'gridding'}
@@ -913,6 +932,7 @@
             onRemoveCells={removeGridCells}
             onResolveCandidates={resolveSymbolCandidates}
             onSetSymbolThreshold={setSymbolThreshold}
+            onActivateFloss={activateFloss}
           />
             {:else if activeStep === 'marking'}
               <MarkingStep
@@ -979,6 +999,10 @@
         onClose={() => (showKeyExtraction = false)}
       />
     {/if}
+
+    <footer class="editor-footer">
+      <GitHubLink />
+    </footer>
   </div>
 {:else}
   <div class="editor-state">
@@ -1002,6 +1026,14 @@
     width: min(100% - 2rem, 80rem);
     margin: 0 auto;
     padding: 1.25rem 0 3rem;
+  }
+
+  .editor-footer {
+    display: flex;
+    justify-content: center;
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-border);
   }
 
   .editor-header {

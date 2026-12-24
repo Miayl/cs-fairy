@@ -1,5 +1,9 @@
 <script lang="ts">
-  import type { ImageKind, ProjectImage } from '../../../domain/project/model';
+  import {
+    getImageDisplayName,
+    type ImageKind,
+    type ProjectImage,
+  } from '../../../domain/project/model';
   import type { ImageImportResult } from '../../../lib/images/image-import';
   import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
@@ -13,11 +17,22 @@
     onImport: (files: File[], kind: ImageKind) => Promise<ImageImportResult>;
     onRemoveImage: (imageId: string) => void;
     onChangeImageKind: (imageId: string, kind: ImageKind) => void;
+    onUpdateImageDetails: (
+      imageId: string,
+      changes: { displayName?: string; description?: string },
+    ) => void;
     onMoveImage: (imageId: string, toIndex: number) => void;
   }
 
-  let { images, repository, onImport, onRemoveImage, onChangeImageKind, onMoveImage }: Props =
-    $props();
+  let {
+    images,
+    repository,
+    onImport,
+    onRemoveImage,
+    onChangeImageKind,
+    onUpdateImageDetails,
+    onMoveImage,
+  }: Props = $props();
 
   let importKind = $state<ImageKind>('chart');
   let importing = $state(false);
@@ -188,6 +203,7 @@
               canMoveDown={index < chartImages.length - 1}
               onOpen={openLightbox}
               onKindChange={onChangeImageKind}
+              onUpdateDetails={onUpdateImageDetails}
               onMove={moveImage}
               onRemove={onRemoveImage}
             />
@@ -221,6 +237,7 @@
               canMoveDown={index < keyImages.length - 1}
               onOpen={openLightbox}
               onKindChange={onChangeImageKind}
+              onUpdateDetails={onUpdateImageDetails}
               onMove={moveImage}
               onRemove={onRemoveImage}
             />
@@ -232,7 +249,12 @@
 {/if}
 
 {#if viewing}
-  <ImageLightbox src={viewing.url} title={viewing.image.fileName} onClose={closeLightbox} />
+  <ImageLightbox
+    src={viewing.url}
+    title={getImageDisplayName(viewing.image)}
+    description={viewing.image.description}
+    onClose={closeLightbox}
+  />
 {/if}
 
 <style>

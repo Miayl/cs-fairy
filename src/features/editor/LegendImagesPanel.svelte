@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ProjectImage } from '../../domain/project/model';
+  import { getImageDisplayName, type ProjectImage } from '../../domain/project/model';
   import { t } from '../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
   import Icon from '../../ui/Icon.svelte';
@@ -79,14 +79,16 @@
       {t('Legende')}
       <select class="input" value={selectedImage?.id ?? ''} onchange={handleSelect}>
         {#each images as image (image.id)}
-          <option value={image.id}>{image.fileName}</option>
+          <option value={image.id}>{getImageDisplayName(image)}</option>
         {/each}
       </select>
     </label>
   {/if}
 
   <div class="panel-toolbar">
-    <span class="legend-file-name">{selectedImage?.fileName ?? t('Kein Bild')}</span>
+    <span class="legend-file-name"
+      >{selectedImage ? getImageDisplayName(selectedImage) : t('Kein Bild')}</span
+    >
     <ZoomControls zoom={zoom} onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={resetZoom} />
   </div>
 
@@ -98,7 +100,7 @@
     {:else if legendImage.url && selectedImage}
       <ImageViewport
         src={legendImage.url}
-        alt={selectedImage.fileName}
+        alt={getImageDisplayName(selectedImage)}
         title={t('Legende als Referenz')}
         bind:zoom
       />

@@ -463,7 +463,7 @@
             {#each stats.chartProgress as entry (entry.imageId)}
               <li class="chart-progress-item">
                 <div class="chart-progress-header">
-                  <span class="chart-progress-name">{entry.fileName}</span>
+                  <span class="chart-progress-name">{entry.name}</span>
                   <span class="chart-progress-count">
                     {t('{marked} von {total} Stichen', {
                       marked: formatNumber(entry.markedStitches),
@@ -474,7 +474,7 @@
                 <div
                   class="progress-track progress-track-small"
                   role="progressbar"
-                  aria-label={t('Fortschritt für {name}', { name: entry.fileName })}
+                  aria-label={t('Fortschritt für {name}', { name: entry.name })}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round(entry.completionPercent)}

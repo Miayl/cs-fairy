@@ -1,0 +1,31 @@
+<script lang="ts">
+  import { t } from '../lib/i18n.svelte';
+  import Icon from './Icon.svelte';
+</script>
+
+<a
+  class="github-link"
+  href="https://github.com/Miayl/cs-fairy/"
+  target="_blank"
+  rel="noopener noreferrer"
+>
+  <Icon name="github" />
+  <span>{t('Quellcode auf GitHub')}</span>
+</a>
+
+<style>
+  .github-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+    text-decoration: none;
+  }
+
+  .github-link:hover,
+  .github-link:focus-visible {
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+</style>

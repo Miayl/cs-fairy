@@ -344,7 +344,7 @@ describe('getProjectStatistics', () => {
     expect(stats.chartProgress).toEqual([
       {
         imageId: 'image-a',
-        fileName: 'image-a.png',
+        name: 'image-a.png',
         totalStitches: 6,
         markedStitches: 2,
         remainingStitches: 4,
@@ -352,7 +352,7 @@ describe('getProjectStatistics', () => {
       },
       {
         imageId: 'image-b',
-        fileName: 'image-b.png',
+        name: 'image-b.png',
         totalStitches: 4,
         markedStitches: 1,
         remainingStitches: 3,
@@ -420,5 +420,17 @@ describe('getProjectStatistics', () => {
     expect(finished.remainingStitches).toBe(0);
     expect(finished.completionPercent).toBe(100);
     expect(finished.estimatedRemainingActiveDays).toBe(0);
+  });
+
+  it('uses image display names for chart progress with file name fallback', () => {
+    const project = createProject('Stats names');
+    project.images = [
+      { ...createImage('image-a'), displayName: '  Cover  ', description: 'Front' },
+      createImage('image-b'),
+    ];
+    project.grids = [makeGrid('image-a', 1, 1), makeGrid('image-b', 1, 1)];
+
+    const stats = getProjectStatistics(project, fixedToday);
+    expect(stats.chartProgress.map((entry) => entry.name)).toEqual(['Cover', 'image-b.png']);
   });
 });
