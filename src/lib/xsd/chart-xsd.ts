@@ -13,7 +13,9 @@ import {
   isCellPart,
   type Project,
   resolveFlossBrand,
+  type XsdImagePosition,
 } from '../../domain/project/model';
+import { getEffectiveXsdImagePositions } from '../../domain/project/xsd-layout';
 import { getStitchSymbolById, type StitchSymbol } from '../symbols/stitch-symbols';
 import { getFlossColor } from './floss-colors';
 import { encodeXsdPattern, type XsdCell, type XsdColor, type XsdPaletteEntry } from './xsd-writer';
@@ -100,11 +102,52 @@ function buildPalette(flosses: readonly Floss[]): {
   return { palette, indices };
 }
 
-interface ChartGridLayout {
+interface ChartGridItem {
   imageId: string;
   rows: number;
   columns: number;
+}
+
+interface ChartGridLayout extends ChartGridItem {
   rowOffset: number;
+  columnOffset: number;
+}
+
+function arrangeChartGrids(
+  items: readonly ChartGridItem[],
+  positions: readonly XsdImagePosition[],
+): { layouts: ChartGridLayout[]; width: number; height: number } {
+  const positionByImage = new Map(positions.map((position) => [position.imageId, position]));
+  const resolved = items.map((item) => ({
+    item,
+    position: positionByImage.get(item.imageId) ?? { row: 0, column: 0 },
+  }));
+  const columnCount = resolved.reduce((max, entry) => Math.max(max, entry.position.column + 1), 0);
+  const rowCount = resolved.reduce((max, entry) => Math.max(max, entry.position.row + 1), 0);
+  const columnWidths = new Array<number>(columnCount).fill(0);
+  const rowHeights = new Array<number>(rowCount).fill(0);
+  for (const { item, position } of resolved) {
+    columnWidths[position.column] = Math.max(columnWidths[position.column] ?? 0, item.columns);
+    rowHeights[position.row] = Math.max(rowHeights[position.row] ?? 0, item.rows);
+  }
+  const columnOffsets: number[] = [];
+  let width = 0;
+  for (const columnWidth of columnWidths) {
+    columnOffsets.push(width);
+    width += columnWidth;
+  }
+  const rowOffsets: number[] = [];
+  let height = 0;
+  for (const rowHeight of rowHeights) {
+    rowOffsets.push(height);
+    height += rowHeight;
+  }
+  const layouts = resolved.map(({ item, position }) => ({
+    ...item,
+    columnOffset: columnOffsets[position.column] ?? 0,
+    rowOffset: rowOffsets[position.row] ?? 0,
+  }));
+  return { layouts, width, height };
 }
 
 function buildCells(
@@ -138,7 +181,7 @@ function buildCells(
         ) {
           continue;
         }
-        const cellIndex = (layout.rowOffset + cell.row) * width + cell.column;
+        const cellIndex = (layout.rowOffset + cell.row) * width + layout.columnOffset + cell.column;
         if (!cell.part) {
           fullCells.set(cellIndex, paletteIndex);
           continue;
@@ -166,9 +209,7 @@ function buildCells(
 
 export function buildProjectXsd(input: BuildProjectXsdInput): BuiltProjectXsd {
   const summaries = getChartExportSummaries(input.project);
-  const layouts: ChartGridLayout[] = [];
-  let width = 0;
-  let height = 0;
+  const items: ChartGridItem[] = [];
 
   for (const summary of summaries) {
     if (!summary.grid) continue;
@@ -182,19 +223,17 @@ export function buildProjectXsd(input: BuildProjectXsdInput): BuiltProjectXsd {
     ) {
       throw new Error('Für den XSD-Export wird ein gültiges Raster benötigt.');
     }
-    layouts.push({
-      imageId: summary.image.id,
-      rows,
-      columns,
-      rowOffset: height,
-    });
-    width = Math.max(width, columns);
-    height += rows;
+    items.push({ imageId: summary.image.id, rows, columns });
   }
-  if (layouts.length === 0) {
+  if (items.length === 0) {
     throw new Error('Für den XSD-Export wird mindestens ein Raster benötigt.');
   }
 
+  const effectivePositions = getEffectiveXsdImagePositions(
+    input.project.images,
+    input.project.xsdImagePositions ?? [],
+  );
+  const { layouts, width, height } = arrangeChartGrids(items, effectivePositions);
   const { palette, indices } = buildPalette(input.project.flosses);
   const cells = buildCells(width, height, layouts, input.project.assignments, indices);
   const notes = summaries

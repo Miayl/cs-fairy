@@ -224,11 +224,6 @@
     box-shadow: var(--shadow-sm);
   }
 
-  .image-card.selected {
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 1px var(--color-accent);
-  }
-
   .preview-button {
     display: grid;
     width: 100%;

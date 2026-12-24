@@ -15,7 +15,7 @@ interface ChartImageViewOptions {
   rectificationLogLabel: string;
   requireStraighteningEnabled?: boolean;
   rectifyWhen?: () => boolean;
-  selectionStorageKey?: string;
+  getSelectionStorageKey?: () => string;
 }
 
 export function createChartImageView(
@@ -25,7 +25,7 @@ export function createChartImageView(
   options: ChartImageViewOptions,
 ) {
   let selectedImageId = $state<string | null>(
-    options.selectionStorageKey ? readChartSelection(options.selectionStorageKey) : null,
+    options.getSelectionStorageKey ? readChartSelection(options.getSelectionStorageKey()) : null,
   );
   let rectifiedUrl = $state<string | null>(null);
   let rectifiedKey = $state<string | null>(null);
@@ -151,9 +151,8 @@ export function createChartImageView(
   function selectImage(event: Event): void {
     const nextImageId = (event.currentTarget as HTMLSelectElement).value;
     selectedImageId = nextImageId;
-    if (options.selectionStorageKey) {
-      writeChartSelection(options.selectionStorageKey, nextImageId);
-    }
+    const storageKey = options.getSelectionStorageKey?.();
+    if (storageKey) writeChartSelection(storageKey, nextImageId);
   }
 
   return {

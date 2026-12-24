@@ -56,7 +56,7 @@
       // Marking always uses the straightened chart image once the grid is
       // complete, just like Assignment, so cell overlays stay aligned.
       requireStraighteningEnabled: false,
-      selectionStorageKey,
+      getSelectionStorageKey: () => selectionStorageKey,
     },
   );
 

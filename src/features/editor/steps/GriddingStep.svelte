@@ -149,7 +149,7 @@
       imageLogLabel: 'grid image',
       rectificationLogLabel: 'grid image',
       rectifyWhen: () => rasterView === 'straightened',
-      selectionStorageKey,
+      getSelectionStorageKey: () => selectionStorageKey,
     },
   );
   const chartImages = $derived(chartView.chartImages);

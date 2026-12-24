@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import {
     getImageDisplayName,
     type ImageKind,
     type ProjectImage,
+    type XsdImagePosition,
   } from '../../../domain/project/model';
   import type { ImageImportResult } from '../../../lib/images/image-import';
   import { t } from '../../../lib/i18n.svelte';
@@ -11,11 +13,14 @@
   import { readChartSelection, writeChartSelection } from '../chart-selection-storage';
   import ImageCard from './ImageCard.svelte';
   import ImageLightbox from './ImageLightbox.svelte';
+  import XsdLayoutDialog from './XsdLayoutDialog.svelte';
 
   interface Props {
     images: ProjectImage[];
     repository: ProjectRepository;
     selectionStorageKey: string;
+    xsdImagePositions: XsdImagePosition[];
+    onSetXsdImagePositions: (positions: XsdImagePosition[]) => void;
     onImport: (files: File[], kind: ImageKind) => Promise<ImageImportResult>;
     onRemoveImage: (imageId: string) => void;
     onChangeImageKind: (imageId: string, kind: ImageKind) => void;
@@ -30,6 +35,8 @@
     images,
     repository,
     selectionStorageKey,
+    xsdImagePositions,
+    onSetXsdImagePositions,
     onImport,
     onRemoveImage,
     onChangeImageKind,
@@ -44,10 +51,13 @@
   let dragActive = $state(false);
   let fileInput: HTMLInputElement | undefined = $state();
   let viewing = $state<{ image: ProjectImage; url: string } | null>(null);
+  let layoutDialogOpen = $state(false);
 
   const chartImages = $derived(images.filter((image) => image.kind === 'chart'));
   const keyImages = $derived(images.filter((image) => image.kind === 'key'));
-  let rememberedChartImageId = $state<string | null>(readChartSelection(selectionStorageKey));
+  let rememberedChartImageId = $state<string | null>(
+    untrack(() => readChartSelection(selectionStorageKey)),
+  );
 
   $effect(() => {
     rememberedChartImageId = readChartSelection(selectionStorageKey);
@@ -156,7 +166,7 @@
     <p class="drop-hint">{t('Bilder hierher ziehen oder auswählen')}</p>
     <div class="import-controls">
       <label class="field-label inline-field">
-        {t('Bildtyp')}
+        <span>{t('Bildtyp')}</span>
         <select class="input" bind:value={importKind} disabled={importing}>
           <option value="chart">{t('Stickvorlage')}</option>
           <option value="key">{t('Legende')}</option>
@@ -207,6 +217,19 @@
       </div>
       <span class="count-badge">{chartImages.length}</span>
     </div>
+
+    {#if chartImages.length > 1}
+      <div class="xsd-layout-summary">
+        <span class="xsd-layout-summary-text">
+          <strong>{t('XSD-Anordnung')}</strong>
+          {t('Bestimmt die Anordnung der Stickvorlagen in der exportierten XSD.')}
+        </span>
+        <button class="button button-small" type="button" onclick={() => (layoutDialogOpen = true)}>
+          <Icon name="columns" />
+          {t('Layout ändern')}
+        </button>
+      </div>
+    {/if}
 
     {#if chartImages.length === 0}
       <p class="empty-section">{t('Keine Stickvorlagen vorhanden.')}</p>
@@ -276,6 +299,16 @@
   />
 {/if}
 
+{#if layoutDialogOpen}
+  <XsdLayoutDialog
+    images={chartImages}
+    {repository}
+    positions={xsdImagePositions}
+    onApply={onSetXsdImagePositions}
+    onClose={() => (layoutDialogOpen = false)}
+  />
+{/if}
+
 <style>
   .import-panel {
     display: grid;
@@ -333,12 +366,48 @@
   .import-controls {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     justify-content: center;
     gap: 0.65rem;
   }
 
+  .xsd-layout-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+  }
+
+  .xsd-layout-summary-text {
+    display: flex;
+    flex: 1 1 16rem;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+    line-height: 1.4;
+  }
+
+  .xsd-layout-summary-text strong {
+    color: var(--color-text);
+  }
+
   .inline-field {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .inline-field .input {
+    width: auto;
     min-width: 9rem;
   }
 
