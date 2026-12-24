@@ -170,7 +170,7 @@ function analyzeAxis(profile: Float32Array): { count: number; confidence: number
     if (bestCount % divisor !== 0) continue;
     const fundamental = bestCount / divisor;
     if (fundamental < 2) continue;
-    if ((scores[fundamental] ?? 0) >= bestScore * 0.7) {
+    if ((scores[fundamental] ?? 0) >= bestScore * 0.5) {
       bestCount = fundamental;
       bestScore = scores[fundamental] ?? bestScore;
       break;

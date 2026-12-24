@@ -146,10 +146,17 @@ yarn test        # unit tests
 yarn test:watch  # unit tests in watch mode
 ```
 
-Browser tests use Playwright/Firefox with a mocked Supabase backend:
+## Browser tests
+
+E2E tests run with Playwright against **Firefox** and **Chromium** with a mocked Supabase backend:
+
+- **Firefox (desktop)**
+- **Chromium (desktop)**
+- **iPad portrait / touch layout** (820×1180, touch input) – covered by the Playwright projects in both Firefox and Chromium
+- **Waterfox/Firefox smoke test** – optional, local
 
 ```bash
-yarn playwright install firefox
+yarn playwright install firefox chromium
 yarn test:e2e
 yarn test:e2e:waterfox   # optional smoke test (WATERFOX_BINARY/FIREFOX_BINARY/GECKODRIVER)
 ```
@@ -168,5 +175,6 @@ accepted symbols are written to `src/lib/symbols/custom-symbols.ts`.
 
 - [`REQUIREMENTS.md`](./REQUIREMENTS.md) – functional specification
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) – stack and key decisions
+- [`RELEASING.md`](./RELEASING.md) – CI, tags and GitHub releases
 - [`AGENTS.md`](../AGENTS.md) – working rules
 - [Test grid preview](./preview/testraster.svg) – sample legend and generated grid

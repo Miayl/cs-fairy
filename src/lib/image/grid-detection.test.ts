@@ -70,6 +70,69 @@ describe('grid size detection', () => {
     expect(suggestion).toMatchObject({ columns: 32, rows: 12 });
   });
 
+  it('prefers the fundamental grid when symbols repeat on a larger tile', () => {
+    const columns = 20;
+    const rows = 15;
+    const cellSize = 20;
+    const width = columns * cellSize;
+    const height = rows * cellSize;
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let index = 0; index < width * height; index += 1) {
+      data[index * 4] = 242;
+      data[index * 4 + 1] = 230;
+      data[index * 4 + 2] = 208;
+      data[index * 4 + 3] = 255;
+    }
+    const paint = (x: number, y: number, value = 45): void => {
+      const px = Math.round(x);
+      const py = Math.round(y);
+      if (px < 0 || py < 0 || px >= width || py >= height) return;
+      const offset = (py * width + px) * 4;
+      data[offset] = value;
+      data[offset + 1] = value;
+      data[offset + 2] = value;
+    };
+    const drawSegment = (x1: number, y1: number, x2: number, y2: number, value = 45): void => {
+      const steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
+      for (let step = 0; step <= steps; step += 1) {
+        const t = steps > 0 ? step / steps : 0;
+        paint(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, value);
+      }
+    };
+    for (let column = 0; column <= columns; column += 1) {
+      const x = column * cellSize;
+      for (let y = 0; y < height; y += 1) paint(x + 0.5, y);
+    }
+    for (let row = 0; row <= rows; row += 1) {
+      const y = row * cellSize;
+      for (let x = 0; x < width; x += 1) paint(x, y + 0.5);
+    }
+    for (let tileY = 0; tileY < height; tileY += 40) {
+      for (let tileX = 0; tileX < width; tileX += 40) {
+        for (const [x1, y1, x2, y2] of [
+          [6, 6, 14, 14],
+          [14, 6, 6, 14],
+          [24, 10, 28, 10],
+          [32, 10, 36, 10],
+          [5, 35, 15, 25],
+          [8, 30, 15, 34],
+          [24, 33, 30, 24],
+          [36, 33, 30, 24],
+          [31, 26, 31, 34],
+        ] as const) {
+          drawSegment(tileX + x1, tileY + y1, tileX + x2, tileY + y2);
+        }
+        for (let angle = 0; angle < Math.PI * 2; angle += 0.2) {
+          paint(tileX + 30 + Math.cos(angle) * 3.5, tileY + 10 + Math.sin(angle) * 3.5);
+          paint(tileX + 10 + Math.cos(angle) * 1.2, tileY + 28 + Math.sin(angle) * 1.2);
+        }
+      }
+    }
+
+    const suggestion = detectGridSizeFromImageData(data, width, height);
+    expect(suggestion).toMatchObject({ columns: 20, rows: 15 });
+  });
+
   it('returns null for images without a regular grid', () => {
     const width = 200;
     const height = 160;
