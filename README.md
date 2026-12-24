@@ -32,8 +32,9 @@ yarn preview   # serve dist/ locally
   bars with custom ranges starting at the first marked stitch, average, streaks
   and per-chart progress.
 - **PDF export:** one PDF for the project with a legend page (all project
-  flosses, sorted by stitch type and number, using symbol/extracted icons) and
-  one page per chart image: generated clean symbol grid or straightened image.
+  flosses grouped by stitch type with up to 4 per row, using
+  symbol/extracted icons) and one page per chart image: generated clean symbol
+  grid or straightened image.
 - **Assignment & Flosses:** 3/4 stitches, symbol matching with candidates,
   unassigned-cell count and highlight, OCR legend extraction, 259 vector
   symbols, filters and icon editor. Flosses can be activated and deactivated

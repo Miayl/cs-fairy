@@ -340,9 +340,11 @@ step 2).
   further formats such as XSD).
 - The PDF contains **page 1: legend** followed by **one chart page per
   exportable chart image**.
-- The legend lists **all flosses of the project**, sorted by stitch type and
-  then by number. Icons use the assigned vector symbol first, otherwise the
-  extracted symbol image, otherwise the floss text fallback.
+- The legend lists **all flosses of the project**, grouped into separate
+  **stitch-type categories** in the fixed stitch-type order, with numeric
+  sorting by number inside each category and up to **4 flosses per row**.
+  Icons use the assigned vector symbol first, otherwise the extracted symbol
+  image, otherwise the floss text fallback.
 - For each chart page: if the chart image has a complete grid and **every cell
   is assigned** (full cells or complementary 3/4-stitch halves), the page
   contains a generated clean grid with major grid lines and the assigned
@@ -538,13 +540,14 @@ step 2).
   unmarked}` entries per active local date), normalized on load, included in
   undo/redo and transferred with project sync/export/import.
 - **Export:** Dedicated Export tab generates one PDF for all chart images:
-  page 1 is the legend (all project flosses sorted by stitch type and number;
-  vector symbol > extracted icon image > text fallback), followed by one chart
-  page per exportable chart image: a generated clean grid when all cells are
-  assigned (including 3/4 split triangles), or the straightened image
-  otherwise. Pages are rendered with Canvas 2D and embedded as lossless
-  Flate-compressed RGB images in a lightweight PDF builder; chart images
-  without a complete grid are skipped with a hint.
+  page 1 is the legend (all project flosses grouped into separate stitch-type
+  categories with up to 4 entries per row; vector symbol > extracted icon image
+  > text fallback), followed by one chart page per exportable chart image: a
+  generated clean grid when all cells are assigned (including 3/4 split
+  triangles), or the straightened image otherwise. Pages are rendered with
+  Canvas 2D and embedded as lossless Flate-compressed RGB images in a
+  lightweight PDF builder; chart images without a complete grid are skipped
+  with a hint.
 
 ### Still open
 

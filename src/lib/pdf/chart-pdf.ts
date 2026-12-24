@@ -2,6 +2,7 @@ import type { ImageGrid } from '../../domain/gridding/model';
 import {
   buildProjectPdfFileName,
   getChartExportSummaries,
+  groupFlossesForLegend,
   sortFlossesForLegend,
 } from '../../domain/project/export';
 import {
@@ -264,53 +265,91 @@ function renderLegendPage(
     return pageToPdfImage(page);
   }
 
-  const columns = flosses.length <= 18 ? 1 : flosses.length <= 44 ? 2 : 3;
-  const rowsPerColumn = Math.ceil(flosses.length / columns);
-  const columnGap = 14;
-  const columnWidth = (contentWidth - (columns - 1) * columnGap) / columns;
-  const rowHeight = Math.min(34, (contentBottom - contentTop) / rowsPerColumn);
-  const iconSize = Math.max(9, Math.min(24, rowHeight - 8));
-  const primaryFont = Math.max(6.2, Math.min(9.5, rowHeight * 0.3));
-  const secondaryFont = Math.max(5.6, Math.min(8, rowHeight * 0.25));
+  const groups = groupFlossesForLegend(flosses);
+  const columns = 4;
+  const baseHeadingHeight = 15;
+  const baseSectionGap = 8;
+  const baseRowHeight = 30;
+  const totalRows = groups.reduce(
+    (sum, group) => sum + Math.ceil(group.flosses.length / columns),
+    0,
+  );
+  const baseHeight =
+    groups.length * baseHeadingHeight +
+    Math.max(0, groups.length - 1) * baseSectionGap +
+    totalRows * baseRowHeight;
+  const fitScale = Math.min(1, (contentBottom - contentTop) / Math.max(1, baseHeight));
+  const headingHeight = baseHeadingHeight * fitScale;
+  const sectionGap = baseSectionGap * fitScale;
+  const rowHeight = baseRowHeight * fitScale;
+  const columnGap = 8;
+  const entryWidth = (contentWidth - (columns - 1) * columnGap) / columns;
+  const iconSize = Math.max(6, Math.min(22, rowHeight * 0.68));
+  const headingFont = Math.max(5, Math.min(9, headingHeight * 0.58));
+  const primaryFont = Math.max(4.5, Math.min(9, rowHeight * 0.32));
+  const secondaryFont = Math.max(4, Math.min(7.5, rowHeight * 0.25));
 
-  for (const [index, floss] of flosses.entries()) {
-    const column = Math.floor(index / rowsPerColumn);
-    const row = index % rowsPerColumn;
-    const x = margin + column * (columnWidth + columnGap);
-    const y = contentTop + row * rowHeight;
-    const iconY = y + (rowHeight - iconSize) / 2;
-
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = GRID_LINE;
-    ctx.lineWidth = 0.55;
-    ctx.fillRect(x, iconY, iconSize, iconSize);
-    ctx.strokeRect(x, iconY, iconSize, iconSize);
-    drawFlossIcon(ctx, floss, x + iconSize / 2, iconY + iconSize / 2, iconSize * 0.78, iconImages);
-
-    const textX = x + iconSize + 6;
-    const textWidth = Math.max(10, x + columnWidth - textX);
-    const numberLabel = getFlossNumberLabel(floss) || '—';
+  let y = contentTop;
+  for (const [groupIndex, group] of groups.entries()) {
+    if (groupIndex > 0) y += sectionGap;
 
     ctx.fillStyle = INK;
-    ctx.font = `600 ${primaryFont}px ${FONT_FAMILY}`;
+    ctx.font = `700 ${headingFont}px ${FONT_FAMILY}`;
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(
-      fitText(ctx, `${getStitchTypeLabel(floss.stitchType)} · ${numberLabel}`, textWidth),
-      textX,
-      y + rowHeight * 0.43,
-    );
+    ctx.fillText(getStitchTypeLabel(group.stitchType), margin, y + headingHeight * 0.68);
 
-    ctx.fillStyle = MUTED_TEXT;
-    ctx.font = `400 ${secondaryFont}px ${FONT_FAMILY}`;
-    ctx.fillText(
-      fitText(
+    ctx.strokeStyle = GRID_LINE;
+    ctx.lineWidth = Math.max(0.35, 0.6 * fitScale);
+    ctx.beginPath();
+    ctx.moveTo(margin, y + headingHeight - 1.5);
+    ctx.lineTo(widthPt - margin, y + headingHeight - 1.5);
+    ctx.stroke();
+    y += headingHeight;
+
+    for (const [index, floss] of group.flosses.entries()) {
+      const column = index % columns;
+      const row = Math.floor(index / columns);
+      const x = margin + column * (entryWidth + columnGap);
+      const entryY = y + row * rowHeight;
+      const iconY = entryY + (rowHeight - iconSize) / 2;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = GRID_LINE;
+      ctx.lineWidth = 0.5;
+      ctx.fillRect(x, iconY, iconSize, iconSize);
+      ctx.strokeRect(x, iconY, iconSize, iconSize);
+      drawFlossIcon(
         ctx,
-        `${getFlossBrandLabel(floss.brand)} · ${formatFlossStrandCount(floss.count)}`,
-        textWidth,
-      ),
-      textX,
-      y + rowHeight * 0.76,
-    );
+        floss,
+        x + iconSize / 2,
+        iconY + iconSize / 2,
+        iconSize * 0.78,
+        iconImages,
+      );
+
+      const textX = x + iconSize + 5;
+      const textWidth = Math.max(10, x + entryWidth - textX);
+      const numberLabel = getFlossNumberLabel(floss) || '—';
+
+      ctx.fillStyle = INK;
+      ctx.font = `600 ${primaryFont}px ${FONT_FAMILY}`;
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(fitText(ctx, numberLabel, textWidth), textX, entryY + rowHeight * 0.43);
+
+      ctx.fillStyle = MUTED_TEXT;
+      ctx.font = `400 ${secondaryFont}px ${FONT_FAMILY}`;
+      ctx.fillText(
+        fitText(
+          ctx,
+          `${getFlossBrandLabel(floss.brand)} · ${formatFlossStrandCount(floss.count)}`,
+          textWidth,
+        ),
+        textX,
+        entryY + rowHeight * 0.76,
+      );
+    }
+    y += Math.ceil(group.flosses.length / columns) * rowHeight;
   }
 
   return pageToPdfImage(page);

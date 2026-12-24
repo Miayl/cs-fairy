@@ -1,6 +1,12 @@
 import { type ImageGrid, isGridComplete } from '../gridding/model';
 import { getUnassignedCells } from './assignment';
-import { type Floss, type Project, type ProjectImage, STITCH_TYPES } from './model';
+import {
+  type Floss,
+  type Project,
+  type ProjectImage,
+  STITCH_TYPES,
+  type StitchTypeId,
+} from './model';
 
 export interface ChartExportSummary {
   image: ProjectImage;
@@ -79,6 +85,24 @@ export function compareFlossesForLegend(left: Floss, right: Floss): number {
 
 export function sortFlossesForLegend(flosses: readonly Floss[]): Floss[] {
   return [...flosses].sort(compareFlossesForLegend);
+}
+
+export interface LegendFlossGroup {
+  stitchType: StitchTypeId;
+  flosses: Floss[];
+}
+
+export function groupFlossesForLegend(flosses: readonly Floss[]): LegendFlossGroup[] {
+  const groups = new Map<StitchTypeId, Floss[]>();
+  for (const floss of sortFlossesForLegend(flosses)) {
+    const group = groups.get(floss.stitchType);
+    if (group) group.push(floss);
+    else groups.set(floss.stitchType, [floss]);
+  }
+  return [...groups.entries()].map(([stitchType, groupedFlosses]) => ({
+    stitchType,
+    flosses: groupedFlosses,
+  }));
 }
 
 function sanitizeFileNamePart(value: string): string {

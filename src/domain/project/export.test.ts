@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createImageGrid } from '../gridding/model';
-import { buildProjectPdfFileName, getChartExportSummaries, sortFlossesForLegend } from './export';
+import {
+  buildProjectPdfFileName,
+  getChartExportSummaries,
+  groupFlossesForLegend,
+  sortFlossesForLegend,
+} from './export';
 import { createProject, type Floss, type ProjectImage } from './model';
 
 function createFloss(id: string, overrides: Partial<Floss> = {}): Floss {
@@ -64,6 +69,27 @@ describe('legend floss sorting', () => {
       'half-10',
       'backstitch',
       'french',
+    ]);
+  });
+
+  it('groups flosses into separate stitch-type categories in legend order', () => {
+    const flosses = [
+      createFloss('french', { stitchType: 'frenchKnot', number: '1' }),
+      createFloss('cross-10', { number: '10' }),
+      createFloss('half-2', { stitchType: 'half', number: '2' }),
+      createFloss('cross-3', { number: '3' }),
+      createFloss('quarter-1', { stitchType: 'quarter', number: '1' }),
+    ];
+    expect(
+      groupFlossesForLegend(flosses).map((group) => ({
+        stitchType: group.stitchType,
+        ids: group.flosses.map((floss) => floss.id),
+      })),
+    ).toEqual([
+      { stitchType: 'cross', ids: ['cross-3', 'cross-10'] },
+      { stitchType: 'half', ids: ['half-2'] },
+      { stitchType: 'quarter', ids: ['quarter-1'] },
+      { stitchType: 'frenchKnot', ids: ['french'] },
     ]);
   });
 });
