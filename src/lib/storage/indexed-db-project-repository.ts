@@ -37,6 +37,7 @@ import {
   resolveFlossBrand,
 } from '../../domain/project/model';
 import { makeUniqueProjectName } from '../../domain/project/project-name';
+import { normalizeMarkingActivity } from '../../domain/project/statistics';
 import {
   getStitchSymbolByCharacter,
   normalizeStitchSymbolId,
@@ -522,6 +523,9 @@ function normalizeProject(project: Project): Project {
   const storedMarkings = (stored as Partial<Project>).markings;
   const markings = normalizeMarkings(storedMarkings);
   const markingsChanged = markings !== storedMarkings;
+  const storedMarkingActivity = (stored as Partial<Project>).markingActivity;
+  const markingActivity = normalizeMarkingActivity(storedMarkingActivity);
+  const markingActivityChanged = markingActivity !== storedMarkingActivity;
   const storedKeyFlossCandidates = (stored as Partial<Project>).keyFlossCandidates;
   const keyFlossCandidates = normalizeKeyFlossCandidates(storedKeyFlossCandidates);
   const keyFlossCandidatesChanged = keyFlossCandidates !== storedKeyFlossCandidates;
@@ -538,6 +542,7 @@ function normalizeProject(project: Project): Project {
     !('threads' in stored) &&
     !assignmentsChanged &&
     !markingsChanged &&
+    !markingActivityChanged &&
     !keyFlossCandidatesChanged &&
     !keyFlossDiscardsChanged &&
     !thresholdChanged
@@ -551,6 +556,7 @@ function normalizeProject(project: Project): Project {
     flosses,
     assignments,
     markings,
+    markingActivity,
     keyFlossCandidates,
     keyFlossDiscards,
     symbolThreshold,

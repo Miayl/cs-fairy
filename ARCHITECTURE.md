@@ -21,7 +21,7 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 
 ## Modules
 
-- `src/domain` – pure project/grid/floss/marking models and actions.
+- `src/domain` – pure project/grid/floss/marking/statistics models and actions.
 - `src/features` – Projects, Editor steps, Language, Theme and Sync UI.
 - `src/lib` – storage, transfer, sync, i18n, crypto, image analysis.
 - `src/ui` – reusable components (icons, dialog/viewport helpers).
@@ -37,6 +37,10 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 - **Projects:** `Project` carries `revision`, `updatedAt` and schema version;
   names are trimmed and unique case-insensitively. Undo/redo history stays
   local (30 entries) and is excluded from archives and sync.
+- **Statistics data:** `Project.markingActivity` keeps one compact
+  `{ date, marked, unmarked }` entry per active local day; invalid/duplicate
+  entries are normalized, legacy projects default to an empty list, and
+  totals/remaining stitches are derived from complete chart grids and markings.
 - **Trash:** `deleteProject` archives project state, history and original
   image blobs locally (latest 3, source `local`/`remote`) unless
   `{ archive: false }`. Restore assigns a unique name, bumps

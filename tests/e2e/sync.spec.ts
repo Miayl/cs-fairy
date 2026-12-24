@@ -1695,10 +1695,12 @@ test('does not sync when only switching between workflow steps', async ({ page }
     'Raster',
     'Zuordnung',
     'Markieren',
+    'Statistiken',
     'Bilder',
     'Zuordnung',
     'Raster',
     'Markieren',
+    'Statistiken',
   ]) {
     await page.getByRole('button', { name: step, exact: true }).click();
   }

@@ -2295,4 +2295,105 @@ describe('transitionProject', () => {
     });
     expect(changedKind.project.markings).toEqual([]);
   });
+
+  it('records daily marking activity with unique-cell deltas', () => {
+    const grid = createImageGrid('image-1');
+    grid.rows = 2;
+    grid.columns = 3;
+    const project: Project = {
+      ...baseProject,
+      images: [chartImage],
+      grids: [grid],
+    };
+    const dayOne = new Date(2026, 0, 2, 12, 0, 0);
+    const dayTwo = new Date(2026, 0, 3, 12, 0, 0);
+
+    const marked = transitionProject(
+      project,
+      {
+        type: 'markGridCells',
+        imageId: 'image-1',
+        cells: [
+          { row: 0, column: 0 },
+          { row: 0, column: 1 },
+        ],
+      },
+      dayOne,
+    );
+    expect(marked.project.markingActivity).toEqual([
+      { date: '2026-01-02', marked: 2, unmarked: 0 },
+    ]);
+
+    const repeated = transitionProject(
+      marked.project,
+      {
+        type: 'markGridCells',
+        imageId: 'image-1',
+        cells: [
+          { row: 0, column: 0 },
+          { row: 0, column: 1 },
+        ],
+      },
+      dayOne,
+    );
+    expect(repeated.patches).toHaveLength(0);
+    expect(repeated.project.markingActivity).toEqual([
+      { date: '2026-01-02', marked: 2, unmarked: 0 },
+    ]);
+
+    const removed = transitionProject(
+      marked.project,
+      {
+        type: 'toggleMarkedCell',
+        imageId: 'image-1',
+        cell: { row: 0, column: 0 },
+      },
+      dayTwo,
+    );
+    expect(removed.project.markingActivity).toEqual([
+      { date: '2026-01-02', marked: 2, unmarked: 0 },
+      { date: '2026-01-03', marked: 0, unmarked: 1 },
+    ]);
+
+    const firstPart = transitionProject(
+      project,
+      {
+        type: 'toggleMarkedCell',
+        imageId: 'image-1',
+        cell: { row: 0, column: 0, part: 'topRight' },
+      },
+      dayOne,
+    );
+    expect(firstPart.project.markingActivity).toEqual([
+      { date: '2026-01-02', marked: 1, unmarked: 0 },
+    ]);
+
+    const complementaryPart = transitionProject(
+      firstPart.project,
+      {
+        type: 'toggleMarkedCell',
+        imageId: 'image-1',
+        cell: { row: 0, column: 0, part: 'bottomLeft' },
+      },
+      dayTwo,
+    );
+    expect(complementaryPart.project.markings[0]?.cells).toHaveLength(2);
+    expect(complementaryPart.project.markingActivity).toEqual([
+      { date: '2026-01-02', marked: 1, unmarked: 0 },
+    ]);
+
+    const clearedCell = transitionProject(
+      complementaryPart.project,
+      {
+        type: 'unmarkGridCells',
+        imageId: 'image-1',
+        cells: [{ row: 0, column: 0 }],
+      },
+      dayTwo,
+    );
+    expect(clearedCell.project.markingActivity).toEqual([
+      { date: '2026-01-02', marked: 1, unmarked: 0 },
+      { date: '2026-01-03', marked: 0, unmarked: 1 },
+    ]);
+  });
 });
