@@ -1120,21 +1120,11 @@
   .legend-toggle,
   .sidebar-toggle {
     flex: 0 0 auto;
+    gap: 0.3rem;
     height: 2.75rem;
     min-height: 2.75rem;
-    padding: 0 0.7rem;
+    padding: 0 0.6rem;
     white-space: nowrap;
-  }
-
-  @media (max-width: 900px) {
-    .sidebar-toggle {
-      width: 2.75rem;
-      padding: 0;
-    }
-
-    .sidebar-toggle-label {
-      display: none;
-    }
   }
 
   .history-button :global(svg) {

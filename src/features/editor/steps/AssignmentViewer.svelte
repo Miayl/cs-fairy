@@ -605,7 +605,6 @@
         </div>
       </div>
     </div>
-    </div>
 
     <div class="assignment-legend" aria-label={t('Farblegende')}>
       <span class="legend-item">
@@ -624,6 +623,7 @@
         <span class="legend-swatch legend-unassigned" aria-hidden="true"></span>
         {t('Nicht zugeordnet')}
       </span>
+    </div>
     </div>
 
     {#if chartView.imageLoading}
