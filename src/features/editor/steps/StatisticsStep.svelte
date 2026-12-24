@@ -702,10 +702,6 @@
     background: var(--color-bg);
   }
 
-  .summary-marked {
-    border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
-  }
-
   .summary-label {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);

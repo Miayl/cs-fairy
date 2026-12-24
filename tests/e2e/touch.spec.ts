@@ -471,6 +471,33 @@ test('bundles language and theme controls in a touch-friendly menu', async ({ pa
   await expect(menu.locator('.display-menu-panel')).not.toBeVisible();
 });
 
+test('keeps the compact display menu reachable after switching editor tabs on touch', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchDisplayTabs');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.locator('.editor-header').waitFor();
+
+  const menu = page.locator('.editor-header details.display-menu');
+  const toggle = menu.locator('summary');
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(toggle).toBeVisible();
+  await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).not.toBeVisible();
+  await toggle.click();
+  await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).toBeVisible();
+  await expect(menu.getByRole('group', { name: 'Farbschema', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(toggle).toBeVisible();
+  await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).not.toBeVisible();
+});
+
 test('opens visible keyboard shortcut help and restores focus on touch', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
   await page.goto('/');

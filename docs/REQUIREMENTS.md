@@ -54,9 +54,12 @@ initially on Firefox and Chromium-based browsers.
   warp tools (waves, intersections, reset) live in a collapsible **Fine
   adjustment** panel; the detection suggestion uses a clear primary **Apply
   suggestion** action. Language and theme controls are bundled in a
-  touch-friendly **Anzeige** menu with 44 px targets on coarse/narrow layouts.
-  On touch devices floss actions and secondary image-card actions (move, delete)
-  are available through an always-visible **…** menu while primary actions
+  touch-friendly **Anzeige** menu with 44 px targets on coarse/narrow layouts;
+  on desktop they stay inline in the editor header and remain visible across
+  all workflow step switches, while the compact menu toggle also stays
+  reachable after switching steps. On touch devices floss actions and secondary
+  image-card actions (move, delete) are available through an always-visible
+  **…** menu while primary actions
   (select floss, edit, fullscreen) stay visible; deleting a floss uses an
   in-app confirmation dialog that notes how many assigned cells are removed.
   Dialogs share the same fixed-header/fixed-footer pattern with a scrolling

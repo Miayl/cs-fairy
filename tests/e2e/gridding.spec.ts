@@ -417,6 +417,34 @@ test('defaults to dark theme and switches persistently between light and dark', 
   );
 });
 
+test('keeps language and theme controls visible across editor step switches', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-DisplayHeader');
+  const header = page.locator('.editor-header');
+  const language = header.getByRole('group', { name: 'Sprache', exact: true });
+  const colorScheme = header.getByRole('group', { name: 'Farbschema', exact: true });
+  await expect(language).toBeVisible();
+  await expect(colorScheme).toBeVisible();
+
+  for (const step of ['Raster', 'Zuordnung', 'Markieren', 'Statistiken', 'Exportieren', 'Bilder']) {
+    await page.getByRole('button', { name: step, exact: true }).click();
+    await expect(language).toBeVisible();
+    await expect(colorScheme).toBeVisible();
+  }
+
+  await page.locator('.import-panel .hint').click();
+  await expect(language).toBeVisible();
+  await expect(colorScheme).toBeVisible();
+  await language.getByRole('button', { name: 'English', exact: true }).click();
+  const englishLanguage = header.getByRole('group', { name: 'Language', exact: true });
+  const englishColorScheme = header.getByRole('group', { name: 'Color scheme', exact: true });
+  await expect(englishLanguage).toBeVisible();
+  await englishColorScheme.getByRole('button', { name: 'Light', exact: true }).click();
+  await expect(englishLanguage).toBeVisible();
+  await expect(
+    englishColorScheme.getByRole('button', { name: 'Light', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('links to the GitHub repository from projects and editor views', async ({ page }) => {
   await page.goto('/');
   const projectLink = page.getByRole('link', { name: 'Quellcode auf GitHub', exact: true });
@@ -2898,6 +2926,13 @@ test('shows marking statistics with totals, daily values, undo and persistence',
   await expect(stats.locator('.summary-remaining .summary-value')).toHaveText('297');
   await expect(stats.locator('.summary-total .summary-value')).toHaveText('300');
   await expect(stats.locator('.summary-today .summary-value')).toHaveText('3');
+  expect(
+    await stats
+      .locator('.summary-card')
+      .evaluateAll(
+        (cards) => new Set(cards.map((card) => getComputedStyle(card).borderTopColor)).size,
+      ),
+  ).toBe(1);
   await expect(stats.locator('.progress-percent')).toHaveText('1 %');
   await expect(
     stats.getByRole('progressbar', { name: 'Gesamtfortschritt', exact: true }),
