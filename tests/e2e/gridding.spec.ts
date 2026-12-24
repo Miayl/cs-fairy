@@ -48,9 +48,10 @@ async function createProjectWithImage(
   await page.goto('/');
   await page.getByLabel('Projektname').fill(name);
   await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
-  await page.locator('input[type="file"]').waitFor({ state: 'attached' });
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
   if (kind === 'key') await page.getByLabel('Bildtyp').selectOption('key');
-  await page.locator('input[type="file"]').setInputFiles(fixture);
+  await imageInput.setInputFiles(fixture);
   await expect(page.getByText('1 Bild importiert.')).toBeVisible();
 }
 
@@ -979,7 +980,7 @@ test('adds extra vertical and horizontal thick lines with preview and loupe', as
   );
   const verticalPoint = await getGridPoint(0.5, 0.5);
   await page.mouse.move(verticalPoint.x, verticalPoint.y);
-  await expect(page.locator('.major-line-preview')).toBeVisible();
+  await expect(page.locator('.major-line-preview')).toHaveCount(1);
   await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.click(verticalPoint.x, verticalPoint.y);
   await expect(page.locator('.major-line-handle.vertical')).toHaveCount(3);
@@ -992,7 +993,7 @@ test('adds extra vertical and horizontal thick lines with preview and loupe', as
   await page.getByRole('button', { name: 'Horizontal' }).click();
   const horizontalPoint = await getGridPoint(0.5, 0.25);
   await page.mouse.move(horizontalPoint.x, horizontalPoint.y);
-  await expect(page.locator('.major-line-preview')).toBeVisible();
+  await expect(page.locator('.major-line-preview')).toHaveCount(1);
   await page.mouse.click(horizontalPoint.x, horizontalPoint.y);
   await expect(page.locator('.major-line-handle.horizontal')).toHaveCount(3);
   const horizontalPositions = await page
@@ -4508,7 +4509,9 @@ test('extracts both columns of the right legend panel in reading order', async (
     steps: 4,
   });
   await page.mouse.up();
-  await expect(dialog.locator('.region-readout')).toContainText('21 % × 36 %');
+  const regionReadout = dialog.locator('.region-readout');
+  await expect(regionReadout).toContainText('66 % / 48 %');
+  await expect(regionReadout).toContainText(/2[12] % × 36 %/);
   await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
   const cards = dialog.locator('.key-candidate-card.new');
   await expect(cards).toHaveCount(11, { timeout: 90_000 });

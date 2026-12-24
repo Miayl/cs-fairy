@@ -17,7 +17,7 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 | Local persistence | IndexedDB via `idb`, image blobs as `Blob`s |
 | Transfers | `.csfairy` ZIP via `fflate`; optional Supabase Free sync |
 | OCR / matching | Tesseract.js in a lazy Web Worker; in-browser symbol matching |
-| Quality | Vitest, Playwright/Firefox E2E, optional Waterfox smoke test, Biome |
+| Quality | Vitest, Playwright/Firefox + Chromium E2E, optional Waterfox smoke test, Biome |
 
 ## Modules
 

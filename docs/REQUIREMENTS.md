@@ -4,7 +4,7 @@
 
 Browser-based application for digitizing paper embroidery patterns
 (cross-stitch patterns or embroidery patterns). Use on PC and tablet; primary focus is
-initially on Firefox.
+initially on Firefox and Chromium-based browsers.
 
 ## Basic model
 
