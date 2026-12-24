@@ -671,8 +671,8 @@ const EN: Record<string, string> = {
   'Bei deinem Durchschnitt noch ca. {count} aktive Tage.':
     'About {count} more active days at your current average.',
   'PDF-Export': 'PDF export',
-  'Alle Stickvorlagen werden in einer gemeinsamen PDF zusammengeführt: Seite 1 enthält die Legende, danach folgt je ein Chartbild als eigene Seite. Bei vollständiger Zuordnung wird ein sauberes Raster mit Symbolen generiert, sonst wird das begradigte Bild verwendet.':
-    'All chart images are combined into one PDF: page 1 contains the legend, followed by one page per chart image. When assignment is complete, a clean grid with symbols is generated; otherwise the straightened image is used.',
+  'Alle Stickvorlagen werden in einer gemeinsamen PDF zusammengeführt. Wenn genug Platz ist, stehen Legende und erstes Chartbild gemeinsam auf Seite 1; bei großen Rastern bleibt die Legende auf einer eigenen Seite. Bei vollständiger Zuordnung wird ein sauberes Raster mit Symbolen generiert, sonst wird das begradigte Bild verwendet.':
+    'All chart images are combined into one PDF. When there is enough space, the legend and the first chart share page 1; for large grids the legend stays on its own page. When assignment is complete, a clean grid with symbols is generated; otherwise the straightened image is used.',
   'PDF mit allen Chartbildern exportieren': 'Export PDF with all chart images',
   'Darstellung für {name}': 'Display for {name}',
   'Exportieren als:': 'Export as:',

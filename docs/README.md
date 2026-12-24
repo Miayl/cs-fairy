@@ -33,8 +33,9 @@ yarn preview   # serve dist/ locally
   and per-chart progress.
 - **PDF export:** one PDF for the project with a legend page (all project
   flosses grouped by stitch type with up to 4 per row, using
-  symbol/extracted icons) and one page per chart image: generated clean symbol
-  grid or straightened image (per-chart selectable when assignment is complete).
+  symbol/extracted icons) that shares page 1 with the first chart when space
+  allows, and one page per chart image: generated clean symbol grid (or
+  straightened image as per-chart choice) or straightened image.
 - **Assignment & Flosses:** 3/4 stitches, symbol matching with candidates,
   unassigned-cell count and highlight, OCR legend extraction, 259 vector
   symbols, filters and icon editor. Flosses can be activated and deactivated

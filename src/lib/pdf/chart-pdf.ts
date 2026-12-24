@@ -31,6 +31,7 @@ import {
 } from '../image/rectify';
 import type { ProjectRepository } from '../storage/project-repository';
 import { getStitchSymbolById } from '../symbols/stitch-symbols';
+import { fitChartIntoArea, MIN_COMBINED_GRID_CELL_PT } from './layout';
 import { buildPdfFromImagePages, type PdfImagePage } from './pdf-builder';
 
 const A4_WIDTH_PT = 595.28;
@@ -231,16 +232,68 @@ function drawFlossIcon(
   ctx.restore();
 }
 
-function renderLegendPage(
-  projectName: string,
-  flosses: readonly Floss[],
-  iconImages: ReadonlyMap<string, HTMLImageElement>,
-): PdfImagePage {
-  const page = createPageCanvas('portrait');
-  const { ctx, widthPt, heightPt } = page;
-  const margin = LEGEND_PAGE_MARGIN_PT;
-  const contentWidth = widthPt - margin * 2;
+interface LegendMetrics {
+  columns: number;
+  columnGap: number;
+  entryWidth: number;
+  headingHeight: number;
+  sectionGap: number;
+  rowHeight: number;
+  iconSize: number;
+  headingFont: number;
+  primaryFont: number;
+  secondaryFont: number;
+  totalHeight: number;
+}
 
+const LEGEND_CONTENT_TOP_OFFSET = 62;
+const EMPTY_LEGEND_HEIGHT = 20;
+const COMBINED_LEGEND_CHART_GAP = 14;
+
+function computeLegendMetrics(
+  groups: ReturnType<typeof groupFlossesForLegend>,
+  contentWidth: number,
+  maxHeight?: number,
+): LegendMetrics {
+  const columns = 4;
+  const columnGap = 8;
+  const baseHeadingHeight = 15;
+  const baseSectionGap = 8;
+  const baseRowHeight = 30;
+  const totalRows = groups.reduce(
+    (sum, group) => sum + Math.ceil(group.flosses.length / columns),
+    0,
+  );
+  const baseHeight =
+    groups.length * baseHeadingHeight +
+    Math.max(0, groups.length - 1) * baseSectionGap +
+    totalRows * baseRowHeight;
+  const fitScale = maxHeight === undefined ? 1 : Math.min(1, maxHeight / Math.max(1, baseHeight));
+  const headingHeight = baseHeadingHeight * fitScale;
+  const sectionGap = baseSectionGap * fitScale;
+  const rowHeight = baseRowHeight * fitScale;
+  return {
+    columns,
+    columnGap,
+    entryWidth: (contentWidth - (columns - 1) * columnGap) / columns,
+    headingHeight,
+    sectionGap,
+    rowHeight,
+    iconSize: Math.max(6, Math.min(22, rowHeight * 0.68)),
+    headingFont: Math.max(5, Math.min(9, headingHeight * 0.58)),
+    primaryFont: Math.max(4.5, Math.min(9, rowHeight * 0.32)),
+    secondaryFont: Math.max(4, Math.min(7.5, rowHeight * 0.25)),
+    totalHeight: baseHeight * fitScale,
+  };
+}
+
+function drawLegendHeader(
+  ctx: CanvasRenderingContext2D,
+  projectName: string,
+  widthPt: number,
+  margin: number,
+): void {
+  const contentWidth = widthPt - margin * 2;
   ctx.fillStyle = MUTED_TEXT;
   ctx.font = `600 9px ${FONT_FAMILY}`;
   ctx.textAlign = 'left';
@@ -257,91 +310,78 @@ function renderLegendPage(
   ctx.moveTo(margin, margin + 48);
   ctx.lineTo(widthPt - margin, margin + 48);
   ctx.stroke();
+}
 
-  const contentTop = margin + 62;
-  const contentBottom = heightPt - margin;
-
-  if (flosses.length === 0) {
+function drawLegendBody(
+  ctx: CanvasRenderingContext2D,
+  groups: ReturnType<typeof groupFlossesForLegend>,
+  iconImages: ReadonlyMap<string, HTMLImageElement>,
+  margin: number,
+  startY: number,
+  metrics: LegendMetrics,
+): number {
+  if (groups.length === 0) {
     ctx.fillStyle = MUTED_TEXT;
     ctx.font = `400 11px ${FONT_FAMILY}`;
-    ctx.fillText(t('Noch kein Garn.'), margin, contentTop + 8);
-    return pageToPdfImage(page);
-  }
-
-  const groups = groupFlossesForLegend(flosses);
-  const columns = 4;
-  const baseHeadingHeight = 15;
-  const baseSectionGap = 8;
-  const baseRowHeight = 30;
-  const totalRows = groups.reduce(
-    (sum, group) => sum + Math.ceil(group.flosses.length / columns),
-    0,
-  );
-  const baseHeight =
-    groups.length * baseHeadingHeight +
-    Math.max(0, groups.length - 1) * baseSectionGap +
-    totalRows * baseRowHeight;
-  const fitScale = Math.min(1, (contentBottom - contentTop) / Math.max(1, baseHeight));
-  const headingHeight = baseHeadingHeight * fitScale;
-  const sectionGap = baseSectionGap * fitScale;
-  const rowHeight = baseRowHeight * fitScale;
-  const columnGap = 8;
-  const entryWidth = (contentWidth - (columns - 1) * columnGap) / columns;
-  const iconSize = Math.max(6, Math.min(22, rowHeight * 0.68));
-  const headingFont = Math.max(5, Math.min(9, headingHeight * 0.58));
-  const primaryFont = Math.max(4.5, Math.min(9, rowHeight * 0.32));
-  const secondaryFont = Math.max(4, Math.min(7.5, rowHeight * 0.25));
-
-  let y = contentTop;
-  for (const [groupIndex, group] of groups.entries()) {
-    if (groupIndex > 0) y += sectionGap;
-
-    ctx.fillStyle = INK;
-    ctx.font = `700 ${headingFont}px ${FONT_FAMILY}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(getStitchTypeLabel(group.stitchType), margin, y + headingHeight * 0.68);
+    ctx.fillText(t('Noch kein Garn.'), margin, startY + 11);
+    return EMPTY_LEGEND_HEIGHT;
+  }
+
+  let y = startY;
+  for (const [groupIndex, group] of groups.entries()) {
+    if (groupIndex > 0) y += metrics.sectionGap;
+
+    ctx.fillStyle = INK;
+    ctx.font = `700 ${metrics.headingFont}px ${FONT_FAMILY}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(getStitchTypeLabel(group.stitchType), margin, y + metrics.headingHeight * 0.68);
 
     ctx.strokeStyle = GRID_LINE;
-    ctx.lineWidth = Math.max(0.35, 0.6 * fitScale);
+    ctx.lineWidth = Math.max(0.35, 0.6 * (metrics.headingHeight / 15));
     ctx.beginPath();
-    ctx.moveTo(margin, y + headingHeight - 1.5);
-    ctx.lineTo(widthPt - margin, y + headingHeight - 1.5);
+    ctx.moveTo(margin, y + metrics.headingHeight - 1.5);
+    ctx.lineTo(
+      margin + metrics.columns * metrics.entryWidth + (metrics.columns - 1) * metrics.columnGap,
+      y + metrics.headingHeight - 1.5,
+    );
     ctx.stroke();
-    y += headingHeight;
+    y += metrics.headingHeight;
 
     for (const [index, floss] of group.flosses.entries()) {
-      const column = index % columns;
-      const row = Math.floor(index / columns);
-      const x = margin + column * (entryWidth + columnGap);
-      const entryY = y + row * rowHeight;
-      const iconY = entryY + (rowHeight - iconSize) / 2;
+      const column = index % metrics.columns;
+      const row = Math.floor(index / metrics.columns);
+      const x = margin + column * (metrics.entryWidth + metrics.columnGap);
+      const entryY = y + row * metrics.rowHeight;
+      const iconY = entryY + (metrics.rowHeight - metrics.iconSize) / 2;
 
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = GRID_LINE;
       ctx.lineWidth = 0.5;
-      ctx.fillRect(x, iconY, iconSize, iconSize);
-      ctx.strokeRect(x, iconY, iconSize, iconSize);
+      ctx.fillRect(x, iconY, metrics.iconSize, metrics.iconSize);
+      ctx.strokeRect(x, iconY, metrics.iconSize, metrics.iconSize);
       drawFlossIcon(
         ctx,
         floss,
-        x + iconSize / 2,
-        iconY + iconSize / 2,
-        iconSize * 0.78,
+        x + metrics.iconSize / 2,
+        iconY + metrics.iconSize / 2,
+        metrics.iconSize * 0.78,
         iconImages,
       );
 
-      const textX = x + iconSize + 5;
-      const textWidth = Math.max(10, x + entryWidth - textX);
+      const textX = x + metrics.iconSize + 5;
+      const textWidth = Math.max(10, x + metrics.entryWidth - textX);
       const numberLabel = getFlossNumberLabel(floss) || '—';
 
       ctx.fillStyle = INK;
-      ctx.font = `600 ${primaryFont}px ${FONT_FAMILY}`;
+      ctx.font = `600 ${metrics.primaryFont}px ${FONT_FAMILY}`;
       ctx.textBaseline = 'alphabetic';
-      ctx.fillText(fitText(ctx, numberLabel, textWidth), textX, entryY + rowHeight * 0.43);
+      ctx.fillText(fitText(ctx, numberLabel, textWidth), textX, entryY + metrics.rowHeight * 0.43);
 
       ctx.fillStyle = MUTED_TEXT;
-      ctx.font = `400 ${secondaryFont}px ${FONT_FAMILY}`;
+      ctx.font = `400 ${metrics.secondaryFont}px ${FONT_FAMILY}`;
       ctx.fillText(
         fitText(
           ctx,
@@ -349,12 +389,30 @@ function renderLegendPage(
           textWidth,
         ),
         textX,
-        entryY + rowHeight * 0.76,
+        entryY + metrics.rowHeight * 0.76,
       );
     }
-    y += Math.ceil(group.flosses.length / columns) * rowHeight;
+    y += Math.ceil(group.flosses.length / metrics.columns) * metrics.rowHeight;
   }
+  return y - startY;
+}
 
+function renderLegendPage(
+  projectName: string,
+  flosses: readonly Floss[],
+  iconImages: ReadonlyMap<string, HTMLImageElement>,
+): PdfImagePage {
+  const page = createPageCanvas('portrait');
+  const { ctx, widthPt, heightPt } = page;
+  const margin = LEGEND_PAGE_MARGIN_PT;
+  const contentWidth = widthPt - margin * 2;
+  const contentTop = margin + LEGEND_CONTENT_TOP_OFFSET;
+  const contentBottom = heightPt - margin;
+  const groups = groupFlossesForLegend(flosses);
+  const metrics = computeLegendMetrics(groups, contentWidth, contentBottom - contentTop);
+
+  drawLegendHeader(ctx, projectName, widthPt, margin);
+  drawLegendBody(ctx, groups, iconImages, margin, contentTop, metrics);
   return pageToPdfImage(page);
 }
 
@@ -384,14 +442,24 @@ async function loadRectifiedImage(input: BuildChartPdfInput): Promise<HTMLImageE
   return loadImageFromBlob(rectifiedBlob, 'Begradigtes Bild konnte nicht geladen werden.');
 }
 
-async function renderRectifiedChartPage(input: BuildChartPdfInput): Promise<PdfImagePage> {
-  const image = await loadRectifiedImage(input);
+function drawRectifiedChart(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): void {
+  drawImageContain(ctx, image, x, y, width, height);
+}
+
+function renderRectifiedChartPage(image: HTMLImageElement): PdfImagePage {
   const { width, height } = naturalImageSize(image);
   const aspect = width / height;
   const page = createPageCanvas(aspect >= 1 ? 'landscape' : 'portrait');
   const { ctx, widthPt, heightPt } = page;
   const margin = PAGE_MARGIN_PT;
-  drawImageContain(ctx, image, margin, margin, widthPt - margin * 2, heightPt - margin * 2);
+  drawRectifiedChart(ctx, image, margin, margin, widthPt - margin * 2, heightPt - margin * 2);
   return pageToPdfImage(page);
 }
 
@@ -449,28 +517,24 @@ function drawSplitPart(
   ctx.restore();
 }
 
-function renderGeneratedGridPage(
-  input: BuildChartPdfInput,
-  iconImages: ReadonlyMap<string, HTMLImageElement>,
-): PdfImagePage {
-  const { project, image, grid } = input;
+function getGeneratedGridAspect(input: BuildChartPdfInput): number {
+  const { image, grid } = input;
   const rectifiedSize = getRectifiedSizeForGrid(grid, image.width, image.height);
-  const aspect = rectifiedSize
+  return rectifiedSize
     ? rectifiedSize.width / Math.max(1, rectifiedSize.height)
     : grid.columns / Math.max(1, grid.rows);
-  const page = createPageCanvas(aspect >= 1 ? 'landscape' : 'portrait');
-  const { ctx, widthPt, heightPt } = page;
-  const margin = PAGE_MARGIN_PT;
-  const availableWidth = widthPt - margin * 2;
-  const availableHeight = heightPt - margin * 2;
-  let gridWidth = availableWidth;
-  let gridHeight = gridWidth / aspect;
-  if (gridHeight > availableHeight) {
-    gridHeight = availableHeight;
-    gridWidth = gridHeight * aspect;
-  }
-  const gridX = margin + (availableWidth - gridWidth) / 2;
-  const gridY = margin + (availableHeight - gridHeight) / 2;
+}
+
+function drawGeneratedGrid(
+  ctx: CanvasRenderingContext2D,
+  input: BuildChartPdfInput,
+  iconImages: ReadonlyMap<string, HTMLImageElement>,
+  gridX: number,
+  gridY: number,
+  gridWidth: number,
+  gridHeight: number,
+): void {
+  const { project, image, grid } = input;
   const cellWidth = gridWidth / grid.columns;
   const cellHeight = gridHeight / grid.rows;
   const minCell = Math.min(cellWidth, cellHeight);
@@ -553,7 +617,121 @@ function renderGeneratedGridPage(
     ctx.lineTo(gridX + gridWidth, gridY + row * cellHeight);
     ctx.stroke();
   }
+}
 
+function renderGeneratedGridPage(
+  input: BuildChartPdfInput,
+  iconImages: ReadonlyMap<string, HTMLImageElement>,
+): PdfImagePage {
+  const { grid } = input;
+  const aspect = getGeneratedGridAspect(input);
+  const page = createPageCanvas(aspect >= 1 ? 'landscape' : 'portrait');
+  const { ctx, widthPt, heightPt } = page;
+  const margin = PAGE_MARGIN_PT;
+  const availableWidth = widthPt - margin * 2;
+  const availableHeight = heightPt - margin * 2;
+  const fit = fitChartIntoArea(aspect, availableWidth, availableHeight, grid.columns, grid.rows);
+  if (!fit) return pageToPdfImage(page);
+  const gridX = margin + (availableWidth - fit.width) / 2;
+  const gridY = margin + (availableHeight - fit.height) / 2;
+  drawGeneratedGrid(ctx, input, iconImages, gridX, gridY, fit.width, fit.height);
+  return pageToPdfImage(page);
+}
+
+type PreparedChartPage =
+  | { kind: 'grid'; input: BuildChartPdfInput; aspect: number }
+  | { kind: 'image'; input: BuildChartPdfInput; image: HTMLImageElement; aspect: number };
+
+async function prepareChartPage(
+  input: BuildChartPdfInput,
+  mode: ChartPdfMode,
+): Promise<PreparedChartPage> {
+  if (mode === 'grid') {
+    return { kind: 'grid', input, aspect: getGeneratedGridAspect(input) };
+  }
+  const image = await loadRectifiedImage(input);
+  const size = naturalImageSize(image);
+  return { kind: 'image', input, image, aspect: size.width / Math.max(1, size.height) };
+}
+
+function renderPreparedChartPage(
+  prepared: PreparedChartPage,
+  iconImages: ReadonlyMap<string, HTMLImageElement>,
+): PdfImagePage {
+  if (prepared.kind === 'grid') {
+    return renderGeneratedGridPage(prepared.input, iconImages);
+  }
+  return renderRectifiedChartPage(prepared.image);
+}
+
+interface CombinedPageCandidate {
+  orientation: 'portrait' | 'landscape';
+  contentWidth: number;
+  metrics: LegendMetrics;
+  legendHeight: number;
+  chartTop: number;
+  areaHeight: number;
+  fit: NonNullable<ReturnType<typeof fitChartIntoArea>>;
+}
+
+function renderCombinedLegendChartPage(
+  projectName: string,
+  flosses: readonly Floss[],
+  iconImages: ReadonlyMap<string, HTMLImageElement>,
+  prepared: PreparedChartPage,
+  columns: number,
+  rows: number,
+): PdfImagePage | null {
+  const groups = groupFlossesForLegend(flosses);
+  const margin = LEGEND_PAGE_MARGIN_PT;
+  const contentTop = margin + LEGEND_CONTENT_TOP_OFFSET;
+  const candidates: CombinedPageCandidate[] = [];
+
+  for (const orientation of ['portrait', 'landscape'] as const) {
+    const pageWidth = orientation === 'landscape' ? A4_HEIGHT_PT : A4_WIDTH_PT;
+    const pageHeight = orientation === 'landscape' ? A4_WIDTH_PT : A4_HEIGHT_PT;
+    const contentWidth = pageWidth - margin * 2;
+    const metrics = computeLegendMetrics(groups, contentWidth);
+    const legendHeight = groups.length === 0 ? EMPTY_LEGEND_HEIGHT : metrics.totalHeight;
+    const chartTop = contentTop + legendHeight + COMBINED_LEGEND_CHART_GAP;
+    const areaWidth = contentWidth;
+    const areaHeight = pageHeight - margin - chartTop;
+    const fit = fitChartIntoArea(prepared.aspect, areaWidth, areaHeight, columns, rows);
+    if (!fit || fit.minCellSize < MIN_COMBINED_GRID_CELL_PT) continue;
+    candidates.push({
+      orientation,
+      contentWidth,
+      metrics,
+      legendHeight,
+      chartTop,
+      areaHeight,
+      fit,
+    });
+  }
+
+  candidates.sort((left, right) => right.fit.minCellSize - left.fit.minCellSize);
+  const best = candidates[0];
+  if (!best) return null;
+
+  const page = createPageCanvas(best.orientation);
+  const { ctx, widthPt } = page;
+  drawLegendHeader(ctx, projectName, widthPt, margin);
+  drawLegendBody(ctx, groups, iconImages, margin, contentTop, best.metrics);
+  const chartX = margin + (best.contentWidth - best.fit.width) / 2;
+  const chartY = best.chartTop + (best.areaHeight - best.fit.height) / 2;
+  if (prepared.kind === 'grid') {
+    drawGeneratedGrid(
+      ctx,
+      prepared.input,
+      iconImages,
+      chartX,
+      chartY,
+      best.fit.width,
+      best.fit.height,
+    );
+  } else {
+    drawRectifiedChart(ctx, prepared.image, chartX, chartY, best.fit.width, best.fit.height);
+  }
   return pageToPdfImage(page);
 }
 
@@ -569,10 +747,12 @@ export async function buildProjectPdf(input: BuildProjectPdfInput): Promise<Buil
 
   const sortedFlosses = sortFlossesForLegend(project.flosses);
   const iconImages = await loadFlossIconImages(sortedFlosses);
-  const pages: PdfImagePage[] = [renderLegendPage(project.name, sortedFlosses, iconImages)];
+  const pages: PdfImagePage[] = [];
+  const chartPages: PdfImagePage[] = [];
   const modes: Record<string, ChartPdfMode> = {};
+  let legendCombined = false;
 
-  for (const summary of exportable) {
+  for (const [index, summary] of exportable.entries()) {
     const chartInput: BuildChartPdfInput = {
       project,
       image: summary.image,
@@ -580,13 +760,30 @@ export async function buildProjectPdf(input: BuildProjectPdfInput): Promise<Buil
       repository,
     };
     const mode = resolveChartExportMode(summary, requestedModes[summary.image.id]);
-    if (mode === 'grid') {
-      pages.push(renderGeneratedGridPage(chartInput, iconImages));
-    } else {
-      pages.push(await renderRectifiedChartPage(chartInput));
-    }
+    const prepared = await prepareChartPage(chartInput, mode);
     modes[summary.image.id] = mode;
+    if (index === 0) {
+      const combined = renderCombinedLegendChartPage(
+        project.name,
+        project.flosses,
+        iconImages,
+        prepared,
+        summary.grid.columns,
+        summary.grid.rows,
+      );
+      if (combined) {
+        pages.push(combined);
+        legendCombined = true;
+        continue;
+      }
+    }
+    chartPages.push(renderPreparedChartPage(prepared, iconImages));
   }
+
+  if (!legendCombined) {
+    pages.unshift(renderLegendPage(project.name, sortedFlosses, iconImages));
+  }
+  pages.push(...chartPages);
 
   const bytes = buildPdfFromImagePages(pages, {
     title: `${project.name} – Charts`,

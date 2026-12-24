@@ -71,7 +71,7 @@
       <div>
         <h2 id="export-heading">{t('PDF-Export')}</h2>
         <p class="export-hint">
-          {t('Alle Stickvorlagen werden in einer gemeinsamen PDF zusammengeführt: Seite 1 enthält die Legende, danach folgt je ein Chartbild als eigene Seite. Bei vollständiger Zuordnung wird ein sauberes Raster mit Symbolen generiert, sonst wird das begradigte Bild verwendet.')}
+          {t('Alle Stickvorlagen werden in einer gemeinsamen PDF zusammengeführt. Wenn genug Platz ist, stehen Legende und erstes Chartbild gemeinsam auf Seite 1; bei großen Rastern bleibt die Legende auf einer eigenen Seite. Bei vollständiger Zuordnung wird ein sauberes Raster mit Symbolen generiert, sonst wird das begradigte Bild verwendet.')}
         </p>
       </div>
       {#if summaries.length > 0}

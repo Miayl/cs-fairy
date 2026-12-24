@@ -2836,7 +2836,8 @@ test('exports all chart images in one PDF and mixes straightened images with gen
   if (!partialPath) return;
   const partialBytes = readFileSync(partialPath);
   expect(partialBytes.subarray(0, 8).toString()).toBe('%PDF-1.4');
-  expect(partialBytes.toString('latin1')).toContain('/Count 3');
+  // Small first chart combines legend and chart on page 1, second chart on page 2.
+  expect(partialBytes.toString('latin1')).toContain('/Count 2');
   await expect(page.getByText('PDF „E2E-PdfExport.pdf“ wurde exportiert.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
@@ -2903,7 +2904,7 @@ test('exports all chart images in one PDF and mixes straightened images with gen
   if (!fullPath) return;
   const fullBytes = readFileSync(fullPath);
   expect(fullBytes.subarray(0, 8).toString()).toBe('%PDF-1.4');
-  expect(fullBytes.toString('latin1')).toContain('/Count 3');
+  expect(fullBytes.toString('latin1')).toContain('/Count 2');
   expect(fullBytes.equals(partialBytes)).toBe(false);
 });
 
