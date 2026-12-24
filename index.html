@@ -7,6 +7,16 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <title>cs-fairy</title>
+    <script>
+      // Apply a saved light theme before first paint; dark is the default.
+      try {
+        if (localStorage.getItem('cs-fairy.theme') === 'light') {
+          document.documentElement.dataset.theme = 'light';
+        }
+      } catch {
+        // Storage may be unavailable; fall back to the dark default.
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>

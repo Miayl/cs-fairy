@@ -27,6 +27,7 @@
   import { getLocale, t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
   import LanguageControl from '../LanguageControl.svelte';
+  import ThemeControl from '../ThemeControl.svelte';
   import SyncControl from '../sync/SyncControl.svelte';
 
   interface Props {
@@ -301,6 +302,7 @@
     </div>
     <div class="header-actions">
       <LanguageControl />
+      <ThemeControl />
       <SyncControl {syncService} />
       <button class="button" type="button" onclick={openImportPicker} disabled={importing}>
         <Icon name="upload" />

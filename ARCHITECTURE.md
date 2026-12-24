@@ -22,7 +22,7 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 ## Modules
 
 - `src/domain` – pure project/grid/floss/marking models and actions.
-- `src/features` – Projects, Editor steps, Language and Sync UI.
+- `src/features` – Projects, Editor steps, Language, Theme and Sync UI.
 - `src/lib` – storage, transfer, sync, i18n, crypto, image analysis.
 - `src/ui` – reusable components (icons, dialog/viewport helpers).
 
@@ -148,6 +148,8 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   wave points blue and intersections vermilion. Color rules are in `AGENTS.md`.
 - i18n: English default, German switchable via header flags; German source
   keys map to English in `src/lib/i18n.svelte.ts` (`cs-fairy.language`).
+- Theme: dark default, light switchable via header sun/moon buttons; CSS
+  variables follow `data-theme` (`cs-fairy.theme`).
 
 ## Known limits / planned
 
