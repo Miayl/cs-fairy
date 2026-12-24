@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - name: Verify tag matches package.json version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [[ "${GITHUB_REF_NAME}" != "v${version}" ]]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package.json version v${version}" >&2
+            exit 1
+          fi
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+      - name: Type check
+        run: yarn check
+      - name: Lint
+        run: yarn lint
+      - name: Unit tests
+        run: yarn test
+      - name: Install Playwright Firefox
+        run: yarn playwright install --with-deps firefox
+      - name: Run E2E tests
+        run: yarn test:e2e
+      - name: Build production bundle
+        run: yarn build
+      - name: Package distribution
+        run: |
+          cd dist
+          zip -r "../cs-fairy-${GITHUB_REF_NAME}.zip" .
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset="cs-fairy-${GITHUB_REF_NAME}.zip"
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "$asset" --clobber
+          else
+            prerelease_args=()
+            if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+              prerelease_args+=(--prerelease)
+            fi
+            gh release create "${GITHUB_REF_NAME}" "$asset" \
+              --generate-notes \
+              --verify-tag \
+              "${prerelease_args[@]}"
+          fi
