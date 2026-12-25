@@ -1389,6 +1389,166 @@ export function getMajorLineSegments(
   return segments;
 }
 
+export type GridDisplacementGeometry = Pick<
+  ImageGrid,
+  | 'verticalMajorPositions'
+  | 'horizontalMajorPositions'
+  | 'verticalMajorCurves'
+  | 'horizontalMajorCurves'
+  | 'verticalMajorWaves'
+  | 'horizontalMajorWaves'
+  | 'majorLineIntersectionOffsets'
+  | 'majorLineBoundaryOffsets'
+  | 'majorLineBoundaryWaves'
+  | 'warpPoints'
+>;
+
+export interface GridLineGeometry {
+  verticalMajorCurves?: readonly (readonly number[])[];
+  horizontalMajorCurves?: readonly (readonly number[])[];
+  verticalMajorWaves?: readonly (readonly MajorLineWavePoint[])[];
+  horizontalMajorWaves?: readonly (readonly MajorLineWavePoint[])[];
+  intersectionOffsets?: readonly (readonly GridCoordinate[])[];
+  boundaryOffsets?: MajorLineBoundaryOffsets;
+  boundaryWaves?: MajorLineBoundaryWaves;
+}
+
+interface MajorSegmentLocation {
+  segmentIndex: number;
+  localT: number;
+}
+
+function locateMajorSegment(stations: readonly number[], coordinate: number): MajorSegmentLocation {
+  const count = Math.max(1, stations.length - 1);
+  if (coordinate <= 0) return { segmentIndex: 0, localT: 0 };
+  if (coordinate >= 1) return { segmentIndex: count - 1, localT: 1 };
+  for (let index = 0; index < count; index += 1) {
+    const start = stations[index] ?? 0;
+    const end = stations[index + 1] ?? 1;
+    if (coordinate <= end) {
+      const span = end - start;
+      return {
+        segmentIndex: index,
+        localT: span <= 1e-12 ? 0 : (coordinate - start) / span,
+      };
+    }
+  }
+  return { segmentIndex: count - 1, localT: 1 };
+}
+
+function interpolateAnchorOffset(
+  anchors: ReadonlyArray<{ position: number; offset: number }>,
+  coordinate: number,
+): number {
+  if (anchors.length === 0) return 0;
+  const clamped = Math.min(1, Math.max(0, coordinate));
+  for (let index = 1; index < anchors.length; index += 1) {
+    const start = anchors[index - 1];
+    const end = anchors[index];
+    if (!start || !end) continue;
+    if (clamped > end.position) continue;
+    const span = end.position - start.position;
+    const ratio = span <= 1e-12 ? 0 : (clamped - start.position) / span;
+    return start.offset + (end.offset - start.offset) * ratio;
+  }
+  return anchors.at(-1)?.offset ?? 0;
+}
+
+function getMajorLineDisplacement(
+  geometry: GridDisplacementGeometry,
+  axis: GridAxis,
+  lineIndex: number,
+  linkCoordinate: number,
+): number {
+  const positions =
+    axis === 'vertical' ? geometry.verticalMajorPositions : geometry.horizontalMajorPositions;
+  const position = positions[lineIndex];
+  if (position === undefined) return 0;
+  const stations =
+    axis === 'vertical'
+      ? [0, ...geometry.horizontalMajorPositions, 1]
+      : [0, ...geometry.verticalMajorPositions, 1];
+  const location = locateMajorSegment(stations, linkCoordinate);
+  const point = getMajorLineGridPoint(
+    axis,
+    lineIndex,
+    location.segmentIndex,
+    location.localT,
+    geometry.verticalMajorPositions,
+    geometry.horizontalMajorPositions,
+    geometry.verticalMajorCurves,
+    geometry.horizontalMajorCurves,
+    geometry.verticalMajorWaves,
+    geometry.horizontalMajorWaves,
+    geometry.majorLineIntersectionOffsets,
+    geometry.majorLineBoundaryOffsets,
+    geometry.majorLineBoundaryWaves,
+  );
+  if (!point) return 0;
+  return axis === 'vertical' ? point.u - position : point.v - position;
+}
+
+function getBoundaryDisplacement(
+  geometry: GridDisplacementGeometry,
+  edge: GridBoundaryEdge,
+  coordinate: number,
+): number {
+  const point = getGridBoundaryGridPoint(
+    edge,
+    coordinate,
+    geometry.verticalMajorPositions,
+    geometry.horizontalMajorPositions,
+    geometry.majorLineBoundaryOffsets,
+    geometry.majorLineBoundaryWaves,
+  );
+  if (edge === 'left') return point.u;
+  if (edge === 'right') return point.u - 1;
+  if (edge === 'top') return point.v;
+  return point.v - 1;
+}
+
+// Smoothly interpolates the displacement of the frame and all thick lines so
+// thin grid lines and the straightened image stay aligned with moved geometry.
+export function mapDeformedGridPoint(
+  geometry: GridDisplacementGeometry,
+  corners: CompleteGridCorners,
+  uAnchor: number,
+  vAnchor: number,
+  warpPoints: readonly NormalizedPoint[] = geometry.warpPoints,
+): NormalizedPoint {
+  const horizontalAnchors: Array<{ position: number; offset: number }> = [
+    { position: 0, offset: getBoundaryDisplacement(geometry, 'left', vAnchor) },
+  ];
+  geometry.verticalMajorPositions.forEach((position, lineIndex) => {
+    horizontalAnchors.push({
+      position,
+      offset: getMajorLineDisplacement(geometry, 'vertical', lineIndex, vAnchor),
+    });
+  });
+  horizontalAnchors.push({
+    position: 1,
+    offset: getBoundaryDisplacement(geometry, 'right', vAnchor),
+  });
+
+  const verticalAnchors: Array<{ position: number; offset: number }> = [
+    { position: 0, offset: getBoundaryDisplacement(geometry, 'top', uAnchor) },
+  ];
+  geometry.horizontalMajorPositions.forEach((position, lineIndex) => {
+    verticalAnchors.push({
+      position,
+      offset: getMajorLineDisplacement(geometry, 'horizontal', lineIndex, uAnchor),
+    });
+  });
+  verticalAnchors.push({
+    position: 1,
+    offset: getBoundaryDisplacement(geometry, 'bottom', uAnchor),
+  });
+
+  const u = uAnchor + interpolateAnchorOffset(horizontalAnchors, uAnchor);
+  const v = vAnchor + interpolateAnchorOffset(verticalAnchors, vAnchor);
+  return mapGridPoint(corners, u, v, warpPoints);
+}
+
 export function getGridLines(
   corners: CompleteGridCorners,
   rows: number,
@@ -1398,13 +1558,59 @@ export function getGridLines(
   horizontalMajorPositions: readonly number[] = [],
   verticalMajorIndexes: readonly number[] = [],
   horizontalMajorIndexes: readonly number[] = [],
+  lineGeometry: GridLineGeometry = {},
 ): GridLine[] {
+  const verticalMajorCurves = lineGeometry.verticalMajorCurves ?? [];
+  const horizontalMajorCurves = lineGeometry.horizontalMajorCurves ?? [];
+  const verticalMajorWaves = lineGeometry.verticalMajorWaves ?? [];
+  const horizontalMajorWaves = lineGeometry.horizontalMajorWaves ?? [];
+  const intersectionOffsets = lineGeometry.intersectionOffsets ?? [];
+  const boundaryOffsets = lineGeometry.boundaryOffsets ?? DEFAULT_MAJOR_LINE_BOUNDARY_OFFSETS;
+  const boundaryWaves = lineGeometry.boundaryWaves ?? DEFAULT_GRID_BOUNDARY_WAVES;
+  const displacementGeometry: GridDisplacementGeometry = {
+    verticalMajorPositions,
+    horizontalMajorPositions,
+    verticalMajorCurves,
+    horizontalMajorCurves,
+    verticalMajorWaves,
+    horizontalMajorWaves,
+    majorLineIntersectionOffsets: intersectionOffsets,
+    majorLineBoundaryOffsets: boundaryOffsets,
+    majorLineBoundaryWaves: boundaryWaves,
+    warpPoints,
+  };
+  const hasLineDeformation =
+    [...verticalMajorCurves, ...horizontalMajorCurves].some((curve) =>
+      curve.some((offset) => Math.abs(offset) > 1e-9),
+    ) ||
+    [...verticalMajorWaves, ...horizontalMajorWaves].some((lineWaves) =>
+      lineWaves.some((wave) => Math.abs(wave.offset) > 1e-9),
+    ) ||
+    !isDefaultMajorLineIntersections(intersectionOffsets) ||
+    !isDefaultMajorLineBoundaryOffsets(boundaryOffsets) ||
+    !isDefaultMajorLineBoundaryWaves(boundaryWaves);
+  const hasDeformation = hasLineDeformation || !isDefaultWarpPoints(warpPoints);
+  const sampleLine = (axis: GridAxis, position: number): NormalizedPoint[] => {
+    if (!hasDeformation) {
+      return sampleGridLine(corners, axis, position, warpPoints);
+    }
+    const points: NormalizedPoint[] = [];
+    for (let step = 0; step <= GRID_WARP_SAMPLE_SEGMENTS; step += 1) {
+      const t = step / GRID_WARP_SAMPLE_SEGMENTS;
+      points.push(
+        axis === 'vertical'
+          ? mapDeformedGridPoint(displacementGeometry, corners, position, t, warpPoints)
+          : mapDeformedGridPoint(displacementGeometry, corners, t, position, warpPoints),
+      );
+    }
+    return points;
+  };
+
   const lines: GridLine[] = [];
 
   for (let column = 0; column <= columns; column += 1) {
     lines.push({
-      points: sampleGridLine(
-        corners,
+      points: sampleLine(
         'vertical',
         mapGridCellBoundaryToPosition(
           column,
@@ -1412,7 +1618,6 @@ export function getGridLines(
           verticalMajorPositions,
           verticalMajorIndexes,
         ),
-        warpPoints,
       ),
       major: column === 0 || column === columns,
     });
@@ -1420,11 +1625,9 @@ export function getGridLines(
 
   for (let row = 0; row <= rows; row += 1) {
     lines.push({
-      points: sampleGridLine(
-        corners,
+      points: sampleLine(
         'horizontal',
         mapGridCellBoundaryToPosition(row, rows, horizontalMajorPositions, horizontalMajorIndexes),
-        warpPoints,
       ),
       major: row === 0 || row === rows,
     });
