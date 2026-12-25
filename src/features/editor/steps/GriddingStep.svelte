@@ -98,6 +98,7 @@
     onResetGridWarp: (imageId: string) => void;
     onSetGridStraightening: (imageId: string, enabled: boolean) => void;
     onOpenImages: () => void;
+    onContinue?: () => void;
     selectionStorageKey: string;
   }
 
@@ -123,6 +124,7 @@
     onResetGridWarp,
     onSetGridStraightening,
     onOpenImages,
+    onContinue,
   }: Props = $props();
 
   type RasterView = 'straightened' | 'original';
@@ -607,6 +609,12 @@
         {:else}
           <span role="status" aria-live="polite">{t('Kein Rastervorschlag erkannt – Spalten und Zeilen manuell einstellen.')}</span>
         {/if}
+        {#if grid && isGridComplete(grid.corners) && onContinue}
+          <button class="button button-small suggestion-continue" type="button" onclick={onContinue}>
+            <Icon name="arrow-right" />
+            {t('Weiter zur Zuordnung')}
+          </button>
+        {/if}
       </div>
     {/if}
 
@@ -775,6 +783,10 @@
     background: var(--color-bg);
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+  }
+
+  .suggestion-continue {
+    margin-left: auto;
   }
 
   .grid-suggestion:has(.button-primary) {

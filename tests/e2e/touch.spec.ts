@@ -812,6 +812,59 @@ test('keeps editor toolbars sticky and hints collapsible on touch', async ({ pag
   await expect(page.locator('.marking-hint')).toBeVisible();
 });
 
+test('switches the active floss from the sticky touch toolbar', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchFlossPicker');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles(gridChartFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const gridImage = page.locator('.image-stage img');
+  await expect(gridImage).toBeVisible();
+  const gridBox = await gridImage.boundingBox();
+  expect(gridBox).not.toBeNull();
+  if (!gridBox) return;
+  for (const [nx, ny] of [
+    [0.1, 0.125],
+    [0.9, 0.125],
+    [0.9, 0.875],
+    [0.1, 0.875],
+  ]) {
+    await touchTap(page, gridBox.x + gridBox.width * nx, gridBox.y + gridBox.height * ny);
+  }
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const addForm = page.locator('.add-form');
+  await addForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('111');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await addForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('222');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.assignment-active')).toContainText('222');
+
+  const pickerTrigger = page.locator('.assignment-toolbar .active-floss-picker button');
+  await expect(pickerTrigger).toBeVisible();
+  await pickerTrigger.click();
+  const pickerDialog = page.getByRole('dialog', { name: 'Garn wechseln', exact: true });
+  await expect(pickerDialog).toBeVisible();
+  await pickerDialog.getByRole('searchbox').fill('111');
+  await pickerDialog.getByRole('button', { name: /111/ }).click();
+  await expect(pickerDialog).not.toBeVisible();
+  await expect(page.locator('.assignment-active')).toContainText('111');
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expect(page.locator('.marking-active-floss')).toContainText('111');
+  await page.locator('.marking-toolbar .active-floss-picker button').click();
+  const markingPicker = page.getByRole('dialog', { name: 'Garn wechseln', exact: true });
+  await markingPicker.getByRole('searchbox').fill('222');
+  await markingPicker.getByRole('button', { name: /222/ }).click();
+  await expect(page.locator('.marking-active-floss')).toContainText('222');
+});
+
 test('opens projects from the card and deletes with a custom dialog', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
   await page.goto('/');

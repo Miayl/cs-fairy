@@ -34,7 +34,9 @@
   import Icon from '../../../ui/Icon.svelte';
   import { captureFocus, restoreFocus } from '../../../ui/focus-return';
   import ActiveFlossBadge from '../ActiveFlossBadge.svelte';
+  import { createMediaQuery } from '../../../ui/media-query.svelte.ts';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
+  import ActiveFlossPicker from '../ActiveFlossPicker.svelte';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
   interface AssignCellsInput {
@@ -68,6 +70,9 @@
     ) => void;
     onSetSymbolThreshold: (threshold: number) => void;
     onActivateFloss: (flossId: string) => void;
+    onContinue?: () => void;
+    onOpenImages?: () => void;
+    onOpenGridding?: () => void;
     selectionStorageKey: string;
   }
 
@@ -85,6 +90,9 @@
     onResolveCandidates,
     onSetSymbolThreshold,
     onActivateFloss,
+    onContinue,
+    onOpenImages,
+    onOpenGridding,
     selectionStorageKey,
   }: Props = $props();
 
@@ -161,6 +169,8 @@
   let candidateReturnFocus: HTMLElement | null = null;
   let acceptCandidatesButton = $state<HTMLButtonElement>();
   let markedCandidates = $state<Set<string>>(new Set());
+  const compactToolbarQuery = createMediaQuery('(max-width: 1100px), (pointer: coarse)');
+  const compactToolbar = $derived(compactToolbarQuery.current);
 
   const chartView = createChartImageView(
     () => images,
@@ -519,9 +529,35 @@
   }
 </script>
 
+{#snippet thresholdField()}
+  <label class="field-label threshold-field">
+    {t('Erkennungsschwelle')}
+    <span class="threshold-input">
+      <input
+        class="input"
+        type="range"
+        min="0"
+        max="100"
+        step="1"
+        value={thresholdPercent}
+        oninput={handleThresholdInput}
+        onchange={handleThresholdChange}
+      />
+      <span class="threshold-value">{thresholdPercent} %</span>
+    </span>
+  </label>
+{/snippet}
+
 <div class="chart-overlay-viewer assignment-viewer">
   {#if chartImages.length === 0}
-    <p class="empty-hint">{t('Für die Zuordnung wird zuerst eine Stickvorlage benötigt.')}</p>
+    <div class="empty-actions">
+      <p class="empty-hint">{t('Für die Zuordnung wird zuerst eine Stickvorlage benötigt.')}</p>
+      {#if onOpenImages}
+        <button class="button button-primary button-small" type="button" onclick={onOpenImages}>
+          {t('Zu den Bildern')}
+        </button>
+      {/if}
+    </div>
   {:else}
     <div class="assignment-toolbar">
     <div class="assignment-controls">
@@ -534,22 +570,9 @@
         </select>
       </label>
 
-      <label class="field-label threshold-field">
-        {t('Erkennungsschwelle')}
-        <span class="threshold-input">
-          <input
-            class="input"
-            type="range"
-            min="0"
-            max="100"
-            step="1"
-            value={thresholdPercent}
-            oninput={handleThresholdInput}
-            onchange={handleThresholdChange}
-          />
-          <span class="threshold-value">{thresholdPercent} %</span>
-        </span>
-      </label>
+      {#if !compactToolbar}
+        {@render thresholdField()}
+      {/if}
 
       <div class="assignment-active">
         {#if activeFloss}
@@ -557,6 +580,7 @@
         {:else}
           {#if splitMode}{t('Noch kein Garn ausgewählt – bereits zugeordnete Kästchen oder Dreiecke aktivieren ihr Garn, andere Klicks in eine Ecke legen ein neues Garn an.')}{:else}{t('Noch kein Garn ausgewählt – bereits zugeordnete Kästchen aktivieren ihr Garn, andere Klicks legen ein neues Garn an.')}{/if}
         {/if}
+        <ActiveFlossPicker {flosses} {activeFlossId} onSelect={onActivateFloss} />
       </div>
     </div>
 
@@ -568,6 +592,16 @@
             total: totalCells,
           })}
         </span>
+        {#if onContinue}
+          <button
+            class="button button-small assignment-next-step"
+            type="button"
+            onclick={onContinue}
+          >
+            <Icon name="arrow-right" />
+            {t('Weiter zum Markieren')}
+          </button>
+        {/if}
       </div>
     {/if}
 
@@ -624,18 +658,26 @@
           </button>
         </div>
       </div>
-      <details class="toolbar-help">
-        <summary>{t('Hinweis')}</summary>
-        <p class="assignment-hint">
-          {#if removeMode && activeFloss}
-            {t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen. Rechtsklick entfernt eine Zuordnung.')}
-          {:else if splitMode}
-            {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
-          {:else}
-            {t('Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
-          {/if}
-        </p>
-      </details>
+      <div class="toolbar-meta">
+        {#if compactToolbar}
+          <details class="toolbar-options">
+            <summary>{t('Optionen')}</summary>
+            <div class="toolbar-options-body">{@render thresholdField()}</div>
+          </details>
+        {/if}
+        <details class="toolbar-help">
+          <summary>{t('Hinweis')}</summary>
+          <p class="assignment-hint">
+            {#if removeMode && activeFloss}
+              {t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen. Rechtsklick entfernt eine Zuordnung.')}
+            {:else if splitMode}
+              {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
+            {:else}
+              {t('Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
+            {/if}
+          </p>
+        </details>
+      </div>
     </div>
 
     <div class="assignment-legend" aria-label={t('Farblegende')}>
@@ -690,9 +732,16 @@
           />
         {/if}
       {:else}
-        <p class="status-text">
-          {t('Für die Zuordnung wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
-        </p>
+        <div class="empty-actions">
+          <p class="status-text">
+            {t('Für die Zuordnung wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
+          </p>
+          {#if onOpenGridding}
+            <button class="button button-small" type="button" onclick={onOpenGridding}>
+              {t('Zum Raster')}
+            </button>
+          {/if}
+        </div>
         <GriddingCanvas
           src={chartView.imageUrl}
           fileName={getImageDisplayName(selectedImage)}
@@ -917,6 +966,46 @@
     align-items: center;
     justify-content: flex-start;
     gap: 0.45rem 0.6rem;
+  }
+
+  .toolbar-meta {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.35rem 0.8rem;
+    min-width: 0;
+  }
+
+  .toolbar-options {
+    font-size: var(--font-size-sm);
+  }
+
+  .toolbar-options summary {
+    width: fit-content;
+    cursor: pointer;
+    color: var(--color-text-muted);
+    font-weight: 600;
+    user-select: none;
+  }
+
+  .toolbar-options[open] summary {
+    margin-bottom: 0.3rem;
+    color: var(--color-text);
+  }
+
+  .toolbar-options-body {
+    max-width: 18rem;
+  }
+
+  .empty-actions {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+  }
+
+  .assignment-next-step {
+    margin-left: auto;
   }
 
   .assignment-progress {

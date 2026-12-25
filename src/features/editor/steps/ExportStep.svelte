@@ -15,9 +15,10 @@
   interface Props {
     project: Project;
     repository: ProjectRepository;
+    onOpenImages?: () => void;
   }
 
-  let { project, repository }: Props = $props();
+  let { project, repository, onOpenImages }: Props = $props();
 
   const summaries = $derived(getChartExportSummaries(project));
   const locale = $derived(getLocale() === 'de' ? 'de-DE' : 'en-US');
@@ -148,7 +149,14 @@
     {/if}
 
     {#if summaries.length === 0}
-      <p class="export-empty">{t('Für den Export wird zuerst eine Stickvorlage benötigt.')}</p>
+      <div class="export-empty">
+        <p>{t('Für den Export wird zuerst eine Stickvorlage benötigt.')}</p>
+        {#if onOpenImages}
+          <button class="button button-primary button-small" type="button" onclick={onOpenImages}>
+            {t('Zu den Bildern')}
+          </button>
+        {/if}
+      </div>
     {:else}
       <ul class="export-list">
         {#each summaries as summary (summary.image.id)}
@@ -285,9 +293,16 @@
   }
 
   .export-empty {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
     padding: var(--space-4);
     border: 1px dashed var(--color-border);
     border-radius: var(--radius-sm);
+  }
+
+  .export-empty p {
+    margin: 0;
   }
 
   .export-status {

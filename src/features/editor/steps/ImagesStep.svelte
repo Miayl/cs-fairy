@@ -24,6 +24,7 @@
     images: ProjectImage[];
     coloredCharts: boolean;
     onSetColoredCharts: (colored: boolean) => void;
+    onContinue?: () => void;
     repository: ProjectRepository;
     selectionStorageKey: string;
     xsdImagePositions: XsdImagePosition[];
@@ -43,6 +44,7 @@
     images,
     coloredCharts,
     onSetColoredCharts,
+    onContinue,
     repository,
     selectionStorageKey,
     xsdImagePositions,
@@ -206,6 +208,12 @@
           <option value="colored">{t('Bunt')}</option>
         </select>
       </label>
+      {#if chartImages.length > 0 && onContinue}
+        <button class="button" type="button" onclick={onContinue}>
+          <Icon name="arrow-right" />
+          {t('Weiter zum Raster')}
+        </button>
+      {/if}
       <button
         class="button button-primary"
         type="button"

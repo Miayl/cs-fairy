@@ -19,6 +19,7 @@
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
   import ActiveFlossBadge from '../ActiveFlossBadge.svelte';
+  import ActiveFlossPicker from '../ActiveFlossPicker.svelte';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
@@ -34,6 +35,10 @@
     onToggleMarkedCell: (imageId: string, cell: GridCellRef) => void;
     onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
     onUnmarkCells: (imageId: string, cells: GridCellRef[]) => void;
+    onActivateFloss?: (flossId: string) => void;
+    onContinue?: () => void;
+    onOpenImages?: () => void;
+    onOpenGridding?: () => void;
     selectionStorageKey: string;
   }
 
@@ -49,6 +54,10 @@
     onToggleMarkedCell,
     onMarkCells,
     onUnmarkCells,
+    onActivateFloss,
+    onContinue,
+    onOpenImages,
+    onOpenGridding,
     selectionStorageKey,
   }: Props = $props();
 
@@ -261,7 +270,14 @@
 
 <div class="chart-overlay-viewer">
   {#if view.chartImages.length === 0}
-    <p class="empty-hint">{t('Für das Markieren wird zuerst eine Stickvorlage benötigt.')}</p>
+    <div class="empty-actions">
+      <p class="empty-hint">{t('Für das Markieren wird zuerst eine Stickvorlage benötigt.')}</p>
+      {#if onOpenImages}
+        <button class="button button-primary button-small" type="button" onclick={onOpenImages}>
+          {t('Zu den Bildern')}
+        </button>
+      {/if}
+    </div>
   {:else}
     <div class="marking-toolbar">
       <label class="field-label image-field">
@@ -319,24 +335,34 @@
         {:else}
           <span class="marking-active-floss muted">{t('Kein Garn aktiv')}</span>
         {/if}
+        {#if onActivateFloss}
+          <ActiveFlossPicker {flosses} {activeFlossId} onSelect={onActivateFloss} />
+        {/if}
+        {#if selectedGrid && gridComplete && onContinue}
+          <button class="button button-small marking-next-step" type="button" onclick={onContinue}>
+            <Icon name="arrow-right" />
+            {t('Weiter zu Statistiken')}
+          </button>
+        {/if}
       </div>
 
-      <details class="toolbar-help">
-        <summary>{t('Hinweis')}</summary>
-        <p class="marking-hint">
-          {#if splitMode}
-            {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.')}
-          {:else if toolMode === 'area'}
-            {t('Mit gedrückter Maustaste über die Kästchen ziehen, um sie als fertig zu markieren.')}
-          {:else if toolMode === 'erase'}
-            {t('Kästchen anklicken oder mit gedrückter Maustaste überstreichen, um Markierungen zu entfernen. Rechtsklick entfernt eine Markierung.')}
-          {:else}
-            {t('Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt eine Markierung.')}
-          {/if}
-        </p>
-      </details>
+      <div class="toolbar-meta">
+        <details class="toolbar-help">
+          <summary>{t('Hinweis')}</summary>
+          <p class="marking-hint">
+            {#if splitMode}
+              {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.')}
+            {:else if toolMode === 'area'}
+              {t('Mit gedrückter Maustaste über die Kästchen ziehen, um sie als fertig zu markieren.')}
+            {:else if toolMode === 'erase'}
+              {t('Kästchen anklicken oder mit gedrückter Maustaste überstreichen, um Markierungen zu entfernen. Rechtsklick entfernt eine Markierung.')}
+            {:else}
+              {t('Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt eine Markierung.')}
+            {/if}
+          </p>
+        </details>
 
-      <div class="marking-legend" aria-label={t('Farblegende')}>
+        <div class="marking-legend" aria-label={t('Farblegende')}>
         <span class="legend-item">
           <span class="legend-swatch legend-marked" aria-hidden="true"></span>
           {t('fertig markiert')}
@@ -351,6 +377,7 @@
             {t('Kein Garn aktiv – Garn in der Seitenleiste anklicken zum Hervorheben')}
           </span>
         {/if}
+        </div>
       </div>
     </div>
 
@@ -374,9 +401,16 @@
           )}
         {/if}
       {:else}
-        <p class="status-text">
-          {t('Für das Markieren wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
-        </p>
+        <div class="empty-actions">
+          <p class="status-text">
+            {t('Für das Markieren wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
+          </p>
+          {#if onOpenGridding}
+            <button class="button button-small" type="button" onclick={onOpenGridding}>
+              {t('Zum Raster')}
+            </button>
+          {/if}
+        </div>
         <GriddingCanvas
           src={view.imageUrl}
           fileName={getImageDisplayName(view.selectedImage)}
@@ -419,6 +453,14 @@
 
   .marking-active-floss.muted {
     font-style: italic;
+  }
+
+  .toolbar-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.35rem 0.8rem;
+    min-width: 0;
   }
 
   .toolbar-help {
@@ -502,6 +544,16 @@
 
   .legend-muted {
     font-style: italic;
+  }
+
+  .empty-actions {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+  }
+
+  .marking-next-step {
+    margin-left: auto;
   }
 
   .empty-hint,

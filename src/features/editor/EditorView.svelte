@@ -923,6 +923,7 @@
             images={project.images}
             coloredCharts={project.coloredCharts}
             onSetColoredCharts={setColoredCharts}
+            onContinue={() => selectStep('gridding')}
             {repository}
             selectionStorageKey={chartSelectionStorageKey(project.id, 'images')}
             xsdImagePositions={project.xsdImagePositions}
@@ -957,6 +958,7 @@
             onResetGridWarp={resetGridWarp}
             onSetGridStraightening={setGridStraightening}
             onOpenImages={() => selectStep('images')}
+            onContinue={() => selectStep('tracing')}
           />
         {:else if activeStep === 'tracing'}
           <TracingStep
@@ -974,6 +976,9 @@
             onResolveCandidates={resolveSymbolCandidates}
             onSetSymbolThreshold={setSymbolThreshold}
             onActivateFloss={activateFloss}
+            onContinue={() => selectStep('marking')}
+            onOpenImages={() => selectStep('images')}
+            onOpenGridding={() => selectStep('gridding')}
           />
             {:else if activeStep === 'marking'}
               <MarkingStep
@@ -989,6 +994,10 @@
                 onToggleMarkedCell={toggleMarkedCell}
                 onMarkCells={markGridCells}
                 onUnmarkCells={unmarkGridCells}
+                onActivateFloss={activateFloss}
+                onContinue={() => selectStep('statistics')}
+                onOpenImages={() => selectStep('images')}
+                onOpenGridding={() => selectStep('gridding')}
               />
             {:else if activeStep === 'statistics'}
               <StatisticsStep
@@ -996,9 +1005,11 @@
                 grids={project.grids ?? []}
                 markings={project.markings ?? []}
                 markingActivity={project.markingActivity ?? []}
+                onContinue={() => selectStep('export')}
+                onOpenGridding={() => selectStep('gridding')}
               />
             {:else}
-              <ExportStep {project} {repository} />
+              <ExportStep {project} {repository} onOpenImages={() => selectStep('images')} />
             {/if}
           </div>
           {#if legendImagesOpen}

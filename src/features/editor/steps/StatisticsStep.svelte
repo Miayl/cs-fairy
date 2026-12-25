@@ -34,9 +34,11 @@
     grids: ImageGrid[];
     markings: ImageMarking[];
     markingActivity: MarkingActivityDay[];
+    onContinue?: () => void;
+    onOpenGridding?: () => void;
   }
 
-  let { images, grids, markings, markingActivity }: Props = $props();
+  let { images, grids, markings, markingActivity, onContinue, onOpenGridding }: Props = $props();
 
   let chartScale = $state<ActivityChartScale>('day');
   let rangeOverrides = $state<Partial<Record<ActivityChartScale, MarkingChartRange>>>({});
@@ -306,6 +308,11 @@
     <p class="statistics-empty">
       {t('Für die Statistiken wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
     </p>
+    {#if onOpenGridding}
+      <button class="button button-small statistics-empty-action" type="button" onclick={onOpenGridding}>
+        {t('Zum Raster')}
+      </button>
+    {/if}
   </section>
 {:else}
   <div class="statistics-step">
@@ -317,7 +324,15 @@
             {t('Fortschritt über alle Stickvorlagen mit vollständigem Raster.')}
           </p>
         </div>
-        <strong class="progress-percent">{formatPercent(stats.completionPercent)}</strong>
+        <div class="progress-header-actions">
+          <strong class="progress-percent">{formatPercent(stats.completionPercent)}</strong>
+          {#if onContinue}
+            <button class="button button-small" type="button" onclick={onContinue}>
+              <Icon name="arrow-right" />
+              {t('Weiter zum Export')}
+            </button>
+          {/if}
+        </div>
       </div>
       <div
         class="progress-track"
@@ -654,10 +669,22 @@
     gap: var(--space-3);
   }
 
+  .progress-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
   .progress-percent {
     color: var(--color-accent);
     font-size: var(--font-size-xl);
     font-variant-numeric: tabular-nums;
+  }
+
+  .statistics-empty-action {
+    margin-top: var(--space-3);
   }
 
   .statistics-hint {

@@ -2331,6 +2331,25 @@ async function placeGridChartCorners(page: Page): Promise<void> {
   await expect(page.locator('.corner-marker')).toHaveCount(4);
 }
 
+test('guides the user through the workflow with contextual next-step actions', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-WorkflowGuide', gridChartFixture);
+  await page.getByRole('button', { name: 'Weiter zum Raster', exact: true }).click();
+  await expect(page.locator('.step-button.active')).toHaveText('Raster');
+
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Weiter zur Zuordnung', exact: true }).click();
+  await expect(page.locator('.step-button.active')).toHaveText('Zuordnung');
+
+  await page.getByRole('button', { name: 'Weiter zum Markieren', exact: true }).click();
+  await expect(page.locator('.step-button.active')).toHaveText('Markieren');
+
+  await page.getByRole('button', { name: 'Weiter zu Statistiken', exact: true }).click();
+  await expect(page.locator('.step-button.active')).toHaveText('Statistiken');
+
+  await page.getByRole('button', { name: 'Weiter zum Export', exact: true }).click();
+  await expect(page.locator('.step-button.active')).toHaveText('Exportieren');
+});
+
 test('suggests grid columns and rows automatically from the chart image', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-GridDetection', gridChartFixture);
   await page.getByRole('button', { name: 'Raster', exact: true }).click();

@@ -22,6 +22,10 @@
     onToggleMarkedCell: (imageId: string, cell: GridCellRef) => void;
     onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
     onUnmarkCells: (imageId: string, cells: GridCellRef[]) => void;
+    onActivateFloss?: (flossId: string) => void;
+    onContinue?: () => void;
+    onOpenImages?: () => void;
+    onOpenGridding?: () => void;
     selectionStorageKey: string;
   }
 
@@ -37,6 +41,10 @@
     onToggleMarkedCell,
     onMarkCells,
     onUnmarkCells,
+    onActivateFloss,
+    onContinue,
+    onOpenImages,
+    onOpenGridding,
     selectionStorageKey,
   }: Props = $props();
 </script>
@@ -54,6 +62,10 @@
     {onToggleMarkedCell}
     {onMarkCells}
     {onUnmarkCells}
+    {onActivateFloss}
+    {onContinue}
+    {onOpenImages}
+    {onOpenGridding}
     {selectionStorageKey}
   />
 </div>

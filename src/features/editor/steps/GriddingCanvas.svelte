@@ -1021,6 +1021,12 @@
     const context = `${fileName}:${grid?.columns ?? 0}:${grid?.rows ?? 0}`;
     if (context === lastGridContext) return;
     lastGridContext = context;
+    // Keep a selected corner when an automatic grid-size suggestion updates
+    // the dimensions; the corner itself still exists. Other selections reset.
+    if (selectedCornerId && grid?.corners?.[selectedCornerId]) {
+      selectedMajorLine = null;
+      return;
+    }
     clearSelection();
   });
   const canAddLine = $derived(canEditLines && !!onAddMajorLine);

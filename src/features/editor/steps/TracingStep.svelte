@@ -36,6 +36,9 @@
     ) => void;
     onSetSymbolThreshold: (threshold: number) => void;
     onActivateFloss: (flossId: string) => void;
+    onContinue?: () => void;
+    onOpenImages?: () => void;
+    onOpenGridding?: () => void;
     selectionStorageKey: string;
   }
 
@@ -53,6 +56,9 @@
     onResolveCandidates,
     onSetSymbolThreshold,
     onActivateFloss,
+    onContinue,
+    onOpenImages,
+    onOpenGridding,
     selectionStorageKey,
   }: Props = $props();
 </script>
@@ -72,6 +78,9 @@
     {onResolveCandidates}
     {onSetSymbolThreshold}
     {onActivateFloss}
+    {onContinue}
+    {onOpenImages}
+    {onOpenGridding}
     {selectionStorageKey}
   />
 </div>
