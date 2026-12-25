@@ -333,6 +333,10 @@ export interface Project {
   keyFlossCandidates: KeyFlossCandidate[];
   keyFlossDiscards: KeyFlossDiscard[];
   symbolThreshold: number;
+  /** Whether chart images use colored cell backgrounds. */
+  coloredCharts: boolean;
+  /** Whether the user explicitly chose the chart color mode. */
+  coloredChartsManual: boolean;
   xsdImagePositions: XsdImagePosition[];
 }
 
@@ -421,6 +425,8 @@ export function createProject(name: string, options: CreateProjectOptions = {}):
     keyFlossCandidates: [],
     keyFlossDiscards: [],
     symbolThreshold: DEFAULT_SYMBOL_THRESHOLD,
+    coloredCharts: false,
+    coloredChartsManual: false,
     xsdImagePositions: [],
   };
 }

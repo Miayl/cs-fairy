@@ -24,6 +24,7 @@
     assignments: FlossAssignment[];
     activeFlossId: string | null;
     symbolThreshold: number;
+    coloredCharts: boolean;
     repository: ProjectRepository;
     onAssignCells: (input: AssignCellsInput) => void;
     onRemoveCells: (imageId: string, flossId: string, cells: GridCellRef[]) => void;
@@ -45,6 +46,7 @@
     assignments,
     activeFlossId,
     symbolThreshold,
+    coloredCharts,
     repository,
     onAssignCells,
     onRemoveCells,
@@ -63,6 +65,7 @@
     {assignments}
     {activeFlossId}
     {symbolThreshold}
+    {coloredCharts}
     {repository}
     {onAssignCells}
     {onRemoveCells}

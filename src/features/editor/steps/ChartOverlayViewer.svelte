@@ -29,6 +29,7 @@
     assignments: FlossAssignment[];
     markings: ImageMarking[];
     activeFlossId: string | null;
+    coloredCharts: boolean;
     repository: ProjectRepository;
     onToggleMarkedCell: (imageId: string, cell: GridCellRef) => void;
     onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
@@ -43,6 +44,7 @@
     assignments,
     markings,
     activeFlossId,
+    coloredCharts,
     repository,
     onToggleMarkedCell,
     onMarkCells,
@@ -246,6 +248,7 @@
     readOnly
     assignmentRows={rows}
     assignmentColumns={columns}
+    {coloredCharts}
     markedCells={displayedMarkedCells}
     highlightedCells={highlightedCells}
     onCellClick={toolMode === 'toggle' ? handleCellClick : undefined}

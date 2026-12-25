@@ -95,6 +95,34 @@ describe('project normalization security', () => {
     expect(normalized.keyFlossCandidates[0]).not.toHaveProperty('count2');
   });
 
+  it('normalizes colored chart settings for existing and invalid projects', () => {
+    const project = createProject('Chartfarben', { id: 'project-1' });
+    const legacy = { ...project } as Partial<typeof project>;
+    delete legacy.coloredCharts;
+    delete legacy.coloredChartsManual;
+    const normalizedLegacy = normalizeProject(legacy as typeof project);
+    expect(normalizedLegacy.coloredCharts).toBe(false);
+    expect(normalizedLegacy.coloredChartsManual).toBe(false);
+
+    const manualColored = {
+      ...createProject('Chartfarben', { id: 'project-2' }),
+      coloredCharts: true,
+      coloredChartsManual: true,
+    };
+    const normalizedManual = normalizeProject(manualColored);
+    expect(normalizedManual.coloredCharts).toBe(true);
+    expect(normalizedManual.coloredChartsManual).toBe(true);
+
+    const invalid = {
+      ...createProject('Chartfarben', { id: 'project-3' }),
+      coloredCharts: 'yes' as unknown as boolean,
+      coloredChartsManual: 1 as unknown as boolean,
+    };
+    const normalizedInvalid = normalizeProject(invalid);
+    expect(normalizedInvalid.coloredCharts).toBe(false);
+    expect(normalizedInvalid.coloredChartsManual).toBe(false);
+  });
+
   it('normalizes valid icon colors and strips invalid values', () => {
     const project = createProject('Farben', { id: 'project-1' });
     project.flosses = [
