@@ -47,7 +47,7 @@ yarn preview   # serve dist/ locally
   the first assignment; each chart image not yet fully assigned shows an
   incomplete-XSD hint.
 - **Assignment & Flosses:** 3/4 stitches, symbol matching with candidates,
-  unassigned-cell count and highlight, OCR legend extraction, 247 vector
+  unassigned-cell count and highlight, OCR legend extraction, 253 vector
   symbols, filters and icon editor. Flosses can be activated and deactivated
   in both Assignment and Marking.
 - **Touch & iPad:** touch painting, one-finger pan, pinch zoom, coarse-pointer
