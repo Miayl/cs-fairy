@@ -12,6 +12,7 @@ import {
   createDefaultWarpPoints,
   createImageGrid,
   evaluateMajorLineWaves,
+  GRID_CORNERS,
   GRID_WARP_POINT_COUNT,
   type GridAxis,
   type GridBoundaryEdge,
@@ -41,6 +42,12 @@ import {
   normalizeMajorWaves,
 } from '../gridding/model';
 import { getFlossMergePlan } from './floss-matching';
+import {
+  getImageRotation,
+  type ImageRotationDirection,
+  rotateImageRotation,
+  rotateNormalizedPoint,
+} from './image-rotation';
 import {
   createFloss,
   DEFAULT_STITCH_TYPE,
@@ -412,6 +419,7 @@ export type ProjectAction =
       description?: string;
     }
   | { type: 'moveImage'; imageId: string; toIndex: number }
+  | { type: 'rotateImage'; imageId: string; direction: ImageRotationDirection }
   | { type: 'setGridCorner'; imageId: string; corner: GridCornerId; point: NormalizedPoint }
   | { type: 'resetGridCorners'; imageId: string }
   | { type: 'setGridSize'; imageId: string; rows?: number; columns?: number }
@@ -1047,6 +1055,31 @@ export function applyProjectAction(
 
       const [image] = draft.images.splice(fromIndex, 1);
       draft.images.splice(toIndex, 0, image);
+      break;
+    }
+    case 'rotateImage': {
+      const image = draft.images.find((candidate) => candidate.id === action.imageId);
+      if (!image) return;
+
+      const currentRotation = getImageRotation(image);
+      const nextRotation = rotateImageRotation(currentRotation, action.direction);
+      if (nextRotation === currentRotation) return;
+      if (nextRotation === 0) delete image.rotation;
+      else image.rotation = nextRotation;
+
+      // Keep existing grid geometry attached to the rotated image content.
+      // Grid corners keep their labels so the rectified chart orientation and
+      // cell assignments stay unchanged.
+      const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
+      if (!grid) break;
+      const rotation = action.direction === 'right' ? 90 : 270;
+      for (const corner of GRID_CORNERS) {
+        const point = grid.corners[corner];
+        if (point) grid.corners[corner] = rotateNormalizedPoint(point, rotation);
+      }
+      if (!isDefaultWarpPoints(grid.warpPoints)) {
+        grid.warpPoints = grid.warpPoints.map((point) => rotateNormalizedPoint(point, rotation));
+      }
       break;
     }
     case 'setGridCorner': {

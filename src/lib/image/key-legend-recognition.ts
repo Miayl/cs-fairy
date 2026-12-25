@@ -1,5 +1,8 @@
+import type { ImageRotation } from '../../domain/project/image-rotation';
+import { getOrientedImageSize } from '../../domain/project/image-rotation';
 import { normalizeFlossNumber } from '../../domain/project/model';
 import { loadImageFromUrl } from './image-loading';
+import { drawOrientedImageRegion } from './image-orientation';
 
 export interface NormalizedRegion {
   x: number;
@@ -12,6 +15,7 @@ export type KeyLegendSymbolSide = 'left' | 'right';
 
 export interface ScanKeyLegendOptions {
   symbolSide: KeyLegendSymbolSide;
+  rotation?: ImageRotation;
   onProgress?: (progress: number, status: string) => void;
 }
 
@@ -1478,8 +1482,14 @@ export async function scanKeyLegendDetailed(
   options: ScanKeyLegendOptions,
 ): Promise<KeyLegendScanResult> {
   const image = await loadImage(imageUrl);
-  const naturalWidth = image.naturalWidth || image.width;
-  const naturalHeight = image.naturalHeight || image.height;
+  const rawWidth = image.naturalWidth || image.width;
+  const rawHeight = image.naturalHeight || image.height;
+  const rotation = options.rotation ?? 0;
+  const { width: naturalWidth, height: naturalHeight } = getOrientedImageSize(
+    rawWidth,
+    rawHeight,
+    rotation,
+  );
   if (naturalWidth <= 0 || naturalHeight <= 0) {
     throw new Error('Legende hat keine gültige Größe.');
   }
@@ -1506,17 +1516,12 @@ export async function scanKeyLegendDetailed(
   context.fillStyle = '#ffffff';
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.imageSmoothingEnabled = true;
-  context.drawImage(
-    image,
-    sourceX,
-    sourceY,
-    sourceWidth,
-    sourceHeight,
-    0,
-    0,
-    canvas.width,
-    canvas.height,
-  );
+  drawOrientedImageRegion(context, image, rawWidth, rawHeight, rotation, {
+    x: sourceX,
+    y: sourceY,
+    width: sourceWidth,
+    height: sourceHeight,
+  });
 
   const baseContext = canvas.getContext('2d', { willReadFrequently: true });
   if (!baseContext) throw new Error('Canvas ist nicht verfügbar.');

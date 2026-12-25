@@ -1,4 +1,5 @@
 import { type ImageGrid, isGridComplete } from '../../domain/gridding/model';
+import { getImageRotation } from '../../domain/project/image-rotation';
 import type { ProjectImage } from '../../domain/project/model';
 import {
   getCachedRectifiedImageUrl,
@@ -46,17 +47,18 @@ export function createChartImageView(
     loadError: 'Bild konnte nicht geladen werden.',
     logLabel: options.imageLogLabel,
   });
+  const imageRotation = $derived(selectedImage ? getImageRotation(selectedImage) : 0);
   const rectificationAllowed = $derived.by(() => {
     if (!grid || !isGridComplete(grid.corners)) return false;
     return options.requireStraighteningEnabled === false || grid.straighteningEnabled;
   });
   const currentRectifyKey = $derived.by(() => {
     if (!grid || !rectificationAllowed) return null;
-    return getRectificationKey(grid);
+    return getRectificationKey(grid, imageRotation);
   });
   const cachedRectifiedUrl = $derived.by(() => {
     if (!grid || !rectificationAllowed) return null;
-    return getCachedRectifiedImageUrl(grid);
+    return getCachedRectifiedImageUrl(grid, imageRotation);
   });
   const displayedRectifiedUrl = $derived(
     rectifiedKey === currentRectifyKey && rectifiedUrl ? rectifiedUrl : cachedRectifiedUrl,
@@ -66,6 +68,7 @@ export function createChartImageView(
     const sourceBlob = image.blob;
     const currentGrid = grid;
     const key = currentRectifyKey;
+    const rotation = imageRotation;
     if (!sourceBlob || !currentGrid || !key) {
       rectifiedUrl = null;
       rectifiedKey = null;
@@ -77,7 +80,7 @@ export function createChartImageView(
       rectifying = false;
       return;
     }
-    const cachedUrl = getCachedRectifiedImageUrl(currentGrid);
+    const cachedUrl = getCachedRectifiedImageUrl(currentGrid, rotation);
     if (cachedUrl) {
       rectifiedUrl = cachedUrl;
       rectifiedKey = key;
@@ -105,7 +108,7 @@ export function createChartImageView(
       }
       if (cancelled) return;
       if (stored && stored.gridKey === key) {
-        const primedUrl = primeRectifiedImageCache(currentGrid, stored.blob);
+        const primedUrl = primeRectifiedImageCache(currentGrid, stored.blob, rotation);
         if (primedUrl) {
           rectifiedUrl = primedUrl;
           rectifiedKey = key;
@@ -115,7 +118,7 @@ export function createChartImageView(
       }
 
       try {
-        const rendered = await renderRectifiedImageCached(sourceBlob, currentGrid);
+        const rendered = await renderRectifiedImageCached(sourceBlob, currentGrid, rotation);
         if (cancelled) return;
         rectifiedUrl = rendered.url;
         rectifiedKey = key;
@@ -164,6 +167,9 @@ export function createChartImageView(
     },
     get grid() {
       return grid;
+    },
+    get imageRotation() {
+      return imageRotation;
     },
     get imageUrl() {
       return image.url;

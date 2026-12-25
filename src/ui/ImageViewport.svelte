@@ -1,5 +1,7 @@
 <script lang="ts">
   import { type Snippet, tick } from 'svelte';
+  import type { ImageRotation } from '../domain/project/image-rotation';
+  import { getOrientedImageSize } from '../domain/project/image-rotation';
   import { t } from '../lib/i18n.svelte';
   import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from './zoom';
 
@@ -7,6 +9,7 @@
     src: string;
     alt: string;
     title?: string;
+    rotation?: ImageRotation;
     zoom?: number;
     overlay?: Snippet;
     onstageclick?: (event: MouseEvent | PointerEvent, imageRect: DOMRect) => void;
@@ -21,6 +24,7 @@
     src,
     alt,
     title,
+    rotation = 0,
     zoom = $bindable(1),
     overlay,
     onstageclick,
@@ -57,10 +61,11 @@
   let panning = $state(false);
   let primaryPointer: { id: number; x: number; y: number; moved: boolean } | null = null;
 
+  const orientedNatural = $derived(getOrientedImageSize(naturalWidth, naturalHeight, rotation));
   const fitScale = $derived.by(() => {
     if (
-      naturalWidth <= 0 ||
-      naturalHeight <= 0 ||
+      orientedNatural.width <= 0 ||
+      orientedNatural.height <= 0 ||
       viewportWidth <= VIEWPORT_GAP ||
       viewportHeight <= VIEWPORT_GAP
     ) {
@@ -68,13 +73,19 @@
     }
 
     return Math.min(
-      (viewportWidth - VIEWPORT_GAP) / naturalWidth,
-      (viewportHeight - VIEWPORT_GAP) / naturalHeight,
+      (viewportWidth - VIEWPORT_GAP) / orientedNatural.width,
+      (viewportHeight - VIEWPORT_GAP) / orientedNatural.height,
     );
   });
 
-  const displayWidth = $derived(Math.max(1, Math.round(naturalWidth * fitScale * zoom)));
-  const displayHeight = $derived(Math.max(1, Math.round(naturalHeight * fitScale * zoom)));
+  const displayWidth = $derived(
+    Math.max(1, Math.round(orientedNatural.width * fitScale * zoom)),
+  );
+  const displayHeight = $derived(
+    Math.max(1, Math.round(orientedNatural.height * fitScale * zoom)),
+  );
+  const rawDisplayWidth = $derived(Math.max(1, Math.round(naturalWidth * fitScale * zoom)));
+  const rawDisplayHeight = $derived(Math.max(1, Math.round(naturalHeight * fitScale * zoom)));
 
   $effect(() => {
     const body = bodyElement;
@@ -451,6 +462,7 @@
     <img
       bind:this={imageElement}
       class={zoom > MIN_ZOOM ? 'zoomed' : ''}
+      style={`width: ${rawDisplayWidth}px; height: ${rawDisplayHeight}px; transform: rotate(${rotation}deg);`}
       {src}
       {alt}
       {title}
@@ -489,11 +501,13 @@
   }
 
   .image-stage img {
+    position: absolute;
+    inset: 0;
     display: block;
-    width: 100%;
-    height: 100%;
     max-width: none;
     max-height: none;
+    margin: auto;
+    transform-origin: center;
     cursor: zoom-in;
     user-select: none;
   }

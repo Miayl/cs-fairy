@@ -36,6 +36,7 @@
     sampleGridLine,
     unmapGridPoint,
   } from '../../../domain/gridding/model';
+  import type { ImageRotation } from '../../../domain/project/image-rotation';
   import {
     CELL_PART_CORNERS,
     type GridCellRef,
@@ -50,6 +51,7 @@
   interface Props {
     src: string;
     fileName: string;
+    rotation?: ImageRotation;
     grid: ImageGrid | undefined;
     onSetCorner?: (corner: GridCornerId, point: NormalizedPoint) => void;
     onMoveMajorLine?: (axis: GridAxis, lineIndex: number, position: number) => void;
@@ -109,6 +111,7 @@
   let {
     src,
     fileName,
+    rotation = 0,
     grid,
     onSetCorner,
     onMoveMajorLine,
@@ -1126,6 +1129,20 @@
     const positionX = LOUPE_SIZE / 2 - loupe.x * backgroundWidth;
     const positionY = LOUPE_SIZE / 2 - loupe.y * backgroundHeight;
     return `left: ${loupe.left}px; top: ${loupe.top}px; background-image: url("${src}"); background-size: ${backgroundWidth}px ${backgroundHeight}px; background-position: ${positionX}px ${positionY}px;`;
+  });
+  const loupeFrameStyle = $derived(
+    loupe ? `left: ${loupe.left}px; top: ${loupe.top}px;` : '',
+  );
+  const loupeImageStyle = $derived.by(() => {
+    if (!loupe) return '';
+    const quarterTurn = rotation === 90 || rotation === 270;
+    const orientedWidth = Math.max(1, Math.round(loupe.width * LOUPE_MAGNIFICATION));
+    const orientedHeight = Math.max(1, Math.round(loupe.height * LOUPE_MAGNIFICATION));
+    const rawWidth = quarterTurn ? orientedHeight : orientedWidth;
+    const rawHeight = quarterTurn ? orientedWidth : orientedHeight;
+    const centerX = LOUPE_SIZE / 2 - loupe.x * orientedWidth + orientedWidth / 2;
+    const centerY = LOUPE_SIZE / 2 - loupe.y * orientedHeight + orientedHeight / 2;
+    return `left: ${centerX - rawWidth / 2}px; top: ${centerY - rawHeight / 2}px; width: ${rawWidth}px; height: ${rawHeight}px; background-image: url("${src}"); transform: rotate(${rotation}deg);`;
   });
 
   function toNormalizedPoint(clientX: number, clientY: number, rect: DOMRect): NormalizedPoint {
@@ -2945,6 +2962,7 @@
       bind:this={viewport}
       bind:zoom
       {src}
+      {rotation}
       alt={fileName}
       title={t('Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben')}
       {overlay}
@@ -2959,7 +2977,13 @@
 </div>
 
 {#if !readOnly && showOverlay && loupe}
-  <div class="corner-loupe" style={loupeStyle} aria-hidden="true"></div>
+  {#if rotation === 0}
+    <div class="corner-loupe" style={loupeStyle} aria-hidden="true"></div>
+  {:else}
+    <div class="corner-loupe" style={loupeFrameStyle} aria-hidden="true">
+      <div class="corner-loupe-image" style={loupeImageStyle}></div>
+    </div>
+  {/if}
 {/if}
 
 {#if !readOnly && majorLineBadge}
@@ -3425,9 +3449,16 @@
     border: 2px solid #ffffff;
     border-radius: 50%;
     background-color: var(--color-surface-muted);
-    background-repeat: no-repeat;
     box-shadow: 0 6px 20px rgb(0 0 0 / 45%);
     pointer-events: none;
+  }
+
+  .corner-loupe-image {
+    position: absolute;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    transform-origin: center;
   }
 
   .corner-loupe::before,

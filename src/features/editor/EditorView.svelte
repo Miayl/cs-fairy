@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { isProjectNameTaken, makeUniqueProjectName } from '../../domain/project/project-name';
+  import type { ImageRotationDirection } from '../../domain/project/image-rotation';
   import type { Project } from '../../domain/project/model';
   import type {
     GridAxis,
@@ -492,6 +493,10 @@
     editor.dispatch({ type: 'moveImage', imageId, toIndex }, 'Move image');
   }
 
+  function rotateImage(imageId: string, direction: ImageRotationDirection): void {
+    editor.dispatch({ type: 'rotateImage', imageId, direction }, 'Rotate image');
+  }
+
   function setGridCorner(imageId: string, corner: GridCornerId, point: NormalizedPoint): void {
     editor.dispatch({ type: 'setGridCorner', imageId, corner, point }, 'Set grid corner');
   }
@@ -920,6 +925,7 @@
             onChangeImageKind={changeImageKind}
             onUpdateImageDetails={updateImageDetails}
             onMoveImage={moveImage}
+            onRotateImage={rotateImage}
           />
         {:else if activeStep === 'gridding'}
           <GriddingStep

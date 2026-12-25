@@ -38,6 +38,9 @@ const keyLegendRotatedFixture = fileURLToPath(
 const keyLegendPhotoFixture = fileURLToPath(
   new URL('./fixtures/key-legend-photo.jpg', import.meta.url),
 );
+const keyLegendSidewaysFixture = fileURLToPath(
+  new URL('./fixtures/key-legend-sideways.svg', import.meta.url),
+);
 const sampleHeicFixture = fileURLToPath(new URL('./fixtures/sample.heic', import.meta.url));
 
 async function createProjectWithImage(
@@ -509,6 +512,105 @@ test('renames an image and stores a description with undo and persistence', asyn
   await expect(imageCard.locator('h3')).toHaveText('chart.svg');
   await expect(imageCard.locator('.image-description')).toHaveCount(0);
   await expect(page.getByText('Gespeichert')).toBeVisible();
+});
+
+test('rotates images from the card and lightbox with undo, persistence and grid alignment', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-ImageRotation', chartFixture);
+  const imageCard = page.locator('.image-card').first();
+  const meta = imageCard.locator('.image-meta');
+  const previewImage = imageCard.locator('.preview-image');
+  const readRotation = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const transform = getComputedStyle(element).transform;
+      if (transform === 'none') return 0;
+      const matrix = new DOMMatrixReadOnly(transform);
+      return Math.round(((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI + 360) % 360);
+    });
+
+  await expect(meta).toContainText('320 × 240 px');
+  expect(await readRotation(previewImage)).toBe(0);
+
+  await imageCard
+    .getByRole('button', { name: 'chart.svg nach rechts drehen', exact: true })
+    .click();
+  await expect(meta).toContainText('240 × 320 px');
+  await expect.poll(() => readRotation(previewImage)).toBe(90);
+
+  const previewBox = await previewImage.boundingBox();
+  const previewButtonBox = await imageCard.locator('.preview-button').boundingBox();
+  expect(previewBox).not.toBeNull();
+  expect(previewButtonBox).not.toBeNull();
+  if (previewBox && previewButtonBox) {
+    expect(previewBox.x).toBeGreaterThanOrEqual(previewButtonBox.x - 1);
+    expect(previewBox.y).toBeGreaterThanOrEqual(previewButtonBox.y - 1);
+    expect(previewBox.x + previewBox.width).toBeLessThanOrEqual(
+      previewButtonBox.x + previewButtonBox.width + 1,
+    );
+    expect(previewBox.y + previewBox.height).toBeLessThanOrEqual(
+      previewButtonBox.y + previewButtonBox.height + 1,
+    );
+  }
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(meta).toContainText('320 × 240 px');
+  await expect.poll(() => readRotation(previewImage)).toBe(0);
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(meta).toContainText('240 × 320 px');
+  await expect.poll(() => readRotation(previewImage)).toBe(90);
+
+  await imageCard.getByTitle('Vollbild').click();
+  const lightbox = page.locator('dialog.lightbox');
+  await expect(lightbox).toBeVisible();
+  const stageImage = lightbox.locator('.image-stage img');
+  await expect.poll(() => readRotation(stageImage)).toBe(90);
+  await lightbox.getByRole('button', { name: 'Bild nach links drehen', exact: true }).click();
+  await expect.poll(() => readRotation(stageImage)).toBe(0);
+  await lightbox.getByRole('button', { name: 'Bild nach rechts drehen', exact: true }).click();
+  await lightbox.getByRole('button', { name: 'Bild nach rechts drehen', exact: true }).click();
+  await expect.poll(() => readRotation(stageImage)).toBe(180);
+  await lightbox.getByRole('button', { name: 'Schließen', exact: true }).click();
+  await expect(meta).toContainText('320 × 240 px');
+
+  await imageCard.getByRole('button', { name: 'chart.svg nach links drehen', exact: true }).click();
+  await expect(meta).toContainText('240 × 320 px');
+  await expect.poll(() => readRotation(previewImage)).toBe(90);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+  await expect.poll(() => readRotation(page.locator('.image-stage img'))).toBe(90);
+  const stageBox = await page.locator('.image-stage').boundingBox();
+  expect(stageBox).not.toBeNull();
+  if (stageBox) expect(stageBox.height).toBeGreaterThan(stageBox.width);
+
+  await page.getByRole('button', { name: 'Bilder', exact: true }).click();
+  await expect(page.locator('.image-card .preview-image')).toHaveCount(1);
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  const restoredCard = page.locator('.image-card').first();
+  await expect(restoredCard.locator('.image-meta')).toContainText('240 × 320 px');
+  await expect.poll(() => readRotation(restoredCard.locator('.preview-image'))).toBe(90);
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect.poll(() => readRotation(page.locator('.image-stage img'))).toBe(90);
+  const original = await readStageImageInfo(page);
+  expect(original).toMatchObject({ width: 320, height: 240 });
+  await placeFourCorners(page);
+  await page.getByRole('button', { name: 'Begradigen', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Begradigung zurücksetzen', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForFunction((previousSource) => {
+    const image = document.querySelector('.image-stage img');
+    return (
+      image instanceof HTMLImageElement &&
+      image.src !== previousSource &&
+      image.complete &&
+      image.naturalWidth > 0
+    );
+  }, original.src);
+  const rectified = await readStageImageInfo(page);
+  expect(rectified.width).toBeLessThan(rectified.height);
 });
 
 test('imports HEIC images as PNG under the app CSP', async ({ page }) => {
@@ -2313,6 +2415,39 @@ test('suggests grid columns and rows automatically from the chart image', async 
   await rowsInput.press('Tab');
   await expect(rowsInput).toHaveValue('14');
   await expect(applyButton).toHaveCount(0);
+});
+
+test('detects rotated grid columns and rows in the displayed image orientation', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-GridDetectionRotated', gridChartFixture);
+  const card = page.locator('.image-card').first();
+  await card
+    .getByRole('button', { name: 'chart-grid.svg nach rechts drehen', exact: true })
+    .click();
+  await expect(card.locator('.image-meta')).toContainText('400 × 500 px');
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const image = page.locator('.image-stage img');
+  await expect(image).toBeVisible();
+  await image.scrollIntoViewIfNeeded();
+  const imageBox = await image.boundingBox();
+  expect(imageBox).not.toBeNull();
+  if (!imageBox) return;
+  for (const [nx, ny] of [
+    [0.125, 0.1],
+    [0.875, 0.1],
+    [0.875, 0.9],
+    [0.125, 0.9],
+  ] as const) {
+    await page.mouse.click(imageBox.x + imageBox.width * nx, imageBox.y + imageBox.height * ny);
+  }
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+  await expect(page.locator('.grid-suggestion')).toContainText(
+    'Vorschlag der Bilderkennung: 15 Spalten × 20 Zeilen',
+  );
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('15');
+  await expect(page.getByRole('spinbutton', { name: 'Zeilen' })).toHaveValue('20');
 });
 
 test('suppresses the suggestion action after manual size input until a size field is empty', async ({
@@ -4792,6 +4927,47 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(3);
   await expect(page.locator('.floss-item').nth(2)).toContainText('310 + 379');
+});
+
+test('extracts flosses from a rotated key legend after rotating it upright', async ({ page }) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeyExtractionRotated', keyLegendSidewaysFixture, 'key');
+  const card = page.locator('.image-card').first();
+  await expect(card.locator('.image-meta')).toContainText('360 × 520 px');
+  await card
+    .getByRole('button', { name: 'key-legend-sideways.svg nach links drehen', exact: true })
+    .click();
+  await expect(card.locator('.image-meta')).toContainText('520 × 360 px');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  await expect(dialog).toBeVisible();
+  const previewImage = dialog.locator('.key-image-viewport .image-stage img');
+  await expect(previewImage).toBeVisible();
+  await expect
+    .poll(() =>
+      previewImage.evaluate((element) => {
+        const transform = getComputedStyle(element).transform;
+        if (transform === 'none') return 0;
+        const matrix = new DOMMatrixReadOnly(transform);
+        return Math.round(((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI + 360) % 360);
+      }),
+    )
+    .toBe(270);
+
+  const stageBox = await dialog.locator('.key-image-viewport .image-stage').boundingBox();
+  expect(stageBox).not.toBeNull();
+  if (!stageBox) return;
+  await page.mouse.move(stageBox.x + stageBox.width * 0.03, stageBox.y + stageBox.height * 0.03);
+  await page.mouse.down();
+  await page.mouse.move(stageBox.x + stageBox.width * 0.97, stageBox.y + stageBox.height * 0.97, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(dialog.locator('.key-candidate-card')).toHaveCount(4, { timeout: 90_000 });
+  await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(4);
 });
 
 test('removes dismissed key legend candidates so they get another chance on rescan', async ({
