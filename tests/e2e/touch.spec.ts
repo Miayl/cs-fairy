@@ -716,7 +716,12 @@ test('shows guided grid progress and keeps fine adjustment collapsed on touch', 
   await expect(waveButton).toBeVisible();
   const waveBox = await waveButton.boundingBox();
   expect(waveBox?.height ?? 0).toBeGreaterThanOrEqual(43);
-  expect(
+  const intersectionButton = page.getByRole('button', { name: 'Kreuzungen', exact: true });
+  await expect(intersectionButton).toBeVisible();
+  const intersectionBox = await intersectionButton.boundingBox();
+  expect(intersectionBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toHaveCount(0);
+  await expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
   ).toBe(true);
 });

@@ -402,8 +402,8 @@ const EN: Record<string, string> = {
   'Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben':
     'Double-click to zoom · right-click drag or two fingers to pan',
   'Overlay ist ausgeblendet.': 'Overlay is hidden.',
-  'Wellenmodus · Kreuzungen: Punkt auswählen, dann ziehen (Esc beendet).':
-    'Wave mode · intersections: select a point, then drag (Esc exits).',
+  'Kreuzungen verschieben: Punkt auswählen, dann ziehen (Esc beendet).':
+    'Move intersections: select a point, then drag (Esc exits).',
   'Wellenmodus · dicke Linie oder Rahmen anklicken, um einen blauen Punkt zu setzen; Punkt auswählen, dann ziehen (Doppelklick löscht, Esc beendet).':
     'Wave mode · click a thick line or border to add a blue point; select the point, then drag (double-click deletes, Esc exits).',
   'Dicke Linie zum Löschen anklicken (Esc bricht ab).':
@@ -442,15 +442,12 @@ const EN: Record<string, string> = {
   'Dicke Linie löschen': 'Delete thick line',
   'Linien wellen': 'Wave lines',
   Wellenmodus: 'Wave mode',
+  'Kreuzungen verschieben': 'Move intersections',
   'Wellen zurücksetzen': 'Reset waves',
   'Overlay ausblenden': 'Hide overlay',
   'Overlay einblenden': 'Show overlay',
   Ausblenden: 'Hide',
   Einblenden: 'Show',
-  'Ebenen der Linienbearbeitung': 'Line editing layers',
-  'Ebenen:': 'Layers:',
-  'Nur {label} anzeigen': 'Show only {label}',
-  Wellen: 'Waves',
   Kreuzungen: 'Intersections',
   '1 Bild importiert.': '1 image imported.',
   '{count} Bilder importiert.': '{count} images imported.',
