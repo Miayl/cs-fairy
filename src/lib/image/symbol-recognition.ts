@@ -10,8 +10,10 @@ import {
 import { loadImageFromUrl } from './image-loading';
 
 export const SYMBOL_FEATURE_SIZE = 12;
+export const COLOR_MATCH_DISTANCE = 0.22;
 const CELL_INNER_MARGIN = 0.14;
 const CELL_PART_DIAGONAL_MARGIN = 0.08;
+const COLOR_SAMPLE_SIZE = 8;
 
 export interface CellFeatureSet {
   rows: number;
@@ -19,6 +21,8 @@ export interface CellFeatureSet {
   size: number;
   features: Float32Array[];
   partFeatures: Record<CellPart, Float32Array[]>;
+  /** Median cell background RGB (0..1 per channel), present for colored charts. */
+  colorFeatures: Float32Array[];
 }
 
 export interface SymbolCandidate extends GridCellRef {
@@ -87,6 +91,53 @@ function normalizeFeature(raw: Float32Array, mask: Uint8Array | null): Float32Ar
   return feature;
 }
 
+function medianSample(values: number[]): number {
+  values.sort((left, right) => left - right);
+  return values[Math.floor(values.length / 2)] ?? 0;
+}
+
+function extractCellColor(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  left: number,
+  right: number,
+  top: number,
+  bottom: number,
+): Float32Array {
+  const reds: number[] = [];
+  const greens: number[] = [];
+  const blues: number[] = [];
+  for (let sampleY = 0; sampleY < COLOR_SAMPLE_SIZE; sampleY += 1) {
+    const y = Math.min(
+      height - 1,
+      Math.max(0, Math.round(top + ((sampleY + 0.5) / COLOR_SAMPLE_SIZE) * (bottom - top))),
+    );
+    for (let sampleX = 0; sampleX < COLOR_SAMPLE_SIZE; sampleX += 1) {
+      const x = Math.min(
+        width - 1,
+        Math.max(0, Math.round(left + ((sampleX + 0.5) / COLOR_SAMPLE_SIZE) * (right - left))),
+      );
+      const offset = (y * width + x) * 4;
+      reds.push(data[offset] ?? 0);
+      greens.push(data[offset + 1] ?? 0);
+      blues.push(data[offset + 2] ?? 0);
+    }
+  }
+  return new Float32Array([
+    medianSample(reds) / 255,
+    medianSample(greens) / 255,
+    medianSample(blues) / 255,
+  ]);
+}
+
+export function colorDistance(left: Float32Array, right: Float32Array): number {
+  const red = (left[0] ?? 0) - (right[0] ?? 0);
+  const green = (left[1] ?? 0) - (right[1] ?? 0);
+  const blue = (left[2] ?? 0) - (right[2] ?? 0);
+  return Math.sqrt(red * red + green * green + blue * blue);
+}
+
 export function extractCellFeatures(
   data: Uint8ClampedArray,
   width: number,
@@ -94,6 +145,7 @@ export function extractCellFeatures(
   rows: number,
   columns: number,
   size: number = SYMBOL_FEATURE_SIZE,
+  includeColor = false,
 ): CellFeatureSet {
   const featureLength = size * size;
   const sampleU = new Float32Array(featureLength);
@@ -120,6 +172,7 @@ export function extractCellFeatures(
   ) as Record<CellPart, Uint8Array>;
 
   const features: Float32Array[] = [];
+  const colorFeatures: Float32Array[] = [];
   const partFeatures = Object.fromEntries(
     CELL_PARTS.map((part) => [part, [] as Float32Array[]]),
   ) as Record<CellPart, Float32Array[]>;
@@ -147,12 +200,15 @@ export function extractCellFeatures(
         }
       }
       features.push(normalizeFeature(raw, null));
+      if (includeColor) {
+        colorFeatures.push(extractCellColor(data, width, height, left, right, top, bottom));
+      }
       for (const part of CELL_PARTS) {
         partFeatures[part].push(normalizeFeature(raw, partMasks[part]));
       }
     }
   }
-  return { rows, columns, size, features, partFeatures };
+  return { rows, columns, size, features, partFeatures, colorFeatures };
 }
 
 export function cosineSimilarity(left: Float32Array, right: Float32Array): number {
@@ -184,6 +240,7 @@ export function findSymbolCandidates(
   reference: GridCellRef,
   threshold: number,
   excludedKeys: ReadonlySet<string>,
+  includeColor = false,
 ): SymbolCandidate[] {
   if (reference.row < 0 || reference.row >= featureSet.rows) return [];
   if (reference.column < 0 || reference.column >= featureSet.columns) return [];
@@ -192,6 +249,10 @@ export function findSymbolCandidates(
   const referenceIndex = cellIndex(reference.column, reference.row, featureSet.columns);
   const referenceFeature = featureList[referenceIndex];
   if (!referenceFeature) return [];
+  const enforceColor =
+    includeColor && featureSet.colorFeatures.length === featureSet.features.length;
+  const referenceColor = enforceColor ? featureSet.colorFeatures[referenceIndex] : undefined;
+  if (enforceColor && !referenceColor) return [];
 
   const candidates: SymbolCandidate[] = [];
   for (let row = 0; row < featureSet.rows; row += 1) {
@@ -200,8 +261,14 @@ export function findSymbolCandidates(
         reference.part === undefined ? { row, column } : { row, column, part: reference.part };
       if (excludedKeys.has(gridCellKey(cell))) continue;
       if (reference.part !== undefined && excludedKeys.has(gridCellBaseKey(cell))) continue;
-      const feature = featureList[cellIndex(column, row, featureSet.columns)];
+      const candidateIndex = cellIndex(column, row, featureSet.columns);
+      const feature = featureList[candidateIndex];
       if (!feature) continue;
+      if (enforceColor) {
+        const candidateColor = featureSet.colorFeatures[candidateIndex];
+        if (!referenceColor || !candidateColor) continue;
+        if (colorDistance(referenceColor, candidateColor) > COLOR_MATCH_DISTANCE) continue;
+      }
       const similarity = cosineSimilarity(referenceFeature, feature);
       if (similarity >= threshold) {
         candidates.push({ ...cell, similarity });
@@ -217,12 +284,19 @@ export function findSymbolCandidatesForReferences(
   references: readonly GridCellRef[],
   threshold: number,
   excludedKeys: ReadonlySet<string>,
+  includeColor = false,
 ): SymbolCandidate[] {
   const excluded = new Set(excludedKeys);
   for (const reference of references) excluded.add(gridCellKey(reference));
   const bestByCell = new Map<string, SymbolCandidate>();
   for (const reference of references) {
-    const candidates = findSymbolCandidates(featureSet, reference, threshold, excluded);
+    const candidates = findSymbolCandidates(
+      featureSet,
+      reference,
+      threshold,
+      excluded,
+      includeColor,
+    );
     for (const candidate of candidates) {
       const key = gridCellKey(candidate);
       const existing = bestByCell.get(key);
@@ -247,6 +321,7 @@ export async function analyzeRectifiedImage(
   url: string,
   rows: number,
   columns: number,
+  includeColor = false,
 ): Promise<RectifiedCellAnalysis> {
   const image = await loadImage(url);
   const width = image.naturalWidth || image.width;
@@ -265,6 +340,7 @@ export async function analyzeRectifiedImage(
     rows,
     columns,
     SYMBOL_FEATURE_SIZE,
+    includeColor,
   );
   return { canvas, features };
 }

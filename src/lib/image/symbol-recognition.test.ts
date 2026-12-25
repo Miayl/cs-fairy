@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  colorDistance,
   cosineSimilarity,
   extractCellFeatures,
   findSymbolCandidates,
@@ -89,6 +90,65 @@ function createSplitSymbolChart(): { width: number; height: number; data: Uint8C
   return { width, height, data };
 }
 
+function createColoredSymbolChart(): { width: number; height: number; data: Uint8ClampedArray } {
+  const cellSize = 32;
+  const rows = 2;
+  const columns = 4;
+  const width = columns * cellSize;
+  const height = rows * cellSize;
+  const data = new Uint8ClampedArray(width * height * 4);
+  const backgrounds: Array<[number, number, number]> = [
+    [244, 162, 97],
+    [240, 228, 66],
+    [244, 162, 97],
+    [86, 180, 233],
+    [244, 162, 97],
+    [244, 162, 97],
+    [242, 230, 208],
+    [242, 230, 208],
+  ];
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const background = backgrounds[row * columns + column] ?? [242, 230, 208];
+      for (let y = row * cellSize; y < (row + 1) * cellSize; y += 1) {
+        for (let x = column * cellSize; x < (column + 1) * cellSize; x += 1) {
+          const offset = (y * width + x) * 4;
+          data[offset] = background[0];
+          data[offset + 1] = background[1];
+          data[offset + 2] = background[2];
+          data[offset + 3] = 255;
+        }
+      }
+    }
+  }
+  const setDark = (x: number, y: number): void => {
+    const clampedX = Math.max(0, Math.min(width - 1, Math.round(x)));
+    const clampedY = Math.max(0, Math.min(height - 1, Math.round(y)));
+    const offset = (clampedY * width + clampedX) * 4;
+    data[offset] = 25;
+    data[offset + 1] = 25;
+    data[offset + 2] = 25;
+  };
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const cx = column * cellSize + cellSize / 2;
+      const cy = row * cellSize + cellSize / 2;
+      const isCircle = row === 1 && column === 1;
+      if (isCircle) {
+        for (let angle = 0; angle < Math.PI * 2; angle += 0.12) {
+          setDark(cx + Math.cos(angle) * 6, cy + Math.sin(angle) * 6);
+        }
+      } else {
+        for (let delta = -6; delta <= 6; delta += 1) {
+          setDark(cx + delta, cy + delta);
+          setDark(cx + delta, cy - delta);
+        }
+      }
+    }
+  }
+  return { width, height, data };
+}
+
 describe('symbol recognition', () => {
   it('extracts normalized cell features and finds similar symbols', () => {
     const chart = createSymbolChart();
@@ -139,6 +199,60 @@ describe('symbol recognition', () => {
     const featureSet = extractCellFeatures(chart.data, chart.width, chart.height, 3, 5);
     const strict = findSymbolCandidates(featureSet, { row: 0, column: 0 }, 1.01, new Set(['0:0']));
     expect(strict).toHaveLength(0);
+  });
+
+  it('includes cell background color when matching colored chart candidates', () => {
+    const chart = createColoredSymbolChart();
+    const plain = extractCellFeatures(chart.data, chart.width, chart.height, 2, 4);
+    const colored = extractCellFeatures(
+      chart.data,
+      chart.width,
+      chart.height,
+      2,
+      4,
+      SYMBOL_FEATURE_SIZE,
+      true,
+    );
+    expect(plain.colorFeatures).toEqual([]);
+    expect(colored.colorFeatures).toHaveLength(8);
+    expect(colored.colorFeatures[0]).toEqual(new Float32Array([244 / 255, 162 / 255, 97 / 255]));
+    expect(
+      colorDistance(
+        colored.colorFeatures[0] ?? new Float32Array(),
+        colored.colorFeatures[2] ?? new Float32Array(),
+      ),
+    ).toBeLessThan(0.01);
+    expect(
+      colorDistance(
+        colored.colorFeatures[0] ?? new Float32Array(),
+        colored.colorFeatures[1] ?? new Float32Array(),
+      ),
+    ).toBeGreaterThan(0.02);
+
+    const withoutColor = findSymbolCandidates(
+      colored,
+      { row: 0, column: 0 },
+      0.8,
+      new Set(['0:0']),
+    );
+    expect(withoutColor.map(({ row, column }) => `${row}:${column}`)).toContain('0:1');
+
+    const withColor = findSymbolCandidates(
+      colored,
+      { row: 0, column: 0 },
+      0.8,
+      new Set(['0:0']),
+      true,
+    );
+    expect(withColor.map(({ row, column }) => `${row}:${column}`)).toEqual(['0:2', '1:0']);
+    const plainCandidates = findSymbolCandidatesForReferences(
+      plain,
+      [{ row: 0, column: 0 }],
+      0.8,
+      new Set(['0:0']),
+      true,
+    );
+    expect(plainCandidates.map(({ row, column }) => `${row}:${column}`)).toContain('0:1');
   });
 
   it('extracts triangle features and finds candidates in the same cell part', () => {

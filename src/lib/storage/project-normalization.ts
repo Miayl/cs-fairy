@@ -52,6 +52,8 @@ type StoredProject = Project & {
   keyFlossCandidates?: KeyFlossCandidate[];
   keyFlossDiscards?: KeyFlossDiscard[];
   symbolThreshold?: number;
+  coloredCharts?: boolean;
+  coloredChartsManual?: boolean;
 };
 type StoredGrid = {
   imageId: string;
@@ -641,6 +643,12 @@ export function normalizeProject(project: Project): Project {
   const storedThreshold = (stored as Partial<Project>).symbolThreshold;
   const symbolThreshold = normalizeSymbolThreshold(storedThreshold);
   const thresholdChanged = symbolThreshold !== storedThreshold;
+  const storedColoredCharts = (stored as Partial<Project>).coloredCharts;
+  const coloredCharts = storedColoredCharts === true;
+  const coloredChartsChanged = coloredCharts !== storedColoredCharts;
+  const storedColoredChartsManual = (stored as Partial<Project>).coloredChartsManual;
+  const coloredChartsManual = storedColoredChartsManual === true;
+  const coloredChartsManualChanged = coloredChartsManual !== storedColoredChartsManual;
   const storedXsdImagePositions = (stored as Partial<Project>).xsdImagePositions;
   const xsdImagePositions = normalizeXsdImagePositions(storedXsdImagePositions, images);
   const xsdImagePositionsChanged =
@@ -658,6 +666,8 @@ export function normalizeProject(project: Project): Project {
     !keyFlossCandidatesChanged &&
     !keyFlossDiscardsChanged &&
     !thresholdChanged &&
+    !coloredChartsChanged &&
+    !coloredChartsManualChanged &&
     !xsdImagePositionsChanged
   ) {
     return project;
@@ -674,6 +684,8 @@ export function normalizeProject(project: Project): Project {
     keyFlossCandidates,
     keyFlossDiscards,
     symbolThreshold,
+    coloredCharts,
+    coloredChartsManual,
     xsdImagePositions,
   };
   delete normalized.threads;

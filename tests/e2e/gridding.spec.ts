@@ -28,6 +28,7 @@ function getPdfContentStreams(bytes: Uint8Array): string[] {
 
 const chartFixture = fileURLToPath(new URL('./fixtures/chart.svg', import.meta.url));
 const gridChartFixture = fileURLToPath(new URL('./fixtures/chart-grid.svg', import.meta.url));
+const chartColoredFixture = fileURLToPath(new URL('./fixtures/chart-colored.svg', import.meta.url));
 const keyLegendFixture = fileURLToPath(new URL('./fixtures/key-legend.svg', import.meta.url));
 const keyLegendDiscardFixture = fileURLToPath(
   new URL('./fixtures/key-legend-discard.svg', import.meta.url),
@@ -2534,6 +2535,124 @@ test('shows the same active floss details in assignment and marking', async ({ p
   const markingIcon = markingActive.locator('.active-floss-icon img');
   await expect(markingIcon).toHaveCount(1);
   await expect(markingIcon).toHaveAttribute('src', assignmentIconSrc ?? '');
+});
+
+test('keeps monochrome charts in black-and-white mode by default', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-MonochromeCharts', gridChartFixture);
+  await expect(page.getByRole('combobox', { name: 'Chartfarben', exact: true })).toHaveValue(
+    'monochrome',
+  );
+});
+
+test('detects colored charts, matches candidates by color and strengthens overlays', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-ColoredCharts', chartColoredFixture);
+  const chartColorSelect = page.getByRole('combobox', { name: 'Chartfarben', exact: true });
+  await expect(chartColorSelect).toHaveValue('colored');
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('20');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('15');
+  await rowsInput.press('Tab');
+  await expect(columnsInput).toHaveValue('20');
+  await expect(rowsInput).toHaveValue('15');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const box = await assignmentImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.evaluate(() => {
+    const viewer = document.querySelector('.assignment-viewer');
+    const image = viewer?.querySelector('.image-stage img');
+    const state = { loading: 0, imageRemoved: 0 };
+    (window as unknown as { __coloredReload: typeof state }).__coloredReload = state;
+    if (!viewer) return;
+    const observer = new MutationObserver(() => {
+      if (viewer.textContent?.includes('Symbole werden analysiert')) state.loading += 1;
+      if (image && !viewer.contains(image)) state.imageRemoved += 1;
+    });
+    observer.observe(viewer, { childList: true, subtree: true, characterData: true });
+    (window as unknown as { __coloredReloadObserver: MutationObserver }).__coloredReloadObserver =
+      observer;
+  });
+  await page.mouse.click(box.x + box.width * (0.5 / 20), box.y + box.height * (0.5 / 15));
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  await expect(page.locator('.candidate-count')).toHaveText('2 Kandidaten');
+  const reloadState = await page.evaluate(() => {
+    const win = window as unknown as {
+      __coloredReload: { loading: number; imageRemoved: number };
+      __coloredReloadObserver: MutationObserver;
+    };
+    win.__coloredReloadObserver.disconnect();
+    return win.__coloredReload;
+  });
+  expect(reloadState).toEqual({ loading: 0, imageRemoved: 0 });
+  await expect(page.locator('.cell-candidate')).toHaveCount(2);
+  const overlay = page.locator('.cell-assignment-layer');
+  await expect(overlay).toHaveClass(/colored-charts/);
+
+  const assignedStyle = await page
+    .locator('.cell-assigned')
+    .first()
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { filter: style.filter, strokeWidth: Number.parseFloat(style.strokeWidth) };
+    });
+  expect(assignedStyle.filter).not.toBe('none');
+  expect(assignedStyle.strokeWidth).toBeGreaterThan(1.5);
+
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(candidateDialog).not.toBeVisible();
+
+  await page.getByRole('button', { name: 'Bilder', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Chartfarben', exact: true }).selectOption('monochrome');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.cell-assignment-layer')).not.toHaveClass(/colored-charts/);
+  await expect
+    .poll(async () => {
+      const text = await page
+        .locator('.candidate-count')
+        .innerText()
+        .catch(() => '');
+      return Number.parseInt(text, 10) || 0;
+    })
+    .toBeGreaterThan(2);
+
+  await page.getByRole('button', { name: 'Bilder', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Chartfarben', exact: true }).selectOption('colored');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.cell-assignment-layer')).toHaveClass(/colored-charts/);
+  await expect(page.locator('.candidate-count')).toHaveText('2 Kandidaten');
+  await expect(page.locator('.cell-candidate')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingImage = page.locator('.chart-overlay-viewer .image-stage img');
+  await expect(markingImage).toBeVisible();
+  await expect(page.locator('.cell-assignment-layer')).toHaveClass(/colored-charts/);
+  await expect(page.locator('.cell-marking-highlight')).toHaveCount(1);
+  const highlightStyle = await page.locator('.cell-marking-highlight').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { filter: style.filter, strokeWidth: Number.parseFloat(style.strokeWidth) };
+  });
+  expect(highlightStyle.filter).not.toBe('none');
+  expect(highlightStyle.strokeWidth).toBeGreaterThan(2);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Bilder', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Chartfarben', exact: true })).toHaveValue(
+    'colored',
+  );
 });
 
 test('assigns symbols to flosses with recognition, candidates and persistence', async ({
