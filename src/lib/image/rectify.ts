@@ -353,11 +353,10 @@ export async function renderRectifiedImage(
   grid: ImageGrid,
   rotation: ImageRotation = 0,
 ): Promise<Blob> {
-  const image = await loadImage(source);
   if (!isGridComplete(grid.corners)) {
     throw new Error('Chart image or grid is incomplete.');
   }
-
+  const image = await loadImage(source);
   const oriented = createOrientedImageCanvas(image, rotation);
   const sourceWidth = oriented.width;
   const sourceHeight = oriented.height;

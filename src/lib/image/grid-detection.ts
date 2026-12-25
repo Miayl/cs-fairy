@@ -231,7 +231,7 @@ function sampleRectifiedImageData(
   image: HTMLImageElement,
   corners: CompleteGridCorners,
   rotation: ImageRotation,
-): { width: number; height: number; data: Uint8ClampedArray } | null {
+): { width: number; height: number; data: Uint8ClampedArray } {
   const oriented = createOrientedImageCanvas(image, rotation);
   const sourceWidth = oriented.width;
   const sourceHeight = oriented.height;
@@ -292,6 +292,5 @@ export async function detectGridSizeFromBlob(
   if (!isGridComplete(corners)) return null;
   const image = await loadImage(source);
   const rectified = sampleRectifiedImageData(image, corners as CompleteGridCorners, rotation);
-  if (!rectified) return null;
   return detectGridSizeFromImageData(rectified.data, rectified.width, rectified.height);
 }

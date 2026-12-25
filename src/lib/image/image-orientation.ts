@@ -20,7 +20,7 @@ export interface OrientedImageCanvas {
   height: number;
 }
 
-export function getImageElementSize(image: HTMLImageElement): ImageElementSize {
+function getImageElementSize(image: HTMLImageElement): ImageElementSize {
   return {
     width: image.naturalWidth || image.width,
     height: image.naturalHeight || image.height,
@@ -65,22 +65,6 @@ export function drawOrientedImageRegion(
   context.restore();
 }
 
-export function drawOrientedImage(
-  context: CanvasRenderingContext2D,
-  image: CanvasImageSource,
-  sourceWidth: number,
-  sourceHeight: number,
-  rotation: ImageRotation,
-): void {
-  const oriented = getOrientedImageSize(sourceWidth, sourceHeight, rotation);
-  drawOrientedImageRegion(context, image, sourceWidth, sourceHeight, rotation, {
-    x: 0,
-    y: 0,
-    width: oriented.width,
-    height: oriented.height,
-  });
-}
-
 export function createOrientedImageCanvas(
   image: HTMLImageElement,
   rotation: ImageRotation,
@@ -95,6 +79,11 @@ export function createOrientedImageCanvas(
   canvas.height = oriented.height;
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('Canvas is not available.');
-  drawOrientedImage(context, image, source.width, source.height, rotation);
+  drawOrientedImageRegion(context, image, source.width, source.height, rotation, {
+    x: 0,
+    y: 0,
+    width: oriented.width,
+    height: oriented.height,
+  });
   return { canvas, context, width: oriented.width, height: oriented.height };
 }

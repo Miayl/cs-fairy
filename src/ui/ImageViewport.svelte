@@ -1,7 +1,10 @@
 <script lang="ts">
   import { type Snippet, tick } from 'svelte';
-  import type { ImageRotation } from '../domain/project/image-rotation';
-  import { getOrientedImageSize } from '../domain/project/image-rotation';
+  import {
+    getOrientedImageSize,
+    type ImageRotation,
+    isQuarterTurnRotation,
+  } from '../domain/project/image-rotation';
   import { t } from '../lib/i18n.svelte';
   import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from './zoom';
 
@@ -84,8 +87,11 @@
   const displayHeight = $derived(
     Math.max(1, Math.round(orientedNatural.height * fitScale * zoom)),
   );
-  const rawDisplayWidth = $derived(Math.max(1, Math.round(naturalWidth * fitScale * zoom)));
-  const rawDisplayHeight = $derived(Math.max(1, Math.round(naturalHeight * fitScale * zoom)));
+  const quarterTurn = $derived(isQuarterTurnRotation(rotation));
+  // The unrotated element box is the stage box with swapped dimensions for
+  // quarter turns; rotating around its center fills the stage exactly.
+  const rawDisplayWidth = $derived(quarterTurn ? displayHeight : displayWidth);
+  const rawDisplayHeight = $derived(quarterTurn ? displayWidth : displayHeight);
 
   $effect(() => {
     const body = bodyElement;

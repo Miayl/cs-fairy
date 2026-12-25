@@ -15,12 +15,16 @@ export function getImageRotation(
   return image?.rotation ?? 0;
 }
 
+export function isQuarterTurnRotation(rotation: ImageRotation): boolean {
+  return rotation === 90 || rotation === 270;
+}
+
 export function rotateImageRotation(
   rotation: ImageRotation,
   direction: ImageRotationDirection,
 ): ImageRotation {
   const delta = direction === 'right' ? 90 : -90;
-  return ((((rotation + delta) % 360) + 360) % 360) as ImageRotation;
+  return ((rotation + delta + 360) % 360) as ImageRotation;
 }
 
 export function getOrientedImageSize(
@@ -28,7 +32,7 @@ export function getOrientedImageSize(
   height: number,
   rotation: ImageRotation,
 ): { width: number; height: number } {
-  return rotation === 90 || rotation === 270 ? { width: height, height: width } : { width, height };
+  return isQuarterTurnRotation(rotation) ? { width: height, height: width } : { width, height };
 }
 
 /**

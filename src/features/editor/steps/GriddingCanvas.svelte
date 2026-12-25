@@ -36,7 +36,7 @@
     sampleGridLine,
     unmapGridPoint,
   } from '../../../domain/gridding/model';
-  import type { ImageRotation } from '../../../domain/project/image-rotation';
+  import { type ImageRotation, isQuarterTurnRotation } from '../../../domain/project/image-rotation';
   import {
     CELL_PART_CORNERS,
     type GridCellRef,
@@ -1124,18 +1124,16 @@
   });
   const loupeStyle = $derived.by(() => {
     if (!loupe) return '';
+    if (rotation !== 0) return `left: ${loupe.left}px; top: ${loupe.top}px;`;
     const backgroundWidth = Math.max(1, Math.round(loupe.width * LOUPE_MAGNIFICATION));
     const backgroundHeight = Math.max(1, Math.round(loupe.height * LOUPE_MAGNIFICATION));
     const positionX = LOUPE_SIZE / 2 - loupe.x * backgroundWidth;
     const positionY = LOUPE_SIZE / 2 - loupe.y * backgroundHeight;
     return `left: ${loupe.left}px; top: ${loupe.top}px; background-image: url("${src}"); background-size: ${backgroundWidth}px ${backgroundHeight}px; background-position: ${positionX}px ${positionY}px;`;
   });
-  const loupeFrameStyle = $derived(
-    loupe ? `left: ${loupe.left}px; top: ${loupe.top}px;` : '',
-  );
   const loupeImageStyle = $derived.by(() => {
-    if (!loupe) return '';
-    const quarterTurn = rotation === 90 || rotation === 270;
+    if (!loupe || rotation === 0) return '';
+    const quarterTurn = isQuarterTurnRotation(rotation);
     const orientedWidth = Math.max(1, Math.round(loupe.width * LOUPE_MAGNIFICATION));
     const orientedHeight = Math.max(1, Math.round(loupe.height * LOUPE_MAGNIFICATION));
     const rawWidth = quarterTurn ? orientedHeight : orientedWidth;
@@ -2977,13 +2975,11 @@
 </div>
 
 {#if !readOnly && showOverlay && loupe}
-  {#if rotation === 0}
-    <div class="corner-loupe" style={loupeStyle} aria-hidden="true"></div>
-  {:else}
-    <div class="corner-loupe" style={loupeFrameStyle} aria-hidden="true">
+  <div class="corner-loupe" style={loupeStyle} aria-hidden="true">
+    {#if rotation !== 0}
       <div class="corner-loupe-image" style={loupeImageStyle}></div>
-    </div>
-  {/if}
+    {/if}
+  </div>
 {/if}
 
 {#if !readOnly && majorLineBadge}

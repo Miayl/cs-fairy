@@ -247,6 +247,17 @@ function resetAllMajorWaves(grid: Draft<ImageGrid>): void {
   grid.horizontalMajorWaves = createDefaultMajorWaves(grid.horizontalMajorPositions.length);
 }
 
+function rotateGridGeometry(grid: Draft<ImageGrid>, direction: ImageRotationDirection): void {
+  const rotation = direction === 'right' ? 90 : 270;
+  for (const corner of GRID_CORNERS) {
+    const point = grid.corners[corner];
+    if (point) grid.corners[corner] = rotateNormalizedPoint(point, rotation);
+  }
+  if (!isDefaultWarpPoints(grid.warpPoints)) {
+    grid.warpPoints = grid.warpPoints.map((point) => rotateNormalizedPoint(point, rotation));
+  }
+}
+
 function resetIntersectionRow(grid: Draft<ImageGrid>, verticalLineIndex: number): void {
   grid.majorLineIntersectionOffsets[verticalLineIndex]?.forEach((point) => {
     point.u = 0;
@@ -1071,15 +1082,7 @@ export function applyProjectAction(
       // Grid corners keep their labels so the rectified chart orientation and
       // cell assignments stay unchanged.
       const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
-      if (!grid) break;
-      const rotation = action.direction === 'right' ? 90 : 270;
-      for (const corner of GRID_CORNERS) {
-        const point = grid.corners[corner];
-        if (point) grid.corners[corner] = rotateNormalizedPoint(point, rotation);
-      }
-      if (!isDefaultWarpPoints(grid.warpPoints)) {
-        grid.warpPoints = grid.warpPoints.map((point) => rotateNormalizedPoint(point, rotation));
-      }
+      if (grid) rotateGridGeometry(grid, action.direction);
       break;
     }
     case 'setGridCorner': {

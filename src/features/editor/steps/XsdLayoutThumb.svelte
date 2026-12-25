@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getImageRotation } from '../../../domain/project/image-rotation';
+  import { getImageRotation, isQuarterTurnRotation } from '../../../domain/project/image-rotation';
   import { getImageDisplayName, type ProjectImage } from '../../../domain/project/model';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import { createImageBlobResource } from '../image-blob-resource.svelte.ts';
@@ -17,7 +17,7 @@
     logLabel: 'xsd layout preview',
   });
   const rotation = $derived(getImageRotation(image));
-  const isQuarterTurn = $derived(rotation === 90 || rotation === 270);
+  const isQuarterTurn = $derived(isQuarterTurnRotation(rotation));
 </script>
 
 <span class="xsd-layout-thumb-frame">

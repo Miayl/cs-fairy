@@ -2,6 +2,7 @@
   import {
     getImageRotation,
     getOrientedImageSize,
+    isQuarterTurnRotation,
     type ImageRotationDirection,
   } from '../../../domain/project/image-rotation';
   import {
@@ -55,7 +56,7 @@
   const coarsePointer = createCoarsePointer();
   const displayName = $derived(getImageDisplayName(image));
   const rotation = $derived(getImageRotation(image));
-  const isQuarterTurn = $derived(rotation === 90 || rotation === 270);
+  const isQuarterTurn = $derived(isQuarterTurnRotation(rotation));
   const displaySize = $derived(getOrientedImageSize(image.width, image.height, rotation));
   const preview = createImageBlobResource(() => repository, () => image.id, {
     notFoundError: t('Vorschau nicht verfügbar'),
