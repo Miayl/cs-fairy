@@ -369,7 +369,7 @@ step 2).
   suggestions from a bundled vector symbol library with 268
   symbols (common cross-stitch characters as well as digits 0–9, uppercase letters A–Z
   and bold uppercase letters as chart symbols; matching against the extracted icon, including
-  similarity value) and a searchable symbol overview grouped by categories.
+  similarity value) and a searchable symbol overview grouped by categories, plus 16 color presets and a free color picker as icon alternatives.
   Matching normalizes position, size, aspect differences, background/contrast
   and noise and tolerates rotations up to ±30°, so tilted, filled or
   low-contrast legend crops still rank the intended symbol first.

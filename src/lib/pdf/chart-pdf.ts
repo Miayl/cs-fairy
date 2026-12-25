@@ -247,6 +247,18 @@ function drawFlossIcon(
     ctx.restore();
     return;
   }
+  if (floss.symbolColor) {
+    const left = centerX - size / 2;
+    const top = centerY - size / 2;
+    ctx.save();
+    ctx.fillStyle = floss.symbolColor;
+    ctx.fillRect(left, top, size, size);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = Math.max(0.35, size * 0.035);
+    ctx.strokeRect(left, top, size, size);
+    ctx.restore();
+    return;
+  }
   const image = floss.symbolIcon ? iconImages.get(floss.symbolIcon) : undefined;
   if (image) {
     ctx.save();
@@ -316,6 +328,13 @@ function drawFlossIconVector(
   const pathOperations = floss.symbolId ? getPdfSymbolPath(floss.symbolId) : null;
   if (pathOperations) {
     page.fillSymbolPath(pathOperations, centerX, centerY, size, INK);
+    return true;
+  }
+  if (floss.symbolColor) {
+    const left = centerX - size / 2;
+    const top = centerY - size / 2;
+    page.fillRect(left, top, size, size, floss.symbolColor);
+    page.strokeRect(left, top, size, size, INK, Math.max(0.35, size * 0.035));
     return true;
   }
   const iconUrl = floss.symbolIcon;

@@ -48,7 +48,7 @@ yarn preview   # serve dist/ locally
   incomplete-XSD hint.
 - **Assignment & Flosses:** 3/4 stitches, symbol matching with candidates,
   unassigned-cell count and highlight, OCR legend extraction, 268 vector
-  symbols, filters and icon editor. Flosses can be activated and deactivated
+  symbols, filters and icon editor (bundled symbols, extracted icons, 16 color presets or free color swatch). Flosses can be activated and deactivated
   in both Assignment and Marking.
 - **Touch & iPad:** touch painting, one-finger pan, pinch zoom, coarse-pointer
   targets, collapsible floss sidebar, sticky editor toolbars, touch-friendly

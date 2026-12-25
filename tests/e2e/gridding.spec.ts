@@ -5301,6 +5301,81 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
   await expect(page.locator('.floss-item .floss-vector-icon')).toHaveCount(0);
 });
 
+test('selects preset and free color icons for a floss and persists them', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-ColorIcon');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const addForm = page.locator('.add-form');
+  await addForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('310');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+
+  const editIcon = () =>
+    page.locator('.floss-item').getByRole('button', { name: /Icon von Cross .*bearbeiten/ });
+  await editIcon().click();
+  const dialog = page.locator('dialog.icon-editor-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.color-preset')).toHaveCount(16);
+  const redPreset = dialog.getByRole('button', { name: 'Farbe Rot', exact: true });
+  await expect(redPreset).toHaveAttribute('aria-pressed', 'false');
+  await expect(dialog.locator('.color-preset').first()).toHaveCSS('min-height', '44px');
+  await expect(dialog.getByLabel('Freie Farbe', { exact: true })).toHaveAttribute('type', 'color');
+  await redPreset.click();
+  await expect(redPreset).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.icon-preview-color')).toHaveCSS(
+    'background-color',
+    'rgb(211, 47, 47)',
+  );
+  await expect(dialog.getByRole('button', { name: 'Übernehmen', exact: true })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.floss-item .floss-color-swatch')).toHaveCSS(
+    'background-color',
+    'rgb(211, 47, 47)',
+  );
+  await expect(page.locator('.assignment-active .active-floss-icon .floss-color-swatch')).toHaveCSS(
+    'background-color',
+    'rgb(211, 47, 47)',
+  );
+
+  await editIcon().click();
+  await expect(dialog.getByRole('button', { name: 'Farbe Rot', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const hexInput = dialog.getByRole('textbox', { name: 'Hex-Farbe', exact: true });
+  await hexInput.fill('#12');
+  await expect(dialog.locator('.color-hex-error')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Übernehmen', exact: true })).toBeDisabled();
+  await hexInput.fill('#12Ab34');
+  await expect(dialog.locator('.color-hex-error')).toHaveCount(0);
+  await expect(dialog.locator('.icon-preview-color')).toHaveCSS(
+    'background-color',
+    'rgb(18, 171, 52)',
+  );
+  await dialog.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await expect(page.locator('.floss-item .floss-color-swatch')).toHaveCSS(
+    'background-color',
+    'rgb(18, 171, 52)',
+  );
+
+  await expect(page.getByText('Gespeichert')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.floss-item .floss-color-swatch')).toHaveCSS(
+    'background-color',
+    'rgb(18, 171, 52)',
+  );
+  await expect(page.locator('.assignment-active .active-floss-icon .floss-color-swatch')).toHaveCSS(
+    'background-color',
+    'rgb(18, 171, 52)',
+  );
+
+  await editIcon().click();
+  await dialog.getByRole('button', { name: 'Farbe entfernen', exact: true }).click();
+  await expect(page.locator('.floss-item .floss-color-swatch')).toHaveCount(0);
+});
+
 test('suggests matching symbols for extracted legend icons', async ({ page }) => {
   test.setTimeout(120_000);
   const externalOcrRequests: string[] = [];

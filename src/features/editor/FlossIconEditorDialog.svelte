@@ -1,12 +1,17 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import {
+    normalizeFlossColor,
     getFlossBrandLabel,
     getFlossIconText,
     getFlossNumberLabel,
     getStitchTypeLabel,
     type Floss,
   } from '../../domain/project/model';
+  import {
+    DEFAULT_FLOSS_COLOR,
+    FLOSS_COLOR_PRESETS,
+  } from '../../domain/project/floss-icon-colors';
   import {
     extractStitchSymbolFeature,
     findSimilarStitchSymbols,
@@ -19,6 +24,7 @@
     type StitchSymbol,
   } from '../../lib/symbols/stitch-symbols';
   import { t } from '../../lib/i18n.svelte';
+  import FlossColorSwatch from '../../ui/FlossColorSwatch.svelte';
   import Icon from '../../ui/Icon.svelte';
   import StitchSymbolSvg from '../../ui/StitchSymbolSvg.svelte';
   import { captureFocus, restoreFocus } from '../../ui/focus-return';
@@ -26,15 +32,24 @@
   interface Props {
     floss: Floss;
     onSelectSymbol: (symbolId: string) => void;
+    onSelectColor: (color: string) => void;
     onUseExtracted: () => void;
     onClose: () => void;
   }
 
-  let { floss, onSelectSymbol, onUseExtracted, onClose }: Props = $props();
+  let { floss, onSelectSymbol, onSelectColor, onUseExtracted, onClose }: Props = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
   let returnFocus: HTMLElement | null = null;
   let selectedSymbolId = $state<string | null>(untrack(() => floss.symbolId ?? null));
+  let selectedColor = $state<string | null>(
+    untrack(() => (floss.symbolId ? null : (floss.symbolColor ?? null))),
+  );
+  let colorPickerValue = $state(
+    untrack(() => floss.symbolColor ?? DEFAULT_FLOSS_COLOR),
+  );
+  let colorHexValue = $state(untrack(() => floss.symbolColor ?? ''));
+  let colorHexInvalid = $state(false);
   let searchQuery = $state('');
   let suggestions = $state<StitchSymbolSuggestion[]>([]);
   let suggestionsLoading = $state(false);
@@ -117,6 +132,36 @@
 
   function selectSymbol(symbolId: string): void {
     selectedSymbolId = symbolId;
+    selectedColor = null;
+    colorHexInvalid = false;
+  }
+
+  function selectColor(color: string): void {
+    const normalized = normalizeFlossColor(color);
+    if (!normalized) return;
+    selectedColor = normalized;
+    selectedSymbolId = null;
+    colorPickerValue = normalized;
+    colorHexValue = normalized;
+    colorHexInvalid = false;
+  }
+
+  function handleColorPickerInput(event: Event): void {
+    selectColor((event.currentTarget as HTMLInputElement).value);
+  }
+
+  function handleHexInput(event: Event): void {
+    const value = (event.currentTarget as HTMLInputElement).value;
+    colorHexValue = value;
+    const normalized = normalizeFlossColor(value);
+    if (normalized) {
+      selectedColor = normalized;
+      selectedSymbolId = null;
+      colorPickerValue = normalized;
+      colorHexInvalid = false;
+    } else {
+      colorHexInvalid = value.trim().length > 0;
+    }
   }
 
   function closeDialog(): void {
@@ -128,8 +173,13 @@
   }
 
   function handleApply(): void {
-    if (!selectedSymbolId) return;
-    onSelectSymbol(selectedSymbolId);
+    if (selectedSymbolId) {
+      onSelectSymbol(selectedSymbolId);
+      return;
+    }
+    if (selectedColor && !colorHexInvalid) {
+      onSelectColor(selectedColor);
+    }
   }
 
   function handleUseExtracted(): void {
@@ -165,6 +215,8 @@
       <div class="icon-preview-frame" aria-hidden="true">
         {#if selectedSymbolId}
           <StitchSymbolSvg symbolId={selectedSymbolId} class="icon-preview-vector" />
+        {:else if selectedColor}
+          <FlossColorSwatch color={selectedColor} class="icon-preview-color" />
         {:else if floss.symbolIcon}
           <img
             class="icon-preview-image"
@@ -184,6 +236,10 @@
               <span class="preview-symbol-ref">{selectedSymbol.character}</span>
             {/if}
           </p>
+        {:else if selectedColor}
+          <p class="preview-selection">
+            {t('Farbe')} <strong>{selectedColor}</strong>
+          </p>
         {:else if floss.symbolIcon}
           <p class="preview-selection">{t('Extrahiertes Icon')}</p>
         {:else}
@@ -197,6 +253,60 @@
           <p class="hint">
             {t('Für dieses Garn ist noch kein extrahiertes Icon gespeichert. Die Vorschläge orientieren sich daher am aktuell gewählten Symbol.')}
           </p>
+        {/if}
+      </div>
+    </section>
+
+    <section class="color-panel" aria-labelledby="icon-color-heading">
+      <div class="section-header">
+        <h3 id="icon-color-heading">{t('Farbe als Icon')}</h3>
+        {#if selectedColor}
+          <span class="selected-color-value">{selectedColor}</span>
+        {/if}
+      </div>
+      <div class="color-preset-grid" role="group" aria-label={t('Farb-Presets')}>
+        {#each FLOSS_COLOR_PRESETS as preset (preset.color)}
+          <button
+            class={selectedColor === preset.color ? 'color-preset selected' : 'color-preset'}
+            type="button"
+            aria-label={t('Farbe {name}', { name: t(preset.label) })}
+            aria-pressed={selectedColor === preset.color}
+            title={t(preset.label)}
+            style={`--preset-color: ${preset.color}`}
+            onclick={() => selectColor(preset.color)}
+          >
+            <span class="color-preset-fill"></span>
+          </button>
+        {/each}
+      </div>
+      <div class="free-color-row">
+        <label class="field-label free-color-picker">
+          {t('Freie Farbe')}
+          <input
+            class="color-picker-input"
+            type="color"
+            aria-label={t('Freie Farbe')}
+            value={colorPickerValue}
+            oninput={handleColorPickerInput}
+          />
+        </label>
+        <label class="field-label hex-color-field">
+          {t('Hex-Farbe')}
+          <input
+            class="input color-hex-input"
+            type="text"
+            aria-label={t('Hex-Farbe')}
+            placeholder="#D32F2F"
+            value={colorHexValue}
+            spellcheck="false"
+            autocomplete="off"
+            oninput={handleHexInput}
+          />
+        </label>
+        {#if colorHexInvalid}
+          <span class="color-hex-error" role="alert">
+            {t('Ungültiger Hex-Wert (z. B. #D32F2F)')}
+          </span>
         {/if}
       </div>
     </section>
@@ -302,14 +412,20 @@
       class="button button-small"
       type="button"
       onclick={handleUseExtracted}
-      disabled={!floss.symbolIcon && !floss.symbolId}
+      disabled={!floss.symbolIcon && !floss.symbolId && !floss.symbolColor}
       title={
         floss.symbolIcon
           ? t('Das extrahierte Symbol-Icon wieder anzeigen')
-          : t('Das Symbol entfernen')
+          : floss.symbolColor
+            ? t('Farbe entfernen')
+            : t('Das Symbol entfernen')
       }
     >
-      {floss.symbolIcon ? t('Extrahiertes Icon verwenden') : t('Symbol entfernen')}
+      {floss.symbolIcon
+        ? t('Extrahiertes Icon verwenden')
+        : floss.symbolColor
+          ? t('Farbe entfernen')
+          : t('Symbol entfernen')}
     </button>
     <span class="footer-spacer"></span>
     <button class="button button-small" type="button" onclick={closeDialog}>{t('Abbrechen')}</button>
@@ -317,7 +433,7 @@
       class="button button-primary button-small"
       type="button"
       onclick={handleApply}
-      disabled={!selectedSymbolId}
+      disabled={(!selectedSymbolId && !selectedColor) || (!!selectedColor && colorHexInvalid)}
     >
       <Icon name="check" />
       {t('Übernehmen')}
@@ -375,6 +491,7 @@
   }
 
   .preview-panel,
+  .color-panel,
   .suggestions-panel,
   .overview-panel {
     display: grid;
@@ -392,6 +509,7 @@
   }
 
   .preview-panel h3,
+  .color-panel h3,
   .suggestions-panel h3,
   .overview-panel h3 {
     margin: 0;
@@ -414,6 +532,101 @@
     width: 5rem;
     height: 5rem;
     color: #1b1b1b;
+  }
+
+  .icon-preview-frame :global(.icon-preview-color) {
+    width: 5rem;
+    height: 5rem;
+    border: 1px solid rgb(0 0 0 / 22%);
+    border-radius: 0.35rem;
+  }
+
+  .selected-color-value {
+    color: var(--color-text-muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: var(--font-size-xs);
+  }
+
+  .color-preset-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+    gap: 0.45rem;
+  }
+
+  .color-preset {
+    display: grid;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.2rem;
+    place-items: center;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+
+  .color-preset:hover {
+    background: var(--color-surface-muted);
+  }
+
+  .color-preset.selected {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 2px var(--color-accent);
+    background: var(--color-surface-muted);
+  }
+
+  .color-preset:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .color-preset-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 2.05rem;
+    border: 1px solid rgb(0 0 0 / 22%);
+    border-radius: 0.3rem;
+    background: var(--preset-color);
+  }
+
+  .free-color-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.65rem 0.8rem;
+  }
+
+  .free-color-picker,
+  .hex-color-field {
+    display: grid;
+    gap: 0.3rem;
+  }
+
+  .hex-color-field {
+    flex: 0 1 10rem;
+  }
+
+  .color-picker-input {
+    width: 3rem;
+    height: 2.75rem;
+    padding: 0.15rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+
+  .color-hex-input {
+    width: 100%;
+    min-height: 2.5rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  .color-hex-error {
+    flex-basis: 100%;
+    color: var(--color-danger, #dc2626);
+    font-size: var(--font-size-xs);
   }
 
   .preview-symbol-ref {

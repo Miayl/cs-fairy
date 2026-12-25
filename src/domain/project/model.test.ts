@@ -12,6 +12,7 @@ import {
   gridCellKey,
   gridCellRefsConflict,
   isPointInCellPart,
+  normalizeFlossColor,
   normalizeFlossCount,
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
@@ -150,6 +151,19 @@ describe('createFloss', () => {
     expect(normalizeSymbolId('u25b6')).toBe('u25b6');
     expect(normalizeSymbolId('unknown-symbol')).toBeUndefined();
     expect(normalizeSymbolId(42)).toBeUndefined();
+  });
+
+  it('normalizes a color swatch icon and ignores invalid colors', () => {
+    expect(normalizeFlossColor(' #D32F2F ')).toBe('#d32f2f');
+    expect(normalizeFlossColor('00897B')).toBe('#00897b');
+    expect(normalizeFlossColor('#fff')).toBeUndefined();
+    expect(normalizeFlossColor('red')).toBeUndefined();
+    expect(normalizeFlossColor('url(javascript:alert(1))')).toBeUndefined();
+    expect(normalizeFlossColor(42)).toBeUndefined();
+    expect(
+      createFloss({ symbolColor: ' #D32F2F ', symbolIcon: 'data:image/png;base64,AAA' }),
+    ).toMatchObject({ symbolColor: '#d32f2f', symbolIcon: 'data:image/png;base64,AAA' });
+    expect(createFloss({ symbolColor: 'orange' }).symbolColor).toBeUndefined();
   });
 
   it('stores a second blend number and displays both numbers', () => {

@@ -154,6 +154,61 @@ describe('transitionProject', () => {
     expect(cleared.project.flosses[0]?.symbolIcon).toBe('data:image/png;base64,EXTRACTED');
   });
 
+  it('switches between symbol and color swatch icons while keeping the extracted icon', () => {
+    const withFloss = transitionProject(baseProject, {
+      type: 'addFloss',
+      floss: {
+        id: 'floss-1',
+        stitchType: 'cross',
+        count: 2,
+        symbolIcon: 'data:image/png;base64,EXTRACTED',
+        symbolId: 'u2605',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    }).project;
+
+    const colored = transitionProject(withFloss, {
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { symbolColor: ' #D32F2F ' },
+    });
+    expect(colored.project.flosses[0]).toMatchObject({
+      symbolColor: '#d32f2f',
+      symbolIcon: 'data:image/png;base64,EXTRACTED',
+    });
+    expect(colored.project.flosses[0]?.symbolId).toBeUndefined();
+
+    const symbolized = transitionProject(colored.project, {
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { symbolId: 'u25a0' },
+    });
+    expect(symbolized.project.flosses[0]?.symbolId).toBe('u25a0');
+    expect(symbolized.project.flosses[0]?.symbolColor).toBeUndefined();
+    expect(symbolized.project.flosses[0]?.symbolIcon).toBe('data:image/png;base64,EXTRACTED');
+
+    const recolored = transitionProject(symbolized.project, {
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { symbolColor: '#00897B' },
+    });
+    const cleared = transitionProject(recolored.project, {
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { symbolId: null, symbolColor: null },
+    });
+    expect(cleared.project.flosses[0]?.symbolId).toBeUndefined();
+    expect(cleared.project.flosses[0]?.symbolColor).toBeUndefined();
+    expect(cleared.project.flosses[0]?.symbolIcon).toBe('data:image/png;base64,EXTRACTED');
+
+    const invalidClears = transitionProject(colored.project, {
+      type: 'updateFloss',
+      flossId: 'floss-1',
+      changes: { symbolColor: 'not-a-color' },
+    });
+    expect(invalidClears.project.flosses[0]?.symbolColor).toBeUndefined();
+  });
+
   it('updates floss count only with positive whole numbers', () => {
     const withFloss = transitionProject(baseProject, {
       type: 'addFloss',
