@@ -43,7 +43,6 @@
     gridCellKey,
   } from '../../../domain/project/model';
   import { t } from '../../../lib/i18n.svelte';
-  import { readLocalStorage, writeLocalStorage } from '../../../lib/storage/local-storage';
   import Icon from '../../../ui/Icon.svelte';
   import ImageViewport from '../../../ui/ImageViewport.svelte';
   import ZoomControls from '../../../ui/ZoomControls.svelte';
@@ -164,24 +163,7 @@
     localT: number;
   }
 
-  type WarpLayer = 'warp' | 'intersections';
-  const WARP_LAYER_STORAGE_KEY = 'cs-fairy.warp-layer';
-  const WARP_LAYER_BUTTONS: ReadonlyArray<{
-    id: WarpLayer;
-    label: string;
-    dotClass: string;
-  }> = [
-    { id: 'warp', label: 'Wellen', dotClass: 'layer-warp' },
-    { id: 'intersections', label: 'Kreuzungen', dotClass: 'layer-intersection' },
-  ];
-
-  function loadLastWarpLayer(): WarpLayer {
-    return readLocalStorage(WARP_LAYER_STORAGE_KEY) === 'intersections' ? 'intersections' : 'warp';
-  }
-
-  function saveLastWarpLayer(layer: WarpLayer): void {
-    writeLocalStorage(WARP_LAYER_STORAGE_KEY, layer);
-  }
+  type LineAdjustmentMode = 'waves' | 'intersections';
 
   const LOUPE_SIZE = 144;
   const LOUPE_MAGNIFICATION = 6;
@@ -249,8 +231,10 @@
   let hoveredMajorLine = $state<{ axis: GridAxis; lineIndex: number } | null>(null);
   let addLineMode = $state<GridAxis | null>(null);
   let deleteLineMode = $state(false);
-  let warpMode = $state(false);
+  let lineAdjustMode = $state<LineAdjustmentMode | null>(null);
   let editMode = $state(false);
+  const warpMode = $derived(lineAdjustMode === 'waves');
+  const intersectionMode = $derived(lineAdjustMode === 'intersections');
   let selectedCornerId = $state<GridCornerId | null>(null);
   let selectedMajorLine = $state<{ axis: GridAxis; lineIndex: number } | null>(null);
   type SelectedWarpTarget =
@@ -259,7 +243,6 @@
     | { kind: 'intersection'; verticalLineIndex: number; horizontalLineIndex: number }
     | { kind: 'boundaryIntersection'; edge: GridBoundaryEdge; lineIndex: number };
   let selectedWarpTarget = $state<SelectedWarpTarget | null>(null);
-  let activeWarpLayer = $state<WarpLayer>(loadLastWarpLayer());
   let draggingWavePoint = $state<{
     axis: GridAxis;
     lineIndex: number;
@@ -713,7 +696,6 @@
   const waveHandles = $derived.by(() => {
     if (
       !warpMode ||
-      activeWarpLayer !== 'warp' ||
       readOnly ||
       !showOverlay ||
       !grid ||
@@ -778,7 +760,6 @@
   const boundaryWaveHandles = $derived.by(() => {
     if (
       !warpMode ||
-      activeWarpLayer !== 'warp' ||
       readOnly ||
       !showOverlay ||
       !grid ||
@@ -824,8 +805,7 @@
   });
   const intersectionHandles = $derived.by(() => {
     if (
-      !warpMode ||
-      activeWarpLayer !== 'intersections' ||
+      !intersectionMode ||
       readOnly ||
       !showOverlay ||
       !grid ||
@@ -867,8 +847,7 @@
   });
   const boundaryIntersectionHandles = $derived.by(() => {
     if (
-      !warpMode ||
-      activeWarpLayer !== 'intersections' ||
+      !intersectionMode ||
       readOnly ||
       !showOverlay ||
       !grid ||
@@ -1048,12 +1027,13 @@
       !!onRemoveMajorLine &&
       (verticalMajorPositions.length > 0 || horizontalMajorPositions.length > 0),
   );
-  const canWarpMode = $derived(
+  const canWaveMode = $derived(
     canEditLines &&
       ((!!onAddMajorLineWavePoint && !!onSetMajorLineWavePoint) ||
-        (!!onAddGridBoundaryWavePoint && !!onSetGridBoundaryWavePoint) ||
-        !!onSetMajorLineIntersection ||
-        !!onSetMajorLineBoundaryPoint),
+        (!!onAddGridBoundaryWavePoint && !!onSetGridBoundaryWavePoint)),
+  );
+  const canIntersectionMode = $derived(
+    canEditLines && (!!onSetMajorLineIntersection || !!onSetMajorLineBoundaryPoint),
   );
   const hasWarpChanges = $derived(
     !!grid &&
@@ -1068,13 +1048,13 @@
           (lineWaves) => lineWaves.length > 0,
         )),
   );
-  const canResetWarp = $derived(canWarpMode && !!onResetWarp && hasWarpChanges);
+  const canResetWarp = $derived(canWaveMode && !!onResetWarp && hasWarpChanges);
   const hintText = $derived.by(() => {
     if (!showOverlay) return t('Overlay ist ausgeblendet.');
+    if (intersectionMode) {
+      return t('Kreuzungen verschieben: Punkt auswählen, dann ziehen (Esc beendet).');
+    }
     if (warpMode) {
-      if (activeWarpLayer === 'intersections') {
-        return t('Wellenmodus · Kreuzungen: Punkt auswählen, dann ziehen (Esc beendet).');
-      }
       return t('Wellenmodus · dicke Linie oder Rahmen anklicken, um einen blauen Punkt zu setzen; Punkt auswählen, dann ziehen (Doppelklick löscht, Esc beendet).');
     }
     if (deleteLineMode) {
@@ -1270,7 +1250,7 @@
       return;
     }
     if (readOnly || !showOverlay) return;
-    if (warpMode) {
+    if (warpMode || intersectionMode) {
       clearWarpSelection();
       return;
     }
@@ -1584,7 +1564,7 @@
     editMode = !editMode;
     addLineMode = null;
     deleteLineMode = false;
-    warpMode = false;
+    lineAdjustMode = null;
     addLinePreview = null;
     hoveredMajorLine = null;
     clearSelection();
@@ -1604,7 +1584,7 @@
     }
     clearWarpSelection();
     deleteLineMode = false;
-    warpMode = false;
+    lineAdjustMode = null;
     addLinePreview = null;
     hoveredMajorLine = null;
     loupe = null;
@@ -1621,7 +1601,7 @@
     }
     clearWarpSelection();
     addLineMode = null;
-    warpMode = false;
+    lineAdjustMode = null;
     addLinePreview = null;
     hoveredMajorLine = null;
     loupe = null;
@@ -1629,10 +1609,11 @@
     setStageCursor(deleteLineMode ? 'pointer' : '');
   }
 
-  function toggleWarpMode(): void {
-    if (!canWarpMode && !warpMode) return;
-    warpMode = !warpMode;
-    if (warpMode) {
+  function toggleLineAdjustMode(mode: LineAdjustmentMode): void {
+    const allowed = mode === 'waves' ? canWaveMode : canIntersectionMode;
+    if (!allowed && lineAdjustMode !== mode) return;
+    lineAdjustMode = lineAdjustMode === mode ? null : mode;
+    if (lineAdjustMode) {
       editMode = false;
       clearSelection();
     }
@@ -1652,16 +1633,6 @@
     clearWarpSelection();
     hoveredMajorLine = null;
     loupe = null;
-  }
-
-  function selectWarpLayer(layer: WarpLayer): void {
-    if (activeWarpLayer === layer) return;
-    activeWarpLayer = layer;
-    saveLastWarpLayer(layer);
-    clearWarpSelection();
-    clearWarpDragState();
-    loupe = null;
-    setStageCursor('');
   }
 
   function handleWavePointerDown(
@@ -1948,10 +1919,13 @@
   }
 
   function handleWindowKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && (addLineMode || deleteLineMode || warpMode || editMode)) {
+    if (
+      event.key === 'Escape' &&
+      (addLineMode || deleteLineMode || lineAdjustMode || editMode)
+    ) {
       addLineMode = null;
       deleteLineMode = false;
-      warpMode = false;
+      lineAdjustMode = null;
       editMode = false;
       clearSelection();
       clearWarpSelection();
@@ -1971,34 +1945,33 @@
     if (warpMode) {
       const rect = getStageRect();
       if (!rect) return;
-      if (activeWarpLayer === 'warp') {
-        const side = findMajorLineSideAt(event, rect, 0);
-        if (side && side !== 'dead-zone') {
-          const position = Math.min(0.95, Math.max(0.05, side.localT));
+      const side = findMajorLineSideAt(event, rect, 0);
+      if (side && side !== 'dead-zone') {
+        const position = Math.min(0.95, Math.max(0.05, side.localT));
+        event.preventDefault();
+        event.stopPropagation();
+        clearWarpSelection();
+        onAddMajorLineWavePoint?.(side.axis, side.lineIndex, side.segmentIndex, position);
+        return;
+      }
+      if (onAddGridBoundaryWavePoint) {
+        const boundary = findGridBoundaryAt(event, rect);
+        if (boundary) {
+          const position = clampBoundaryWavePosition(
+            boundary.edge,
+            boundary.t,
+            verticalMajorPositions,
+            horizontalMajorPositions,
+          );
           event.preventDefault();
           event.stopPropagation();
           clearWarpSelection();
-          onAddMajorLineWavePoint?.(side.axis, side.lineIndex, side.segmentIndex, position);
-          return;
-        }
-        if (onAddGridBoundaryWavePoint) {
-          const boundary = findGridBoundaryAt(event, rect);
-          if (boundary) {
-            const position = clampBoundaryWavePosition(
-              boundary.edge,
-              boundary.t,
-              verticalMajorPositions,
-              horizontalMajorPositions,
-            );
-            event.preventDefault();
-            event.stopPropagation();
-            clearWarpSelection();
-            onAddGridBoundaryWavePoint(boundary.edge, position);
-          }
+          onAddGridBoundaryWavePoint(boundary.edge, position);
         }
       }
       return;
     }
+    if (intersectionMode) return;
 
     const rect = getStageRect();
     if (!rect) return;
@@ -2080,7 +2053,7 @@
       return;
     }
 
-    if (warpMode) {
+    if (warpMode || intersectionMode) {
       hoveredMajorLine = null;
       addLinePreview = null;
       loupe = null;
@@ -2685,7 +2658,7 @@
       </svg>
     {/if}
     {#each cornerMarkers as { cornerId, index, point } (cornerId)}
-      {#if readOnly || warpMode || !editMode}
+      {#if readOnly || warpMode || intersectionMode || !editMode}
         <span
           class="corner-marker"
           style={`left: ${point.x * 100}%; top: ${point.y * 100}%;`}
@@ -2731,7 +2704,7 @@
         </span>
       {/each}
     {/if}
-    {#if warpMode}
+    {#if warpMode || intersectionMode}
       {#each waveHandles as handle (`${handle.axis}-${handle.lineIndex}-${handle.waveIndex}`)}
         <button
           class={`wave-handle${isWavePointSelected(handle.axis, handle.lineIndex, handle.waveIndex) ? ' selected' : ''}${draggingWavePoint?.axis === handle.axis &&
@@ -2900,8 +2873,8 @@
               <button
                 class={warpMode ? 'button button-small active-toggle' : 'button button-small'}
                 type="button"
-                onclick={toggleWarpMode}
-                disabled={!canWarpMode && !warpMode}
+                onclick={() => toggleLineAdjustMode('waves')}
+                disabled={!canWaveMode && !warpMode}
                 aria-pressed={warpMode}
                 title={t('Linien wellen')}
               >
@@ -2909,37 +2882,31 @@
                 {t('Wellenmodus')}
               </button>
               <button
-                class="button button-small"
+                class={intersectionMode
+                  ? 'button button-small active-toggle'
+                  : 'button button-small'}
                 type="button"
-                onclick={resetWarp}
-                disabled={!warpMode || !canResetWarp}
-                title={t('Wellen zurücksetzen')}
+                onclick={() => toggleLineAdjustMode('intersections')}
+                disabled={!canIntersectionMode && !intersectionMode}
+                aria-pressed={intersectionMode}
+                title={t('Kreuzungen verschieben')}
               >
-                <Icon name="reset-waves" />
-                {t('Zurücksetzen')}
+                <Icon name="intersections" />
+                {t('Kreuzungen')}
               </button>
+              {#if warpMode}
+                <button
+                  class="button button-small"
+                  type="button"
+                  onclick={resetWarp}
+                  disabled={!canResetWarp}
+                  title={t('Wellen zurücksetzen')}
+                >
+                  <Icon name="reset-waves" />
+                  {t('Zurücksetzen')}
+                </button>
+              {/if}
             </div>
-            {#if warpMode}
-              <div
-                class="layer-legend"
-                role="group"
-                aria-label={t('Ebenen der Linienbearbeitung')}
-              >
-                <span class="layer-legend-title">{t('Ebenen:')}</span>
-                {#each WARP_LAYER_BUTTONS as layer (layer.id)}
-                  <button
-                    class="layer-button"
-                    type="button"
-                    aria-pressed={activeWarpLayer === layer.id}
-                    onclick={() => selectWarpLayer(layer.id)}
-                    title={t('Nur {label} anzeigen', { label: t(layer.label) })}
-                  >
-                    <span class={`layer-dot ${layer.dotClass}`}></span>
-                    {t(layer.label)}
-                  </button>
-                {/each}
-              </div>
-            {/if}
           </div>
         </details>
       {/if}
@@ -3069,65 +3036,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
-  }
-
-  .layer-legend {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem 0.45rem;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-xs);
-  }
-
-  .layer-legend-title {
-    font-weight: 600;
-  }
-
-  .layer-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.2rem 0.55rem;
-    border: 1px solid var(--color-border);
-    border-radius: 999px;
-    background: var(--color-surface);
-    color: var(--color-text);
-    font: inherit;
-    font-size: var(--font-size-xs);
-    cursor: pointer;
-  }
-
-  .layer-button:hover {
-    background: var(--color-surface-muted);
-  }
-
-  .layer-button[aria-pressed='true'] {
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 1px var(--color-accent);
-    font-weight: 600;
-  }
-
-  .layer-button:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
-  }
-
-  .layer-dot {
-    width: 0.65rem;
-    height: 0.65rem;
-    border: 1px solid #ffffff;
-    border-radius: 999px;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 35%);
-  }
-
-  /* Colorblind-friendly Okabe-Ito hues: blue (waves) / vermillion (intersections). */
-  .layer-warp {
-    background: #0072b2;
-  }
-
-  .layer-intersection {
-    background: #d55e00;
   }
 
   .canvas-hint {
@@ -3500,10 +3408,6 @@
     .intersection-handle {
       width: 2.1rem;
       height: 2.1rem;
-    }
-
-    .layer-button {
-      min-height: 2.5rem;
     }
   }
 </style>
