@@ -514,39 +514,41 @@
             </select>
           </label>
 
-          <label
-            class="field-label size-field"
-            title={t('Spalten: Anzahl der senkrechten Reihen')}
-          >
-            <span class="size-label"><Icon name="columns" /> {t('Spalten')}</span>
-            <input
-              class="input"
-              type="number"
-              min={MIN_GRID_SIZE}
-              max={MAX_GRID_SIZE}
-              step="1"
-              value={columnsDraft ?? grid?.columns ?? DEFAULT_GRID_COLUMNS}
-              oninput={(event) => handleGridSizeInput('columns', event)}
-              onchange={(event) => updateGridSize('columns', event)}
-            />
-          </label>
+          <div class="size-fields">
+            <label
+              class="field-label size-field"
+              title={t('Spalten: Anzahl der senkrechten Reihen')}
+            >
+              <span class="size-label"><Icon name="columns" /> {t('Spalten')}</span>
+              <input
+                class="input"
+                type="number"
+                min={MIN_GRID_SIZE}
+                max={MAX_GRID_SIZE}
+                step="1"
+                value={columnsDraft ?? grid?.columns ?? DEFAULT_GRID_COLUMNS}
+                oninput={(event) => handleGridSizeInput('columns', event)}
+                onchange={(event) => updateGridSize('columns', event)}
+              />
+            </label>
 
-          <label
-            class="field-label size-field"
-            title={t('Zeilen: Anzahl der waagerechten Reihen')}
-          >
-            <span class="size-label"><Icon name="rows" /> {t('Zeilen')}</span>
-            <input
-              class="input"
-              type="number"
-              min={MIN_GRID_SIZE}
-              max={MAX_GRID_SIZE}
-              step="1"
-              value={rowsDraft ?? grid?.rows ?? DEFAULT_GRID_ROWS}
-              oninput={(event) => handleGridSizeInput('rows', event)}
-              onchange={(event) => updateGridSize('rows', event)}
-            />
-          </label>
+            <label
+              class="field-label size-field"
+              title={t('Zeilen: Anzahl der waagerechten Reihen')}
+            >
+              <span class="size-label"><Icon name="rows" /> {t('Zeilen')}</span>
+              <input
+                class="input"
+                type="number"
+                min={MIN_GRID_SIZE}
+                max={MAX_GRID_SIZE}
+                step="1"
+                value={rowsDraft ?? grid?.rows ?? DEFAULT_GRID_ROWS}
+                oninput={(event) => handleGridSizeInput('rows', event)}
+                onchange={(event) => updateGridSize('rows', event)}
+              />
+            </label>
+          </div>
         </div>
 
         <div class="control-group view-group" role="group" aria-label={t('Ansicht und Begradigung')}>
@@ -753,8 +755,22 @@
     min-width: 0;
   }
 
+  .size-fields {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-end;
+    gap: 0.6rem;
+  }
+
   .size-field {
-    flex: 0 1 7rem;
+    flex: 0 0 auto;
+    width: 6.75rem;
+    min-width: 0;
+  }
+
+  .size-field .input {
+    width: 100%;
+    min-width: 0;
   }
 
   .size-label {

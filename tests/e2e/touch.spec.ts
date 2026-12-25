@@ -786,6 +786,13 @@ test('shows guided grid progress and keeps fine adjustment collapsed on touch', 
   await expect(
     page.locator('.controls-panel').getByRole('group', { name: 'Ansicht und Begradigung' }),
   ).toBeVisible();
+  const columnsBox = await page.getByRole('spinbutton', { name: 'Spalten' }).boundingBox();
+  const rowsBox = await page.getByRole('spinbutton', { name: 'Zeilen' }).boundingBox();
+  expect(columnsBox).not.toBeNull();
+  expect(rowsBox).not.toBeNull();
+  if (!columnsBox || !rowsBox) return;
+  expect(Math.abs(columnsBox.y - rowsBox.y)).toBeLessThanOrEqual(2);
+  expect(rowsBox.x).toBeGreaterThan(columnsBox.x);
 
   const fineAdjustment = page.locator('details.fine-adjustment');
   await expect(fineAdjustment).not.toHaveAttribute('open', '');
