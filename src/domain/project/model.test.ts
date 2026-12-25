@@ -76,6 +76,8 @@ describe('createProject', () => {
       keyFlossCandidates: [],
       keyFlossDiscards: [],
       symbolThreshold: 0.8,
+      coloredCharts: false,
+      coloredChartsManual: false,
       xsdImagePositions: [],
     });
   });

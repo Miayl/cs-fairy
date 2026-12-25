@@ -390,6 +390,11 @@
     editor.dispatch({ type: 'setSymbolThreshold', threshold }, 'Set symbol threshold');
   }
 
+  function setColoredCharts(colored: boolean): void {
+    editor.dispatch({ type: 'setColoredCharts', colored, manual: true }, 'Set chart colors');
+  }
+
+
   function setXsdImagePositions(positions: XsdImagePosition[]): void {
     editor.dispatch({ type: 'setXsdImagePositions', positions }, 'Set XSD layout');
   }
@@ -916,6 +921,8 @@
             {#if activeStep === 'images'}
           <ImagesStep
             images={project.images}
+            coloredCharts={project.coloredCharts}
+            onSetColoredCharts={setColoredCharts}
             {repository}
             selectionStorageKey={chartSelectionStorageKey(project.id, 'images')}
             xsdImagePositions={project.xsdImagePositions}
@@ -959,6 +966,7 @@
             assignments={project.assignments}
             activeFlossId={selectedFlossId}
             symbolThreshold={project.symbolThreshold}
+            coloredCharts={project.coloredCharts}
             {repository}
             selectionStorageKey={chartSelectionStorageKey(project.id, 'tracing')}
             onAssignCells={assignGridCells}
@@ -975,6 +983,7 @@
                 assignments={project.assignments}
                 markings={project.markings ?? []}
                 activeFlossId={selectedFlossId}
+                coloredCharts={project.coloredCharts}
                 {repository}
                 selectionStorageKey={chartSelectionStorageKey(project.id, 'marking')}
                 onToggleMarkedCell={toggleMarkedCell}

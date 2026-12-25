@@ -46,6 +46,61 @@ describe('transitionProject', () => {
     expect(transition.patches).toHaveLength(0);
   });
 
+  it('tracks automatic and manual colored chart modes', () => {
+    const autoColored = transitionProject(baseProject, {
+      type: 'setColoredCharts',
+      colored: true,
+    });
+    expect(autoColored.project.coloredCharts).toBe(true);
+    expect(autoColored.project.coloredChartsManual).toBe(false);
+
+    const manualMonochrome = transitionProject(autoColored.project, {
+      type: 'setColoredCharts',
+      colored: false,
+      manual: true,
+    });
+    expect(manualMonochrome.project.coloredCharts).toBe(false);
+    expect(manualMonochrome.project.coloredChartsManual).toBe(true);
+
+    const automaticAfterManual = transitionProject(manualMonochrome.project, {
+      type: 'setColoredCharts',
+      colored: true,
+    });
+    expect(automaticAfterManual.patches).toHaveLength(0);
+    expect(automaticAfterManual.project.coloredCharts).toBe(false);
+
+    const manualSameValue = transitionProject(manualMonochrome.project, {
+      type: 'setColoredCharts',
+      colored: false,
+      manual: true,
+    });
+    expect(manualSameValue.patches).toHaveLength(0);
+
+    const manualColored = transitionProject(manualMonochrome.project, {
+      type: 'setColoredCharts',
+      colored: true,
+      manual: true,
+    });
+    expect(manualColored.project.coloredCharts).toBe(true);
+    expect(manualColored.project.coloredChartsManual).toBe(true);
+
+    const importedColored = transitionProject(baseProject, {
+      type: 'addImage',
+      image: chartImage,
+      detectedColoredCharts: true,
+    });
+    expect(importedColored.project.coloredCharts).toBe(true);
+    expect(importedColored.project.coloredChartsManual).toBe(false);
+
+    const manualImportIgnored = transitionProject(manualMonochrome.project, {
+      type: 'addImage',
+      image: chartImage,
+      detectedColoredCharts: true,
+    });
+    expect(manualImportIgnored.project.coloredCharts).toBe(false);
+    expect(manualImportIgnored.project.coloredChartsManual).toBe(true);
+  });
+
   it('changes the active step', () => {
     const transition = transitionProject(baseProject, {
       type: 'setActiveStep',

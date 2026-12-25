@@ -85,6 +85,7 @@
     onResetWarp?: () => void;
     assignmentRows?: number;
     assignmentColumns?: number;
+    coloredCharts?: boolean;
     assignedCells?: GridCellRef[];
     otherAssignedCells?: GridCellRef[];
     candidateCells?: GridCellRef[];
@@ -127,6 +128,7 @@
     onResetWarp,
     assignmentRows,
     assignmentColumns,
+    coloredCharts = false,
     assignedCells = [],
     otherAssignedCells = [],
     candidateCells = [],
@@ -2540,7 +2542,7 @@
     </div>
     {#if assignmentRows && assignmentColumns && (assignedCells.length > 0 || otherAssignedCells.length > 0 || candidateCells.length > 0 || unassignedCells.length > 0 || markedCells.length > 0 || highlightedCells.length > 0)}
       <svg
-        class="cell-assignment-layer"
+        class={coloredCharts ? 'cell-assignment-layer colored-charts' : 'cell-assignment-layer'}
         viewBox={`0 0 ${stageViewWidth} ${stageViewHeight}`}
         aria-hidden="true"
       >
@@ -3171,6 +3173,42 @@
     stroke: #d55e00;
     stroke-width: 2px;
     stroke-dasharray: 4 3;
+  }
+
+  /* Colored chart cells need stronger tint, thicker strokes and a light/dark
+     halo around every overlay so they remain readable on saturated paper. */
+  .cell-assignment-layer.colored-charts .cell-assigned {
+    fill: rgb(0 114 178 / 46%);
+    stroke-width: 2.4px;
+    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
+  }
+
+  .cell-assignment-layer.colored-charts .cell-assigned-other {
+    fill: rgb(204 121 167 / 44%);
+    stroke-width: 2.2px;
+    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
+  }
+
+  .cell-assignment-layer.colored-charts .cell-unassigned {
+    stroke-width: 2.2px;
+    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
+  }
+
+  .cell-assignment-layer.colored-charts .cell-candidate {
+    fill: rgb(213 94 0 / 30%);
+    stroke-width: 2.4px;
+    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
+  }
+
+  .cell-assignment-layer.colored-charts .cell-marked {
+    stroke-width: 2.2px;
+    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
+  }
+
+  .cell-assignment-layer.colored-charts .cell-marking-highlight {
+    fill: rgb(213 94 0 / 30%);
+    stroke-width: 2.8px;
+    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
   }
 
   .corner-brackets {

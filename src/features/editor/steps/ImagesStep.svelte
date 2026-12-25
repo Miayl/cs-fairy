@@ -22,6 +22,8 @@
 
   interface Props {
     images: ProjectImage[];
+    coloredCharts: boolean;
+    onSetColoredCharts: (colored: boolean) => void;
     repository: ProjectRepository;
     selectionStorageKey: string;
     xsdImagePositions: XsdImagePosition[];
@@ -39,6 +41,8 @@
 
   let {
     images,
+    coloredCharts,
+    onSetColoredCharts,
     repository,
     selectionStorageKey,
     xsdImagePositions,
@@ -105,6 +109,11 @@
       importing = false;
       if (fileInput) fileInput.value = '';
     }
+  }
+
+  function handleColoredChartsChange(event: Event): void {
+    const select = event.currentTarget as HTMLSelectElement;
+    onSetColoredCharts(select.value === 'colored');
   }
 
   function handleFileChange(event: Event): void {
@@ -183,6 +192,18 @@
         <select class="input" bind:value={importKind} disabled={importing}>
           <option value="chart">{t('Stickvorlage')}</option>
           <option value="key">{t('Legende')}</option>
+        </select>
+      </label>
+      <label class="field-label inline-field">
+        <span>{t('Chartfarben')}</span>
+        <select
+          class="input"
+          aria-label={t('Chartfarben')}
+          value={coloredCharts ? 'colored' : 'monochrome'}
+          onchange={handleColoredChartsChange}
+        >
+          <option value="monochrome">{t('Schwarzweiß')}</option>
+          <option value="colored">{t('Bunt')}</option>
         </select>
       </label>
       <button

@@ -404,6 +404,7 @@ export type ProjectAction =
   | { type: 'markGridCells'; imageId: string; cells: GridCellRef[] }
   | { type: 'unmarkGridCells'; imageId: string; cells: GridCellRef[] }
   | { type: 'setSymbolThreshold'; threshold: number }
+  | { type: 'setColoredCharts'; colored: boolean; manual?: boolean }
   | { type: 'setXsdImagePositions'; positions: XsdImagePosition[] }
   | {
       type: 'setKeyFlossCandidates';
@@ -425,7 +426,7 @@ export type ProjectAction =
       flossId: string;
       includeSymbolIcon?: boolean;
     }
-  | { type: 'addImage'; image: ProjectImage }
+  | { type: 'addImage'; image: ProjectImage; detectedColoredCharts?: boolean }
   | { type: 'removeImage'; imageId: string }
   | { type: 'setImageKind'; imageId: string; kind: ImageKind }
   | {
@@ -837,6 +838,14 @@ export function applyProjectAction(
       draft.symbolThreshold = threshold;
       break;
     }
+    case 'setColoredCharts': {
+      const manual = action.manual === true;
+      if (!manual && draft.coloredChartsManual) return;
+      if (draft.coloredCharts === action.colored && draft.coloredChartsManual === manual) return;
+      draft.coloredCharts = action.colored;
+      draft.coloredChartsManual = manual;
+      break;
+    }
     case 'setXsdImagePositions': {
       const positions = normalizeXsdImagePositions(action.positions, draft.images);
       if (sameXsdImagePositions(positions, draft.xsdImagePositions)) return;
@@ -1031,6 +1040,9 @@ export function applyProjectAction(
     case 'addImage': {
       if (draft.images.some((image) => image.id === action.image.id)) return;
       draft.images.push(action.image);
+      if (action.detectedColoredCharts && !draft.coloredChartsManual) {
+        draft.coloredCharts = true;
+      }
       break;
     }
     case 'removeImage': {

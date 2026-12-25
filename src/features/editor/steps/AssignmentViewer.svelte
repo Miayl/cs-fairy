@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy, tick } from 'svelte';
   import {
     type ImageGrid,
     createStraightenedGrid,
@@ -51,6 +52,7 @@
     assignments: FlossAssignment[];
     activeFlossId: string | null;
     symbolThreshold: number;
+    coloredCharts: boolean;
     repository: ProjectRepository;
     onAssignCells: (input: AssignCellsInput) => void;
     onRemoveCells: (
@@ -76,6 +78,7 @@
     assignments,
     activeFlossId,
     symbolThreshold,
+    coloredCharts,
     repository,
     onAssignCells,
     onRemoveCells,
@@ -143,11 +146,18 @@
   let analysisLoading = $state(false);
   let analysisError = $state<string | null>(null);
   let analysisCanvas: HTMLCanvasElement | null = null;
+  let analysisRunId = 0;
+  let analyzedAnalysisKey: string | null = null;
+  let pendingAnalysisKey: string | null = null;
+  onDestroy(() => {
+    analysisRunId += 1;
+  });
   let removeMode = $state(false);
   let splitMode = $state(false);
   let highlightUnassigned = $state(false);
   let thresholdPercent = $state(80);
   let candidateDialog = $state<HTMLDialogElement>();
+  let candidateDialogOpen = $state(false);
   let candidateReturnFocus: HTMLElement | null = null;
   let acceptCandidatesButton = $state<HTMLButtonElement>();
   let markedCandidates = $state<Set<string>>(new Set());
@@ -213,6 +223,7 @@
       recognitionReferences,
       symbolThreshold,
       excluded,
+      coloredCharts,
     );
   });
   const candidateCells = $derived(candidateList.map((candidate) => copyCellRef(candidate)));
@@ -251,36 +262,48 @@
   $effect(() => {
     const url = chartView.displayedRectifiedUrl;
     const currentGrid = grid;
-    if (!url || !currentGrid) {
+    const imageId = currentGrid?.imageId ?? '';
+    const rows = currentGrid?.rows ?? 0;
+    const columns = currentGrid?.columns ?? 0;
+    const includeColor = coloredCharts;
+    if (!url || !imageId || rows <= 0 || columns <= 0) {
+      analysisRunId += 1;
+      analyzedAnalysisKey = null;
+      pendingAnalysisKey = null;
       cellFeatures = null;
       analysisCanvas = null;
       analysisError = null;
       analysisLoading = false;
       return;
     }
+    const analysisKey = `${url}|${imageId}|${rows}|${columns}|${includeColor ? 1 : 0}`;
+    if (analysisKey === analyzedAnalysisKey || analysisKey === pendingAnalysisKey) return;
 
-    let cancelled = false;
+    pendingAnalysisKey = analysisKey;
+    const runId = ++analysisRunId;
+    cellFeatures = null;
+    analysisCanvas = null;
     analysisLoading = true;
     analysisError = null;
-    analyzeRectifiedImage(url, currentGrid.rows, currentGrid.columns)
+    analyzeRectifiedImage(url, rows, columns, includeColor)
       .then((analysis) => {
-        if (cancelled) return;
+        if (runId !== analysisRunId) return;
         analysisCanvas = analysis.canvas;
         cellFeatures = analysis.features;
         analysisLoading = false;
+        analyzedAnalysisKey = analysisKey;
+        pendingAnalysisKey = null;
       })
       .catch((error) => {
-        console.error('Failed to analyze symbols', currentGrid.imageId, error);
-        if (!cancelled) {
-          cellFeatures = null;
-          analysisCanvas = null;
-          analysisError = t('Symbole konnten nicht analysiert werden.');
-          analysisLoading = false;
-        }
+        console.error('Failed to analyze symbols', imageId, error);
+        if (runId !== analysisRunId) return;
+        cellFeatures = null;
+        analysisCanvas = null;
+        analysisError = t('Symbole konnten nicht analysiert werden.');
+        analysisLoading = false;
+        analyzedAnalysisKey = null;
+        pendingAnalysisKey = null;
       });
-    return () => {
-      cancelled = true;
-    };
   });
 
   function handleImageSelect(event: Event): void {
@@ -395,10 +418,20 @@
     markedCandidates = new Set();
     candidateReturnFocus = captureFocus();
     candidateDialog.showModal();
-    requestAnimationFrame(() => {
+    candidateDialogOpen = true;
+    const focusAcceptButton = (): void => {
       if (candidateDialog?.open) acceptCandidatesButton?.focus();
-    });
+    };
+    void tick().then(focusAcceptButton);
+    requestAnimationFrame(focusAcceptButton);
   }
+
+  $effect(() => {
+    if (!candidateDialogOpen || candidateList.length === 0) return;
+    const button = acceptCandidatesButton;
+    if (!button || button.disabled) return;
+    if (document.activeElement !== button) button.focus();
+  });
 
   function openCandidateWindow(): void {
     showCandidateDialog();
@@ -424,6 +457,7 @@
   }
 
   function handleCandidateDialogClosed(): void {
+    candidateDialogOpen = false;
     markedCandidates = new Set();
     restoreFocus(candidateReturnFocus);
     candidateReturnFocus = null;
@@ -646,6 +680,7 @@
             readOnly
             assignmentRows={grid.rows}
             assignmentColumns={grid.columns}
+            {coloredCharts}
             assignedCells={activeAssignment?.cells ?? []}
             {otherAssignedCells}
             {candidateCells}

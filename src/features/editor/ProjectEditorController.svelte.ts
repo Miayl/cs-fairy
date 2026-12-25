@@ -10,6 +10,7 @@ import {
   redoProject,
   undoProject,
 } from '../../lib/history/project-history';
+import { detectChartColorMode } from '../../lib/image/chart-color-mode';
 import { convertHeicToPng, isHeicImage } from '../../lib/images/heic';
 import type { ImageImportResult } from '../../lib/images/image-import';
 import { readImageDimensions } from '../../lib/images/read-image-dimensions';
@@ -64,7 +65,10 @@ export class ProjectEditorController {
         return;
       }
 
-      this.project = project;
+      const coloredCharts =
+        project.coloredCharts || (await this.detectProjectColoredCharts(project));
+      this.project =
+        coloredCharts === project.coloredCharts ? project : { ...project, coloredCharts };
       this.history = limitHistory(history ?? createEmptyHistory(projectId));
       this.saveStatus = 'saved';
       this.loadStatus = 'ready';
@@ -73,6 +77,20 @@ export class ProjectEditorController {
       this.loadStatus = 'error';
       this.loadError = error instanceof Error ? error.message : 'Unknown error';
     }
+  }
+
+  private async detectProjectColoredCharts(project: Project): Promise<boolean> {
+    if (project.coloredChartsManual || project.coloredCharts) return false;
+    const chartImages = project.images.filter((image) => image.kind === 'chart');
+    for (const chartImage of chartImages) {
+      try {
+        const blob = await this.repository.getImageBlob(chartImage.id);
+        if (blob && (await detectChartColorMode(blob)) === 'colored') return true;
+      } catch (error) {
+        console.error('Failed to detect chart colors', chartImage.id, error);
+      }
+    }
+    return false;
   }
 
   lock(): void {
@@ -125,8 +143,20 @@ export class ProjectEditorController {
           createdAt: new Date().toISOString(),
         };
 
+        const detectedColorMode =
+          kind === 'chart'
+            ? await detectChartColorMode(sourceBlob).catch(() => 'monochrome' as const)
+            : 'monochrome';
+
         await this.repository.putImageBlob(image.id, project.id, sourceBlob);
-        const added = this.dispatch({ type: 'addImage', image }, 'Add image');
+        const added = this.dispatch(
+          {
+            type: 'addImage',
+            image,
+            detectedColoredCharts: kind === 'chart' && detectedColorMode === 'colored',
+          },
+          'Add image',
+        );
         if (!added) {
           await this.repository.deleteImageBlob(image.id);
           continue;
