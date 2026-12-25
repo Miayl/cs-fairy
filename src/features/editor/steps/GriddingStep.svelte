@@ -853,7 +853,7 @@
     font-weight: 700;
   }
 
-  .corner-progress-index svg {
+  .corner-progress-index :global(svg) {
     width: 0.8rem;
     height: 0.8rem;
   }

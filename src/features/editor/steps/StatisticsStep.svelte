@@ -18,6 +18,7 @@
   } from '../../../domain/project/statistics';
   import { getLocale, t } from '../../../lib/i18n.svelte';
   import Icon from '../../../ui/Icon.svelte';
+  import { createMediaQuery } from '../../../ui/media-query.svelte.ts';
 
   const CHART_SCALES: ReadonlyArray<{
     id: ActivityChartScale;
@@ -39,6 +40,8 @@
 
   let { images, grids, markings, markingActivity, onOpenGridding }: Props = $props();
 
+  const compactLayoutQuery = createMediaQuery('(max-width: 900px), (pointer: coarse)');
+  let dailyListOpen = $state(!compactLayoutQuery.current);
   let chartScale = $state<ActivityChartScale>('day');
   let rangeOverrides = $state<Partial<Record<ActivityChartScale, MarkingChartRange>>>({});
   let chartScrollElement = $state<HTMLDivElement>();
@@ -533,10 +536,15 @@
           </button>
         {/if}
       </div>
+      {#if chartCanScroll}
+        <p class="chart-scroll-hint" role="status">
+          {t('Diagramm horizontal scrollen oder die Pfeile verwenden, um alle Zeiträume zu sehen.')}
+        </p>
+      {/if}
       {#if stats.activityDays.length === 0}
         <p class="statistics-empty">{t('Noch keine Tageswerte erfasst.')}</p>
       {:else}
-        <details class="daily-list-details" open>
+        <details class="daily-list-details" bind:open={dailyListOpen}>
           <summary>
             {t('Erfasste Tageswerte')}
             <span class="section-count">{stats.activityDays.length}</span>
@@ -773,6 +781,13 @@
     align-items: stretch;
     gap: 0.3rem;
     margin-top: var(--space-3);
+  }
+
+  .chart-scroll-hint {
+    margin: 0.35rem 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    line-height: 1.35;
   }
 
   .daily-chart-viewport {
@@ -1030,6 +1045,25 @@
   .chart-progress-count {
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 900px), (pointer: coarse) {
+    .range-controls {
+      position: sticky;
+      top: 0.35rem;
+      z-index: 5;
+      margin: var(--space-3) -0.3rem 0;
+      padding: 0.45rem 0.3rem;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(6px);
+    }
+
+    .range-quick-actions {
+      margin-left: 0;
+    }
   }
 
   @media (pointer: coarse) {

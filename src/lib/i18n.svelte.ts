@@ -199,6 +199,9 @@ const EN: Record<string, string> = {
   'Icon bearbeiten': 'Edit icon',
   'Icon-Bearbeitung schließen': 'Close icon editor',
   'Icon-Vorschau': 'Icon preview',
+  'Bereiche der Icon-Bearbeitung': 'Icon editor sections',
+  Vorschläge: 'Suggestions',
+  'Alle Symbole': 'All symbols',
   'Extrahiertes Symbol-Icon': 'Extracted symbol icon',
   Vorschau: 'Preview',
   Symbol: 'Symbol',
@@ -553,8 +556,8 @@ const EN: Record<string, string> = {
     'A complete grid is required in the “Grid” step first for assignment.',
   'Kandidaten ({count})': 'Candidates ({count})',
   'Kandidatenfenster schließen': 'Close candidate window',
-  'Kandidaten antippen, um sie zum Verwerfen zu markieren. Eingabetaste akzeptiert die Auswahl.':
-    'Tap candidates to mark them for dismissal. Enter accepts the selection.',
+  'Kandidaten antippen, um sie zum Verwerfen zu markieren. Nicht markierte Kandidaten werden übernommen; Eingabetaste bestätigt.':
+    'Tap candidates to mark them for dismissal. Unmarked candidates are accepted; Enter confirms.',
   'Keine Kandidaten mehr vorhanden.': 'No candidates left.',
   'Kandidat Zeile {row}, Spalte {column}{part}{marked}':
     'Candidate row {row}, column {column}{part}{marked}',
@@ -569,8 +572,10 @@ const EN: Record<string, string> = {
   '{count} zum Verwerfen markiert': '{count} marked for dismissal',
   'Alle Kandidaten verwerfen': 'Dismiss all candidates',
   'Alle verwerfen': 'Dismiss all',
-  'Akzeptieren (Eingabetaste)': 'Accept (Enter)',
-  Akzeptieren: 'Accept',
+  'Alle übernehmen ({count})': 'Accept all ({count})',
+  'Restliche übernehmen ({count})': 'Accept remaining ({count})',
+  'Alle Kandidaten übernehmen (Eingabetaste)': 'Accept all candidates (Enter)',
+  'Restliche Kandidaten übernehmen (Eingabetaste)': 'Accept remaining candidates (Enter)',
   'Für das Markieren wird zuerst eine Stickvorlage benötigt.':
     'A chart image is required for marking first.',
   'Flächenmodus: mit gedrückter Maustaste über Kästchen ziehen, um sie als fertig zu markieren':
@@ -745,6 +750,8 @@ const EN: Record<string, string> = {
   Gesamtfortschritt: 'Overall progress',
   'Fortschritt über alle Stickvorlagen mit vollständigem Raster.':
     'Progress across all charts with a complete grid.',
+  'Diagramm horizontal scrollen oder die Pfeile verwenden, um alle Zeiträume zu sehen.':
+    'Scroll the chart horizontally or use the arrows to see all periods.',
   'Markierte Stiche': 'Marked stitches',
   'Übrige Stiche': 'Remaining stitches',
   Gesamtstiche: 'Total stitches',
@@ -793,6 +800,22 @@ const EN: Record<string, string> = {
   Export: 'Export',
   'Alle Stickvorlagen kommen in eine PDF. Passen Legende und erstes Chart gemeinsam auf Seite 1, teilen sie sich diese; sonst bleibt die Legende allein. Vollständig zugeordnete Charts werden als sauberes Symbolraster exportiert, sonst als begradigtes Bild.':
     'All chart images are combined into one PDF. If the legend and first chart fit together on page 1, they share it; otherwise the legend stays on its own. Fully assigned charts are exported as a clean symbol grid, otherwise as the straightened image.',
+  'Export-Übersicht': 'Export summary',
+  'Export-Aktionen': 'Export actions',
+  '1 Stickvorlage': '1 chart',
+  '{count} Stickvorlagen': '{count} charts',
+  '{count} als Raster': '{count} as grid',
+  '{count} als Bild': '{count} as image',
+  '{count} ohne vollständiges Raster': '{count} without a complete grid',
+  'Keine exportierbaren Stickvorlagen': 'No exportable charts',
+  'PDF nicht verfügbar – kein vollständiges Raster': 'PDF unavailable – no complete grid',
+  'PDF bereit für alle {count} Stickvorlagen': 'PDF ready for all {count} charts',
+  'PDF bereit für {ready} von {total} Stickvorlagen': 'PDF ready for {ready} of {total} charts',
+  'XSD benötigt mindestens eine Zuordnung': 'XSD needs at least one assignment',
+  'XSD unvollständig – {count} ohne vollständiges Raster':
+    'XSD incomplete – {count} without a complete grid',
+  'XSD unvollständig – {count} mit offenen Kästchen': 'XSD incomplete – {count} with open cells',
+  'XSD vollständig': 'XSD complete',
   'PDF mit allen Chartbildern exportieren': 'Export PDF with all chart images',
   'Darstellung für {name}': 'Display for {name}',
   'Exportieren als:': 'Export as:',

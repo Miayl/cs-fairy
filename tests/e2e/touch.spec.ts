@@ -976,6 +976,111 @@ test('switches the active floss from the sticky touch toolbar', async ({ page })
   await expect(page.locator('.marking-active-floss')).toContainText('222');
 });
 
+test('organizes the icon editor into touch tabs with a compact preview and fixed footer', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchIconTabs');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('310');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  const flossItem = page.locator('.floss-item');
+  await flossItem.locator('details.floss-menu summary').click();
+  await flossItem
+    .getByRole('button', { name: 'Icon von Kreuz 310 bearbeiten', exact: true })
+    .click();
+
+  const dialog = page.locator('dialog.icon-editor-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.compact-preview-shell .icon-preview-frame')).toBeVisible();
+  const tabs = dialog.getByRole('tablist', { name: 'Bereiche der Icon-Bearbeitung' });
+  const colorTab = tabs.getByRole('tab', { name: 'Farbe', exact: true });
+  const suggestionsTab = tabs.getByRole('tab', { name: /Vorschläge/ });
+  const overviewTab = tabs.getByRole('tab', { name: /Alle Symbole/ });
+  await expect(colorTab).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.locator('.color-panel')).toBeVisible();
+  await expect(dialog.locator('.suggestions-panel')).toHaveCount(0);
+  await expect(dialog.locator('.overview-panel')).toHaveCount(0);
+  const dialogBox = await dialog.boundingBox();
+  expect(dialogBox).not.toBeNull();
+  if (!dialogBox) return;
+  expect(dialogBox.width).toBeLessThanOrEqual(820);
+  expect(dialogBox.height).toBeLessThanOrEqual(1180);
+  const footer = dialog.locator('.dialog-footer');
+  await expect(footer).toBeVisible();
+  const footerBox = await footer.boundingBox();
+  expect(footerBox).not.toBeNull();
+  if (footerBox)
+    expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(dialogBox.y + dialogBox.height + 1);
+
+  await dialog.getByRole('button', { name: 'Farbe Rot', exact: true }).click();
+  await expect(dialog.locator('.icon-preview-color')).toHaveCSS(
+    'background-color',
+    'rgb(211, 47, 47)',
+  );
+  await suggestionsTab.click();
+  await expect(dialog.locator('.suggestions-panel')).toBeVisible();
+  await expect(dialog.locator('.color-panel')).toHaveCount(0);
+  await overviewTab.click();
+  await expect(dialog.locator('.overview-panel')).toBeVisible();
+  await dialog.getByLabel('Suche', { exact: true }).fill('★');
+  await expect(dialog.locator('.symbol-tile')).toHaveCount(1);
+  await dialog.locator('.symbol-tile').click();
+  await expect(dialog.locator('.icon-preview-vector')).toHaveAttribute('data-symbol-id', 'u2605');
+  expect(
+    await dialog.locator('.dialog-body').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+
+  await footer.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.floss-item .floss-vector-icon')).toHaveAttribute(
+    'data-symbol-id',
+    'u2605',
+  );
+});
+
+test('shows export preflight summary and keeps export actions in a fixed touch bar', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchExportBar');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles([chartFixture, gridChartFixture]);
+  await expect(page.getByText('2 Bilder importiert.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  const preflight = page.locator('.export-preflight');
+  await expect(preflight).toBeVisible();
+  await expect(preflight).toContainText('2 Stickvorlagen');
+  await expect(preflight).toContainText('2 ohne vollständiges Raster');
+  await expect(preflight).toContainText('PDF nicht verfügbar');
+  await expect(preflight).toContainText('XSD benötigt mindestens eine Zuordnung');
+
+  const bar = page.locator('.export-action-bar');
+  await expect(bar).toBeVisible();
+  expect(await bar.evaluate((element) => getComputedStyle(element).position)).toBe('fixed');
+  await expect(bar.getByRole('button', { name: 'PDF exportieren', exact: true })).toHaveCount(1);
+  await expect(bar.getByRole('button', { name: 'XSD exportieren', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'PDF exportieren', exact: true })).toHaveCount(1);
+  const pdfBox = await bar
+    .getByRole('button', { name: 'PDF exportieren', exact: true })
+    .boundingBox();
+  expect(pdfBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(bar).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
+});
+
 test('opens projects from the card and deletes with a custom dialog', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
   await page.goto('/');

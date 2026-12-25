@@ -244,6 +244,15 @@
     );
   });
   const candidateCells = $derived(candidateList.map((candidate) => copyCellRef(candidate)));
+  const markedCandidateCount = $derived(markedCandidates.size);
+  const remainingCandidateCount = $derived(
+    Math.max(0, candidateList.length - markedCandidateCount),
+  );
+  const candidateAcceptLabel = $derived(
+    markedCandidateCount > 0
+      ? t('Restliche übernehmen ({count})', { count: remainingCandidateCount })
+      : t('Alle übernehmen ({count})', { count: candidateList.length }),
+  );
   const candidateItems = $derived(
     candidateList.map((candidate) => {
       const cell = copyCellRef(candidate);
@@ -804,7 +813,7 @@
     </div>
 
     <p class="candidate-dialog-hint">
-      {t('Kandidaten antippen, um sie zum Verwerfen zu markieren. Eingabetaste akzeptiert die Auswahl.')}
+      {t('Kandidaten antippen, um sie zum Verwerfen zu markieren. Nicht markierte Kandidaten werden übernommen; Eingabetaste bestätigt.')}
     </p>
 
     {#if candidateList.length === 0}
@@ -875,12 +884,14 @@
         bind:this={acceptCandidatesButton}
         class="button button-primary button-small candidate-accept-button"
         type="button"
-        title={t('Akzeptieren (Eingabetaste)')}
+        title={markedCandidateCount > 0
+          ? t('Restliche Kandidaten übernehmen (Eingabetaste)')
+          : t('Alle Kandidaten übernehmen (Eingabetaste)')}
         onclick={handleAcceptReviewedCandidates}
         disabled={candidateList.length === 0}
       >
         <Icon name="check" />
-        {t('Akzeptieren')}
+        {candidateAcceptLabel}
       </button>
     </div>
   </dialog>

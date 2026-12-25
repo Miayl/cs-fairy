@@ -3587,6 +3587,8 @@ test('offers today/all quick ranges, readable chart labels and a non-trapping da
   await page.setViewportSize({ width: 820, height: 1180 });
   await allButton.click();
   await expect(columns).toHaveCount(keys.allColumns);
+  await expect(stats.locator('.chart-scroll-hint')).toBeVisible();
+  await expect(stats.locator('.chart-scroll-hint')).toContainText('horizontal');
   const scrollButtons = stats.locator('.chart-scroll-button');
   await expect(scrollButtons).toHaveCount(2);
   const scrollRight = scrollButtons.nth(1);
@@ -3596,6 +3598,35 @@ test('offers today/all quick ranges, readable chart labels and a non-trapping da
   await expect
     .poll(() => stats.locator('.daily-chart').evaluate((element) => element.scrollLeft))
     .toBeGreaterThan(0);
+});
+
+test('collapses the daily statistics list and keeps range controls sticky on compact screens', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await createProjectWithImage(page, 'E2E-CompactStatistics', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('20');
+  await expect(page.getByRole('spinbutton', { name: 'Zeilen' })).toHaveValue('15');
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingImage = page.locator('.chart-overlay-viewer .image-stage img');
+  await expect(markingImage).toBeVisible();
+  const box = await markingImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.click(box.x + box.width * (0.5 / 20), box.y + box.height * (0.5 / 15));
+  await expect(page.locator('.chart-overlay-viewer .cell-marked')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Statistiken', exact: true }).click();
+  const stats = page.locator('.statistics-step');
+  const details = stats.locator('details.daily-list-details');
+  await expect(details).not.toHaveAttribute('open', '');
+  await expect(stats.locator('.daily-list')).not.toBeVisible();
+  await expect(stats.locator('.range-controls')).toHaveCSS('position', 'sticky');
+  await details.locator('summary').click();
+  await expect(details).toHaveAttribute('open', '');
+  await expect(stats.locator('.daily-list-item')).toHaveCount(1);
 });
 
 test('allows choosing custom ranges from the first marked stitch without limits', async ({
@@ -3767,7 +3798,13 @@ test('exports all chart images in one PDF and mixes straightened images with gen
   await expect(page.locator('.image-card')).toHaveCount(2);
   await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
   const exportItems = page.locator('.export-item');
+  const preflight = page.locator('.export-preflight');
   await expect(exportItems).toHaveCount(2);
+  await expect(preflight).toContainText('2 Stickvorlagen');
+  await expect(preflight).toContainText('2 ohne vollständiges Raster');
+  await expect(preflight).toContainText('PDF nicht verfügbar');
+  await expect(preflight).toContainText('XSD benötigt mindestens eine Zuordnung');
+  await expect(page.locator('.export-action-bar')).toHaveCount(0);
   await expect(exportItems.nth(0)).toHaveAttribute('data-mode', 'missing');
   await expect(exportItems.nth(1)).toHaveAttribute('data-mode', 'missing');
   await expect(exportItems.nth(0).locator('.export-badge')).toHaveText('Raster unvollständig');
@@ -3796,6 +3833,8 @@ test('exports all chart images in one PDF and mixes straightened images with gen
   await expect(page.locator('.corner-marker')).toHaveCount(4);
 
   await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  await expect(preflight).toContainText('2 als Bild');
+  await expect(preflight).toContainText('PDF bereit für alle 2 Stickvorlagen');
   await expect(exportItems.nth(0)).toHaveAttribute('data-mode', 'image');
   await expect(exportItems.nth(1)).toHaveAttribute('data-mode', 'image');
   await expect(exportItems.nth(0).locator('.export-badge')).toHaveText('Begradigtes Bild');
@@ -3850,6 +3889,9 @@ test('exports all chart images in one PDF and mixes straightened images with gen
   );
 
   await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  await expect(preflight).toContainText('1 als Raster');
+  await expect(preflight).toContainText('1 als Bild');
+  await expect(preflight).toContainText('XSD unvollständig – 1 mit offenen Kästchen');
   await expect(exportItems.nth(0)).toHaveAttribute('data-mode', 'grid');
   await expect(exportItems.nth(1)).toHaveAttribute('data-mode', 'image');
   const gridModeButton = exportItems
@@ -4344,9 +4386,10 @@ test('shows symbol candidates in a grid window, marks tiles for dismissal and re
   const dialog = page.locator('dialog.candidate-dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.candidate-dialog-hint')).toHaveText(
-    'Kandidaten antippen, um sie zum Verwerfen zu markieren. Eingabetaste akzeptiert die Auswahl.',
+    'Kandidaten antippen, um sie zum Verwerfen zu markieren. Nicht markierte Kandidaten werden übernommen; Eingabetaste bestätigt.',
   );
-  await expect(dialog.getByRole('button', { name: 'Akzeptieren', exact: true })).toBeFocused();
+  await expect(dialog.locator('.candidate-accept-button')).toBeFocused();
+  await expect(dialog.locator('.candidate-accept-button')).toHaveText('Alle übernehmen (79)');
   await expect(dialog.locator('.candidate-selection-info')).toHaveCount(0);
   const tiles = dialog.locator('.candidate-tile');
   await expect(tiles).toHaveCount(79);
@@ -4364,12 +4407,14 @@ test('shows symbol candidates in a grid window, marks tiles for dismissal and re
   await tiles.nth(1).click();
   await expect(tiles.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.locator('.candidate-selection-info')).toHaveText('2 zum Verwerfen markiert');
+  await expect(dialog.locator('.candidate-accept-button')).toHaveText('Restliche übernehmen (77)');
 
   await tiles.nth(0).click();
   await expect(tiles.nth(0)).toHaveAttribute('aria-pressed', 'false');
   await expect(dialog.locator('.candidate-selection-info')).toHaveText('1 zum Verwerfen markiert');
+  await expect(dialog.locator('.candidate-accept-button')).toHaveText('Restliche übernehmen (78)');
 
-  await dialog.getByRole('button', { name: 'Akzeptieren', exact: true }).click();
+  await dialog.locator('.candidate-accept-button').click();
   await expect(dialog).not.toBeVisible();
   await expect(page.locator('.cell-assigned')).toHaveCount(79);
   await expect(page.locator('.cell-candidate')).toHaveCount(0);
