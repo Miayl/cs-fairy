@@ -2292,6 +2292,11 @@ test('suggests grid columns and rows automatically from the chart image', async 
   await expect(page.locator('.grid-suggestion')).toContainText(
     'Vorschlag der Bilderkennung: 20 Spalten × 15 Zeilen',
   );
+  await expect(applyButton).toHaveCount(0);
+  await expect(columnsInput).toHaveValue('12');
+
+  await columnsInput.fill('');
+  await columnsInput.press('Tab');
   await expect(applyButton).toBeVisible();
   await expect(applyButton).toHaveClass(/button-primary/);
   await applyButton.click();
@@ -2303,6 +2308,41 @@ test('suggests grid columns and rows automatically from the chart image', async 
   await rowsInput.fill('14');
   await rowsInput.press('Tab');
   await expect(rowsInput).toHaveValue('14');
+  await expect(applyButton).toHaveCount(0);
+});
+
+test('suppresses the suggestion action after manual size input until a size field is empty', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-GridManualSize', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  const applyButton = page.getByRole('button', { name: 'Vorschlag übernehmen', exact: true });
+
+  await columnsInput.fill('12');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('13');
+  await rowsInput.press('Tab');
+  await placeGridChartCorners(page);
+  await expect(page.locator('.grid-suggestion')).toContainText(
+    'Vorschlag der Bilderkennung: 20 Spalten × 15 Zeilen',
+  );
+  await expect(applyButton).toHaveCount(0);
+  await expect(columnsInput).toHaveValue('12');
+  await expect(rowsInput).toHaveValue('13');
+
+  await page.getByRole('button', { name: 'Ecken zurücksetzen', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(applyButton).toHaveCount(0);
+
+  await rowsInput.fill('');
+  await rowsInput.press('Tab');
+  await expect(applyButton).toBeVisible();
+  await applyButton.click();
+  await expect(columnsInput).toHaveValue('20');
+  await expect(rowsInput).toHaveValue('15');
+  await expect(page.locator('.grid-suggestion')).toContainText('übernommen');
   await expect(applyButton).toHaveCount(0);
 });
 
