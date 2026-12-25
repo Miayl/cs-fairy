@@ -81,16 +81,16 @@ export class ProjectEditorController {
 
   private async detectProjectColoredCharts(project: Project): Promise<boolean> {
     if (project.coloredChartsManual || project.coloredCharts) return false;
-    const chartImage = project.images.find((image) => image.kind === 'chart');
-    if (!chartImage) return false;
-    try {
-      const blob = await this.repository.getImageBlob(chartImage.id);
-      if (!blob) return false;
-      return (await detectChartColorMode(blob)) === 'colored';
-    } catch (error) {
-      console.error('Failed to detect chart colors', chartImage.id, error);
-      return false;
+    const chartImages = project.images.filter((image) => image.kind === 'chart');
+    for (const chartImage of chartImages) {
+      try {
+        const blob = await this.repository.getImageBlob(chartImage.id);
+        if (blob && (await detectChartColorMode(blob)) === 'colored') return true;
+      } catch (error) {
+        console.error('Failed to detect chart colors', chartImage.id, error);
+      }
     }
+    return false;
   }
 
   lock(): void {

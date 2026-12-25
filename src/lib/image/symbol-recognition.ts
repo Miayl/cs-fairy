@@ -91,12 +91,13 @@ function colorToLab(color: Float32Array): [number, number, number] {
   return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
 }
 
-function labColorDistance(left: Float32Array, right: Float32Array): number {
-  const leftLab = colorToLab(left);
-  const rightLab = colorToLab(right);
-  const deltaL = leftLab[0] - rightLab[0];
-  const deltaA = leftLab[1] - rightLab[1];
-  const deltaB = leftLab[2] - rightLab[2];
+function labDistance(
+  left: readonly [number, number, number],
+  right: readonly [number, number, number],
+): number {
+  const deltaL = left[0] - right[0];
+  const deltaA = left[1] - right[1];
+  const deltaB = left[2] - right[2];
   return Math.sqrt(deltaL * deltaL + deltaA * deltaA + deltaB * deltaB);
 }
 
@@ -143,11 +144,6 @@ function normalizeFeature(raw: Float32Array, mask: Uint8Array | null): Float32Ar
   return feature;
 }
 
-function medianSample(values: number[]): number {
-  values.sort((left, right) => left - right);
-  return values[Math.floor(values.length / 2)] ?? 0;
-}
-
 function extractCellColor(
   data: Uint8ClampedArray,
   width: number,
@@ -157,9 +153,11 @@ function extractCellColor(
   top: number,
   bottom: number,
 ): Float32Array {
-  const reds: number[] = [];
-  const greens: number[] = [];
-  const blues: number[] = [];
+  const sampleCount = COLOR_SAMPLE_SIZE * COLOR_SAMPLE_SIZE;
+  const reds = new Uint8Array(sampleCount);
+  const greens = new Uint8Array(sampleCount);
+  const blues = new Uint8Array(sampleCount);
+  let sampleIndex = 0;
   for (let sampleY = 0; sampleY < COLOR_SAMPLE_SIZE; sampleY += 1) {
     const y = Math.min(
       height - 1,
@@ -171,15 +169,20 @@ function extractCellColor(
         Math.max(0, Math.round(left + ((sampleX + 0.5) / COLOR_SAMPLE_SIZE) * (right - left))),
       );
       const offset = (y * width + x) * 4;
-      reds.push(data[offset] ?? 0);
-      greens.push(data[offset + 1] ?? 0);
-      blues.push(data[offset + 2] ?? 0);
+      reds[sampleIndex] = data[offset] ?? 0;
+      greens[sampleIndex] = data[offset + 1] ?? 0;
+      blues[sampleIndex] = data[offset + 2] ?? 0;
+      sampleIndex += 1;
     }
   }
+  reds.sort();
+  greens.sort();
+  blues.sort();
+  const middle = Math.floor(sampleCount / 2);
   return new Float32Array([
-    medianSample(reds) / 255,
-    medianSample(greens) / 255,
-    medianSample(blues) / 255,
+    (reds[middle] ?? 0) / 255,
+    (greens[middle] ?? 0) / 255,
+    (blues[middle] ?? 0) / 255,
   ]);
 }
 
@@ -191,7 +194,7 @@ export function colorDistance(left: Float32Array, right: Float32Array): number {
 }
 
 export function colorsMatch(left: Float32Array, right: Float32Array): boolean {
-  return labColorDistance(left, right) <= COLOR_LAB_DISTANCE;
+  return labDistance(colorToLab(left), colorToLab(right)) <= COLOR_LAB_DISTANCE;
 }
 
 export function extractCellFeatures(
@@ -324,7 +327,8 @@ export function findSymbolCandidates(
   const enforceColor =
     includeColor && featureSet.colorFeatures.length === featureSet.features.length;
   const referenceColor = enforceColor ? featureSet.colorFeatures[referenceIndex] : undefined;
-  if (enforceColor && !referenceColor) return [];
+  const referenceLab = referenceColor ? colorToLab(referenceColor) : null;
+  if (enforceColor && !referenceLab) return [];
 
   const candidates: SymbolCandidate[] = [];
   for (let row = 0; row < featureSet.rows; row += 1) {
@@ -338,8 +342,8 @@ export function findSymbolCandidates(
       if (!feature) continue;
       if (enforceColor) {
         const candidateColor = featureSet.colorFeatures[candidateIndex];
-        if (!referenceColor || !candidateColor) continue;
-        if (!colorsMatch(referenceColor, candidateColor)) continue;
+        if (!referenceLab || !candidateColor) continue;
+        if (labDistance(referenceLab, colorToLab(candidateColor)) > COLOR_LAB_DISTANCE) continue;
       }
       const similarity = cosineSimilarity(referenceFeature, feature);
       if (similarity >= threshold) {
