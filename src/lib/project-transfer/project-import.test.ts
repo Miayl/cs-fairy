@@ -63,6 +63,7 @@ function createFixture(): Project {
       brand: 'dmc',
       stitchType: 'cross',
       count: 2,
+      count2: 2,
       number: '310',
     },
   ];

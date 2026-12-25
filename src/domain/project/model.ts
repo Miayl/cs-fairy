@@ -35,12 +35,12 @@ export const IMAGE_KINDS = ['chart', 'key'] as const;
 export type ImageKind = (typeof IMAGE_KINDS)[number];
 
 export const STITCH_TYPES = [
-  { id: 'cross', label: 'Cross' },
-  { id: 'half', label: 'Half' },
+  { id: 'cross', label: 'Kreuz' },
+  { id: 'half', label: 'Halb' },
   { id: 'threeQuarter', label: '3/4' },
   { id: 'quarter', label: '1/4' },
-  { id: 'backstitch', label: 'Backstitch' },
-  { id: 'frenchKnot', label: 'French Knot' },
+  { id: 'backstitch', label: 'Rückstich' },
+  { id: 'frenchKnot', label: 'Französischer Knoten' },
 ] as const;
 
 export type StitchTypeId = (typeof STITCH_TYPES)[number]['id'];
@@ -54,7 +54,8 @@ export function isStitchTypeId(value: string): value is StitchTypeId {
 }
 
 export function getStitchTypeLabel(stitchType: StitchTypeId): string {
-  return STITCH_TYPES.find((candidate) => candidate.id === stitchType)?.label ?? stitchType;
+  const label = STITCH_TYPES.find((candidate) => candidate.id === stitchType)?.label;
+  return label ? t(label) : stitchType;
 }
 
 export const FLOSS_BRANDS = [
@@ -231,6 +232,7 @@ export interface Floss {
   id: string;
   stitchType: StitchTypeId;
   count: number;
+  count2?: number;
   brand?: FlossBrandId;
   number?: string;
   number2?: string;
@@ -247,6 +249,7 @@ export interface KeyFlossCandidate {
   brand: FlossBrandId;
   stitchType: StitchTypeId;
   count: number;
+  count2?: number;
   number?: string;
   number2?: string;
   symbolIcon?: string;
@@ -295,6 +298,18 @@ export function formatFlossStrandCount(count: number): string {
   return `${count} ${count === 1 ? t('Faden') : t('Fäden')}`;
 }
 
+export function formatFlossStrandCounts(floss: {
+  count: number;
+  count2?: number;
+  number2?: string;
+}): string {
+  const primary = formatFlossStrandCount(floss.count);
+  if (floss.number2 && floss.count2 !== undefined) {
+    return `${primary} + ${formatFlossStrandCount(floss.count2)}`;
+  }
+  return primary;
+}
+
 export interface XsdImagePosition {
   imageId: string;
   row: number;
@@ -332,25 +347,30 @@ export function normalizeFlossNumber(number: string | undefined): string | undef
   return digits.length > 0 ? digits : undefined;
 }
 
+export function normalizeOptionalFlossCount(count: unknown): number | undefined {
+  return typeof count === 'number' && Number.isInteger(count) && count >= 1 ? count : undefined;
+}
+
 // Whole numbers only; 0 and negative values are not allowed.
 export function normalizeFlossCount(count: unknown): number {
-  return typeof count === 'number' && Number.isInteger(count) && count >= 1
-    ? count
-    : DEFAULT_FLOSS_COUNT;
+  return normalizeOptionalFlossCount(count) ?? DEFAULT_FLOSS_COUNT;
 }
 
 export interface FlossIdentityInput {
   stitchType?: StitchTypeId;
   count?: number;
+  count2?: number | null;
   brand?: FlossBrandId;
   number?: string;
   number2?: string;
 }
 
 export function flossIdentityKey(floss: FlossIdentityInput): string {
+  const count = normalizeFlossCount(floss.count);
   return [
     floss.stitchType ?? DEFAULT_STITCH_TYPE,
-    String(normalizeFlossCount(floss.count)),
+    String(count),
+    String(normalizeOptionalFlossCount(floss.count2) ?? count),
     resolveFlossBrand(floss.brand),
     normalizeFlossNumber(floss.number) ?? '',
     normalizeFlossNumber(floss.number2) ?? '',
@@ -408,6 +428,7 @@ export function createProject(name: string, options: CreateProjectOptions = {}):
 export interface FlossInput {
   stitchType?: StitchTypeId;
   count?: number;
+  count2?: number | null;
   brand?: FlossBrandId;
   number?: string;
   number2?: string;
@@ -422,10 +443,11 @@ export interface CreateFlossOptions {
 }
 
 export function createFloss(input: FlossInput = {}, options: CreateFlossOptions = {}): Floss {
+  const count = normalizeFlossCount(input.count);
   const floss: Floss = {
     id: options.id ?? createId(),
     stitchType: input.stitchType ?? DEFAULT_STITCH_TYPE,
-    count: normalizeFlossCount(input.count),
+    count,
     brand: input.brand ?? DEFAULT_FLOSS_BRAND,
     createdAt: (options.now ?? new Date()).toISOString(),
   };
@@ -437,6 +459,15 @@ export function createFloss(input: FlossInput = {}, options: CreateFlossOptions 
   const number2 = normalizeFlossNumber(input.number2);
   if (number2 !== undefined) {
     floss.number2 = number2;
+  }
+  if (input.count2 !== null) {
+    const explicitCount2 = normalizeOptionalFlossCount(input.count2);
+    if (explicitCount2 !== undefined) {
+      floss.count2 = explicitCount2;
+    } else if (number2 !== undefined) {
+      // Default: a blend number uses the primary strand count unless overridden.
+      floss.count2 = count;
+    }
   }
   if (input.symbolIcon) {
     floss.symbolIcon = input.symbolIcon;

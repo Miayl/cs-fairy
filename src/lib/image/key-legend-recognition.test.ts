@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  detectStackedSymbolBoxes,
   detectSymbolBoxes,
   estimateSkewAngleDegrees,
   extractNumbersFromOcrText,
+  fillRowColumnGaps,
+  groupSymbolBoxesIntoRows,
   type KeyLegendOcrWord,
   parseKeyLegendRows,
+  parseStackedKeyLegendWords,
 } from './key-legend-recognition';
 
 function word(text: string, x0: number, y0: number, x1: number, y1: number): KeyLegendOcrWord {
@@ -53,6 +57,84 @@ describe('key legend OCR parsing', () => {
     );
     expect(rows).toHaveLength(1);
     expect(rows[0]?.number).toBe('310');
+  });
+
+  it('parses stacked A-D legend columns with color numbers and strand count', () => {
+    expect(
+      parseStackedKeyLegendWords([
+        word('X', 90, 85, 120, 110),
+        word('4+5', 80, 140, 130, 170),
+        word('1+1', 80, 200, 130, 230),
+      ]),
+    ).toEqual({ number: '4', number2: '5', count: 1, count2: 1, confidence: 0.9 });
+
+    expect(
+      parseStackedKeyLegendWords([word('6', 80, 140, 110, 170), word('2', 80, 200, 100, 230)]),
+    ).toEqual({ number: '6', count: 2, confidence: 0.9 });
+    expect(parseStackedKeyLegendWords([word('310', 70, 140, 130, 170)])).toEqual({
+      number: '310',
+      confidence: 0.9,
+    });
+    expect(parseStackedKeyLegendWords([word('X', 0, 0, 20, 20)])).toEqual({});
+    expect(parseStackedKeyLegendWords([])).toEqual({});
+  });
+
+  it('groups a tilted symbol row without splitting it and separates real rows', () => {
+    const row = [
+      { x: 20, y: 40, width: 30, height: 30 },
+      { x: 70, y: 44, width: 30, height: 30 },
+      { x: 120, y: 48, width: 30, height: 30 },
+      { x: 170, y: 52, width: 30, height: 30 },
+      { x: 220, y: 56, width: 30, height: 30 },
+    ];
+    const secondRow = [{ x: 20, y: 150, width: 30, height: 30 }];
+    const rows = groupSymbolBoxesIntoRows([...row, ...secondRow]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.map((box) => box.x)).toEqual([20, 70, 120, 170, 220]);
+    expect(rows[1]?.map((box) => box.x)).toEqual([20]);
+  });
+
+  it('fills a column gap for an unboxed symbol between boxed columns', () => {
+    const boxes = [
+      { x: 80, y: 20, width: 40, height: 40 },
+      { x: 160, y: 22, width: 40, height: 40 },
+      { x: 240, y: 24, width: 40, height: 40 },
+      { x: 400, y: 28, width: 40, height: 40 },
+    ];
+    const filled = fillRowColumnGaps(boxes);
+    expect(filled).toHaveLength(5);
+    expect(filled.map((box) => box.x + box.width / 2)).toEqual([100, 180, 260, 340, 420]);
+    const inferred = filled[3];
+    expect(inferred?.y).toBe(26);
+    expect(inferred?.width).toBe(40);
+  });
+
+  it('ignores nested symbol shapes and small digit-like components in stacked boxes', () => {
+    const width = 300;
+    const height = 180;
+    const mask = new Uint8Array(width * height);
+    const fill = (left: number, top: number, w: number, h: number): void => {
+      for (let y = top; y < top + h; y += 1) {
+        for (let x = left; x < left + w; x += 1) {
+          if (x >= 0 && x < width && y >= 0 && y < height) mask[y * width + x] = 1;
+        }
+      }
+    };
+    const drawBox = (left: number, top: number, size: number, thickness: number): void => {
+      fill(left, top, size, thickness);
+      fill(left, top + size - thickness, size, thickness);
+      fill(left, top, thickness, size);
+      fill(left + size - thickness, top, thickness, size);
+    };
+    drawBox(20, 20, 60, 5);
+    drawBox(120, 20, 60, 5);
+    fill(42, 42, 16, 16);
+    fill(32, 100, 18, 24);
+    fill(142, 100, 18, 24);
+    const boxes = detectStackedSymbolBoxes(mask, width, height);
+    expect(boxes).toHaveLength(2);
+    expect(boxes.map((box) => box.x)).toEqual([20, 120]);
+    expect(boxes.every((box) => box.width >= 60 && box.height >= 60)).toBe(true);
   });
 
   it('estimates a slight rotation of long horizontal lines', () => {
