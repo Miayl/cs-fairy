@@ -32,6 +32,7 @@ import {
   isStitchTypeId,
   type KeyFlossCandidate,
   type KeyFlossDiscard,
+  normalizeFlossColor,
   normalizeFlossCount,
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
@@ -468,11 +469,15 @@ function normalizeFlosses(value: unknown): Floss[] {
     const hasLegacyUnicode = 'unicodeSymbol' in floss;
     const safeSymbolIcon = sanitizeInlineIconDataUrl(floss.symbolIcon);
     const hasInvalidSymbolIcon = floss.symbolIcon !== undefined && safeSymbolIcon === undefined;
+    const safeSymbolColor = normalizeFlossColor(floss.symbolColor);
+    const hasInvalidSymbolColor = floss.symbolColor !== undefined && safeSymbolColor === undefined;
     if (
       validCount &&
       floss.symbolId === migratedSymbolId &&
       !hasLegacyUnicode &&
-      !hasInvalidSymbolIcon
+      !hasInvalidSymbolIcon &&
+      !hasInvalidSymbolColor &&
+      floss.symbolColor === safeSymbolColor
     ) {
       normalized.push(entry as Floss);
       continue;
@@ -492,6 +497,11 @@ function normalizeFlosses(value: unknown): Floss[] {
       delete next.symbolId;
     } else {
       next.symbolId = migratedSymbolId;
+    }
+    if (safeSymbolColor === undefined) {
+      delete next.symbolColor;
+    } else {
+      next.symbolColor = safeSymbolColor;
     }
     normalized.push(next as Floss);
   }
