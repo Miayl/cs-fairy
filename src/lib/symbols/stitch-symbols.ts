@@ -1723,6 +1723,96 @@ const BASE_STITCH_SYMBOLS: readonly StitchSymbol[] = [
     category: 'Geometrie & Formen',
     path: 'M30.88 15.84C25.74 16.71 23.28 22.71 26.35 26.88C29.74 31.47 36.89 30.32 38.66 24.89C40.27 19.97 35.98 14.97 30.88 15.84ZM14.88 34.34C9.74 35.21 7.28 41.21 10.35 45.38C13.74 49.97 20.89 48.82 22.66 43.39C24.27 38.47 19.98 33.47 14.88 34.34ZM46.88 34.34C41.74 35.21 39.28 41.21 42.35 45.38C45.74 49.97 52.89 48.82 54.66 43.39C56.27 38.47 51.98 33.47 46.88 34.34Z',
   },
+  {
+    id: 'ue04c',
+    name: 'Zwei schräge Miniquadrate',
+    category: 'Geometrie & Formen',
+    path: 'M20 20h12v4h-12ZM20 24h12v4h-12ZM20 28h12v4h-12ZM32 32h12v4h-12ZM32 36h12v4h-12ZM32 40h12v4h-12Z',
+  },
+  {
+    id: 'ue04d',
+    name: 'Zwei schräge Herzchen',
+    category: 'Spielkarten & Musik',
+    path: 'M31.40 32.60Q29.74 32.14 27.69 31.92Q25.65 31.69 23.19 31.74Q18.34 31.84 16.58 31.33Q14.90 30.85 13.96 29.92Q13.17 29.12 13.07 27.90Q12.98 26.68 13.53 25.36Q14.08 24.04 15.18 22.93Q16.36 21.76 17.80 21.18Q19.25 20.59 20.78 20.83Q20.57 19.27 21.16 17.82Q21.76 16.36 22.93 15.18Q24.01 14.11 25.33 13.55Q26.66 13.00 27.89 13.09Q29.12 13.17 29.92 13.96Q30.89 14.93 31.39 16.73Q31.87 18.52 31.75 23.29Q31.69 25.69 31.90 27.73Q32.11 29.77 32.58 31.42ZM32.60 31.40Q34.26 31.86 36.31 32.08Q38.35 32.31 40.81 32.26Q45.66 32.16 47.42 32.67Q49.10 33.15 50.04 34.08Q50.83 34.88 50.93 36.10Q51.02 37.32 50.47 38.64Q49.92 39.96 48.82 41.07Q47.64 42.24 46.20 42.82Q44.75 43.41 43.22 43.17Q43.43 44.73 42.84 46.18Q42.24 47.64 41.07 48.82Q39.99 49.89 38.67 50.45Q37.34 51.00 36.11 50.91Q34.88 50.83 34.08 50.04Q33.11 49.07 32.61 47.27Q32.13 45.48 32.25 40.71Q32.31 38.31 32.10 36.27Q31.89 34.23 31.42 32.58Z',
+  },
+  {
+    id: 'ue04e',
+    name: 'Pixel-Fedora-Hut',
+    category: 'Wetter & Gegenstände',
+    path: 'M20 20h24v4h-24ZM20 24h24v4h-24ZM20 28h24v4h-24ZM8 32h48v4h-48ZM8 36h48v4h-48ZM8 40h48v4h-48Z',
+  },
+  {
+    id: 'ue04f',
+    name: 'Treppenstufen',
+    category: 'Geometrie & Formen',
+    path: 'M16 16h8v4h-8ZM16 20h8v4h-8ZM16 24h16v4h-16ZM16 28h16v4h-16ZM16 32h24v4h-24ZM16 36h24v4h-24ZM16 40h32v4h-32ZM16 44h32v4h-32Z',
+  },
+  {
+    id: 'ue050',
+    name: 'Lächelndes Pixelgesicht',
+    category: 'Geometrie & Formen',
+    path: 'M8 20h12v4h-12ZM44 20h12v4h-12ZM8 24h12v4h-12ZM44 24h12v4h-12ZM8 28h12v4h-12ZM44 28h12v4h-12ZM20 32h24v4h-24ZM20 36h24v4h-24ZM20 40h24v4h-24Z',
+  },
+  {
+    id: 'ue051',
+    name: 'Kreis (Pixel)',
+    category: 'Geometrie & Formen',
+    path: 'M24 16h16v4h-16ZM24 20h16v4h-16ZM16 24h8v4h-8ZM40 24h8v4h-8ZM16 28h8v4h-8ZM40 28h8v4h-8ZM16 32h8v4h-8ZM40 32h8v4h-8ZM16 36h8v4h-8ZM40 36h8v4h-8ZM24 40h16v4h-16ZM24 44h16v4h-16Z',
+  },
+  {
+    id: 'ue052',
+    name: 'Klaue einer Greifmaschine',
+    category: 'Wetter & Gegenstände',
+    path: 'M24 16h16v4h-16ZM24 20h16v4h-16ZM24 24h16v4h-16ZM24 28h16v4h-16ZM16 32h8v4h-8ZM40 32h8v4h-8ZM16 36h8v4h-8ZM40 36h8v4h-8ZM16 40h8v4h-8ZM40 40h8v4h-8ZM16 44h8v4h-8ZM40 44h8v4h-8Z',
+  },
+  {
+    id: 'ue053',
+    name: 'Winkelmesser (Pixel)',
+    category: 'Mathematik & Logik',
+    path: 'M8 8h48v4h-48ZM8 12h48v4h-48ZM8 16h28v4h-28ZM48 16h8v4h-8ZM20 20h16v4h-16ZM48 20h8v4h-8ZM20 24h16v4h-16ZM48 24h8v4h-8ZM20 28h36v4h-36ZM32 32h24v4h-24ZM32 36h24v4h-24ZM32 40h24v4h-24ZM44 44h12v4h-12ZM44 48h12v4h-12ZM44 52h12v4h-12Z',
+  },
+  {
+    id: 'ue054',
+    name: 'Vier Minipunkte (diagonal)',
+    category: 'Geometrie & Formen',
+    path: 'M40 16h8v4h-8ZM40 20h8v4h-8ZM32 24h8v4h-8ZM32 28h8v4h-8ZM24 32h8v4h-8ZM24 36h8v4h-8ZM16 40h8v4h-8ZM16 44h8v4h-8Z',
+  },
+  {
+    id: 'ue055',
+    name: 'Pixel-X mit Mittelquadrat',
+    category: 'Geometrie & Formen',
+    path: 'M16 16h8v4h-8ZM40 16h8v4h-8ZM16 20h8v4h-8ZM40 20h8v4h-8ZM24 24h16v4h-16ZM24 28h16v4h-16ZM24 32h16v4h-16ZM24 36h16v4h-16ZM16 40h8v4h-8ZM40 40h8v4h-8ZM16 44h8v4h-8ZM40 44h8v4h-8Z',
+  },
+  {
+    id: 'ue056',
+    name: 'Serifen-I mit dickem Mittelbalken',
+    category: 'Buchstaben',
+    path: 'M16 12h32v4h-32ZM16 16h32v4h-32ZM24 20h16v4h-16ZM24 24h16v4h-16ZM24 28h16v4h-16ZM24 32h16v4h-16ZM24 36h16v4h-16ZM24 40h16v4h-16ZM16 44h32v4h-32ZM16 48h32v4h-32Z',
+  },
+  {
+    id: 'ue057',
+    name: 'Pixel-C',
+    category: 'Buchstaben',
+    path: 'M24 12h24v4h-24ZM24 16h24v4h-24ZM16 20h8v4h-8ZM16 24h8v4h-8ZM16 28h8v4h-8ZM16 32h8v4h-8ZM16 36h8v4h-8ZM16 40h8v4h-8ZM24 44h24v4h-24ZM24 48h24v4h-24Z',
+  },
+  {
+    id: 'ue058',
+    name: 'Leeres Quadrat (dick)',
+    category: 'Geometrie & Formen',
+    path: 'M12 12h40v4h-40ZM12 16h40v4h-40ZM12 20h40v4h-40ZM12 24h12v4h-12ZM40 24h12v4h-12ZM12 28h12v4h-12ZM40 28h12v4h-12ZM12 32h12v4h-12ZM40 32h12v4h-12ZM12 36h12v4h-12ZM40 36h12v4h-12ZM12 40h40v4h-40ZM12 44h40v4h-40ZM12 48h40v4h-40Z',
+  },
+  {
+    id: 'ue059',
+    name: 'Kleines leeres Quadrat (halbdick)',
+    category: 'Geometrie & Formen',
+    path: 'M16 16h32v4h-32ZM16 20h32v4h-32ZM16 24h8v4h-8ZM40 24h8v4h-8ZM16 28h8v4h-8ZM40 28h8v4h-8ZM16 32h8v4h-8ZM40 32h8v4h-8ZM16 36h8v4h-8ZM40 36h8v4h-8ZM16 40h32v4h-32ZM16 44h32v4h-32Z',
+  },
+  {
+    id: 'ue05a',
+    name: 'Donut (Pixel)',
+    category: 'Geometrie & Formen',
+    path: 'M24 8h16v4h-16ZM24 12h16v4h-16ZM16 16h32v4h-32ZM16 20h32v4h-32ZM8 24h16v4h-16ZM40 24h16v4h-16ZM8 28h16v4h-16ZM40 28h16v4h-16ZM8 32h16v4h-16ZM40 32h16v4h-16ZM8 36h16v4h-16ZM40 36h16v4h-16ZM16 40h32v4h-32ZM16 44h32v4h-32ZM24 48h16v4h-16ZM24 52h16v4h-16Z',
+  },
 ];
 
 export const STITCH_SYMBOLS: readonly StitchSymbol[] = [
