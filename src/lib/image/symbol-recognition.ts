@@ -10,7 +10,9 @@ import {
 import { loadImageFromUrl } from './image-loading';
 
 export const SYMBOL_FEATURE_SIZE = 12;
-export const COLOR_MATCH_DISTANCE = 0.22;
+const COLOR_LAB_DISTANCE = 26;
+const COLOR_CONTRAST_FLOOR = 0.05;
+const COLOR_COLOR_INSET = 0.08;
 const CELL_INNER_MARGIN = 0.14;
 const CELL_PART_DIAGONAL_MARGIN = 0.08;
 const COLOR_SAMPLE_SIZE = 8;
@@ -46,6 +48,56 @@ function sampleDarkness(
   const luminance =
     0.299 * (data[offset] ?? 0) + 0.587 * (data[offset + 1] ?? 0) + 0.114 * (data[offset + 2] ?? 0);
   return 1 - luminance / 255;
+}
+
+function sampleColorContrast(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  background: Float32Array,
+): number {
+  const clampedX = Math.min(width - 1, Math.max(0, x));
+  const clampedY = Math.min(height - 1, Math.max(0, y));
+  const offset = (clampedY * width + clampedX) * 4;
+  const red = (data[offset] ?? 0) / 255 - (background[0] ?? 0);
+  const green = (data[offset + 1] ?? 0) / 255 - (background[1] ?? 0);
+  const blue = (data[offset + 2] ?? 0) / 255 - (background[2] ?? 0);
+  return (
+    Math.max(COLOR_CONTRAST_FLOOR, Math.sqrt(red * red + green * green + blue * blue)) -
+    COLOR_CONTRAST_FLOOR
+  );
+}
+
+function linearizeChannel(value: number): number {
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+}
+
+function labChannel(value: number): number {
+  return value > 0.008856 ? value ** (1 / 3) : 7.787 * value + 16 / 116;
+}
+
+function colorToLab(color: Float32Array): [number, number, number] {
+  const red = linearizeChannel(color[0] ?? 0);
+  const green = linearizeChannel(color[1] ?? 0);
+  const blue = linearizeChannel(color[2] ?? 0);
+  const x = (red * 0.4124564 + green * 0.3575761 + blue * 0.1804375) / 0.95047;
+  const y = red * 0.2126729 + green * 0.7151522 + blue * 0.072175;
+  const z = (red * 0.0193339 + green * 0.119192 + blue * 0.9503041) / 1.08883;
+  const fx = labChannel(x);
+  const fy = labChannel(y);
+  const fz = labChannel(z);
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+
+function labColorDistance(left: Float32Array, right: Float32Array): number {
+  const leftLab = colorToLab(left);
+  const rightLab = colorToLab(right);
+  const deltaL = leftLab[0] - rightLab[0];
+  const deltaA = leftLab[1] - rightLab[1];
+  const deltaB = leftLab[2] - rightLab[2];
+  return Math.sqrt(deltaL * deltaL + deltaA * deltaA + deltaB * deltaB);
 }
 
 function isInsidePartWithMargin(part: CellPart, u: number, v: number): boolean {
@@ -138,6 +190,10 @@ export function colorDistance(left: Float32Array, right: Float32Array): number {
   return Math.sqrt(red * red + green * green + blue * blue);
 }
 
+export function colorsMatch(left: Float32Array, right: Float32Array): boolean {
+  return labColorDistance(left, right) <= COLOR_LAB_DISTANCE;
+}
+
 export function extractCellFeatures(
   data: Uint8ClampedArray,
   width: number,
@@ -184,25 +240,41 @@ export function extractCellFeatures(
       const right = (column + 1) * cellWidth - cellWidth * CELL_INNER_MARGIN;
       const top = row * cellHeight + cellHeight * CELL_INNER_MARGIN;
       const bottom = (row + 1) * cellHeight - cellHeight * CELL_INNER_MARGIN;
+      const colorInsetX = (right - left) * COLOR_COLOR_INSET;
+      const colorInsetY = (bottom - top) * COLOR_COLOR_INSET;
+      const cellColor = includeColor
+        ? extractCellColor(
+            data,
+            width,
+            height,
+            left + colorInsetX,
+            right - colorInsetX,
+            top + colorInsetY,
+            bottom - colorInsetY,
+          )
+        : null;
       const raw = new Float32Array(featureLength);
       for (let featureY = 0; featureY < size; featureY += 1) {
         const sampleY = top + ((featureY + 0.5) / size) * (bottom - top);
         for (let featureX = 0; featureX < size; featureX += 1) {
-          const sampleX = left + ((featureX + 0.5) / size) * (right - left);
           const index = featureY * size + featureX;
-          raw[index] = sampleDarkness(
-            data,
-            width,
-            height,
-            Math.round(sampleX - 0.5),
-            Math.round(sampleY - 0.5),
-          );
+          if (
+            cellColor &&
+            (featureX === 0 || featureX === size - 1 || featureY === 0 || featureY === size - 1)
+          ) {
+            raw[index] = 0;
+            continue;
+          }
+          const sampleX = left + ((featureX + 0.5) / size) * (right - left);
+          const samplePixelX = Math.round(sampleX - 0.5);
+          const samplePixelY = Math.round(sampleY - 0.5);
+          raw[index] = cellColor
+            ? sampleColorContrast(data, width, height, samplePixelX, samplePixelY, cellColor)
+            : sampleDarkness(data, width, height, samplePixelX, samplePixelY);
         }
       }
       features.push(normalizeFeature(raw, null));
-      if (includeColor) {
-        colorFeatures.push(extractCellColor(data, width, height, left, right, top, bottom));
-      }
+      if (cellColor) colorFeatures.push(cellColor);
       for (const part of CELL_PARTS) {
         partFeatures[part].push(normalizeFeature(raw, partMasks[part]));
       }
@@ -267,7 +339,7 @@ export function findSymbolCandidates(
       if (enforceColor) {
         const candidateColor = featureSet.colorFeatures[candidateIndex];
         if (!referenceColor || !candidateColor) continue;
-        if (colorDistance(referenceColor, candidateColor) > COLOR_MATCH_DISTANCE) continue;
+        if (!colorsMatch(referenceColor, candidateColor)) continue;
       }
       const similarity = cosineSimilarity(referenceFeature, feature);
       if (similarity >= threshold) {

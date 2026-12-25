@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   colorDistance,
+  colorsMatch,
   cosineSimilarity,
   extractCellFeatures,
   findSymbolCandidates,
@@ -253,6 +254,68 @@ describe('symbol recognition', () => {
       true,
     );
     expect(plainCandidates.map(({ row, column }) => `${row}:${column}`)).toContain('0:1');
+  });
+
+  it('matches shaded colored cells while separating similar hues', () => {
+    const width = 128;
+    const height = 32;
+    const cellSize = 32;
+    const data = new Uint8ClampedArray(width * height * 4);
+    const backgrounds: Array<[number, number, number]> = [
+      [240, 228, 66],
+      [196, 182, 42],
+      [255, 246, 128],
+      [244, 162, 97],
+    ];
+    for (let column = 0; column < 4; column += 1) {
+      const background = backgrounds[column] ?? [240, 228, 66];
+      for (let y = 0; y < height; y += 1) {
+        for (let x = column * cellSize; x < (column + 1) * cellSize; x += 1) {
+          const offset = (y * width + x) * 4;
+          data[offset] = background[0];
+          data[offset + 1] = background[1];
+          data[offset + 2] = background[2];
+          data[offset + 3] = 255;
+        }
+      }
+    }
+    const setSymbolPixel = (x: number, y: number): void => {
+      const clampedX = Math.max(0, Math.min(width - 1, Math.round(x)));
+      const clampedY = Math.max(0, Math.min(height - 1, Math.round(y)));
+      const offset = (clampedY * width + clampedX) * 4;
+      data[offset] = 25;
+      data[offset + 1] = 25;
+      data[offset + 2] = 25;
+    };
+    for (let column = 0; column < 4; column += 1) {
+      const cx = column * cellSize + cellSize / 2;
+      const cy = cellSize / 2;
+      for (let delta = -6; delta <= 6; delta += 1) {
+        setSymbolPixel(cx + delta, cy + delta);
+        setSymbolPixel(cx + delta, cy - delta);
+      }
+    }
+
+    const featureSet = extractCellFeatures(data, width, height, 1, 4, SYMBOL_FEATURE_SIZE, true);
+    const yellow = featureSet.colorFeatures[0] ?? new Float32Array();
+    const shadedYellow = featureSet.colorFeatures[1] ?? new Float32Array();
+    const brightYellow = featureSet.colorFeatures[2] ?? new Float32Array();
+    const orange = featureSet.colorFeatures[3] ?? new Float32Array();
+    expect(colorsMatch(yellow, shadedYellow)).toBe(true);
+    expect(colorsMatch(yellow, brightYellow)).toBe(true);
+    expect(colorsMatch(yellow, orange)).toBe(false);
+    expect(colorsMatch(new Float32Array([0.5, 0.5, 0.5]), new Float32Array([0.9, 0.9, 0.9]))).toBe(
+      false,
+    );
+
+    const candidates = findSymbolCandidates(
+      featureSet,
+      { row: 0, column: 0 },
+      0.8,
+      new Set(['0:0']),
+      true,
+    );
+    expect(candidates.map(({ column }) => column)).toEqual([1, 2]);
   });
 
   it('extracts triangle features and finds candidates in the same cell part', () => {
