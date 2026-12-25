@@ -14,7 +14,7 @@
     DEFAULT_STITCH_TYPE,
     FLOSS_BRANDS,
     STITCH_TYPES,
-    formatFlossStrandCount,
+    formatFlossStrandCounts,
     getFlossBrandLabel,
     getFlossIconText,
     getFlossNumberLabel,
@@ -208,6 +208,7 @@
       { label: 'Nummer', value: candidate.number ?? '–' },
       { label: 'Blend-Nummer', value: candidate.number2 ?? '–' },
       { label: 'Anzahl Fäden', value: String(candidate.count) },
+      { label: 'Anzahl Fäden (Blend-Nummer)', value: candidate.count2 !== undefined ? String(candidate.count2) : '–' },
     ];
     if (candidate.ocrConfidence !== undefined) {
       details.push({
@@ -512,7 +513,8 @@
         keyImageId: selectedKeyImageId,
         brand: scanBrand,
         stitchType: scanStitchType,
-        count: DEFAULT_FLOSS_COUNT,
+        count: entry.count ?? DEFAULT_FLOSS_COUNT,
+        ...(entry.count2 !== undefined ? { count2: entry.count2 } : {}),
         number: entry.number,
         number2: entry.number2,
         symbolIcon: entry.symbolIcon,
@@ -548,15 +550,27 @@
     if (isStitchTypeId(value)) onUpdateCandidate(candidateId, { stitchType: value });
   }
 
-  function handleCandidateCountChange(candidateId: string, event: Event): void {
+  function handleCandidateCountChange(
+    candidateId: string,
+    field: 'count' | 'count2',
+    event: Event,
+  ): void {
     const input = event.currentTarget as HTMLInputElement;
+    if (field === 'count2' && input.value.trim() === '') {
+      onUpdateCandidate(candidateId, { count2: null });
+      return;
+    }
     const count = Number(input.value);
     if (Number.isInteger(count) && count >= 1) {
-      onUpdateCandidate(candidateId, { count });
+      onUpdateCandidate(candidateId, field === 'count' ? { count } : { count2: count });
       return;
     }
     const candidate = candidates.find((entry) => entry.id === candidateId);
-    input.value = String(candidate?.count ?? DEFAULT_FLOSS_COUNT);
+    if (field === 'count2') {
+      input.value = candidate?.count2 !== undefined ? String(candidate.count2) : '';
+    } else {
+      input.value = String(candidate?.count ?? DEFAULT_FLOSS_COUNT);
+    }
   }
 
   function handleIncludeIcon(candidateId: string, event: Event): void {
@@ -639,11 +653,26 @@
     }
   }
 
+  function handleDismissAllPendingCandidates(): void {
+    const ids = pendingCandidates.map((candidate) => candidate.id);
+    if (ids.length === 0) return;
+    onDismissCandidates(ids);
+  }
+
   function handleRemoveDismissedCandidate(candidateId: string): void {
     if (viewingDiscard?.kind === 'dismissed' && viewingDiscard.id === candidateId) {
       viewingDiscard = null;
     }
     onRemoveDismissedCandidates([candidateId]);
+  }
+
+  function handleRemoveAllDismissedCandidates(): void {
+    const ids = dismissedCandidates.map((candidate) => candidate.id);
+    if (ids.length === 0) return;
+    if (viewingDiscard?.kind === 'dismissed' && ids.includes(viewingDiscard.id)) {
+      viewingDiscard = null;
+    }
+    onRemoveDismissedCandidates(ids);
   }
 
   function handleRemoveViewedDismissedCandidate(): void {
@@ -721,7 +750,7 @@
             Stichart (Standard)
             <select class="input" bind:value={scanStitchType} disabled={scanning}>
               {#each STITCH_TYPES as stitchType (stitchType.id)}
-                <option value={stitchType.id}>{stitchType.label}</option>
+                <option value={stitchType.id}>{t(stitchType.label)}</option>
               {/each}
             </select>
           </label>
@@ -731,14 +760,13 @@
             <select class="input" bind:value={symbolSide} disabled={scanning}>
               <option value="left">{t('Links (Nummern rechts)')}</option>
               <option value="right">{t('Rechts (Nummern links)')}</option>
+              <option value="above">{t('Oben (Nummern darunter)')}</option>
             </select>
           </label>
         </div>
 
         <p class="scan-hint">
-          Ziehe mit der Maus ein Rechteck um die Legendenzeilen. Die Marke gilt für den gesamten
-          Scan; Stichart, Anzahl Fäden, Nummern und Blend-Nummern lassen sich anschließend pro Kandidat
-          vor der Übernahme anpassen.
+          {t('Ziehe mit der Maus ein Rechteck um die Legendenzeilen. Die Marke gilt für den gesamten Scan; Stichart, Anzahl Fäden, Nummern und Blend-Nummern lassen sich anschließend pro Kandidat vor der Übernahme anpassen. Bei übereinanderliegenden Legenden (A Symbol, B Sticktechnik, C Farbnummer, D Anzahl Fäden) „Oben (Nummern darunter)“ wählen.')}
         </p>
 
         <div class="scan-layout">
@@ -820,11 +848,24 @@
       <section class="review-panel" aria-labelledby="key-review-heading">
         <div class="review-heading-row">
           <h3 id="key-review-heading">{t('Erkannte Garne')}</h3>
-          <span class="review-summary">
-            {pendingCandidates.length} offen{#if dismissedCount > 0}
-              · {dismissedCount} verworfen{/if}{#if currentDiscards.length > 0}
-              · {currentDiscards.length} automatisch verworfen{/if}
-          </span>
+          <div class="review-heading-actions">
+            <span class="review-summary">
+              {pendingCandidates.length} offen{#if dismissedCount > 0}
+                · {dismissedCount} verworfen{/if}{#if currentDiscards.length > 0}
+                · {currentDiscards.length} automatisch verworfen{/if}
+            </span>
+            {#if pendingCandidates.length > 0}
+              <button
+                class="button button-small"
+                type="button"
+                onclick={handleDismissAllPendingCandidates}
+                title={t('Alle Kandidaten verwerfen')}
+              >
+                <Icon name="trash" />
+                {t('Alle verwerfen')}
+              </button>
+            {/if}
+          </div>
         </div>
 
         {#if pendingCandidates.length === 0 && currentDiscards.length === 0 && dismissedCandidates.length === 0}
@@ -954,6 +995,15 @@
                     {t('Diese Kandidaten bleiben bei erneutem Scan ausgeblendet. Vorschau anklicken, um Symbol und Angaben vergrößert anzusehen. Mit „Entfernen“ verschwinden sie aus dieser Liste und bekommen beim nächsten Scan wieder eine Chance.')}
                   </p>
                 </div>
+                <button
+                  class="button button-small"
+                  type="button"
+                  onclick={handleRemoveAllDismissedCandidates}
+                  title={t('Alle verworfenen Kandidaten entfernen')}
+                >
+                  <Icon name="trash" />
+                  {t('Alle entfernen')}
+                </button>
               </div>
 
               <div class="discarded-grid">
@@ -987,7 +1037,7 @@
                       <p class="discarded-reason">
                         {getStitchTypeLabel(candidate.stitchType)} · {getFlossBrandLabel(
                           candidate.brand,
-                        )} · {formatFlossStrandCount(candidate.count)}
+                        )} · {formatFlossStrandCounts(candidate)}
                       </p>
                       {#if candidateOcrLabel(candidate)}
                         <span class="meta-badge">{candidateOcrLabel(candidate)}</span>
@@ -1139,6 +1189,21 @@
         onchange={(event) => handleNumberChange(candidate.id, 'number', event)}
       />
     </label>
+    {#if showStitch}
+      <label class="field-label compact-field">
+        {t('Anzahl Fäden')}
+        <input
+          class="input compact-input"
+          type="number"
+          min="1"
+          step="1"
+          inputmode="numeric"
+          required
+          value={candidate.count}
+          onchange={(event) => handleCandidateCountChange(candidate.id, 'count', event)}
+        />
+      </label>
+    {/if}
     <label class="field-label compact-field">
       Blend-Nummer
       <input
@@ -1155,6 +1220,19 @@
     </label>
     {#if showStitch}
       <label class="field-label compact-field">
+        {t('Anzahl Fäden (Blend-Nummer)')}
+        <input
+          class="input compact-input"
+          type="number"
+          min="1"
+          step="1"
+          inputmode="numeric"
+          placeholder={t('optional')}
+          value={candidate.count2 !== undefined ? candidate.count2 : ''}
+          onchange={(event) => handleCandidateCountChange(candidate.id, 'count2', event)}
+        />
+      </label>
+      <label class="field-label compact-field">
         Stichart
         <select
           class="input compact-input"
@@ -1162,22 +1240,9 @@
           onchange={(event) => handleStitchTypeChange(candidate.id, event)}
         >
           {#each STITCH_TYPES as stitchType (stitchType.id)}
-            <option value={stitchType.id}>{stitchType.label}</option>
+            <option value={stitchType.id}>{t(stitchType.label)}</option>
           {/each}
         </select>
-      </label>
-      <label class="field-label compact-field">
-        Anzahl Fäden
-        <input
-          class="input compact-input"
-          type="number"
-          min="1"
-          step="1"
-          inputmode="numeric"
-          required
-          value={candidate.count}
-          onchange={(event) => handleCandidateCountChange(candidate.id, event)}
-        />
       </label>
     {/if}
   </div>
@@ -1229,7 +1294,7 @@
               )}
             </strong>
             · {getFlossNumberLabel(review.match.floss) || 'ohne Nummer'} ·
-            {formatFlossStrandCount(review.match.floss.count)}
+            {formatFlossStrandCounts(review.match.floss)}
           </p>
           <div class="match-badges">
             {#if review.match.evaluation.numberMatch}
@@ -1510,6 +1575,13 @@
     gap: var(--space-2);
   }
 
+  .review-heading-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
   .review-summary {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
@@ -1621,12 +1693,13 @@
     align-items: center;
     gap: var(--space-1);
     padding: 0.12rem 0.4rem;
-    border: 1px solid var(--color-border);
+    border: 1px solid rgb(36 33 28 / 28%);
     border-radius: 999px;
-    background: rgb(255 255 255 / 92%);
-    color: var(--color-text);
+    background: rgb(255 255 255 / 95%);
+    color: #24211c;
     font-size: var(--font-size-xs);
     font-weight: 600;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
   }
 
   .preview-hint :global(svg) {

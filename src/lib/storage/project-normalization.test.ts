@@ -59,6 +59,42 @@ describe('project normalization security', () => {
     expect(normalized.keyFlossDiscards[0]?.previewImage).toBeUndefined();
   });
 
+  it('keeps blend strand counts optional for existing projects and preserves explicit values', () => {
+    const project = createProject('Blend counts', { id: 'project-1' });
+    const legacyFloss = createFloss(
+      { count: 3, number: '310', number2: '379' },
+      { id: 'floss-legacy' },
+    );
+    delete legacyFloss.count2;
+    const explicitFloss = createFloss(
+      { count: 3, count2: 1, number: '310', number2: '379' },
+      { id: 'floss-explicit' },
+    );
+    const invalidFloss = {
+      ...createFloss({ count: 3, number2: '379' }, { id: 'floss-invalid' }),
+      count2: 0,
+    };
+    project.flosses = [legacyFloss, explicitFloss, invalidFloss];
+    project.keyFlossCandidates = [
+      {
+        id: 'candidate-legacy',
+        keyImageId: 'image-1',
+        brand: 'anchor',
+        stitchType: 'cross',
+        count: 2,
+        number: '110',
+        number2: '379',
+      },
+    ];
+
+    const normalized = normalizeProject(project);
+
+    expect(normalized.flosses[0]).not.toHaveProperty('count2');
+    expect(normalized.flosses[1]?.count2).toBe(1);
+    expect(normalized.flosses[2]).not.toHaveProperty('count2');
+    expect(normalized.keyFlossCandidates[0]).not.toHaveProperty('count2');
+  });
+
   it('normalizes valid icon colors and strips invalid values', () => {
     const project = createProject('Farben', { id: 'project-1' });
     project.flosses = [

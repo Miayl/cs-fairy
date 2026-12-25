@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="340" viewBox="0 0 640 340">
+  <title>Stacked A-D key legend OCR fixture</title>
+  <rect width="640" height="340" fill="#f7f1e3" />
+  <g fill="#f7f1e3" stroke="#222222" stroke-width="2">
+    <circle cx="14" cy="66" r="11" />
+    <circle cx="14" cy="116" r="11" />
+    <circle cx="14" cy="164" r="11" />
+    <circle cx="14" cy="224" r="11" />
+  </g>
+  <g fill="#111111" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle">
+    <text x="14" y="72">A</text>
+    <text x="14" y="122">B</text>
+    <text x="14" y="170">C</text>
+    <text x="14" y="230">D</text>
+  </g>
+  <g stroke="#222222" stroke-width="4">
+    <rect x="79" y="45" width="42" height="42" fill="#fbc02d" />
+    <rect x="209" y="45" width="42" height="42" fill="#f8fafc" />
+    <rect x="339" y="45" width="42" height="42" fill="#f28b82" />
+    <rect x="469" y="45" width="42" height="42" fill="#d9a066" />
+  </g>
+  <g fill="none" stroke="#111111" stroke-width="4" stroke-linecap="round">
+    <path d="M89 55l22 22M111 55l-22 22" />
+    <circle cx="230" cy="66" r="10" />
+    <path d="M350 78l10-22 12 22Z" />
+    <rect x="482" y="58" width="16" height="16" />
+  </g>
+  <g fill="none" stroke="#222222" stroke-width="3" stroke-linecap="round">
+    <path d="M82 108l36 22M118 108l-36 22" />
+    <path d="M214 130l32-24M214 104l32 26" />
+    <path d="M344 104h32M344 116h32M344 128h32" />
+    <path d="M474 104l36 26M510 104l-36 26" />
+  </g>
+  <g fill="#111111" font-family="DejaVu Sans, Arial, sans-serif" font-size="38" font-weight="700" text-anchor="middle">
+    <text x="100" y="172">1</text>
+    <text x="230" y="172">2</text>
+    <text x="360" y="172">4+5</text>
+    <text x="490" y="172">310</text>
+  </g>
+  <g fill="#111111" font-family="DejaVu Sans, Arial, sans-serif" font-size="34" font-weight="700" text-anchor="middle">
+    <text x="100" y="238">1</text>
+    <text x="230" y="238">1</text>
+    <text x="360" y="238">1+1</text>
+    <text x="490" y="238">2</text>
+  </g>
+</svg>

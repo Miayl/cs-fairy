@@ -1866,6 +1866,7 @@ describe('transitionProject', () => {
         brand: 'anchor',
         stitchType: 'backstitch',
         count: 3,
+        count2: 1,
         number: ' 111 ',
         number2: '',
       },
@@ -1874,6 +1875,7 @@ describe('transitionProject', () => {
       brand: 'anchor',
       stitchType: 'backstitch',
       count: 3,
+      count2: 1,
       number: '111',
     });
     expect(edited.project.keyFlossCandidates[1]?.number2).toBeUndefined();
@@ -1889,6 +1891,7 @@ describe('transitionProject', () => {
       brand: 'anchor',
       stitchType: 'backstitch',
       count: 3,
+      count2: 1,
       number: '111',
       symbolIcon: 'data:image/png;base64,FOUR',
     });

@@ -13,6 +13,7 @@
     DEFAULT_STITCH_TYPE,
     STITCH_TYPES,
     formatFlossStrandCount,
+    formatFlossStrandCounts,
     getFlossBrandLabel,
     getFlossIconText,
     getFlossNumberLabel,
@@ -65,6 +66,8 @@
 
   let newStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
   let newCount = $state(String(DEFAULT_FLOSS_COUNT));
+  let newCount2 = $state('');
+  let newCount2Touched = $state(false);
   let newBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
   let newNumber = $state('');
   let newNumber2 = $state('');
@@ -117,6 +120,7 @@
   const extractedIconCount = $derived(flosses.filter((floss) => floss.symbolIcon).length);
   let editStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
   let editCount = $state(String(DEFAULT_FLOSS_COUNT));
+  let editCount2 = $state(String(DEFAULT_FLOSS_COUNT));
   let editBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
   let editNumber = $state('');
   let editNumber2 = $state('');
@@ -162,13 +166,45 @@
     };
   }
 
+  function parseCountInput(value: string): number | null {
+    const trimmed = value.trim();
+    if (trimmed === '') return null;
+    const parsed = Number(trimmed);
+    return Number.isInteger(parsed) && parsed >= 1 ? parsed : null;
+  }
+
+  function syncNewBlendCount(): void {
+    if (newCount2Touched) return;
+    const hasBlendNumber = newNumber2.trim() !== '';
+    const hasCount = parseCountInput(newCount) !== null;
+    newCount2 = hasBlendNumber && hasCount ? newCount : '';
+  }
+
+  function handleNewCountInput(value: string): void {
+    newCount = value;
+    syncNewBlendCount();
+  }
+
+  function handleNewNumber2Input(value: string): void {
+    newNumber2 = value;
+    syncNewBlendCount();
+  }
+
+  function handleNewCount2Input(): void {
+    newCount2Touched = true;
+  }
+
   function handleAdd(event: SubmitEvent): void {
     event.preventDefault();
-    const count = Number(newCount);
-    if (!Number.isInteger(count) || count < 1) return;
+    const count = parseCountInput(newCount);
+    if (count === null) return;
+    const hasCount2Value = newCount2.trim() !== '';
+    const count2 = hasCount2Value ? parseCountInput(newCount2) : null;
+    if (hasCount2Value && count2 === null) return;
     const identity = {
       stitchType: newStitchType,
       count,
+      count2,
       brand: newBrand,
       number: newNumber,
       number2: newNumber2,
@@ -181,6 +217,8 @@
     addError = null;
     onAdd(identity);
     newCount = String(DEFAULT_FLOSS_COUNT);
+    newCount2 = '';
+    newCount2Touched = false;
     newNumber = '';
     newNumber2 = '';
   }
@@ -189,6 +227,7 @@
     editingId = floss.id;
     editStitchType = floss.stitchType;
     editCount = String(floss.count);
+    editCount2 = floss.count2 !== undefined ? String(floss.count2) : '';
     editBrand = resolveFlossBrand(floss.brand);
     editNumber = floss.number ?? '';
     editNumber2 = floss.number2 ?? '';
@@ -200,11 +239,15 @@
 
   function handleSave(event: SubmitEvent, flossId: string): void {
     event.preventDefault();
-    const count = Number(editCount);
-    if (!Number.isInteger(count) || count < 1) return;
+    const count = parseCountInput(editCount);
+    if (count === null) return;
+    const hasCount2Value = editCount2.trim() !== '';
+    const count2 = hasCount2Value ? parseCountInput(editCount2) : null;
+    if (hasCount2Value && count2 === null) return;
     onUpdate(flossId, {
       stitchType: editStitchType,
       count,
+      count2,
       brand: editBrand,
       number: editNumber,
       number2: editNumber2,
@@ -219,7 +262,7 @@
   function getFlossSummary(floss: Floss): string {
     return [
       getStitchTypeLabel(floss.stitchType),
-      formatFlossStrandCount(floss.count),
+      formatFlossStrandCounts(floss),
       getFlossNumberLabel(floss),
     ]
       .filter((part) => part.length > 0)
@@ -396,10 +439,14 @@
         <FlossFormFields
           bind:stitchType={newStitchType}
           bind:count={newCount}
+          bind:count2={newCount2}
           bind:brand={newBrand}
           bind:number={newNumber}
           bind:number2={newNumber2}
           showNumberPlaceholders
+          onCountInput={handleNewCountInput}
+          onCount2Input={handleNewCount2Input}
+          onNumber2Input={handleNewNumber2Input}
         />
         {#if addError}
           <p class="error" role="alert" aria-live="assertive">{addError}</p>
@@ -461,7 +508,7 @@
             <select class="input" bind:value={stitchFilter}>
               <option value="">{t('Alle')}</option>
               {#each STITCH_TYPES as stitchType (stitchType.id)}
-                <option value={stitchType.id}>{stitchType.label}</option>
+                <option value={stitchType.id}>{t(stitchType.label)}</option>
               {/each}
             </select>
           </label>
@@ -518,6 +565,7 @@
                 layout="single-column"
                 bind:stitchType={editStitchType}
                 bind:count={editCount}
+                bind:count2={editCount2}
                 bind:brand={editBrand}
                 bind:number={editNumber}
                 bind:number2={editNumber2}
@@ -553,6 +601,9 @@
               <span class="floss-info">
                 <span class="floss-stitch">
                   {getStitchTypeLabel(floss.stitchType)} · <StrandCount count={floss.count} />
+                  {#if floss.number2 && floss.count2 !== undefined}
+                    + <StrandCount count={floss.count2} />
+                  {/if}
                 </span>
                 <span class="floss-number">
                   {getFlossBrandLabel(floss.brand)}{getFlossNumberLabel(floss)

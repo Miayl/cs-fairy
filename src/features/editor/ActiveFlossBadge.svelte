@@ -38,7 +38,8 @@
   <span class="active-floss-text">
     <span>{t('Aktives Garn:')}</span>
     <strong>
-      {details}{#if details}{' · '}{/if}<StrandCount count={floss.count} />
+      {details}{#if details}{' · '}{/if}<StrandCount count={floss.count} />{#if floss.number2 && floss.count2 !== undefined}
+        + <StrandCount count={floss.count2} />{/if}
     </strong>
   </span>
 </span>

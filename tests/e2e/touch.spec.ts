@@ -634,7 +634,7 @@ test('offers floss actions in a touch menu and warns about assigned cells before
   const menu = flossItem.locator('details.floss-menu');
   const summary = menu.locator('summary');
   await expect(summary).toBeVisible();
-  await expect(summary).toHaveAttribute('aria-label', 'Weitere Aktionen für Cross 310');
+  await expect(summary).toHaveAttribute('aria-label', 'Weitere Aktionen für Kreuz 310');
   const summaryBox = await summary.boundingBox();
   expect(summaryBox?.width ?? 0).toBeGreaterThanOrEqual(43);
   expect(summaryBox?.height ?? 0).toBeGreaterThanOrEqual(43);
@@ -646,7 +646,7 @@ test('offers floss actions in a touch menu and warns about assigned cells before
     const box = await menuButtons.nth(index).boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(43);
   }
-  await menu.getByRole('button', { name: 'Garn Cross entfernen', exact: true }).click();
+  await menu.getByRole('button', { name: 'Garn Kreuz entfernen', exact: true }).click();
   const deleteDialog = page.locator('dialog.floss-delete-dialog');
   await expect(deleteDialog).toBeVisible();
   await expect(deleteDialog).toContainText('Dabei wird auch 1 zugeordnetes Kästchen entfernt.');
@@ -655,7 +655,7 @@ test('offers floss actions in a touch menu and warns about assigned cells before
   await cancelButton.click();
   await expect(page.locator('.floss-item')).toHaveCount(1);
 
-  await menu.getByRole('button', { name: 'Garn Cross entfernen', exact: true }).click();
+  await menu.getByRole('button', { name: 'Garn Kreuz entfernen', exact: true }).click();
   await deleteDialog.getByRole('button', { name: 'Löschen', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(0);
   await expect(page.locator('.floss-status')).toContainText('wurde gelöscht');

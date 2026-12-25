@@ -28,7 +28,7 @@ describe('extracted icons export', () => {
     expect(exportData.icons).toEqual([
       {
         flossId: 'floss-one',
-        name: 'Cross Anchor 110',
+        name: 'Kreuz Anchor 110',
         stitchType: 'cross',
         brand: 'anchor',
         number: '110',
@@ -42,6 +42,6 @@ describe('extracted icons export', () => {
       { symbolIcon: 'data:image/png;base64,TWO' },
       { id: 'floss-abcdef123456' },
     );
-    expect(buildExtractedIconsExport([floss]).icons[0]?.name).toBe('Cross Anchor 123456');
+    expect(buildExtractedIconsExport([floss]).icons[0]?.name).toBe('Kreuz Anchor 123456');
   });
 });

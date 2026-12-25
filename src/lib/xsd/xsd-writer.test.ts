@@ -315,7 +315,7 @@ describe('encodeXsdPattern', () => {
 
 describe('buildProjectXsd', () => {
   function createXsdProject() {
-    const project = createProject('Kreuzstich', { id: 'project-1' });
+    const project = createProject('Kreuz', { id: 'project-1' });
     const image = {
       id: 'chart-1',
       kind: 'chart' as const,
@@ -351,6 +351,7 @@ describe('buildProjectXsd', () => {
           number: '123',
           number2: '456',
           count: 3,
+          count2: 1,
         },
         { id: 'floss-anchor' },
       ),
@@ -405,14 +406,14 @@ describe('buildProjectXsd', () => {
   it('maps flosses, brands, symbols, cells and project file name to XSD', () => {
     const { project } = createXsdProject();
     const result = buildProjectXsd({ project });
-    expect(result.fileName).toBe('Kreuzstich.xsd');
+    expect(result.fileName).toBe('Kreuz.xsd');
     expect(result.width).toBe(2);
     expect(result.height).toBe(2);
     expect(result.imageCount).toBe(1);
     expect(result.paletteSize).toBe(3);
 
     const parsed = parseXsd(result.bytes);
-    expect(parsed.title).toBe('Kreuzstich');
+    expect(parsed.title).toBe('Kreuz');
     expect(parsed.notes).toBe('Beschreibung');
     expect(parsed.palette.map((entry) => entry.brand)).toEqual([1, 0, 11]);
     expect(parsed.palette.map((entry) => entry.number)).toEqual(['123', '310', '9']);
@@ -421,8 +422,8 @@ describe('buildProjectXsd', () => {
       color: [54, 58, 107],
     });
     expect(parsed.palette[1]).toMatchObject({ name: 'Black', color: [0, 0, 0] });
-    expect(parsed.palette[2]?.name).toBe('Half');
-    expect(parsed.palette[0]?.blends).toEqual([{ brand: 1, number: '456', strands: 3 }]);
+    expect(parsed.palette[2]?.name).toBe('Halb');
+    expect(parsed.palette[0]?.blends).toEqual([{ brand: 1, number: '456', strands: 1 }]);
     expect(parsed.palette[0]?.strands).toEqual([3, 3, 3, 3, 3, 3, 3, 3]);
     expect(parsed.symbols).toEqual(['1'.codePointAt(0), '■'.codePointAt(0), '9'.codePointAt(0)]);
     expect(parsed.cells[0]).toBe(1 << 16);
@@ -430,6 +431,17 @@ describe('buildProjectXsd', () => {
     expect(parsed.cells[2]).toBe(-2147483648);
     expect(parsed.cells[3]).toBe(0x0f000000);
     expect(parsed.smallBuffers).toEqual([[36, 0, 0, 0, 2, 0, 0, 1, 0, 0]]);
+  });
+
+  it('falls back to the primary strand count when a legacy blend has no blend count', () => {
+    const { project } = createXsdProject();
+    const blendFloss = project.flosses.find((floss) => floss.id === 'floss-anchor');
+    expect(blendFloss).toBeDefined();
+    if (!blendFloss) return;
+    delete blendFloss.count2;
+    const parsed = parseXsd(buildProjectXsd({ project }).bytes);
+    expect(parsed.palette[0]?.blends).toEqual([{ brand: 1, number: '456', strands: 3 }]);
+    expect(parsed.palette[0]?.strands).toEqual([3, 3, 3, 3, 3, 3, 3, 3]);
   });
 
   function addSecondChart(
@@ -467,7 +479,7 @@ describe('buildProjectXsd', () => {
     addSecondChart(project, grid);
 
     const result = buildProjectXsd({ project });
-    expect(result.fileName).toBe('Kreuzstich.xsd');
+    expect(result.fileName).toBe('Kreuz.xsd');
     expect(result.width).toBe(3);
     expect(result.height).toBe(3);
     expect(result.imageCount).toBe(2);

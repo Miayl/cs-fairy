@@ -59,10 +59,10 @@ describe('filterAndSortFlosses', () => {
   });
 
   it('searches stitch type, brand, number and blend number case-insensitively', () => {
-    expect(ids(filterAndSortFlosses(flosses, { search: 'HALF' }))).toEqual(['half-500']);
+    expect(ids(filterAndSortFlosses(flosses, { search: 'HALB' }))).toEqual(['half-500']);
     expect(ids(filterAndSortFlosses(flosses, { search: '379' }))).toEqual(['cross-310']);
     expect(ids(filterAndSortFlosses(flosses, { search: 'dmc 500' }))).toEqual(['half-500']);
-    expect(ids(filterAndSortFlosses(flosses, { search: 'cross 120' }))).toEqual(['cross-120']);
+    expect(ids(filterAndSortFlosses(flosses, { search: 'KREUZ 120' }))).toEqual(['cross-120']);
     expect(ids(filterAndSortFlosses(flosses, { search: 'Gefüllter Stern' }))).toEqual([
       'cross-310',
     ]);

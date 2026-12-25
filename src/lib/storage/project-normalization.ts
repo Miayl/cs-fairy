@@ -36,6 +36,7 @@ import {
   normalizeFlossCount,
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
+  normalizeOptionalFlossCount,
   type Project,
   type ProjectImage,
   resolveFlossBrand,
@@ -325,6 +326,10 @@ function normalizeKeyFlossCandidates(value: unknown): KeyFlossCandidate[] {
       typeof entry.count === 'number' &&
       Number.isInteger(entry.count) &&
       entry.count >= 1 &&
+      (entry.count2 === undefined ||
+        (typeof entry.count2 === 'number' &&
+          Number.isInteger(entry.count2) &&
+          entry.count2 >= 1)) &&
       (entry.number === undefined || normalizedNumber === entry.number) &&
       (entry.number2 === undefined || normalizedNumber2 === entry.number2) &&
       (entry.symbolIcon === undefined ||
@@ -363,6 +368,8 @@ function normalizeKeyFlossCandidates(value: unknown): KeyFlossCandidate[] {
         : DEFAULT_STITCH_TYPE,
       count: normalizeFlossCount(entry.count),
     };
+    const count2 = normalizeOptionalFlossCount(entry.count2);
+    if (count2 !== undefined) normalized.count2 = count2;
     const number = normalizeFlossNumber(entry.number);
     if (number !== undefined) normalized.number = number;
     const number2 = normalizeFlossNumber(entry.number2);
@@ -457,6 +464,11 @@ function normalizeFlosses(value: unknown): Floss[] {
     }
     const validCount =
       typeof floss.count === 'number' && Number.isInteger(floss.count) && floss.count >= 1;
+    const validCount2 =
+      floss.count2 === undefined ||
+      (typeof floss.count2 === 'number' && Number.isInteger(floss.count2) && floss.count2 >= 1);
+    const normalizedCount = normalizeFlossCount(floss.count);
+    const normalizedCount2 = normalizeOptionalFlossCount(floss.count2);
     const normalizedSymbolId = normalizeStitchSymbolId(floss.symbolId);
     const legacyUnicode = floss.unicodeSymbol;
     const legacyCharacter =
@@ -473,6 +485,7 @@ function normalizeFlosses(value: unknown): Floss[] {
     const hasInvalidSymbolColor = floss.symbolColor !== undefined && safeSymbolColor === undefined;
     if (
       validCount &&
+      validCount2 &&
       floss.symbolId === migratedSymbolId &&
       !hasLegacyUnicode &&
       !hasInvalidSymbolIcon &&
@@ -485,8 +498,13 @@ function normalizeFlosses(value: unknown): Floss[] {
     changed = true;
     const next = {
       ...floss,
-      count: normalizeFlossCount(floss.count),
+      count: normalizedCount,
     } as Partial<Floss> & Record<string, unknown>;
+    if (normalizedCount2 === undefined) {
+      delete next.count2;
+    } else {
+      next.count2 = normalizedCount2;
+    }
     delete next.unicodeSymbol;
     if (safeSymbolIcon === undefined) {
       delete next.symbolIcon;
