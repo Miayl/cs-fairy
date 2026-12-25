@@ -568,6 +568,15 @@
       displayedHorizontalMajorLines,
       displayedVerticalMajorIndexes,
       displayedHorizontalMajorIndexes,
+      {
+        verticalMajorCurves,
+        horizontalMajorCurves,
+        verticalMajorWaves: displayedVerticalMajorWaves,
+        horizontalMajorWaves: displayedHorizontalMajorWaves,
+        intersectionOffsets: displayedIntersectionOffsets,
+        boundaryOffsets: displayedBoundaryOffsets,
+        boundaryWaves: displayedBoundaryWaves,
+      },
     );
     const verticalCount = grid.columns + 1;
     const verticalMajorIndexSet = new Set(displayedVerticalMajorIndexes);

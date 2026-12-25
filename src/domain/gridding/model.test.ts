@@ -589,6 +589,30 @@ describe('getGridLines', () => {
     expect(horizontalLines[10].major).toBe(false);
     expect(horizontalLines[25].major).toBe(true);
   });
+
+  it('clips thin lines to the deformed frame and moved thick line intersections', () => {
+    const boundaryOffsets = createDefaultMajorLineBoundaryOffsets(1, 1);
+    boundaryOffsets.verticalTop[0] = { u: 0, v: -0.1 };
+    boundaryOffsets.horizontalRight[0] = { u: 0.1, v: 0 };
+    const boundaryLines = getGridLines(unitCorners, 25, 25, undefined, [0.4], [0.4], [10], [10], {
+      boundaryOffsets,
+    });
+    const verticalBoundaryLine = boundaryLines[5];
+    const horizontalBoundaryLine = boundaryLines[26 + 5];
+    expect(verticalBoundaryLine?.points[0]?.x).toBeCloseTo(0.2);
+    expect(verticalBoundaryLine?.points[0]?.y).toBeCloseTo(-0.05);
+    expect(horizontalBoundaryLine?.points.at(-1)?.x).toBeCloseTo(1.05);
+    expect(horizontalBoundaryLine?.points.at(-1)?.y).toBeCloseTo(0.2);
+
+    const intersectionOffsets = createDefaultMajorLineIntersections(1, 1);
+    intersectionOffsets[0][0] = { u: 0.1, v: 0.1 };
+    const movedLines = getGridLines(unitCorners, 25, 25, undefined, [0.5], [0.5], [12], [12], {
+      intersectionOffsets,
+    });
+    const movedThinLine = movedLines[6];
+    expect(movedThinLine?.points[8]?.x).toBeCloseTo(0.3);
+    expect(movedThinLine?.points[8]?.y).toBeCloseTo(0.55);
+  });
 });
 
 describe('grid warp', () => {

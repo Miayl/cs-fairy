@@ -1888,6 +1888,10 @@ test('shows and moves boundary intersection handles freely', async ({ page }) =>
   const initialSecondVertical = await secondVertical.getAttribute('points');
   const initialHorizontal = await firstHorizontal.getAttribute('points');
   const initialSecondHorizontal = await secondHorizontal.getAttribute('points');
+  const thinVerticalLine = page.locator('.grid-line:not(.major)').nth(4);
+  const thinHorizontalLine = page.locator('.grid-line:not(.major)').nth(26);
+  const initialThinVertical = await thinVerticalLine.getAttribute('points');
+  const initialThinHorizontal = await thinHorizontalLine.getAttribute('points');
 
   await openFineAdjustment(page);
   await page.getByRole('button', { name: 'Wellenmodus' }).click();
@@ -1925,8 +1929,10 @@ test('shows and moves boundary intersection handles freely', async ({ page }) =>
   );
   await expect(firstHorizontal).not.toHaveAttribute('points', initialHorizontal ?? '');
   await expect(secondHorizontal).toHaveAttribute('points', initialSecondHorizontal ?? '');
+  await expect(thinHorizontalLine).not.toHaveAttribute('points', initialThinHorizontal ?? '');
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(firstHorizontal).toHaveAttribute('points', initialHorizontal ?? '');
+  await expect(thinHorizontalLine).toHaveAttribute('points', initialThinHorizontal ?? '');
 
   await dragHandle(
     page.getByRole('button', { name: 'Kreuzung unten vertikal 1 verschieben' }),
@@ -1935,8 +1941,10 @@ test('shows and moves boundary intersection handles freely', async ({ page }) =>
   );
   await expect(firstVertical).not.toHaveAttribute('points', initialVertical ?? '');
   await expect(secondVertical).toHaveAttribute('points', initialSecondVertical ?? '');
+  await expect(thinVerticalLine).not.toHaveAttribute('points', initialThinVertical ?? '');
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(firstVertical).toHaveAttribute('points', initialVertical ?? '');
+  await expect(thinVerticalLine).toHaveAttribute('points', initialThinVertical ?? '');
 });
 
 test('shows hint above buttons when toggling wave mode', async ({ page }) => {
