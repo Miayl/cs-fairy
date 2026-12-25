@@ -69,6 +69,7 @@ import {
   normalizeFlossCount,
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
+  normalizeOptionalFlossCount,
   normalizeProjectName,
   normalizeSymbolId,
   type Project,
@@ -568,11 +569,11 @@ export function applyProjectAction(
       }
 
       if ('count2' in action.changes) {
-        const count2 = action.changes.count2;
-        if (typeof count2 === 'number' && Number.isInteger(count2) && count2 >= 1) {
-          floss.count2 = count2;
-        } else {
+        const count2 = normalizeOptionalFlossCount(action.changes.count2);
+        if (count2 === undefined) {
           delete floss.count2;
+        } else {
+          floss.count2 = count2;
         }
       }
 
@@ -862,13 +863,8 @@ export function applyProjectAction(
           count: normalizeFlossCount(candidate.count),
           dismissed: false,
         };
-        if (
-          typeof candidate.count2 === 'number' &&
-          Number.isInteger(candidate.count2) &&
-          candidate.count2 >= 1
-        ) {
-          normalized.count2 = candidate.count2;
-        }
+        const count2 = normalizeOptionalFlossCount(candidate.count2);
+        if (count2 !== undefined) normalized.count2 = count2;
         const number = normalizeFlossNumber(candidate.number);
         if (number !== undefined) normalized.number = number;
         const number2 = normalizeFlossNumber(candidate.number2);
@@ -929,11 +925,11 @@ export function applyProjectAction(
         candidate.count = action.changes.count;
       }
       if ('count2' in action.changes) {
-        const count2 = action.changes.count2;
-        if (typeof count2 === 'number' && Number.isInteger(count2) && count2 >= 1) {
-          candidate.count2 = count2;
-        } else {
+        const count2 = normalizeOptionalFlossCount(action.changes.count2);
+        if (count2 === undefined) {
           delete candidate.count2;
+        } else {
+          candidate.count2 = count2;
         }
       }
       if ('number' in action.changes) {

@@ -1751,6 +1751,7 @@ export function detectStackedSymbolBoxes(
   const visited = new Uint8Array(width * height);
   const boxes: SymbolBox[] = [];
   const stack: number[] = [];
+  const minDimension = Math.max(8, Math.round(Math.min(width, height) * 0.06));
   for (let start = 0; start < darkMask.length; start += 1) {
     if (darkMask[start] !== 1 || visited[start] === 1) continue;
     stack.length = 0;
@@ -1787,7 +1788,6 @@ export function detectStackedSymbolBoxes(
     }
     const boxWidth = maxX - minX + 1;
     const boxHeight = maxY - minY + 1;
-    const minDimension = Math.max(8, Math.round(Math.min(width, height) * 0.06));
     if (boxWidth < minDimension || boxHeight < minDimension) continue;
     const ratio = boxWidth / boxHeight;
     if (ratio < 0.72 || ratio > 1.38) continue;
@@ -1995,12 +1995,11 @@ async function scanStackedSymbols(
         y1: box.y + box.height - inset,
       });
       if (cropX1 - cropX0 < 6 || cropY1 - cropY0 < 6) {
+        const previewImage = cropRowPreviewDataUrl(canvas, previewBox);
         discarded.push({
           reason: 'number-area-too-small',
           ...(symbolIcon ? { symbolIcon } : {}),
-          ...(cropRowPreviewDataUrl(canvas, previewBox)
-            ? { previewImage: cropRowPreviewDataUrl(canvas, previewBox) }
-            : {}),
+          ...(previewImage ? { previewImage } : {}),
         });
         continue;
       }
@@ -2147,7 +2146,6 @@ export async function scanKeyLegendDetailed(
     workingCanvas.height,
     boxThreshold,
   );
-  const symbolBoxes = detectSymbolBoxes(boxMask, workingCanvas.width, workingCanvas.height);
 
   activeProgressHandler = options.onProgress ?? null;
   try {
@@ -2161,6 +2159,7 @@ export async function scanKeyLegendDetailed(
       const stackedWorker = await getOcrWorker('numeric');
       return await scanStackedSymbols(stackedWorker, workingCanvas, boxMask, stackedBoxes);
     }
+    const symbolBoxes = detectSymbolBoxes(boxMask, workingCanvas.width, workingCanvas.height);
     let boxedResult: KeyLegendScanResult | null = null;
     if (symbolBoxes.length >= 4) {
       const numericWorker = await getOcrWorker('numeric');

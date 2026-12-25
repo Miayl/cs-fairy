@@ -347,19 +347,19 @@ export function normalizeFlossNumber(number: string | undefined): string | undef
   return digits.length > 0 ? digits : undefined;
 }
 
-// Whole numbers only; 0 and negative values are not allowed.
-export function normalizeFlossCount(count: unknown, fallback = DEFAULT_FLOSS_COUNT): number {
-  return typeof count === 'number' && Number.isInteger(count) && count >= 1 ? count : fallback;
-}
-
 export function normalizeOptionalFlossCount(count: unknown): number | undefined {
   return typeof count === 'number' && Number.isInteger(count) && count >= 1 ? count : undefined;
+}
+
+// Whole numbers only; 0 and negative values are not allowed.
+export function normalizeFlossCount(count: unknown): number {
+  return normalizeOptionalFlossCount(count) ?? DEFAULT_FLOSS_COUNT;
 }
 
 export interface FlossIdentityInput {
   stitchType?: StitchTypeId;
   count?: number;
-  count2?: number;
+  count2?: number | null;
   brand?: FlossBrandId;
   number?: string;
   number2?: string;

@@ -125,7 +125,6 @@ describe('createFloss', () => {
     expect(normalizeFlossCount(1)).toBe(1);
     expect(normalizeFlossCount(0)).toBe(2);
     expect(normalizeFlossCount(undefined)).toBe(2);
-    expect(normalizeFlossCount(undefined, 5)).toBe(5);
   });
 
   it('stores the selected brand and a numeric floss number', () => {
