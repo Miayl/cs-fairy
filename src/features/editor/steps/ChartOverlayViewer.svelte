@@ -40,7 +40,6 @@
     onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
     onUnmarkCells: (imageId: string, cells: GridCellRef[]) => void;
     onActivateFloss?: (flossId: string) => void;
-    onContinue?: () => void;
     onOpenImages?: () => void;
     onOpenGridding?: () => void;
     selectionStorageKey: string;
@@ -62,7 +61,6 @@
     onMarkCells,
     onUnmarkCells,
     onActivateFloss,
-    onContinue,
     onOpenImages,
     onOpenGridding,
     selectionStorageKey,
@@ -345,12 +343,6 @@
         {#if onActivateFloss}
           <ActiveFlossPicker {flosses} {activeFlossId} onSelect={onActivateFloss} />
         {/if}
-        {#if selectedGrid && gridComplete && onContinue}
-          <button class="button button-small marking-next-step" type="button" onclick={onContinue}>
-            <Icon name="arrow-right" />
-            {t('Weiter zu Statistiken')}
-          </button>
-        {/if}
       </div>
 
       <div class="toolbar-meta">
@@ -428,7 +420,7 @@
             {t('Für das Markieren wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
           </p>
           {#if onOpenGridding}
-            <button class="button button-small" type="button" onclick={onOpenGridding}>
+            <button class="button button-primary button-small" type="button" onclick={onOpenGridding}>
               {t('Zum Raster')}
             </button>
           {/if}
@@ -595,10 +587,6 @@
     display: grid;
     justify-items: start;
     gap: var(--space-2);
-  }
-
-  .marking-next-step {
-    margin-left: auto;
   }
 
   .empty-hint,

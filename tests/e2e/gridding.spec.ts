@@ -2356,21 +2356,45 @@ async function placeGridChartCorners(page: Page): Promise<void> {
 
 test('guides the user through the workflow with contextual next-step actions', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-WorkflowGuide', gridChartFixture);
-  await page.getByRole('button', { name: 'Weiter zum Raster', exact: true }).click();
+  const toGrid = page.getByRole('button', { name: 'Weiter zum Raster', exact: true });
+  await expect(toGrid).toHaveClass(/workflow-next-button/);
+  await toGrid.click();
   await expect(page.locator('.step-button.active')).toHaveText('Raster');
 
+  await expect(page.locator('.grid-corner-progress .corner-progress-step.current')).toContainText(
+    'Oben links',
+  );
+  await expect(page.locator('.canvas-hint')).toContainText('Nächste Ecke: oben links');
+  const imageBox = await page.locator('.image-stage img').boundingBox();
+  expect(imageBox).not.toBeNull();
+  if (!imageBox) return;
+  await page.mouse.click(imageBox.x + imageBox.width * 0.2, imageBox.y + imageBox.height * 0.25);
+  await expect(page.locator('.grid-corner-progress .corner-progress-step.current')).toContainText(
+    'Oben rechts',
+  );
+  await expect(page.locator('.canvas-hint')).toContainText('Nächste Ecke: oben rechts');
+  await page.getByRole('button', { name: 'Ecken zurücksetzen', exact: true }).click();
   await placeGridChartCorners(page);
-  await page.getByRole('button', { name: 'Weiter zur Zuordnung', exact: true }).click();
+  await expect(page.locator('.grid-corner-progress')).toContainText('Alle 4 Ecken gesetzt');
+  await expect(page.locator('.grid-corner-progress .corner-progress-step')).toHaveCount(0);
+  await expect(page.locator('.grid-corner-progress .corner-progress-list')).toHaveCount(0);
+  const toAssignment = page.getByRole('button', { name: 'Weiter zur Zuordnung', exact: true });
+  await expect(toAssignment).toHaveClass(/workflow-next-button/);
+  await toAssignment.click();
   await expect(page.locator('.step-button.active')).toHaveText('Zuordnung');
 
-  await page.getByRole('button', { name: 'Weiter zum Markieren', exact: true }).click();
+  const toMarking = page.getByRole('button', { name: 'Weiter zum Markieren', exact: true });
+  await expect(toMarking).toHaveClass(/workflow-next-button/);
+  await toMarking.click();
   await expect(page.locator('.step-button.active')).toHaveText('Markieren');
 
-  await page.getByRole('button', { name: 'Weiter zu Statistiken', exact: true }).click();
-  await expect(page.locator('.step-button.active')).toHaveText('Statistiken');
+  await expect(
+    page.getByRole('button', { name: 'Weiter zu Statistiken', exact: true }),
+  ).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Weiter zum Export', exact: true }).click();
-  await expect(page.locator('.step-button.active')).toHaveText('Exportieren');
+  await page.getByRole('button', { name: 'Statistiken', exact: true }).click();
+  await expect(page.locator('.step-button.active')).toHaveText('Statistiken');
+  await expect(page.getByRole('button', { name: 'Weiter zum Export', exact: true })).toHaveCount(0);
 });
 
 test('suggests grid columns and rows automatically from the chart image', async ({ page }) => {

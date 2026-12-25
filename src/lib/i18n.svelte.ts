@@ -57,8 +57,6 @@ const EN: Record<string, string> = {
   'Weiter zum Raster': 'Continue to grid',
   'Weiter zur Zuordnung': 'Continue to assignment',
   'Weiter zum Markieren': 'Continue to marking',
-  'Weiter zu Statistiken': 'Continue to statistics',
-  'Weiter zum Export': 'Continue to export',
   Optionen: 'Options',
   'Auf Automatik zurücksetzen': 'Reset to automatic',
   'Automatik wird geprüft …': 'Checking automatic mode …',
@@ -463,6 +461,10 @@ const EN: Record<string, string> = {
   'Ecke {index} von 4: {corner} im Bild anklicken.':
     'Corner {index} of 4: click {corner} in the image.',
   'Ecke {index} von 4': 'Corner {index} of 4',
+  'Ecke {index} von 4 · Jetzt: {corner}': 'Corner {index} of 4 · now: {corner}',
+  Jetzt: 'Now',
+  'Nächste Ecke: {corner} · Ecke {index} von 4 im Bild anklicken.':
+    'Next corner: {corner} · click corner {index} of 4 in the image.',
   'Bild und Rastergröße': 'Image and grid size',
   'Ansicht und Begradigung': 'View and straightening',
   Feinjustierung: 'Fine adjustment',

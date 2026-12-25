@@ -1007,7 +1007,6 @@
                 onMarkCells={markGridCells}
                 onUnmarkCells={unmarkGridCells}
                 onActivateFloss={activateFloss}
-                onContinue={() => selectStep('statistics')}
                 onOpenImages={() => selectStep('images')}
                 onOpenGridding={() => selectStep('gridding')}
               />
@@ -1017,7 +1016,6 @@
                 grids={project.grids ?? []}
                 markings={project.markings ?? []}
                 markingActivity={project.markingActivity ?? []}
-                onContinue={() => selectStep('export')}
                 onOpenGridding={() => selectStep('gridding')}
               />
             {:else}

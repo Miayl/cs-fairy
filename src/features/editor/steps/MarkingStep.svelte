@@ -26,7 +26,6 @@
     onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
     onUnmarkCells: (imageId: string, cells: GridCellRef[]) => void;
     onActivateFloss?: (flossId: string) => void;
-    onContinue?: () => void;
     onOpenImages?: () => void;
     onOpenGridding?: () => void;
     selectionStorageKey: string;
@@ -48,7 +47,6 @@
     onMarkCells,
     onUnmarkCells,
     onActivateFloss,
-    onContinue,
     onOpenImages,
     onOpenGridding,
     selectionStorageKey,
@@ -72,7 +70,6 @@
     {onMarkCells}
     {onUnmarkCells}
     {onActivateFloss}
-    {onContinue}
     {onOpenImages}
     {onOpenGridding}
     {selectionStorageKey}

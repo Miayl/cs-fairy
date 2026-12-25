@@ -1057,6 +1057,16 @@
         )),
   );
   const canResetWarp = $derived(canWaveMode && !!onResetWarp && hasWarpChanges);
+  const placingCorners = $derived(
+    !readOnly &&
+      showOverlay &&
+      !!nextCorner &&
+      !editMode &&
+      !addLineMode &&
+      !deleteLineMode &&
+      !warpMode &&
+      !intersectionMode,
+  );
   const hintText = $derived.by(() => {
     if (!showOverlay) return t('Overlay ist ausgeblendet.');
     if (intersectionMode) {
@@ -1091,7 +1101,7 @@
       return t('Ecke oder dicke Linie antippen/anklicken, um sie auszuwählen.');
     }
     if (nextCorner) {
-      return t('Ecke {index} von 4: {corner} im Bild anklicken.', {
+      return t('Nächste Ecke: {corner} · Ecke {index} von 4 im Bild anklicken.', {
         index: placedCount + 1,
         corner: t(GRID_CORNER_LABELS[nextCorner]),
       });
@@ -2814,7 +2824,12 @@
 
 <div class="gridding-canvas" style={overlayStrokeStyle}>
   <div class="canvas-toolbar">
-    <p class="canvas-hint">{hintText}</p>
+    <p class={placingCorners ? 'canvas-hint corner-next' : 'canvas-hint'}>
+      {#if placingCorners}
+        <span class="next-corner-badge" aria-hidden="true">{placedCount + 1}</span>
+      {/if}
+      <span>{hintText}</span>
+    </p>
     <div class="canvas-actions">
       <div class="canvas-actions-primary">
         {#if !readOnly}
@@ -3047,9 +3062,39 @@
   }
 
   .canvas-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    width: fit-content;
+    max-width: 100%;
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+  }
+
+  .canvas-hint.corner-next {
+    padding: 0.16rem 0.55rem 0.16rem 0.28rem;
+    border: 1px solid var(--color-accent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface));
+    color: var(--color-text);
+    font-weight: 700;
+    line-height: 1.25;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 18%, transparent);
+  }
+
+  .next-corner-badge {
+    display: inline-grid;
+    flex: 0 0 auto;
+    width: 1.35rem;
+    height: 1.35rem;
+    place-content: center;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+    font-size: var(--font-size-xs);
+    font-weight: 800;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 25%, transparent);
   }
 
   .canvas-viewport {

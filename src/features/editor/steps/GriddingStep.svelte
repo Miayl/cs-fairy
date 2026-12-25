@@ -3,6 +3,8 @@
   import {
     DEFAULT_GRID_COLUMNS,
     DEFAULT_GRID_ROWS,
+    GRID_CORNERS,
+    GRID_CORNER_LABELS,
     MAX_GRID_SIZE,
     MIN_GRID_SIZE,
     type GridAxis,
@@ -12,6 +14,7 @@
     type ImageGrid,
     type NormalizedPoint,
     createStraightenedGrid,
+    getNextGridCorner,
     getPlacedCornerCount,
     isDefaultMajorLineBoundaryOffsets,
     isDefaultMajorLineBoundaryWaves,
@@ -162,10 +165,28 @@
   const selectedImage = $derived(chartView.selectedImage);
   const grid = $derived(chartView.grid);
   const placedCorners = $derived(grid ? getPlacedCornerCount(grid.corners) : 0);
+  const nextCorner = $derived(getNextGridCorner(grid?.corners ?? {}));
   const cornerProgressText = $derived(
     placedCorners >= 4
       ? t('Alle 4 Ecken gesetzt')
-      : t('Ecke {index} von 4', { index: placedCorners + 1 }),
+      : nextCorner
+        ? t('Ecke {index} von 4 · Jetzt: {corner}', {
+            index: placedCorners + 1,
+            corner: t(GRID_CORNER_LABELS[nextCorner]),
+          })
+        : t('Ecke {index} von 4', { index: placedCorners + 1 }),
+  );
+  const cornerSteps = $derived(
+    GRID_CORNERS.map((cornerId, index) => {
+      const label = t(GRID_CORNER_LABELS[cornerId]);
+      return {
+        cornerId,
+        number: index + 1,
+        label: label.charAt(0).toUpperCase() + label.slice(1),
+        placed: Boolean(grid?.corners[cornerId]),
+        current: nextCorner === cornerId,
+      };
+    }),
   );
   const isStraightenedView = $derived(
     chartView.currentRectifyKey !== null && rasterView === 'straightened',
@@ -572,18 +593,30 @@
       </div>
 
       <div class="grid-corner-progress" role="status" aria-live="polite">
-        <span class="corner-progress-dots" aria-hidden="true">
-          {#each [0, 1, 2, 3] as index (index)}
-            <span
-              class={index < placedCorners
-                ? 'corner-progress-dot filled'
-                : index === placedCorners
-                  ? 'corner-progress-dot current'
-                  : 'corner-progress-dot'}
-            ></span>
-          {/each}
-        </span>
-        <span>{cornerProgressText}</span>
+        <span class="corner-progress-text">{cornerProgressText}</span>
+        {#if nextCorner}
+          <ol class="corner-progress-list" aria-hidden="true">
+            {#each cornerSteps as step (step.cornerId)}
+              <li
+                class={`corner-progress-step${step.placed ? ' done' : ''}${
+                  step.current ? ' current' : ''
+                }`}
+              >
+                <span class="corner-progress-index">
+                  {#if step.placed}
+                    <Icon name="check" />
+                  {:else}
+                    {step.number}
+                  {/if}
+                </span>
+                <span class="corner-progress-label">{step.label}</span>
+                {#if step.current}
+                  <span class="corner-progress-now">{t('Jetzt')}</span>
+                {/if}
+              </li>
+            {/each}
+          </ol>
+        {/if}
       </div>
     </div>
 
@@ -610,7 +643,7 @@
           <span role="status" aria-live="polite">{t('Kein Rastervorschlag erkannt – Spalten und Zeilen manuell einstellen.')}</span>
         {/if}
         {#if grid && isGridComplete(grid.corners) && onContinue}
-          <button class="button button-small suggestion-continue" type="button" onclick={onContinue}>
+          <button class="button workflow-next-button suggestion-continue" type="button" onclick={onContinue}>
             <Icon name="arrow-right" />
             {t('Weiter zur Zuordnung')}
           </button>
@@ -739,37 +772,95 @@
 
   .grid-corner-progress {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
-    padding-top: 0.4rem;
+    gap: 0.3rem 0.65rem;
+    padding-top: 0.35rem;
     border-top: 1px solid var(--color-border);
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
     font-weight: 600;
   }
 
-  .corner-progress-dots {
-    display: inline-flex;
-    flex: 0 0 auto;
-    gap: var(--space-1);
+  .corner-progress-text {
+    color: var(--color-text);
   }
 
-  .corner-progress-dot {
-    width: 0.55rem;
-    height: 0.55rem;
+  .corner-progress-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .corner-progress-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-width: 0;
+    padding: 0.1rem 0.45rem 0.1rem 0.16rem;
     border: 1px solid var(--color-border);
     border-radius: 999px;
-    background: transparent;
+    background: var(--color-bg);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    line-height: 1.2;
   }
 
-  .corner-progress-dot.filled {
+  .corner-progress-step.done {
+    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg));
+    color: var(--color-text);
+  }
+
+  .corner-progress-step.current {
     border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface));
+    color: var(--color-text);
+    font-weight: 700;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
+
+  .corner-progress-index {
+    display: inline-grid;
+    flex: 0 0 auto;
+    width: 1.25rem;
+    height: 1.25rem;
+    place-content: center;
+    border-radius: 999px;
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .corner-progress-index svg {
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+
+  .corner-progress-step.done .corner-progress-index,
+  .corner-progress-step.current .corner-progress-index {
     background: var(--color-accent);
+    color: var(--color-accent-contrast);
   }
 
-  .corner-progress-dot.current {
-    border-color: var(--color-accent);
+  .corner-progress-step.current .corner-progress-index {
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 30%, transparent);
+  }
+
+  .corner-progress-now {
+    padding: 0.05rem 0.35rem;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
   }
 
   .grid-suggestion {

@@ -197,13 +197,13 @@
         </select>
       </label>
       {#if chartImages.length > 0 && onContinue}
-        <button class="button" type="button" onclick={onContinue}>
+        <button class="button workflow-next-button" type="button" onclick={onContinue}>
           <Icon name="arrow-right" />
           {t('Weiter zum Raster')}
         </button>
       {/if}
       <button
-        class="button button-primary"
+        class={chartImages.length > 0 ? 'button' : 'button button-primary'}
         type="button"
         onclick={() => fileInput?.click()}
         disabled={importing}

@@ -601,7 +601,7 @@
         </span>
         {#if onContinue}
           <button
-            class="button button-small assignment-next-step"
+            class="button workflow-next-button assignment-next-step"
             type="button"
             onclick={onContinue}
           >
@@ -758,7 +758,7 @@
             {t('Für die Zuordnung wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
           </p>
           {#if onOpenGridding}
-            <button class="button button-small" type="button" onclick={onOpenGridding}>
+            <button class="button button-primary button-small" type="button" onclick={onOpenGridding}>
               {t('Zum Raster')}
             </button>
           {/if}
