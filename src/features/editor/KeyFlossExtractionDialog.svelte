@@ -41,6 +41,7 @@
   import type { ProjectRepository } from '../../lib/storage/project-repository';
   import { t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
+  import { createMediaQuery } from '../../ui/media-query.svelte.ts';
   import ImageViewport from '../../ui/ImageViewport.svelte';
   import ZoomControls from '../../ui/ZoomControls.svelte';
   import { captureFocus, restoreFocus } from '../../ui/focus-return';
@@ -118,9 +119,24 @@
     return keyImages[0]?.id ?? '';
   }
 
+  const CANDIDATE_PAGE_SIZE = 25;
+  type ExtractionStep = 'scan' | 'review';
+
+  function initialExtractionStep(keyImageId: string): ExtractionStep {
+    const hasExistingData =
+      candidates.some((candidate) => candidate.keyImageId === keyImageId) ||
+      discards.some((discard) => discard.keyImageId === keyImageId);
+    return hasExistingData ? 'review' : 'scan';
+  }
+
+  const compactFlowQuery = createMediaQuery('(max-width: 900px), (pointer: coarse)');
+  const compactFlow = $derived(compactFlowQuery.current);
+
   let dialog: HTMLDialogElement | undefined = $state();
   let returnFocus: HTMLElement | null = null;
   let selectedKeyImageId = $state(pickInitialKeyImageId());
+  let extractionStep = $state<ExtractionStep>(initialExtractionStep(pickInitialKeyImageId()));
+  let candidatePage = $state(1);
   let scanBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
   let scanStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
   let symbolSide = $state<KeyLegendSymbolSide>('left');
@@ -164,6 +180,12 @@
     loadError: 'Legende konnte nicht geladen werden.',
     logLabel: 'key image',
   });
+  const regionCoversLegend = $derived(
+    region.x <= 0.001 &&
+      region.y <= 0.001 &&
+      region.width >= 0.999 &&
+      region.height >= 0.999,
+  );
   const pendingCandidates = $derived(
     candidates.filter(
       (candidate) => candidate.keyImageId === selectedKeyImageId && !candidate.dismissed,
@@ -358,6 +380,38 @@
   const existingReviews = $derived(
     reviewItems.filter((review): review is ExistingReview => review.kind === 'existing'),
   );
+  const candidatePageCount = $derived(
+    compactFlow
+      ? Math.max(
+          1,
+          Math.ceil(
+            Math.max(newReviews.length, existingReviews.length) / CANDIDATE_PAGE_SIZE,
+          ),
+        )
+      : 1,
+  );
+  const currentCandidatePage = $derived(Math.min(candidatePage, candidatePageCount));
+  const visibleNewReviews = $derived(
+    compactFlow
+      ? newReviews.slice(
+          (currentCandidatePage - 1) * CANDIDATE_PAGE_SIZE,
+          currentCandidatePage * CANDIDATE_PAGE_SIZE,
+        )
+      : newReviews,
+  );
+  const visibleExistingReviews = $derived(
+    compactFlow
+      ? existingReviews.slice(
+          (currentCandidatePage - 1) * CANDIDATE_PAGE_SIZE,
+          currentCandidatePage * CANDIDATE_PAGE_SIZE,
+        )
+      : existingReviews,
+  );
+  const showCandidatePagination = $derived(candidatePageCount > 1);
+
+  $effect(() => {
+    if (candidatePage > candidatePageCount) candidatePage = candidatePageCount;
+  });
 
   function resetRegion(): void {
     region = { x: 0, y: 0, width: 1, height: 1 };
@@ -441,6 +495,8 @@
 
   function handleKeyImageSelect(event: Event): void {
     selectedKeyImageId = (event.currentTarget as HTMLSelectElement).value;
+    extractionStep = initialExtractionStep(selectedKeyImageId);
+    candidatePage = 1;
     viewingDiscard = null;
     resetRegion();
     keyPreviewZoom = MIN_ZOOM;
@@ -481,6 +537,7 @@
     scanning = true;
     scanError = null;
     scanProgress = 0;
+    candidatePage = 1;
     scanStatus = 'OCR wird vorbereitet';
 
     try {
@@ -499,6 +556,8 @@
       if (result.entries.length === 0) {
         if (scannedDiscards.length > 0) {
           onSetCandidates(selectedKeyImageId, pendingCandidates, scannedDiscards);
+          candidatePage = 1;
+          if (compactFlow) extractionStep = 'review';
           scanError =
             'Keine Garnnummern erkannt. Automatisch verworfene Symbolkästen werden unten angezeigt.';
         } else {
@@ -522,6 +581,8 @@
         dismissed: false,
       }));
       onSetCandidates(selectedKeyImageId, scannedCandidates, scannedDiscards);
+      candidatePage = 1;
+      if (compactFlow) extractionStep = 'review';
       scanStatus = '';
     } catch (error) {
       console.error('Failed to scan key legend', error);
@@ -714,13 +775,40 @@
     </button>
   </div>
 
+  {#if compactFlow && keyImages.length > 0}
+    <nav class="extraction-steps" aria-label={t('Schritte der Legendenextraktion')}>
+      <button
+        class={extractionStep === 'scan' ? 'extraction-step active' : 'extraction-step'}
+        type="button"
+        aria-current={extractionStep === 'scan' ? 'step' : undefined}
+        onclick={() => (extractionStep = 'scan')}
+      >
+        <span class="step-number" aria-hidden="true">1</span>
+        <span>{t('Bereich wählen & scannen')}</span>
+      </button>
+      <button
+        class={extractionStep === 'review' ? 'extraction-step active' : 'extraction-step'}
+        type="button"
+        aria-current={extractionStep === 'review' ? 'step' : undefined}
+        onclick={() => (extractionStep = 'review')}
+      >
+        <span class="step-number" aria-hidden="true">2</span>
+        <span>{t('Kandidaten prüfen')}</span>
+        {#if pendingCandidates.length > 0}
+          <span class="step-count" aria-hidden="true">{pendingCandidates.length}</span>
+        {/if}
+      </button>
+    </nav>
+  {/if}
+
   <div class="dialog-body">
     {#if keyImages.length === 0}
       <p class="empty-state">
         Noch keine Legende vorhanden. Importiere zuerst eine Legende im Schritt „Bilder“.
       </p>
     {:else}
-      <section class="scan-panel" aria-labelledby="key-scan-heading">
+      {#if !compactFlow || extractionStep === 'scan'}
+        <section class="scan-panel" aria-labelledby="key-scan-heading">
         <h3 id="key-scan-heading">{t('Legende scannen')}</h3>
         <div class="scan-controls">
           <label class="field-label">
@@ -816,7 +904,23 @@
           </div>
 
           <div class="scan-actions">
-            <p class="region-readout">
+            <div class="region-status-row">
+              <span class="region-status">
+                {regionCoversLegend ? t('Gesamte Legende ausgewählt') : t('Bereich markiert')}
+              </span>
+              {#if !regionCoversLegend}
+                <button
+                  class="button button-small"
+                  type="button"
+                  onclick={resetRegion}
+                  disabled={scanning}
+                >
+                  <Icon name="rotate-ccw" />
+                  {t('Bereich zurücksetzen')}
+                </button>
+              {/if}
+            </div>
+            <p class={compactFlow ? 'region-readout sr-only' : 'region-readout'}>
               Bereich: {Math.round(region.x * 100)} % / {Math.round(region.y * 100)} % ·
               {Math.round(region.width * 100)} % × {Math.round(region.height * 100)} %
             </p>
@@ -843,9 +947,14 @@
             </p>
           </div>
         </div>
-      </section>
+        </section>
+      {/if}
 
-      <section class="review-panel" aria-labelledby="key-review-heading">
+      {#if !compactFlow || extractionStep === 'review'}
+        <section class="review-panel" aria-labelledby="key-review-heading">
+          {#if compactFlow && scanError}
+            <p class="error" role="alert" aria-live="assertive">{scanError}</p>
+          {/if}
         <div class="review-heading-row">
           <h3 id="key-review-heading">{t('Erkannte Garne')}</h3>
           <div class="review-heading-actions">
@@ -854,7 +963,7 @@
                 · {dismissedCount} verworfen{/if}{#if currentDiscards.length > 0}
                 · {currentDiscards.length} automatisch verworfen{/if}
             </span>
-            {#if pendingCandidates.length > 0}
+            {#if pendingCandidates.length > 0 && !compactFlow}
               <button
                 class="button button-small"
                 type="button"
@@ -873,10 +982,13 @@
             {t('Noch keine Kandidaten für diese Legende. Markiere den Legendenbereich und starte „Legende scannen“.')}
           </p>
         {:else}
+          {#if showCandidatePagination}
+            {@render candidatePagination()}
+          {/if}
           {#if pendingCandidates.length === 0}
             <p class="empty-state">{t('Keine offenen Kandidaten für diese Legende.')}</p>
           {:else}
-            {#if newReviews.length > 0}
+            {#if visibleNewReviews.length > 0}
               <section class="review-section" aria-labelledby="new-key-floss-heading">
                 <div class="section-header">
                   <div>
@@ -888,7 +1000,7 @@
                       {t('Keinem bestehenden Garn zugeordnet. Nummern, Blend-Nummer und Stichart vor dem Übernehmen prüfen.')}
                     </p>
                   </div>
-                  {#if newReviews.length > 1}
+                  {#if newReviews.length > 1 && !compactFlow}
                     <button
                       class="button button-primary button-small"
                       type="button"
@@ -901,14 +1013,14 @@
                 </div>
 
                 <div class="key-candidate-list">
-                  {#each newReviews as review (review.candidate.id)}
+                  {#each visibleNewReviews as review (review.candidate.id)}
                     {@render candidateCard(review.candidate, null)}
                   {/each}
                 </div>
               </section>
             {/if}
 
-            {#if existingReviews.length > 0}
+            {#if visibleExistingReviews.length > 0}
               <section class="review-section" aria-labelledby="existing-key-floss-heading">
                 <div class="section-header">
                   <div>
@@ -923,11 +1035,14 @@
                 </div>
 
                 <div class="key-candidate-list">
-                  {#each existingReviews as review (review.candidate.id)}
+                  {#each visibleExistingReviews as review (review.candidate.id)}
                     {@render candidateCard(review.candidate, review)}
                   {/each}
                 </div>
               </section>
+            {/if}
+            {#if showCandidatePagination}
+              {@render candidatePagination()}
             {/if}
           {/if}
 
@@ -995,15 +1110,17 @@
                     {t('Diese Kandidaten bleiben bei erneutem Scan ausgeblendet. Vorschau anklicken, um Symbol und Angaben vergrößert anzusehen. Mit „Entfernen“ verschwinden sie aus dieser Liste und bekommen beim nächsten Scan wieder eine Chance.')}
                   </p>
                 </div>
-                <button
-                  class="button button-small"
-                  type="button"
-                  onclick={handleRemoveAllDismissedCandidates}
-                  title={t('Alle verworfenen Kandidaten entfernen')}
-                >
-                  <Icon name="trash" />
-                  {t('Alle entfernen')}
-                </button>
+                {#if !compactFlow}
+                  <button
+                    class="button button-small"
+                    type="button"
+                    onclick={handleRemoveAllDismissedCandidates}
+                    title={t('Alle verworfenen Kandidaten entfernen')}
+                  >
+                    <Icon name="trash" />
+                    {t('Alle entfernen')}
+                  </button>
+                {/if}
               </div>
 
               <div class="discarded-grid">
@@ -1063,14 +1180,75 @@
             </section>
           {/if}
         {/if}
-      </section>
+        </section>
+      {/if}
     {/if}
   </div>
 
-  <div class="dialog-footer">
-    <span class="footer-info">
-      {pendingCandidates.length} Kandidaten offen
-    </span>
+  <div class={compactFlow ? 'dialog-footer compact' : 'dialog-footer'}>
+    {#if compactFlow}
+      <span class="footer-info">
+        {#if extractionStep === 'scan'}
+          {regionCoversLegend ? t('Gesamte Legende ausgewählt') : t('Bereich markiert')}
+        {:else}
+          {pendingCandidates.length} offen{#if dismissedCount > 0}
+            · {dismissedCount} verworfen{/if}{#if currentDiscards.length > 0}
+            · {currentDiscards.length} automatisch verworfen{/if}
+        {/if}
+      </span>
+      {#if extractionStep === 'review'}
+        {#if newReviews.length > 1}
+          <button
+            class="button button-primary button-small"
+            type="button"
+            onclick={handleAcceptNewCandidates}
+          >
+            <Icon name="check" />
+            {t('Alle neuen übernehmen')}
+          </button>
+        {/if}
+        {#if pendingCandidates.length > 0}
+          <button
+            class="button button-small"
+            type="button"
+            onclick={handleDismissAllPendingCandidates}
+          >
+            <Icon name="trash" />
+            {t('Alle verwerfen')}
+          </button>
+        {/if}
+        {#if dismissedCandidates.length > 0}
+          <button
+            class="button button-small"
+            type="button"
+            onclick={handleRemoveAllDismissedCandidates}
+          >
+            <Icon name="trash" />
+            {t('Alle entfernen')}
+          </button>
+        {/if}
+        <button
+          class="button button-small"
+          type="button"
+          onclick={() => (extractionStep = 'scan')}
+        >
+          <Icon name="scan" />
+          {t('Zurück zum Scannen')}
+        </button>
+      {:else if pendingCandidates.length > 0 || dismissedCandidates.length > 0 || currentDiscards.length > 0}
+        <button
+          class="button button-primary button-small"
+          type="button"
+          onclick={() => (extractionStep = 'review')}
+        >
+          {t('Weiter zu Kandidaten prüfen')}
+        </button>
+      {/if}
+    {:else}
+      <span class="footer-info">
+        {pendingCandidates.length} Kandidaten offen
+      </span>
+    {/if}
     <button class="button" type="button" onclick={closeDialog}>{t('Schließen')}</button>
   </div>
 
@@ -1157,6 +1335,35 @@
       aria-hidden="true"
     ></div>
   </div>
+{/snippet}
+
+{#snippet candidatePagination()}
+  <nav class="candidate-pagination" aria-label={t('Kandidaten-Seiten')}>
+    <button
+      class="button button-small"
+      type="button"
+      disabled={currentCandidatePage <= 1}
+      onclick={() => (candidatePage = Math.max(1, currentCandidatePage - 1))}
+    >
+      <Icon name="arrow-left" />
+      {t('Vorherige Seite')}
+    </button>
+    <span class="pagination-status">
+      {t('Seite {page} von {pages}', {
+        page: currentCandidatePage,
+        pages: candidatePageCount,
+      })}
+    </span>
+    <button
+      class="button button-small"
+      type="button"
+      disabled={currentCandidatePage >= candidatePageCount}
+      onclick={() => (candidatePage = Math.min(candidatePageCount, currentCandidatePage + 1))}
+    >
+      {t('Nächste Seite')}
+      <Icon name="arrow-right" />
+    </button>
+  </nav>
 {/snippet}
 
 {#snippet candidateSymbol(candidate: KeyFlossCandidate, altPrefix: string)}
@@ -1419,8 +1626,8 @@
   }
 
   .key-extraction-dialog[open] {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    display: flex;
+    flex-direction: column;
   }
 
   .key-extraction-dialog::backdrop {
@@ -1429,6 +1636,7 @@
 
   .dialog-header {
     display: flex;
+    flex: 0 0 auto;
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-3);
@@ -1449,10 +1657,81 @@
 
   .dialog-body {
     display: grid;
+    flex: 1 1 auto;
     align-content: start;
     gap: var(--space-4);
+    min-height: 0;
     padding: var(--space-4) 1.1rem;
     overflow: auto;
+  }
+
+  .extraction-steps {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+    padding: 0.6rem 1.1rem;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .extraction-step {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .extraction-step.active {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 14%, var(--color-bg));
+    color: var(--color-text);
+  }
+
+  .extraction-step:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .step-number {
+    display: inline-grid;
+    flex: 0 0 auto;
+    width: 1.5rem;
+    height: 1.5rem;
+    place-content: center;
+    border-radius: 999px;
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+    font-size: var(--font-size-xs);
+  }
+
+  .extraction-step.active .step-number {
+    background: var(--color-accent);
+    color: var(--color-accent-contrast, #fff);
+  }
+
+  .step-count {
+    display: inline-grid;
+    flex: 0 0 auto;
+    min-width: 1.4rem;
+    height: 1.4rem;
+    margin-left: auto;
+    place-content: center;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+    font-size: var(--font-size-xs);
   }
 
   .scan-panel,
@@ -1560,10 +1839,38 @@
     align-content: start;
   }
 
+  .region-status-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+  }
+
+  .region-status {
+    color: var(--color-text);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+
   .region-readout {
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .candidate-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .pagination-status {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
 
@@ -2036,12 +2343,14 @@
 
   .dialog-footer {
     display: flex;
+    flex: 0 0 auto;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-2);
     padding: 0.7rem 1.1rem 0.85rem;
     border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
   }
 
   .footer-info {
@@ -2050,9 +2359,51 @@
     font-size: var(--font-size-sm);
   }
 
-  @media (max-width: 700px) {
+  .dialog-footer.compact {
+    justify-content: flex-start;
+  }
+
+  .dialog-footer.compact .footer-info {
+    flex: 1 1 100%;
+    margin-right: 0;
+  }
+
+  @media (max-width: 900px), (pointer: coarse) {
+    .key-extraction-dialog {
+      width: min(98vw, 68rem);
+      max-height: calc(100dvh - 0.75rem);
+    }
+
+    .key-image-viewport {
+      height: clamp(16rem, 42dvh, 28rem);
+    }
+
     .scan-layout {
       grid-template-columns: 1fr;
+    }
+
+    .discard-viewer-body {
+      grid-template-columns: 1fr;
+    }
+
+    .dialog-footer {
+      flex-wrap: wrap;
+    }
+
+    .dialog-footer .button {
+      flex: 1 1 auto;
+    }
+  }
+
+  @media (max-width: 700px) {
+    .extraction-steps {
+      gap: 0.3rem;
+      padding: 0.5rem 0.7rem;
+    }
+
+    .extraction-step {
+      padding: 0.4rem 0.45rem;
+      font-size: var(--font-size-xs);
     }
 
     .discard-viewer-body {

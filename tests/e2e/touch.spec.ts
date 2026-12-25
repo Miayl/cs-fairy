@@ -340,6 +340,110 @@ test('pans the legend preview on touch and draws the scan region only in mark mo
   await expect(readout).toContainText('Bereich: 20 % / 20 % · 40 % × 30 %');
 });
 
+test('guides legend extraction in two touch steps and resets the scan area', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchLegendSteps');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.locator('input[type="file"]').waitFor({ state: 'attached' });
+  await page.getByLabel('Bildtyp').selectOption('key');
+  await page.locator('input[type="file"]').setInputFiles(keyLegendFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  await expect(dialog).toBeVisible();
+
+  const scanStep = dialog.locator('.extraction-steps').getByRole('button', {
+    name: 'Bereich wählen & scannen',
+    exact: true,
+  });
+  const reviewStep = dialog.locator('.extraction-steps').getByRole('button', {
+    name: 'Kandidaten prüfen',
+    exact: true,
+  });
+  await expect(scanStep).toHaveAttribute('aria-current', 'step');
+  await expect(dialog.locator('.scan-panel')).toBeVisible();
+  await expect(dialog.locator('.review-panel')).toHaveCount(0);
+  await expect(dialog.locator('.region-status')).toHaveText('Gesamte Legende ausgewählt');
+  const previewHeight = await dialog
+    .locator('.key-image-viewport')
+    .evaluate((element) => element.getBoundingClientRect().height);
+  expect(previewHeight).toBeGreaterThanOrEqual(400);
+
+  await reviewStep.click();
+  await expect(dialog.locator('.review-panel')).toBeVisible();
+  await expect(dialog.locator('.scan-panel')).toHaveCount(0);
+  await expect(dialog.locator('.empty-state')).toContainText('Noch keine Kandidaten');
+  await scanStep.click();
+  await expect(dialog.locator('.scan-panel')).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Bereich markieren', exact: true }).click();
+  await page.evaluate(() => {
+    const layer = document.querySelector('.key-region-layer');
+    if (!layer) throw new Error('Region layer missing');
+    const rect = layer.getBoundingClientRect();
+    const point = (x: number, y: number) => ({
+      x: rect.left + rect.width * x,
+      y: rect.top + rect.height * y,
+    });
+    const fire = (type: string, x: number, y: number, buttons: number) => {
+      layer.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          pointerId: 31,
+          pointerType: 'touch',
+          isPrimary: true,
+          button: 0,
+          buttons,
+          clientX: x,
+          clientY: y,
+        }),
+      );
+    };
+    const start = point(0.2, 0.2);
+    const end = point(0.6, 0.5);
+    fire('pointerdown', start.x, start.y, 1);
+    fire('pointermove', end.x, end.y, 1);
+    fire('pointerup', end.x, end.y, 0);
+  });
+  await expect(dialog.locator('.region-status')).toHaveText('Bereich markiert');
+  const resetArea = dialog.getByRole('button', { name: 'Bereich zurücksetzen', exact: true });
+  await expect(resetArea).toBeVisible();
+  await resetArea.click();
+  await expect(dialog.locator('.region-status')).toHaveText('Gesamte Legende ausgewählt');
+  await expect(dialog.locator('.region-readout')).toContainText(
+    'Bereich: 0 % / 0 % · 100 % × 100 %',
+  );
+  await expect(resetArea).toHaveCount(0);
+
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(4, { timeout: 90_000 });
+  await expect(reviewStep).toHaveAttribute('aria-current', 'step');
+  await expect(dialog.locator('.review-panel')).toBeVisible();
+  await expect(dialog.locator('.scan-panel')).toHaveCount(0);
+  const footer = dialog.locator('.dialog-footer.compact');
+  await expect(footer).toBeVisible();
+  await expect(
+    footer.getByRole('button', { name: 'Alle neuen übernehmen', exact: true }),
+  ).toBeVisible();
+  await expect(footer.getByRole('button', { name: 'Alle verwerfen', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Alle verwerfen', exact: true })).toHaveCount(1);
+  expect(
+    await dialog
+      .locator('.dialog-body')
+      .evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
+  ).toBe(true);
+
+  await footer.getByRole('button', { name: 'Zurück zum Scannen', exact: true }).click();
+  await expect(scanStep).toHaveAttribute('aria-current', 'step');
+  await expect(dialog.locator('.scan-panel')).toBeVisible();
+});
+
 test('shows the existing floss list in the sidebar at iPad portrait width', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
   await page.goto('/');

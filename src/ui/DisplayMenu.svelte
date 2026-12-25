@@ -12,7 +12,7 @@
   let open = $state(untrack(() => !compactQuery.current));
 
   $effect(() => {
-    if (!compact) open = true;
+    open = !compact;
   });
 
   $effect(() => {

@@ -405,6 +405,7 @@ export type ProjectAction =
   | { type: 'unmarkGridCells'; imageId: string; cells: GridCellRef[] }
   | { type: 'setSymbolThreshold'; threshold: number }
   | { type: 'setColoredCharts'; colored: boolean; manual?: boolean }
+  | { type: 'resetColoredCharts'; colored: boolean }
   | { type: 'setXsdImagePositions'; positions: XsdImagePosition[] }
   | {
       type: 'setKeyFlossCandidates';
@@ -844,6 +845,13 @@ export function applyProjectAction(
       if (draft.coloredCharts === action.colored && draft.coloredChartsManual === manual) return;
       draft.coloredCharts = action.colored;
       draft.coloredChartsManual = manual;
+      break;
+    }
+    case 'resetColoredCharts': {
+      const colored = action.colored === true;
+      if (draft.coloredCharts === colored && !draft.coloredChartsManual) return;
+      draft.coloredCharts = colored;
+      draft.coloredChartsManual = false;
       break;
     }
     case 'setXsdImagePositions': {

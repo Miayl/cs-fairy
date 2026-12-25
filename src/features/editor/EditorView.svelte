@@ -394,6 +394,10 @@
     editor.dispatch({ type: 'setColoredCharts', colored, manual: true }, 'Set chart colors');
   }
 
+  async function resetColoredCharts(): Promise<void> {
+    await editor.resetColoredChartsToAuto();
+  }
+
 
   function setXsdImagePositions(positions: XsdImagePosition[]): void {
     editor.dispatch({ type: 'setXsdImagePositions', positions }, 'Set XSD layout');
@@ -922,7 +926,9 @@
           <ImagesStep
             images={project.images}
             coloredCharts={project.coloredCharts}
+            coloredChartsManual={project.coloredChartsManual}
             onSetColoredCharts={setColoredCharts}
+            onResetColoredCharts={resetColoredCharts}
             onContinue={() => selectStep('gridding')}
             {repository}
             selectionStorageKey={chartSelectionStorageKey(project.id, 'images')}
@@ -969,6 +975,9 @@
             activeFlossId={selectedFlossId}
             symbolThreshold={project.symbolThreshold}
             coloredCharts={project.coloredCharts}
+            coloredChartsManual={project.coloredChartsManual}
+            onSetColoredCharts={setColoredCharts}
+            onResetColoredCharts={resetColoredCharts}
             {repository}
             selectionStorageKey={chartSelectionStorageKey(project.id, 'tracing')}
             onAssignCells={assignGridCells}
@@ -989,6 +998,9 @@
                 markings={project.markings ?? []}
                 activeFlossId={selectedFlossId}
                 coloredCharts={project.coloredCharts}
+                coloredChartsManual={project.coloredChartsManual}
+                onSetColoredCharts={setColoredCharts}
+                onResetColoredCharts={resetColoredCharts}
                 {repository}
                 selectionStorageKey={chartSelectionStorageKey(project.id, 'marking')}
                 onToggleMarkedCell={toggleMarkedCell}

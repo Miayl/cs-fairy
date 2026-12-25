@@ -265,6 +265,29 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test('closes the compact display menu when switching from desktop to a narrow layout', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const menu = page.locator('.display-menu');
+  const panel = menu.locator('.display-menu-panel');
+  await expect(panel).toBeVisible();
+  await expect(menu.locator('summary')).not.toBeVisible();
+
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await expect(menu.locator('summary')).toBeVisible();
+  await expect(panel).not.toBeVisible();
+
+  await menu.locator('summary').click();
+  await expect(panel).toBeVisible();
+  await page.locator('.projects-page h1').click();
+  await expect(panel).not.toBeVisible();
+
+  await page.setViewportSize({ width: 1400, height: 1000 });
+  await expect(menu.locator('summary')).not.toBeVisible();
+  await expect(panel).toBeVisible();
+});
+
 test('defaults to English and switches between English and German', async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('e2e-language-test-initialized')) {
@@ -2672,6 +2695,78 @@ test('detects colored charts, matches candidates by color and strengthens overla
   await expect(page.getByRole('combobox', { name: 'Chartfarben', exact: true })).toHaveValue(
     'colored',
   );
+});
+
+test('does not claim automatic chart color detection before a chart is imported', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-ChartColorEmpty');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.locator('.import-panel')).toBeVisible();
+  await expect(page.locator('.import-panel')).not.toContainText('Automatisch erkannt');
+  await expect(page.locator('.import-panel .chart-color-mode')).toHaveCount(0);
+  await expect(page.locator('.import-panel .chart-color-pending')).toContainText(
+    'Noch keine Stickvorlage',
+  );
+
+  await page.locator('input[type="file"][accept*="image"]').setInputFiles(chartColoredFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+  const status = page.locator('.import-panel .chart-color-mode');
+  await expect(status).toContainText('Automatisch erkannt');
+  await expect(status).toContainText('Bunt');
+});
+
+test('shows chart color mode status and resets manual overrides to automatic', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-ChartColorStatus', chartColoredFixture);
+  const select = page.getByRole('combobox', { name: 'Chartfarben', exact: true });
+  await expect(select).toHaveValue('colored');
+  const status = page.locator('.import-panel .chart-color-mode');
+  await expect(status).toContainText('Automatisch erkannt');
+  await expect(status).toContainText('Bunt');
+  await expect(page.locator('.import-panel .chart-color-hint')).toContainText('Kandidatensuche');
+  await expect(
+    page.getByRole('button', { name: 'Auf Automatik zurücksetzen', exact: true }),
+  ).toHaveCount(0);
+
+  await select.selectOption('monochrome');
+  await expect(select).toHaveValue('monochrome');
+  await expect(status).toContainText('Manuell gewählt');
+  await expect(status).toContainText('Schwarzweiß');
+  const reset = page.getByRole('button', { name: 'Auf Automatik zurücksetzen', exact: true });
+  await expect(reset).toBeVisible();
+  await reset.click();
+  await expect(select).toHaveValue('colored');
+  await expect(status).toContainText('Automatisch erkannt');
+  await expect(status).toContainText('Bunt');
+  await expect(
+    page.getByRole('button', { name: 'Auf Automatik zurücksetzen', exact: true }),
+  ).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentOptions = page.locator('.assignment-toolbar .toolbar-options');
+  await assignmentOptions.locator('summary').click();
+  const assignmentSelect = assignmentOptions.getByRole('combobox', {
+    name: 'Chartfarben',
+    exact: true,
+  });
+  await expect(assignmentSelect).toHaveValue('colored');
+  await assignmentSelect.selectOption('monochrome');
+  await expect(assignmentOptions.locator('.chart-color-mode')).toContainText('Manuell gewählt');
+  await assignmentOptions
+    .getByRole('button', { name: 'Auf Automatik zurücksetzen', exact: true })
+    .click();
+  await expect(assignmentSelect).toHaveValue('colored');
+  await expect(assignmentOptions.locator('.chart-color-mode')).toContainText('Automatisch erkannt');
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingOptions = page.locator('.marking-toolbar .toolbar-options');
+  await markingOptions.locator('summary').click();
+  await expect(
+    markingOptions.getByRole('combobox', { name: 'Chartfarben', exact: true }),
+  ).toHaveValue('colored');
 });
 
 test('assigns symbols to flosses with recognition, candidates and persistence', async ({

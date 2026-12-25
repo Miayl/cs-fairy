@@ -16,6 +16,7 @@
   import Icon from '../../../ui/Icon.svelte';
   import { readChartSelection, writeChartSelection } from '../chart-selection-storage';
   import ImageCard from './ImageCard.svelte';
+  import ChartColorSetting from '../ChartColorSetting.svelte';
   import ImageLightbox from './ImageLightbox.svelte';
   import XsdLayoutDialog from './XsdLayoutDialog.svelte';
   import XsdLayoutPreview from './XsdLayoutPreview.svelte';
@@ -23,7 +24,9 @@
   interface Props {
     images: ProjectImage[];
     coloredCharts: boolean;
+    coloredChartsManual?: boolean;
     onSetColoredCharts: (colored: boolean) => void;
+    onResetColoredCharts?: () => Promise<void> | void;
     onContinue?: () => void;
     repository: ProjectRepository;
     selectionStorageKey: string;
@@ -43,7 +46,9 @@
   let {
     images,
     coloredCharts,
+    coloredChartsManual = false,
     onSetColoredCharts,
+    onResetColoredCharts,
     onContinue,
     repository,
     selectionStorageKey,
@@ -111,11 +116,6 @@
       importing = false;
       if (fileInput) fileInput.value = '';
     }
-  }
-
-  function handleColoredChartsChange(event: Event): void {
-    const select = event.currentTarget as HTMLSelectElement;
-    onSetColoredCharts(select.value === 'colored');
   }
 
   function handleFileChange(event: Event): void {
@@ -196,18 +196,6 @@
           <option value="key">{t('Legende')}</option>
         </select>
       </label>
-      <label class="field-label inline-field">
-        <span>{t('Chartfarben')}</span>
-        <select
-          class="input"
-          aria-label={t('Chartfarben')}
-          value={coloredCharts ? 'colored' : 'monochrome'}
-          onchange={handleColoredChartsChange}
-        >
-          <option value="monochrome">{t('Schwarzweiß')}</option>
-          <option value="colored">{t('Bunt')}</option>
-        </select>
-      </label>
       {#if chartImages.length > 0 && onContinue}
         <button class="button" type="button" onclick={onContinue}>
           <Icon name="arrow-right" />
@@ -234,6 +222,13 @@
         aria-label={t('Bilddateien auswählen')}
       />
     </div>
+    <ChartColorSetting
+      coloredCharts={coloredCharts}
+      manual={coloredChartsManual}
+      hasImages={chartImages.length > 0}
+      {onSetColoredCharts}
+      {onResetColoredCharts}
+    />
   </div>
 
   {#if statusMessage}

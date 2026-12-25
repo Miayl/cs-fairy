@@ -37,6 +37,7 @@
   import { createMediaQuery } from '../../../ui/media-query.svelte.ts';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
   import ActiveFlossPicker from '../ActiveFlossPicker.svelte';
+  import ChartColorSetting from '../ChartColorSetting.svelte';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
   interface AssignCellsInput {
@@ -55,6 +56,9 @@
     activeFlossId: string | null;
     symbolThreshold: number;
     coloredCharts: boolean;
+    coloredChartsManual?: boolean;
+    onSetColoredCharts?: (colored: boolean) => void;
+    onResetColoredCharts?: () => Promise<void> | void;
     repository: ProjectRepository;
     onAssignCells: (input: AssignCellsInput) => void;
     onRemoveCells: (
@@ -84,6 +88,9 @@
     activeFlossId,
     symbolThreshold,
     coloredCharts,
+    coloredChartsManual = false,
+    onSetColoredCharts,
+    onResetColoredCharts,
     repository,
     onAssignCells,
     onRemoveCells,
@@ -659,10 +666,24 @@
         </div>
       </div>
       <div class="toolbar-meta">
-        {#if compactToolbar}
+        {#if compactToolbar || onSetColoredCharts}
           <details class="toolbar-options">
             <summary>{t('Optionen')}</summary>
-            <div class="toolbar-options-body">{@render thresholdField()}</div>
+            <div class="toolbar-options-body">
+              {#if compactToolbar}
+                {@render thresholdField()}
+              {/if}
+              {#if onSetColoredCharts}
+                <ChartColorSetting
+                  variant="compact"
+                  {coloredCharts}
+                  manual={coloredChartsManual}
+                  hasImages={images.some((image) => image.kind === 'chart')}
+                  {onSetColoredCharts}
+                  {onResetColoredCharts}
+                />
+              {/if}
+            </div>
           </details>
         {/if}
         <details class="toolbar-help">
@@ -995,7 +1016,9 @@
   }
 
   .toolbar-options-body {
-    max-width: 18rem;
+    display: grid;
+    gap: var(--space-3);
+    max-width: 20rem;
   }
 
   .empty-actions {

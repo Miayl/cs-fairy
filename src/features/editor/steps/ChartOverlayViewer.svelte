@@ -20,6 +20,7 @@
   import Icon from '../../../ui/Icon.svelte';
   import ActiveFlossBadge from '../ActiveFlossBadge.svelte';
   import ActiveFlossPicker from '../ActiveFlossPicker.svelte';
+  import ChartColorSetting from '../ChartColorSetting.svelte';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
@@ -31,6 +32,9 @@
     markings: ImageMarking[];
     activeFlossId: string | null;
     coloredCharts: boolean;
+    coloredChartsManual?: boolean;
+    onSetColoredCharts?: (colored: boolean) => void;
+    onResetColoredCharts?: () => Promise<void> | void;
     repository: ProjectRepository;
     onToggleMarkedCell: (imageId: string, cell: GridCellRef) => void;
     onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
@@ -50,6 +54,9 @@
     markings,
     activeFlossId,
     coloredCharts,
+    coloredChartsManual = false,
+    onSetColoredCharts,
+    onResetColoredCharts,
     repository,
     onToggleMarkedCell,
     onMarkCells,
@@ -347,6 +354,21 @@
       </div>
 
       <div class="toolbar-meta">
+        {#if onSetColoredCharts}
+          <details class="toolbar-options">
+            <summary>{t('Optionen')}</summary>
+            <div class="toolbar-options-body">
+              <ChartColorSetting
+                variant="compact"
+                {coloredCharts}
+                manual={coloredChartsManual}
+                hasImages={images.some((image) => image.kind === 'chart')}
+                {onSetColoredCharts}
+                {onResetColoredCharts}
+              />
+            </div>
+          </details>
+        {/if}
         <details class="toolbar-help">
           <summary>{t('Hinweis')}</summary>
           <p class="marking-hint">
@@ -461,6 +483,29 @@
     align-items: flex-start;
     gap: 0.35rem 0.8rem;
     min-width: 0;
+  }
+
+  .toolbar-options {
+    font-size: var(--font-size-sm);
+  }
+
+  .toolbar-options summary {
+    width: fit-content;
+    cursor: pointer;
+    color: var(--color-text-muted);
+    font-weight: 600;
+    user-select: none;
+  }
+
+  .toolbar-options[open] summary {
+    margin-bottom: 0.3rem;
+    color: var(--color-text);
+  }
+
+  .toolbar-options-body {
+    display: grid;
+    gap: var(--space-3);
+    max-width: 20rem;
   }
 
   .toolbar-help {
