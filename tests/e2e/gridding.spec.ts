@@ -681,7 +681,11 @@ test('exports a project as .csfairy and imports it back', async ({ page }) => {
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(1);
-  await expect(page.locator('.floss-item')).toContainText('Cross · 2 Fäden');
+  const archivedFloss = page.locator('.floss-item');
+  await expect(archivedFloss).toContainText('Cross · 2');
+  await expect(archivedFloss).not.toContainText('Fäden');
+  await expect(archivedFloss.getByRole('img', { name: '2 Fäden' })).toBeVisible();
+  await expect(archivedFloss.locator('svg[data-icon="strands"]')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rückgängig', exact: true })).toBeDisabled();
 });
 
@@ -2384,6 +2388,60 @@ test('shows and highlights unassigned cells during assignment', async ({ page })
   await expect(page.locator('.cell-unassigned')).toHaveCount(0);
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(toggle).toContainText('Nicht zugeordnete hervorheben');
+});
+
+test('shows the same active floss details in assignment and marking', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-ActiveFlossDetails', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+
+  const addForm = page.locator('.add-form');
+  await addForm.getByRole('combobox', { name: 'Stichart', exact: true }).selectOption('half');
+  await addForm.getByRole('spinbutton', { name: 'Anzahl Fäden', exact: true }).fill('3');
+  await addForm.getByRole('combobox', { name: 'Marke', exact: true }).selectOption('dmc');
+  await addForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('310');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const imageBox = await assignmentImage.boundingBox();
+  expect(imageBox).not.toBeNull();
+  if (!imageBox) return;
+  await page.mouse.click(
+    imageBox.x + imageBox.width * (0.5 / 20),
+    imageBox.y + imageBox.height * (0.5 / 15),
+  );
+  await expect(page.locator('.cell-assigned')).toHaveCount(1);
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+
+  const assignmentActive = page.locator('.assignment-active');
+  await expect(assignmentActive).toContainText('Aktives Garn:');
+  await expect(assignmentActive).toContainText('Half · 310 · 3');
+  await expect(assignmentActive).not.toContainText('Fäden');
+  await expect(assignmentActive.getByRole('img', { name: '3 Fäden' })).toBeVisible();
+  await expect(assignmentActive.locator('.strand-count svg[data-icon="strands"]')).toBeVisible();
+  await expect(assignmentActive).not.toContainText('DMC');
+  const assignmentIcon = assignmentActive.locator('.active-floss-icon img');
+  await expect(assignmentIcon).toHaveCount(1);
+  const assignmentIconSrc = await assignmentIcon.getAttribute('src');
+  expect(assignmentIconSrc).toMatch(/^data:image\/png;base64,/);
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingActive = page.locator('.marking-active-floss');
+  await expect(markingActive).toBeVisible();
+  await expect(markingActive).toContainText('Aktives Garn:');
+  await expect(markingActive).toContainText('Half · 310 · 3');
+  await expect(markingActive).not.toContainText('Fäden');
+  await expect(markingActive.getByRole('img', { name: '3 Fäden' })).toBeVisible();
+  await expect(markingActive.locator('.strand-count svg[data-icon="strands"]')).toBeVisible();
+  await expect(markingActive).not.toContainText('DMC');
+  const markingIcon = markingActive.locator('.active-floss-icon img');
+  await expect(markingIcon).toHaveCount(1);
+  await expect(markingIcon).toHaveAttribute('src', assignmentIconSrc ?? '');
 });
 
 test('assigns symbols to flosses with recognition, candidates and persistence', async ({
@@ -4251,7 +4309,8 @@ test('adds and edits floss count with whole positive numbers only', async ({ pag
   await addCount.fill('3');
   await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(1);
-  await expect(page.locator('.floss-item')).toContainText('3 Fäden');
+  await expect(page.locator('.floss-item')).toContainText('Cross · 3');
+  await expect(page.locator('.floss-item').getByRole('img', { name: '3 Fäden' })).toBeVisible();
   await expect(addCount).toHaveValue('2');
 
   await page
@@ -4270,7 +4329,8 @@ test('adds and edits floss count with whole positive numbers only', async ({ pag
   await expect(editForm).toBeVisible();
   await editCount.fill('4');
   await editForm.getByRole('button', { name: 'Speichern', exact: true }).click();
-  await expect(page.locator('.floss-item')).toContainText('4 Fäden');
+  await expect(page.locator('.floss-item')).toContainText('Cross · 4');
+  await expect(page.locator('.floss-item').getByRole('img', { name: '4 Fäden' })).toBeVisible();
 });
 
 test('prevents duplicate flosses with identical attributes', async ({ page }) => {
@@ -4391,7 +4451,8 @@ test('filters and sorts flosses and searches stitch type, number and blend numbe
   await search.fill('HALF');
   await expect(items).toHaveCount(1);
   await expect(items).toContainText('Half');
-  await expect(items).toContainText('3 Fäden');
+  await expect(items).toContainText('Half · 3');
+  await expect(items.getByRole('img', { name: '3 Fäden' })).toBeVisible();
   await expect(items).toContainText('500');
 
   await search.fill('379');
@@ -4675,7 +4736,10 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await expect(newCards).toHaveCount(2);
   await expect(page.locator('.floss-item')).toHaveCount(2);
   await expect(page.locator('.floss-item').nth(1)).toContainText('Half');
-  await expect(page.locator('.floss-item').nth(1)).toContainText('3 Fäden');
+  await expect(page.locator('.floss-item').nth(1)).toContainText('Half · 3');
+  await expect(
+    page.locator('.floss-item').nth(1).getByRole('img', { name: '3 Fäden' }),
+  ).toBeVisible();
   await expect(page.locator('.floss-item').nth(1)).toContainText('311');
   await expect(page.locator('.floss-item').nth(1).locator('.floss-symbol-icon')).toHaveCount(1);
   await expect(page.locator('.floss-item').nth(1)).toHaveClass(/active/);
@@ -4923,8 +4987,8 @@ test('matches key candidates by normalized symbol icon across different crops', 
   await expect(reopenedDialog.locator('.key-candidate-card.existing')).toHaveCount(0);
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-item')).toContainText('310');
-  await expect(page.locator('.floss-item')).toContainText('Half');
-  await expect(page.locator('.floss-item')).toContainText('2 Fäden');
+  await expect(page.locator('.floss-item')).toContainText('Half · 2');
+  await expect(page.locator('.floss-item').getByRole('img', { name: '2 Fäden' })).toBeVisible();
 });
 
 test('edits floss display icon to a bundled vector symbol while keeping the extracted icon for matching', async ({

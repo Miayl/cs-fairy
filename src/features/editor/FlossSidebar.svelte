@@ -32,6 +32,7 @@
   import { createCoarsePointer } from '../../ui/coarse-pointer.svelte.ts';
   import FlossFormFields from './FlossFormFields.svelte';
   import FlossIconEditorDialog from './FlossIconEditorDialog.svelte';
+  import StrandCount from './StrandCount.svelte';
 
   interface Props {
     flosses: Floss[];
@@ -543,7 +544,7 @@
               </span>
               <span class="floss-info">
                 <span class="floss-stitch">
-                  {getStitchTypeLabel(floss.stitchType)} · {formatFlossStrandCount(floss.count)}
+                  {getStitchTypeLabel(floss.stitchType)} · <StrandCount count={floss.count} />
                 </span>
                 <span class="floss-number">
                   {getFlossBrandLabel(floss.brand)}{getFlossNumberLabel(floss)

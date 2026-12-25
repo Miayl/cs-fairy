@@ -262,6 +262,11 @@ step 2).
   - Incorrect candidates can be removed.
   - Accepted candidates are marked as associated cells.
 - **Manual assignment:** Cells can also be added manually.
+- **Active floss display:** Assignment and Marking show the active floss
+  identically with its symbol, stitch type, optional number(s) and strand
+  count as a compact number with a strand icon; the brand and the word
+  “strands” are omitted visually, while the strand count keeps its accessible
+  full label.
 - **Floss selection:** Clicking a floss in the sidebar activates it for assignment
   and marking; clicking the active floss again deactivates it (also after
   reloading a project). The sidebar scrolls the active floss into view when
@@ -334,8 +339,8 @@ step 2).
 - **Sidebar:** Shows the flosses used so far. Deleting a floss is
   confirmed beforehand; if cells are assigned to the floss, the dialog also states
   their number and that they will be removed. A floss's icon is the first clicked
-  cell. Stitch type, strand count in short form
-  (e.g. “Cross · 2 strands”) and optional number are visible there at a glance;
+  cell. Stitch type, strand count in compact form
+  (e.g. “Cross · 2” with a strand icon) and optional number are visible there at a glance;
   the form fields are still called “Strand count”. Above the
   list is a compact search across stitch type, brand, number, blend number and
   icon name; categorical filters by stitch type and strand count, the option

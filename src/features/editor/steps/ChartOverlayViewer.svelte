@@ -9,9 +9,7 @@
     type Floss,
     type FlossAssignment,
     type GridCellRef,
-    getFlossBrandLabel,
     getImageDisplayName,
-    getStitchTypeLabel,
     gridCellBaseKey,
     gridCellKey,
     type ImageMarking,
@@ -20,6 +18,7 @@
   import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
+  import ActiveFlossBadge from '../ActiveFlossBadge.svelte';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
@@ -312,10 +311,7 @@
         {/if}
         {#if activeFloss}
           <span class="marking-active-floss">
-            <strong>{t('Aktives Garn:')}</strong>
-            {getStitchTypeLabel(activeFloss.stitchType)} · {getFlossBrandLabel(activeFloss.brand)}{activeFloss.number
-              ? ` · ${activeFloss.number}`
-              : ''}
+            <ActiveFlossBadge floss={activeFloss} />
           </span>
         {:else}
           <span class="marking-active-floss muted">{t('Kein Garn aktiv')}</span>
@@ -410,20 +406,11 @@
 
   .marking-active-floss {
     display: inline-flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.3rem;
-    padding: 0.2rem 0.55rem;
-    border: 1px solid var(--color-border);
-    border-radius: 999px;
-    background: var(--color-bg);
+    min-width: 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
     line-height: 1.3;
-  }
-
-  .marking-active-floss strong {
-    color: var(--color-text);
   }
 
   .marking-active-floss.muted {
