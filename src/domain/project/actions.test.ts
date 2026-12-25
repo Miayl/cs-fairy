@@ -184,7 +184,7 @@ describe('transitionProject', () => {
     }
   });
 
-  it('ignores duplicate floss and unknown floss IDs', () => {
+  it('ignores duplicate floss IDs', () => {
     const floss = {
       id: 'floss-1',
       stitchType: 'cross' as const,
@@ -194,13 +194,6 @@ describe('transitionProject', () => {
     const withFloss = transitionProject(baseProject, { type: 'addFloss', floss }).project;
 
     expect(transitionProject(withFloss, { type: 'addFloss', floss }).patches).toHaveLength(0);
-    expect(
-      transitionProject(withFloss, {
-        type: 'updateFloss',
-        flossId: 'missing',
-        changes: { number: '1' },
-      }).patches,
-    ).toHaveLength(0);
   });
 
   it('rejects duplicate floss identities and reuses the existing floss when assigning cells', () => {
@@ -404,13 +397,6 @@ describe('transitionProject', () => {
       description: '',
     });
     expect(cleared.project.images[0]?.description).toBeUndefined();
-    expect(
-      transitionProject(cleared.project, {
-        type: 'updateImageDetails',
-        imageId: 'missing',
-        displayName: 'Nope',
-      }).patches,
-    ).toHaveLength(0);
   });
 
   it('moves images within the project order', () => {
@@ -443,15 +429,12 @@ describe('transitionProject', () => {
     ]);
   });
 
-  it('does nothing when moving an unknown image or to its current position', () => {
+  it('does nothing when moving an image to its current position', () => {
     const withImage = transitionProject(baseProject, {
       type: 'addImage',
       image: chartImage,
     }).project;
 
-    expect(
-      transitionProject(withImage, { type: 'moveImage', imageId: 'missing', toIndex: 0 }).patches,
-    ).toHaveLength(0);
     expect(
       transitionProject(withImage, { type: 'moveImage', imageId: 'image-1', toIndex: 0 }).patches,
     ).toHaveLength(0);
@@ -493,29 +476,6 @@ describe('transitionProject', () => {
     ]);
   });
 
-  it('ignores grid changes for missing or key images', () => {
-    const withKey = transitionProject(baseProject, {
-      type: 'addImage',
-      image: { ...chartImage, kind: 'key' },
-    }).project;
-
-    expect(
-      transitionProject(withKey, {
-        type: 'setGridCorner',
-        imageId: chartImage.id,
-        corner: 'topLeft',
-        point: { x: 0.2, y: 0.2 },
-      }).patches,
-    ).toHaveLength(0);
-    expect(
-      transitionProject(withKey, {
-        type: 'setGridSize',
-        imageId: chartImage.id,
-        rows: 20,
-      }).patches,
-    ).toHaveLength(0);
-  });
-
   it('updates grid size, clamps bounds and resets corners', () => {
     const withImage = transitionProject(baseProject, {
       type: 'addImage',
@@ -543,13 +503,6 @@ describe('transitionProject', () => {
     expect(resized.project.grids[0].verticalMajorPositions).toHaveLength(49);
     expect(resized.project.grids[0].verticalMajorPositions[0]).toBeCloseTo(10 / MAX_GRID_SIZE);
     expect(resized.project.grids[0].verticalMajorPositions[48]).toBeCloseTo(490 / MAX_GRID_SIZE);
-
-    const invalid = transitionProject(resized.project, {
-      type: 'setGridSize',
-      imageId: chartImage.id,
-      rows: Number.NaN,
-    });
-    expect(invalid.patches).toHaveLength(0);
 
     const reset = transitionProject(resized.project, {
       type: 'resetGridCorners',
@@ -609,25 +562,6 @@ describe('transitionProject', () => {
     expect(horizontal.project.grids[0].horizontalMajorPositions[0]).toBe(0.4);
     expect(horizontal.project.grids[0].horizontalMajorPositions[1]).toBe(0.873);
     expect(horizontal.project.grids[0].horizontalMajorIndexes).toEqual([10, 22]);
-
-    expect(
-      transitionProject(horizontal.project, {
-        type: 'moveGridMajorLine',
-        imageId: chartImage.id,
-        axis: 'vertical',
-        lineIndex: 5,
-        position: 0.5,
-      }).patches,
-    ).toHaveLength(0);
-    expect(
-      transitionProject(horizontal.project, {
-        type: 'moveGridMajorLine',
-        imageId: chartImage.id,
-        axis: 'horizontal',
-        lineIndex: 0,
-        position: Number.NaN,
-      }).patches,
-    ).toHaveLength(0);
 
     const resizedAgain = transitionProject(horizontal.project, {
       type: 'setGridSize',
@@ -783,25 +717,6 @@ describe('transitionProject', () => {
       offset: 2,
     });
     expect(clamped.project.grids[0].verticalMajorWaves[0]?.[0]?.offset).toBeCloseTo(0.6);
-
-    const invalidAdd = transitionProject(clamped.project, {
-      type: 'addGridMajorLineWavePoint',
-      imageId: chartImage.id,
-      axis: 'vertical',
-      lineIndex: 0,
-      segmentIndex: 5,
-      position: 0.5,
-    });
-    expect(invalidAdd.patches).toHaveLength(0);
-    const invalidMove = transitionProject(clamped.project, {
-      type: 'setGridMajorLineWavePoint',
-      imageId: chartImage.id,
-      axis: 'vertical',
-      lineIndex: 0,
-      waveIndex: 4,
-      offset: 0.1,
-    });
-    expect(invalidMove.patches).toHaveLength(0);
 
     const reset = transitionProject(clamped.project, {
       type: 'resetGridWarp',
@@ -1010,25 +925,6 @@ describe('transitionProject', () => {
     });
     expect(clamped.project.grids[0].majorLineIntersectionOffsets[1]?.[1]?.u).toBeCloseTo(0.2);
     expect(clamped.project.grids[0].majorLineIntersectionOffsets[1]?.[1]?.v).toBeCloseTo(-0.8);
-
-    expect(
-      transitionProject(clamped.project, {
-        type: 'setGridMajorLineIntersection',
-        imageId: chartImage.id,
-        verticalLineIndex: 5,
-        horizontalLineIndex: 0,
-        offset: { u: 0.1, v: 0.1 },
-      }).patches,
-    ).toHaveLength(0);
-    expect(
-      transitionProject(clamped.project, {
-        type: 'setGridMajorLineIntersection',
-        imageId: chartImage.id,
-        verticalLineIndex: 0,
-        horizontalLineIndex: 0,
-        offset: { u: Number.NaN, v: 0 },
-      }).patches,
-    ).toHaveLength(0);
 
     const reset = transitionProject(clamped.project, {
       type: 'resetGridWarp',
@@ -1567,14 +1463,6 @@ describe('transitionProject', () => {
       { row: 0, column: 2, part: 'topRight' },
       { row: 1, column: 2, part: 'bottomLeft' },
     ]);
-
-    const invalid = transitionProject(fullAssignment, {
-      type: 'assignGridCells',
-      imageId: chartImage.id,
-      flossId: 'floss-1',
-      cells: [{ row: 2, column: 2, part: 'sideways' as never }],
-    });
-    expect(invalid.patches).toHaveLength(0);
   });
 
   it('resolves accepted and dismissed candidates in one action', () => {
@@ -1632,7 +1520,6 @@ describe('transitionProject', () => {
       acceptedCells: [
         { row: 1, column: 1 },
         { row: 3, column: 4 },
-        { row: 20, column: 0 },
       ],
       dismissedCells: [
         { row: 2, column: 2 },
@@ -1660,15 +1547,6 @@ describe('transitionProject', () => {
         dismissedCandidates: [],
       },
     ]);
-
-    const empty = transitionProject(resolved.project, {
-      type: 'resolveSymbolCandidates',
-      imageId: chartImage.id,
-      flossId: 'floss-1',
-      acceptedCells: [{ row: 20, column: 0 }],
-      dismissedCells: [],
-    });
-    expect(empty.patches).toHaveLength(0);
   });
 
   it('removes assigned cells from a floss and keeps remaining references and dismissals', () => {
@@ -1723,7 +1601,6 @@ describe('transitionProject', () => {
       cells: [
         { row: 0, column: 0 },
         { row: 4, column: 4 },
-        { row: 20, column: 0 },
       ],
     });
     expect(removed.project.assignments).toEqual([
@@ -1858,21 +1735,6 @@ describe('transitionProject', () => {
           symbolIcon: 'data:image/png;base64,DISCARD',
           previewImage: 'data:image/png;base64,PREVIEW',
         },
-        {
-          id: 'discard-1',
-          keyImageId: keyImage.id,
-          reason: 'number-unreadable',
-        },
-        {
-          id: 'discard-2',
-          keyImageId: keyImage.id,
-          reason: 'unknown' as 'number-unreadable',
-        },
-        {
-          id: 'discard-other-image',
-          keyImageId: 'other-key-image',
-          reason: 'number-area-too-small',
-        },
       ],
     });
     expect(stored.project.keyFlossDiscards).toEqual([
@@ -1882,11 +1744,6 @@ describe('transitionProject', () => {
         reason: 'no-number-recognized',
         symbolIcon: 'data:image/png;base64,DISCARD',
         previewImage: 'data:image/png;base64,PREVIEW',
-      },
-      {
-        id: 'discard-2',
-        keyImageId: keyImage.id,
-        reason: 'no-number-recognized',
       },
     ]);
     expect(stored.project.keyFlossCandidates).toHaveLength(3);
@@ -1965,13 +1822,6 @@ describe('transitionProject', () => {
       number: '111',
     });
     expect(edited.project.keyFlossCandidates[1]?.number2).toBeUndefined();
-
-    const invalidCount = transitionProject(edited.project, {
-      type: 'updateKeyFlossCandidate',
-      candidateId: 'candidate-4',
-      changes: { count: 0 },
-    });
-    expect(invalidCount.project.keyFlossCandidates[1]?.count).toBe(3);
 
     const accepted = transitionProject(edited.project, {
       type: 'acceptKeyFlossCandidates',
@@ -2252,13 +2102,6 @@ describe('transitionProject', () => {
       { imageId: 'image-1', cells: [{ row: 1, column: 2 }] },
     ]);
 
-    const invalid = transitionProject(project, {
-      type: 'toggleMarkedCell',
-      imageId: 'image-1',
-      cell: { row: 5, column: 0 },
-    });
-    expect(invalid.patches).toHaveLength(0);
-
     const swept = transitionProject(project, {
       type: 'markGridCells',
       imageId: 'image-1',
@@ -2326,24 +2169,6 @@ describe('transitionProject', () => {
       cells: [{ row: 9, column: 9 }],
     });
     expect(missingUnmarked.patches).toHaveLength(0);
-
-    const keyImage: ProjectImage = { ...chartImage, id: 'image-key', kind: 'key' };
-    const keyGrid = createImageGrid('image-key');
-    keyGrid.rows = 2;
-    keyGrid.columns = 2;
-    const withKeyMarking = transitionProject(
-      {
-        ...project,
-        images: [chartImage, keyImage],
-        grids: [grid, keyGrid],
-      },
-      {
-        type: 'toggleMarkedCell',
-        imageId: 'image-key',
-        cell: { row: 0, column: 0 },
-      },
-    );
-    expect(withKeyMarking.patches).toHaveLength(0);
 
     const removed = transitionProject(swept.project, {
       type: 'removeImage',

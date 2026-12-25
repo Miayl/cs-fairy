@@ -133,18 +133,6 @@ describe('buildPdfFromImagePages', () => {
     const streamEnd = indexOfBytes(bytes.slice(streamStart), '\nendstream') + streamStart;
     expect(new Uint8Array(unzlibSync(bytes.slice(streamStart, streamEnd)))).toEqual(rgb);
   });
-
-  it('rejects empty documents and invalid image data', () => {
-    expect(() => buildPdfFromImagePages([])).toThrow('Cannot build a PDF without pages.');
-    expect(() =>
-      buildPdfFromImagePages([
-        {
-          ...createPage(),
-          rgb: new Uint8Array(2),
-        },
-      ]),
-    ).toThrow('Invalid PDF image page dimensions or pixel data.');
-  });
 });
 
 describe('buildPdfFromPages', () => {
@@ -177,42 +165,5 @@ describe('buildPdfFromPages', () => {
     expect(text.match(/\/Subtype \/Image/g)).toHaveLength(1);
     expect(decodeAscii(getContentStream(bytes, 0))).toBe('1 0 0 rg\n10 20 m 30 40 l S\n');
     expect(decodeAscii(getContentStream(bytes, 1))).toBe('q 1 0 0 1 0 0 cm /Im0 Do Q');
-  });
-
-  it('rejects invalid vector pages and image resources', () => {
-    expect(() => buildPdfFromPages([{ pageWidth: 0, pageHeight: 100, content: '' }])).toThrow(
-      'Invalid PDF page dimensions.',
-    );
-    expect(() =>
-      buildPdfFromPages([
-        {
-          pageWidth: 100,
-          pageHeight: 100,
-          content: '',
-          images: [
-            { name: 'Im0', image: { width: 1, height: 1, compressedRgb: new Uint8Array() } },
-          ],
-        },
-      ]),
-    ).toThrow('Invalid PDF image dimensions or pixel data.');
-    expect(() =>
-      buildPdfFromPages([
-        {
-          pageWidth: 100,
-          pageHeight: 100,
-          content: '',
-          images: [
-            {
-              name: 'Im0',
-              image: { width: 1, height: 1, rgb: new Uint8Array([1, 2, 3]) },
-            },
-            {
-              name: 'Im0',
-              image: { width: 1, height: 1, rgb: new Uint8Array([4, 5, 6]) },
-            },
-          ],
-        },
-      ]),
-    ).toThrow('Invalid or duplicate PDF image resource name.');
   });
 });

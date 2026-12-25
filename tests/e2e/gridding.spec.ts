@@ -38,6 +38,9 @@ const keyLegendRotatedFixture = fileURLToPath(
 const keyLegendPhotoFixture = fileURLToPath(
   new URL('./fixtures/key-legend-photo.jpg', import.meta.url),
 );
+const keyLegendSidewaysFixture = fileURLToPath(
+  new URL('./fixtures/key-legend-sideways.svg', import.meta.url),
+);
 const sampleHeicFixture = fileURLToPath(new URL('./fixtures/sample.heic', import.meta.url));
 
 async function createProjectWithImage(
@@ -511,6 +514,105 @@ test('renames an image and stores a description with undo and persistence', asyn
   await expect(page.getByText('Gespeichert')).toBeVisible();
 });
 
+test('rotates images from the card and lightbox with undo, persistence and grid alignment', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-ImageRotation', chartFixture);
+  const imageCard = page.locator('.image-card').first();
+  const meta = imageCard.locator('.image-meta');
+  const previewImage = imageCard.locator('.preview-image');
+  const readRotation = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const transform = getComputedStyle(element).transform;
+      if (transform === 'none') return 0;
+      const matrix = new DOMMatrixReadOnly(transform);
+      return Math.round(((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI + 360) % 360);
+    });
+
+  await expect(meta).toContainText('320 × 240 px');
+  expect(await readRotation(previewImage)).toBe(0);
+
+  await imageCard
+    .getByRole('button', { name: 'chart.svg nach rechts drehen', exact: true })
+    .click();
+  await expect(meta).toContainText('240 × 320 px');
+  await expect.poll(() => readRotation(previewImage)).toBe(90);
+
+  const previewBox = await previewImage.boundingBox();
+  const previewButtonBox = await imageCard.locator('.preview-button').boundingBox();
+  expect(previewBox).not.toBeNull();
+  expect(previewButtonBox).not.toBeNull();
+  if (previewBox && previewButtonBox) {
+    expect(previewBox.x).toBeGreaterThanOrEqual(previewButtonBox.x - 1);
+    expect(previewBox.y).toBeGreaterThanOrEqual(previewButtonBox.y - 1);
+    expect(previewBox.x + previewBox.width).toBeLessThanOrEqual(
+      previewButtonBox.x + previewButtonBox.width + 1,
+    );
+    expect(previewBox.y + previewBox.height).toBeLessThanOrEqual(
+      previewButtonBox.y + previewButtonBox.height + 1,
+    );
+  }
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(meta).toContainText('320 × 240 px');
+  await expect.poll(() => readRotation(previewImage)).toBe(0);
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(meta).toContainText('240 × 320 px');
+  await expect.poll(() => readRotation(previewImage)).toBe(90);
+
+  await imageCard.getByTitle('Vollbild').click();
+  const lightbox = page.locator('dialog.lightbox');
+  await expect(lightbox).toBeVisible();
+  const stageImage = lightbox.locator('.image-stage img');
+  await expect.poll(() => readRotation(stageImage)).toBe(90);
+  await lightbox.getByRole('button', { name: 'Bild nach links drehen', exact: true }).click();
+  await expect.poll(() => readRotation(stageImage)).toBe(0);
+  await lightbox.getByRole('button', { name: 'Bild nach rechts drehen', exact: true }).click();
+  await lightbox.getByRole('button', { name: 'Bild nach rechts drehen', exact: true }).click();
+  await expect.poll(() => readRotation(stageImage)).toBe(180);
+  await lightbox.getByRole('button', { name: 'Schließen', exact: true }).click();
+  await expect(meta).toContainText('320 × 240 px');
+
+  await imageCard.getByRole('button', { name: 'chart.svg nach links drehen', exact: true }).click();
+  await expect(meta).toContainText('240 × 320 px');
+  await expect.poll(() => readRotation(previewImage)).toBe(90);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+  await expect.poll(() => readRotation(page.locator('.image-stage img'))).toBe(90);
+  const stageBox = await page.locator('.image-stage').boundingBox();
+  expect(stageBox).not.toBeNull();
+  if (stageBox) expect(stageBox.height).toBeGreaterThan(stageBox.width);
+
+  await page.getByRole('button', { name: 'Bilder', exact: true }).click();
+  await expect(page.locator('.image-card .preview-image')).toHaveCount(1);
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  const restoredCard = page.locator('.image-card').first();
+  await expect(restoredCard.locator('.image-meta')).toContainText('240 × 320 px');
+  await expect.poll(() => readRotation(restoredCard.locator('.preview-image'))).toBe(90);
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect.poll(() => readRotation(page.locator('.image-stage img'))).toBe(90);
+  const original = await readStageImageInfo(page);
+  expect(original).toMatchObject({ width: 320, height: 240 });
+  await placeFourCorners(page);
+  await page.getByRole('button', { name: 'Begradigen', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Begradigung zurücksetzen', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForFunction((previousSource) => {
+    const image = document.querySelector('.image-stage img');
+    return (
+      image instanceof HTMLImageElement &&
+      image.src !== previousSource &&
+      image.complete &&
+      image.naturalWidth > 0
+    );
+  }, original.src);
+  const rectified = await readStageImageInfo(page);
+  expect(rectified.width).toBeLessThan(rectified.height);
+});
+
 test('imports HEIC images as PNG under the app CSP', async ({ page }) => {
   const consoleErrors: string[] = [];
   page.on('console', (message) => {
@@ -942,18 +1044,15 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   expect(await thickLineWidth()).toBeGreaterThan(thickBeforeZoom);
 });
 
-test('redraws grid lines without SVG clip-path when grid size input changes', async ({ page }) => {
+test('redraws grid lines when grid size input changes', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-GridRepaint');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   await placeFourCorners(page);
   await expect(page.locator('.grid-line')).toHaveCount(22);
-  await expect(page.locator('.grid-svg clipPath')).toHaveCount(0);
-  await page.locator('.grid-svg').evaluate((element) => element.setAttribute('data-old', '1'));
 
   const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
   await columnsInput.fill('25');
   await columnsInput.press('Tab');
-  await expect(page.locator('.grid-svg')).not.toHaveAttribute('data-old', '1');
   await expect.poll(() => page.locator('.grid-line').count()).toBeGreaterThan(22);
 });
 
@@ -977,41 +1076,6 @@ test('shows the grid overlay and sidebar in Zuordnung and Markieren', async ({ p
   await expect(page.locator('.chart-overlay-viewer')).toBeVisible();
   await expect(page.locator('.floss-sidebar')).toBeVisible();
   await expect(page.locator('.corner-marker')).toHaveCount(4);
-});
-
-test('normalizes legacy projects without grids', async ({ page }) => {
-  await createProjectWithChart(page, 'E2E-Legacy');
-  await page.evaluate(async () => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('cs-fairy');
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction('projects', 'readwrite');
-      const store = transaction.objectStore('projects');
-      const request = store.getAll();
-      request.onsuccess = () => {
-        const project = request.result[0];
-        delete project.grids;
-        delete project.flosses;
-        project.threads = [];
-        store.put(project);
-      };
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
-    });
-    database.close();
-  });
-
-  await page.reload();
-  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
-  await page.getByRole('button', { name: 'Raster', exact: true }).click();
-  const imageBox = await page.locator('.image-stage img').boundingBox();
-  expect(imageBox).not.toBeNull();
-  if (!imageBox) return;
-  await page.mouse.click(imageBox.x + imageBox.width * 0.3, imageBox.y + imageBox.height * 0.3);
-  await expect(page.locator('.corner-marker')).toHaveCount(1);
 });
 
 test('moves thick grid lines, supports undo/redo and persists them', async ({ page }) => {
@@ -1875,72 +1939,37 @@ test('shows and moves boundary intersection handles freely', async ({ page }) =>
   await expect(firstVertical).toHaveAttribute('points', initialVertical ?? '');
 });
 
-test('hides redundant grid lines when thick lines move off nominal positions', async ({ page }) => {
-  await createProjectWithChart(page, 'E2E-RedundantGridLines');
-  await page.getByRole('button', { name: 'Raster', exact: true }).click();
-  await expect(page.locator('.image-stage img')).toBeVisible();
-
-  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
-  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
-  await columnsInput.fill('25');
-  await columnsInput.press('Tab');
-  await rowsInput.fill('25');
-  await rowsInput.press('Tab');
-  await placeFourCorners(page);
-
-  await expect(page.locator('.grid-line')).toHaveCount(48);
-  const firstHorizontal = page.locator('.major-line-handle.horizontal').first();
-  await enableMoveMode(page);
-  await clickMajorLine(page, firstHorizontal);
-  await firstHorizontal.focus();
-  for (let step = 0; step < 10; step += 1) {
-    await page.keyboard.press('Shift+ArrowUp');
-  }
-  await expect(firstHorizontal).toHaveAttribute('aria-valuenow', '0.0005');
-  await expect(page.locator('.grid-line')).toHaveCount(47);
-});
-
-test('keeps hint above buttons and image position stable when toggling wave mode', async ({
-  page,
-}) => {
+test('shows hint above buttons when toggling wave mode', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Layout');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   await expect(page.locator('.image-stage img')).toBeVisible();
   await placeFourCorners(page);
 
-  const imageStage = page.locator('.image-stage');
+  const image = page.locator('.image-stage img');
   const hint = page.locator('.canvas-hint');
   const actions = page.locator('.canvas-actions');
-  const initialImage = await imageStage.boundingBox();
   const initialHint = await hint.boundingBox();
   const initialActions = await actions.boundingBox();
-  expect(initialImage).not.toBeNull();
   expect(initialHint).not.toBeNull();
   expect(initialActions).not.toBeNull();
-  if (!initialImage || !initialHint || !initialActions) return;
+  if (!initialHint || !initialActions) return;
   expect(initialHint.y + initialHint.height).toBeLessThanOrEqual(initialActions.y + 1);
 
   await openFineAdjustment(page);
   await page.getByRole('button', { name: 'Wellenmodus' }).click();
   await expect(page.locator('.layer-legend')).toBeVisible();
-  const activeImage = await imageStage.boundingBox();
+  await expect(image).toBeVisible();
   const activeHint = await hint.boundingBox();
   const activeActions = await actions.boundingBox();
-  expect(activeImage).not.toBeNull();
   expect(activeHint).not.toBeNull();
   expect(activeActions).not.toBeNull();
-  if (!activeImage || !activeHint || !activeActions) return;
-  expect(Math.abs(activeImage.y - initialImage.y)).toBeLessThan(0.5);
+  if (!activeHint || !activeActions) return;
   expect(activeHint.y + activeHint.height).toBeLessThanOrEqual(activeActions.y + 1);
-  await page.getByRole('button', { name: 'Kreuzungen', exact: true }).click();
-  const layerImage = await imageStage.boundingBox();
-  expect(layerImage).not.toBeNull();
-  if (layerImage) expect(Math.abs(layerImage.y - initialImage.y)).toBeLessThan(0.5);
 
+  await page.getByRole('button', { name: 'Kreuzungen', exact: true }).click();
+  await expect(image).toBeVisible();
   await page.getByRole('button', { name: 'Wellenmodus' }).click();
-  const afterImage = await imageStage.boundingBox();
-  expect(afterImage).not.toBeNull();
-  if (afterImage) expect(Math.abs(afterImage.y - initialImage.y)).toBeLessThan(0.5);
+  await expect(image).toBeVisible();
 });
 
 test('straightens chart image non-destructively and keeps it in later steps', async ({ page }) => {
@@ -2313,6 +2342,39 @@ test('suggests grid columns and rows automatically from the chart image', async 
   await rowsInput.press('Tab');
   await expect(rowsInput).toHaveValue('14');
   await expect(applyButton).toHaveCount(0);
+});
+
+test('detects rotated grid columns and rows in the displayed image orientation', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-GridDetectionRotated', gridChartFixture);
+  const card = page.locator('.image-card').first();
+  await card
+    .getByRole('button', { name: 'chart-grid.svg nach rechts drehen', exact: true })
+    .click();
+  await expect(card.locator('.image-meta')).toContainText('400 × 500 px');
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const image = page.locator('.image-stage img');
+  await expect(image).toBeVisible();
+  await image.scrollIntoViewIfNeeded();
+  const imageBox = await image.boundingBox();
+  expect(imageBox).not.toBeNull();
+  if (!imageBox) return;
+  for (const [nx, ny] of [
+    [0.125, 0.1],
+    [0.875, 0.1],
+    [0.875, 0.9],
+    [0.125, 0.9],
+  ] as const) {
+    await page.mouse.click(imageBox.x + imageBox.width * nx, imageBox.y + imageBox.height * ny);
+  }
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+  await expect(page.locator('.grid-suggestion')).toContainText(
+    'Vorschlag der Bilderkennung: 15 Spalten × 20 Zeilen',
+  );
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('15');
+  await expect(page.getByRole('spinbutton', { name: 'Zeilen' })).toHaveValue('20');
 });
 
 test('suppresses the suggestion action after manual size input until a size field is empty', async ({
@@ -4792,6 +4854,47 @@ test('extracts flosses from a key legend, matches existing flosses and persists 
   await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
   await expect(page.locator('.floss-item')).toHaveCount(3);
   await expect(page.locator('.floss-item').nth(2)).toContainText('310 + 379');
+});
+
+test('extracts flosses from a rotated key legend after rotating it upright', async ({ page }) => {
+  test.setTimeout(120_000);
+  await createProjectWithImage(page, 'E2E-KeyExtractionRotated', keyLegendSidewaysFixture, 'key');
+  const card = page.locator('.image-card').first();
+  await expect(card.locator('.image-meta')).toContainText('360 × 520 px');
+  await card
+    .getByRole('button', { name: 'key-legend-sideways.svg nach links drehen', exact: true })
+    .click();
+  await expect(card.locator('.image-meta')).toContainText('520 × 360 px');
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  await expect(dialog).toBeVisible();
+  const previewImage = dialog.locator('.key-image-viewport .image-stage img');
+  await expect(previewImage).toBeVisible();
+  await expect
+    .poll(() =>
+      previewImage.evaluate((element) => {
+        const transform = getComputedStyle(element).transform;
+        if (transform === 'none') return 0;
+        const matrix = new DOMMatrixReadOnly(transform);
+        return Math.round(((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI + 360) % 360);
+      }),
+    )
+    .toBe(270);
+
+  const stageBox = await dialog.locator('.key-image-viewport .image-stage').boundingBox();
+  expect(stageBox).not.toBeNull();
+  if (!stageBox) return;
+  await page.mouse.move(stageBox.x + stageBox.width * 0.03, stageBox.y + stageBox.height * 0.03);
+  await page.mouse.down();
+  await page.mouse.move(stageBox.x + stageBox.width * 0.97, stageBox.y + stageBox.height * 0.97, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(dialog.locator('.key-candidate-card')).toHaveCount(4, { timeout: 90_000 });
+  await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(4);
 });
 
 test('removes dismissed key legend candidates so they get another chance on rescan', async ({

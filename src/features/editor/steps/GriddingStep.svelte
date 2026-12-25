@@ -230,6 +230,7 @@
   $effect(() => {
     const image = selectedImage;
     const blob = chartView.sourceBlob;
+    const rotation = chartView.imageRotation;
     const signature = cornerSignature;
     if (!image || !blob || !signature) {
       gridSuggestion = null;
@@ -241,7 +242,7 @@
 
     let cancelled = false;
     suggestionLoading = true;
-    detectGridSizeFromBlob(blob, corners)
+    detectGridSizeFromBlob(blob, corners, rotation)
       .then((suggestion) => {
         if (cancelled) return;
         gridSuggestion = suggestion;
@@ -631,6 +632,7 @@
         <GriddingCanvas
           src={chartView.imageUrl}
           fileName={getImageDisplayName(selectedImage)}
+          rotation={chartView.imageRotation}
           {grid}
           onSetCorner={handleSetCorner}
           onMoveMajorLine={handleMoveMajorLine}

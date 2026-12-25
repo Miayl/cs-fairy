@@ -10,7 +10,9 @@ import {
   mapGridPoint,
   type NormalizedPoint,
 } from '../../domain/gridding/model';
+import type { ImageRotation } from '../../domain/project/image-rotation';
 import { loadImageFromBlob } from './image-loading';
+import { createOrientedImageCanvas } from './image-orientation';
 
 const MAX_RECTIFIED_DIMENSION = 1600;
 const MAX_RECTIFIED_PIXELS = 2_000_000;
@@ -213,8 +215,8 @@ export function mapRectifiedPointToSource(
   return getWaveCurveGridPoint(grid, corners, u, v);
 }
 
-export function getRectificationKey(grid: ImageGrid): string {
-  return JSON.stringify({
+export function getRectificationKey(grid: ImageGrid, rotation: ImageRotation = 0): string {
+  const payload = {
     imageId: grid.imageId,
     corners: [
       grid.corners.topLeft,
@@ -236,7 +238,8 @@ export function getRectificationKey(grid: ImageGrid): string {
     majorLineBoundaryOffsets: grid.majorLineBoundaryOffsets,
     majorLineBoundaryWaves: grid.majorLineBoundaryWaves,
     warpPoints: grid.warpPoints,
-  });
+  };
+  return JSON.stringify(rotation === 0 ? payload : { ...payload, rotation });
 }
 
 export function getRectifiedSizeForGrid(
@@ -281,18 +284,25 @@ function evictRectifiedCache(): void {
   }
 }
 
-export function getCachedRectifiedImageUrl(grid: ImageGrid): string | null {
+export function getCachedRectifiedImageUrl(
+  grid: ImageGrid,
+  rotation: ImageRotation = 0,
+): string | null {
   if (!isGridComplete(grid.corners)) return null;
-  const key = getRectificationKey(grid);
+  const key = getRectificationKey(grid, rotation);
   const entry = rectifiedCache.get(key);
   if (!entry) return null;
   touchRectifiedCache(key, entry);
   return entry.url;
 }
 
-export function primeRectifiedImageCache(grid: ImageGrid, blob: Blob): string | null {
+export function primeRectifiedImageCache(
+  grid: ImageGrid,
+  blob: Blob,
+  rotation: ImageRotation = 0,
+): string | null {
   if (!isGridComplete(grid.corners)) return null;
-  const key = getRectificationKey(grid);
+  const key = getRectificationKey(grid, rotation);
   const existing = rectifiedCache.get(key);
   if (existing) {
     touchRectifiedCache(key, existing);
@@ -312,8 +322,9 @@ export function primeRectifiedImageCache(grid: ImageGrid, blob: Blob): string | 
 export function renderRectifiedImageCached(
   source: Blob,
   grid: ImageGrid,
+  rotation: ImageRotation = 0,
 ): Promise<CachedRectifiedImage> {
-  const key = getRectificationKey(grid);
+  const key = getRectificationKey(grid, rotation);
   const existing = rectifiedCache.get(key);
   if (existing) {
     touchRectifiedCache(key, existing);
@@ -321,7 +332,7 @@ export function renderRectifiedImageCached(
   }
 
   const entry = { blob: null, url: null } as unknown as RectifiedCacheEntry;
-  entry.promise = renderRectifiedImage(source, grid)
+  entry.promise = renderRectifiedImage(source, grid, rotation)
     .then((blob) => {
       const url = URL.createObjectURL(blob);
       entry.blob = blob;
@@ -337,21 +348,19 @@ export function renderRectifiedImageCached(
   return entry.promise;
 }
 
-export async function renderRectifiedImage(source: Blob, grid: ImageGrid): Promise<Blob> {
-  const image = await loadImage(source);
-  const sourceWidth = image.naturalWidth || image.width;
-  const sourceHeight = image.naturalHeight || image.height;
-  if (sourceWidth <= 0 || sourceHeight <= 0 || !isGridComplete(grid.corners)) {
+export async function renderRectifiedImage(
+  source: Blob,
+  grid: ImageGrid,
+  rotation: ImageRotation = 0,
+): Promise<Blob> {
+  if (!isGridComplete(grid.corners)) {
     throw new Error('Chart image or grid is incomplete.');
   }
-
-  const sourceCanvas = document.createElement('canvas');
-  sourceCanvas.width = sourceWidth;
-  sourceCanvas.height = sourceHeight;
-  const sourceContext = sourceCanvas.getContext('2d', { willReadFrequently: true });
-  if (!sourceContext) throw new Error('Canvas is not available.');
-  sourceContext.drawImage(image, 0, 0, sourceWidth, sourceHeight);
-  const sourceData = sourceContext.getImageData(0, 0, sourceWidth, sourceHeight).data;
+  const image = await loadImage(source);
+  const oriented = createOrientedImageCanvas(image, rotation);
+  const sourceWidth = oriented.width;
+  const sourceHeight = oriented.height;
+  const sourceData = oriented.context.getImageData(0, 0, sourceWidth, sourceHeight).data;
 
   const { width, height } = computeRectifiedSize(
     grid.corners as CompleteGridCorners,

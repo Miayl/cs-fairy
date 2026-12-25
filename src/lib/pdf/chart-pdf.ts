@@ -7,6 +7,7 @@ import {
   resolveChartExportMode,
   sortFlossesForLegend,
 } from '../../domain/project/export';
+import { getImageRotation, getOrientedImageSize } from '../../domain/project/image-rotation';
 import {
   CELL_PART_CORNERS,
   CELL_PARTS,
@@ -693,7 +694,8 @@ function renderLegendPage(
 
 async function loadRectifiedImage(input: BuildChartPdfInput): Promise<HTMLImageElement> {
   const { image, grid, repository } = input;
-  const key = getRectificationKey(grid);
+  const rotation = getImageRotation(image);
+  const key = getRectificationKey(grid, rotation);
   let rectifiedBlob: Blob | undefined;
   try {
     const stored = await repository.getRectifiedImage(image.id);
@@ -706,7 +708,7 @@ async function loadRectifiedImage(input: BuildChartPdfInput): Promise<HTMLImageE
     if (!sourceBlob) {
       throw new Error(`Bilddatei für „${image.fileName}“ wurde nicht gefunden.`);
     }
-    const rendered = await renderRectifiedImageCached(sourceBlob, grid);
+    const rendered = await renderRectifiedImageCached(sourceBlob, grid, rotation);
     rectifiedBlob = rendered.blob;
     void repository
       .putRectifiedImage({ imageId: image.id, gridKey: key, blob: rendered.blob })
@@ -794,7 +796,8 @@ function drawSplitPart(
 
 function getGeneratedGridAspect(input: BuildChartPdfInput): number {
   const { image, grid } = input;
-  const rectifiedSize = getRectifiedSizeForGrid(grid, image.width, image.height);
+  const oriented = getOrientedImageSize(image.width, image.height, getImageRotation(image));
+  const rectifiedSize = getRectifiedSizeForGrid(grid, oriented.width, oriented.height);
   return rectifiedSize
     ? rectifiedSize.width / Math.max(1, rectifiedSize.height)
     : grid.columns / Math.max(1, grid.rows);

@@ -8,7 +8,9 @@ import {
   mapGridPoint,
   type NormalizedPoint,
 } from '../../domain/gridding/model';
+import type { ImageRotation } from '../../domain/project/image-rotation';
 import { loadImageFromBlob } from './image-loading';
+import { createOrientedImageCanvas } from './image-orientation';
 
 export interface GridSizeSuggestion {
   columns: number;
@@ -228,17 +230,12 @@ export function detectGridSizeFromImageData(
 function sampleRectifiedImageData(
   image: HTMLImageElement,
   corners: CompleteGridCorners,
-): { width: number; height: number; data: Uint8ClampedArray } | null {
-  const sourceWidth = image.naturalWidth || image.width;
-  const sourceHeight = image.naturalHeight || image.height;
-  if (sourceWidth <= 0 || sourceHeight <= 0) return null;
-  const sourceCanvas = document.createElement('canvas');
-  sourceCanvas.width = sourceWidth;
-  sourceCanvas.height = sourceHeight;
-  const sourceContext = sourceCanvas.getContext('2d', { willReadFrequently: true });
-  if (!sourceContext) return null;
-  sourceContext.drawImage(image, 0, 0, sourceWidth, sourceHeight);
-  const sourceData = sourceContext.getImageData(0, 0, sourceWidth, sourceHeight).data;
+  rotation: ImageRotation,
+): { width: number; height: number; data: Uint8ClampedArray } {
+  const oriented = createOrientedImageCanvas(image, rotation);
+  const sourceWidth = oriented.width;
+  const sourceHeight = oriented.height;
+  const sourceData = oriented.context.getImageData(0, 0, sourceWidth, sourceHeight).data;
 
   const edgeLength = (a: NormalizedPoint, b: NormalizedPoint): number =>
     Math.hypot((b.x - a.x) * sourceWidth, (b.y - a.y) * sourceHeight);
@@ -290,10 +287,10 @@ function sampleRectifiedImageData(
 export async function detectGridSizeFromBlob(
   source: Blob,
   corners: GridCorners | CompleteGridCorners,
+  rotation: ImageRotation = 0,
 ): Promise<GridSizeSuggestion | null> {
   if (!isGridComplete(corners)) return null;
   const image = await loadImage(source);
-  const rectified = sampleRectifiedImageData(image, corners as CompleteGridCorners);
-  if (!rectified) return null;
+  const rectified = sampleRectifiedImageData(image, corners as CompleteGridCorners, rotation);
   return detectGridSizeFromImageData(rectified.data, rectified.width, rectified.height);
 }

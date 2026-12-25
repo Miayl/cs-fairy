@@ -1,5 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type {
+    ImageRotation,
+    ImageRotationDirection,
+  } from '../../../domain/project/image-rotation';
   import { t } from '../../../lib/i18n.svelte';
   import Icon from '../../../ui/Icon.svelte';
   import ImageViewport from '../../../ui/ImageViewport.svelte';
@@ -10,6 +14,8 @@
     src: string;
     title: string;
     description?: string;
+    rotation: ImageRotation;
+    onRotate: (direction: ImageRotationDirection) => void;
     onClose: () => void;
   }
 
@@ -19,7 +25,7 @@
     resetZoom: () => void;
   }
 
-  let { src, title, description, onClose }: Props = $props();
+  let { src, title, description, rotation, onRotate, onClose }: Props = $props();
 
   let dialogElement: HTMLDialogElement | undefined = $state();
   let returnFocus: HTMLElement | null = null;
@@ -72,6 +78,24 @@
         {/if}
       </div>
       <div class="lightbox-controls">
+        <button
+          class="button button-small icon-button"
+          type="button"
+          onclick={() => onRotate('left')}
+          aria-label={t('Bild nach links drehen')}
+          title={t('Nach links drehen')}
+        >
+          <Icon name="rotate-ccw" />
+        </button>
+        <button
+          class="button button-small icon-button"
+          type="button"
+          onclick={() => onRotate('right')}
+          aria-label={t('Bild nach rechts drehen')}
+          title={t('Nach rechts drehen')}
+        >
+          <Icon name="rotate-cw" />
+        </button>
         <ZoomControls
           {zoom}
           onZoomIn={() => viewport?.zoomIn()}
@@ -93,6 +117,7 @@
       bind:this={viewport}
       bind:zoom
       {src}
+      {rotation}
       alt={title}
       title={t('Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben')}
     />
