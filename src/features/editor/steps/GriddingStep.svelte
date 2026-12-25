@@ -140,6 +140,10 @@
   let gridSuggestion = $state<GridSizeSuggestion | null>(null);
   let suggestionLoading = $state(false);
   let autoSuggestedKey: string | null = null;
+  let manuallySizedImages = $state<Record<string, boolean>>({});
+  let columnsDraft = $state<string | null>(null);
+  let rowsDraft = $state<string | null>(null);
+  let lastSelectedImageId: string | null = null;
 
   const chartView = createChartImageView(
     () => images,
@@ -171,10 +175,39 @@
       .map((point) => `${point?.x.toFixed(6)},${point?.y.toFixed(6)}`)
       .join(';');
   });
-  const suggestionKey = $derived(
-    selectedImage && cornerSignature ? `${selectedImage.id}:${cornerSignature}` : null,
+  const emptySizeField = $derived(
+    (columnsDraft !== null && columnsDraft.trim() === '') ||
+      (rowsDraft !== null && rowsDraft.trim() === ''),
   );
-  let dismissedSuggestionKey = $state<string | null>(null);
+  const isSelectedImageManuallySized = $derived(
+    selectedImage ? manuallySizedImages[selectedImage.id] === true : false,
+  );
+  const suggestionDiffersFromGrid = $derived(
+    Boolean(
+      grid &&
+        gridSuggestion &&
+        (grid.columns !== gridSuggestion.columns || grid.rows !== gridSuggestion.rows),
+    ),
+  );
+  const canApplySuggestion = $derived(
+    Boolean(
+      grid &&
+        gridSuggestion &&
+        cornerSignature &&
+        (emptySizeField ||
+          (!isSelectedImageManuallySized &&
+            isPristineDefaultGrid(grid) &&
+            suggestionDiffersFromGrid)),
+    ),
+  );
+
+  $effect(() => {
+    const imageId = selectedImage?.id ?? null;
+    if (imageId === lastSelectedImageId) return;
+    lastSelectedImageId = imageId;
+    columnsDraft = null;
+    rowsDraft = null;
+  });
 
   function isPristineDefaultGrid(candidate: ImageGrid): boolean {
     return (
@@ -218,9 +251,12 @@
         if (!currentGrid) return;
         const suggestionKey = `${image.id}:${signature}`;
         if (autoSuggestedKey === suggestionKey) return;
+        if (manuallySizedImages[image.id]) return;
         if (!isPristineDefaultGrid(currentGrid)) return;
         autoSuggestedKey = suggestionKey;
         if (suggestion.columns !== currentGrid.columns || suggestion.rows !== currentGrid.rows) {
+          columnsDraft = null;
+          rowsDraft = null;
           onSetGridSize(image.id, { columns: suggestion.columns, rows: suggestion.rows });
         }
       })
@@ -237,6 +273,27 @@
     };
   });
 
+  function setSizeDraft(field: 'rows' | 'columns', value: string | null): void {
+    if (field === 'columns') columnsDraft = value;
+    else rowsDraft = value;
+  }
+
+  function markManuallySized(imageId: string): void {
+    if (manuallySizedImages[imageId]) return;
+    manuallySizedImages = { ...manuallySizedImages, [imageId]: true };
+  }
+
+  function clearManuallySized(imageId: string): void {
+    if (!manuallySizedImages[imageId]) return;
+    const next = { ...manuallySizedImages };
+    delete next[imageId];
+    manuallySizedImages = next;
+  }
+
+  function handleGridSizeInput(field: 'rows' | 'columns', event: Event): void {
+    setSizeDraft(field, (event.currentTarget as HTMLInputElement).value);
+  }
+
   function updateGridSize(field: 'rows' | 'columns', event: Event): void {
     if (!selectedImage) return;
     const input = event.currentTarget as HTMLInputElement;
@@ -245,18 +302,22 @@
         ? (grid?.rows ?? DEFAULT_GRID_ROWS)
         : (grid?.columns ?? DEFAULT_GRID_COLUMNS);
     const raw = input.value.trim();
-    const value = raw === '' ? undefined : normalizeGridSize(Number(raw));
+    if (raw === '') {
+      setSizeDraft(field, '');
+      return;
+    }
+    const value = normalizeGridSize(Number(raw));
 
     if (value === undefined) {
       input.value = String(fallback);
+      setSizeDraft(field, null);
       return;
     }
 
     input.value = String(value);
+    setSizeDraft(field, null);
+    markManuallySized(selectedImage.id);
     if (value !== fallback) {
-      // Once the user deliberately adjusts the size, stop offering the
-      // detection suggestion for this corner layout.
-      if (suggestionKey) dismissedSuggestionKey = suggestionKey;
       onSetGridSize(selectedImage.id, { [field]: value });
     }
   }
@@ -266,12 +327,14 @@
   }
 
   function handleResetCorners(): void {
-    dismissedSuggestionKey = null;
     if (selectedImage) onResetGridCorners(selectedImage.id);
   }
 
   function handleApplySuggestion(): void {
     if (!selectedImage || !gridSuggestion) return;
+    clearManuallySized(selectedImage.id);
+    columnsDraft = null;
+    rowsDraft = null;
     onSetGridSize(selectedImage.id, {
       columns: gridSuggestion.columns,
       rows: gridSuggestion.rows,
@@ -438,7 +501,8 @@
               min={MIN_GRID_SIZE}
               max={MAX_GRID_SIZE}
               step="1"
-              value={grid?.columns ?? DEFAULT_GRID_COLUMNS}
+              value={columnsDraft ?? grid?.columns ?? DEFAULT_GRID_COLUMNS}
+              oninput={(event) => handleGridSizeInput('columns', event)}
               onchange={(event) => updateGridSize('columns', event)}
             />
           </label>
@@ -454,7 +518,8 @@
               min={MIN_GRID_SIZE}
               max={MAX_GRID_SIZE}
               step="1"
-              value={grid?.rows ?? DEFAULT_GRID_ROWS}
+              value={rowsDraft ?? grid?.rows ?? DEFAULT_GRID_ROWS}
+              oninput={(event) => handleGridSizeInput('rows', event)}
               onchange={(event) => updateGridSize('rows', event)}
             />
           </label>
@@ -530,14 +595,12 @@
               rows: gridSuggestion.rows,
             })}
           </span>
-          {#if grid && (grid.columns !== gridSuggestion.columns || grid.rows !== gridSuggestion.rows)}
-            {#if suggestionKey && dismissedSuggestionKey !== suggestionKey}
-              <button class="button button-primary button-small" type="button" onclick={handleApplySuggestion}>
-                <Icon name="check" />
-                {t('Vorschlag übernehmen')}
-              </button>
-            {/if}
-          {:else}
+          {#if canApplySuggestion}
+            <button class="button button-primary button-small" type="button" onclick={handleApplySuggestion}>
+              <Icon name="check" />
+              {t('Vorschlag übernehmen')}
+            </button>
+          {:else if grid && !suggestionDiffersFromGrid && !emptySizeField}
             <span class="suggestion-applied" role="status" aria-live="polite">{t('übernommen')}</span>
           {/if}
         {:else}
