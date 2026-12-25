@@ -236,6 +236,8 @@ export interface Floss {
   number2?: string;
   symbolIcon?: string;
   symbolId?: string;
+  /** Optional colour swatch icon (#rrggbb) chosen instead of a symbol. */
+  symbolColor?: string;
   createdAt: string;
 }
 
@@ -361,6 +363,14 @@ export function normalizeSymbolId(value: unknown): string | undefined {
   return normalizeStitchSymbolId(value);
 }
 
+export function normalizeFlossColor(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return undefined;
+  const prefixed = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+  return /^#[0-9a-f]{6}$/i.test(prefixed) ? prefixed.toLowerCase() : undefined;
+}
+
 export interface CreateProjectOptions {
   id?: string;
   now?: Date;
@@ -403,6 +413,7 @@ export interface FlossInput {
   number2?: string;
   symbolIcon?: string;
   symbolId?: string;
+  symbolColor?: string;
 }
 
 export interface CreateFlossOptions {
@@ -433,6 +444,10 @@ export function createFloss(input: FlossInput = {}, options: CreateFlossOptions 
   const symbolId = normalizeSymbolId(input.symbolId);
   if (symbolId !== undefined) {
     floss.symbolId = symbolId;
+  }
+  const symbolColor = normalizeFlossColor(input.symbolColor);
+  if (symbolColor !== undefined) {
+    floss.symbolColor = symbolColor;
   }
 
   return floss;

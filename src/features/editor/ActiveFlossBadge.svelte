@@ -6,6 +6,7 @@
     getStitchTypeLabel,
   } from '../../domain/project/model';
   import { t } from '../../lib/i18n.svelte';
+  import FlossColorSwatch from '../../ui/FlossColorSwatch.svelte';
   import StitchSymbolSvg from '../../ui/StitchSymbolSvg.svelte';
   import StrandCount from './StrandCount.svelte';
 
@@ -26,6 +27,8 @@
   <span class="active-floss-icon" aria-hidden="true">
     {#if floss.symbolId}
       <StitchSymbolSvg symbolId={floss.symbolId} class="active-floss-vector" />
+    {:else if floss.symbolColor}
+      <FlossColorSwatch color={floss.symbolColor} />
     {:else if floss.symbolIcon}
       <img src={floss.symbolIcon} alt="" />
     {:else}

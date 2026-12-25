@@ -59,6 +59,27 @@ describe('project normalization security', () => {
     expect(normalized.keyFlossDiscards[0]?.previewImage).toBeUndefined();
   });
 
+  it('normalizes valid icon colors and strips invalid values', () => {
+    const project = createProject('Farben', { id: 'project-1' });
+    project.flosses = [
+      createFloss({ symbolColor: '#00897B' }, { id: 'color-safe' }),
+      {
+        ...createFloss({}, { id: 'color-invalid' }),
+        symbolColor: 'https://tracker.example/color.png',
+      },
+      {
+        ...createFloss({}, { id: 'color-normalize' }),
+        symbolColor: ' #D32F2F ',
+      },
+    ];
+
+    const normalized = normalizeProject(project);
+
+    expect(normalized.flosses[0]?.symbolColor).toBe('#00897b');
+    expect(normalized.flosses[1]?.symbolColor).toBeUndefined();
+    expect(normalized.flosses[2]?.symbolColor).toBe('#d32f2f');
+  });
+
   it('keeps valid image rotations and rejects invalid ones', () => {
     const project = createProject('Rotation', { id: 'project-1' });
     const baseImage = {

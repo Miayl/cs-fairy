@@ -26,6 +26,7 @@
   } from '../../domain/project/model';
   import { t } from '../../lib/i18n.svelte';
   import { downloadExtractedIconsExport } from '../../lib/images/extracted-icons-export';
+  import FlossColorSwatch from '../../ui/FlossColorSwatch.svelte';
   import Icon from '../../ui/Icon.svelte';
   import ModalDialog from '../../ui/ModalDialog.svelte';
   import StitchSymbolSvg from '../../ui/StitchSymbolSvg.svelte';
@@ -268,8 +269,13 @@
     editingIconId = null;
   }
 
+  function selectFlossColor(flossId: string, symbolColor: string): void {
+    onUpdate(flossId, { symbolColor });
+    editingIconId = null;
+  }
+
   function useExtractedIcon(flossId: string): void {
-    onUpdate(flossId, { symbolId: null });
+    onUpdate(flossId, { symbolId: null, symbolColor: null });
     editingIconId = null;
   }
 
@@ -536,6 +542,8 @@
               <span class="floss-icon" aria-hidden="true">
                 {#if floss.symbolId}
                   <StitchSymbolSvg symbolId={floss.symbolId} class="floss-vector-icon" />
+                {:else if floss.symbolColor}
+                  <FlossColorSwatch color={floss.symbolColor} />
                 {:else if floss.symbolIcon}
                   <img class="floss-symbol-icon" src={floss.symbolIcon} alt="" />
                 {:else}
@@ -620,6 +628,7 @@
       <FlossIconEditorDialog
         floss={editingIconFloss}
         onSelectSymbol={(symbolId) => selectStitchSymbol(editingIconFloss.id, symbolId)}
+        onSelectColor={(color) => selectFlossColor(editingIconFloss.id, color)}
         onUseExtracted={() => useExtractedIcon(editingIconFloss.id)}
         onClose={closeIconEditor}
       />

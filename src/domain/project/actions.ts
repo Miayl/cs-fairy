@@ -65,6 +65,7 @@ import {
   isStitchTypeId,
   type KeyFlossCandidate,
   type KeyFlossDiscard,
+  normalizeFlossColor,
   normalizeFlossCount,
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
@@ -352,6 +353,7 @@ export interface FlossChanges {
   number?: string;
   number2?: string;
   symbolId?: string | null;
+  symbolColor?: string | null;
 }
 
 export interface KeyFlossCandidateChanges {
@@ -591,6 +593,17 @@ export function applyProjectAction(
           delete floss.symbolId;
         } else {
           floss.symbolId = symbolId;
+          delete floss.symbolColor;
+        }
+      }
+
+      if ('symbolColor' in action.changes) {
+        const symbolColor = normalizeFlossColor(action.changes.symbolColor);
+        if (symbolColor === undefined) {
+          delete floss.symbolColor;
+        } else {
+          floss.symbolColor = symbolColor;
+          delete floss.symbolId;
         }
       }
       break;
