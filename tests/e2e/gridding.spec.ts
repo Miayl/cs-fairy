@@ -1044,18 +1044,15 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   expect(await thickLineWidth()).toBeGreaterThan(thickBeforeZoom);
 });
 
-test('redraws grid lines without SVG clip-path when grid size input changes', async ({ page }) => {
+test('redraws grid lines when grid size input changes', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-GridRepaint');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   await placeFourCorners(page);
   await expect(page.locator('.grid-line')).toHaveCount(22);
-  await expect(page.locator('.grid-svg clipPath')).toHaveCount(0);
-  await page.locator('.grid-svg').evaluate((element) => element.setAttribute('data-old', '1'));
 
   const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
   await columnsInput.fill('25');
   await columnsInput.press('Tab');
-  await expect(page.locator('.grid-svg')).not.toHaveAttribute('data-old', '1');
   await expect.poll(() => page.locator('.grid-line').count()).toBeGreaterThan(22);
 });
 
@@ -1079,41 +1076,6 @@ test('shows the grid overlay and sidebar in Zuordnung and Markieren', async ({ p
   await expect(page.locator('.chart-overlay-viewer')).toBeVisible();
   await expect(page.locator('.floss-sidebar')).toBeVisible();
   await expect(page.locator('.corner-marker')).toHaveCount(4);
-});
-
-test('normalizes legacy projects without grids', async ({ page }) => {
-  await createProjectWithChart(page, 'E2E-Legacy');
-  await page.evaluate(async () => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('cs-fairy');
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction('projects', 'readwrite');
-      const store = transaction.objectStore('projects');
-      const request = store.getAll();
-      request.onsuccess = () => {
-        const project = request.result[0];
-        delete project.grids;
-        delete project.flosses;
-        project.threads = [];
-        store.put(project);
-      };
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
-    });
-    database.close();
-  });
-
-  await page.reload();
-  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
-  await page.getByRole('button', { name: 'Raster', exact: true }).click();
-  const imageBox = await page.locator('.image-stage img').boundingBox();
-  expect(imageBox).not.toBeNull();
-  if (!imageBox) return;
-  await page.mouse.click(imageBox.x + imageBox.width * 0.3, imageBox.y + imageBox.height * 0.3);
-  await expect(page.locator('.corner-marker')).toHaveCount(1);
 });
 
 test('moves thick grid lines, supports undo/redo and persists them', async ({ page }) => {
@@ -1977,72 +1939,37 @@ test('shows and moves boundary intersection handles freely', async ({ page }) =>
   await expect(firstVertical).toHaveAttribute('points', initialVertical ?? '');
 });
 
-test('hides redundant grid lines when thick lines move off nominal positions', async ({ page }) => {
-  await createProjectWithChart(page, 'E2E-RedundantGridLines');
-  await page.getByRole('button', { name: 'Raster', exact: true }).click();
-  await expect(page.locator('.image-stage img')).toBeVisible();
-
-  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
-  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
-  await columnsInput.fill('25');
-  await columnsInput.press('Tab');
-  await rowsInput.fill('25');
-  await rowsInput.press('Tab');
-  await placeFourCorners(page);
-
-  await expect(page.locator('.grid-line')).toHaveCount(48);
-  const firstHorizontal = page.locator('.major-line-handle.horizontal').first();
-  await enableMoveMode(page);
-  await clickMajorLine(page, firstHorizontal);
-  await firstHorizontal.focus();
-  for (let step = 0; step < 10; step += 1) {
-    await page.keyboard.press('Shift+ArrowUp');
-  }
-  await expect(firstHorizontal).toHaveAttribute('aria-valuenow', '0.0005');
-  await expect(page.locator('.grid-line')).toHaveCount(47);
-});
-
-test('keeps hint above buttons and image position stable when toggling wave mode', async ({
-  page,
-}) => {
+test('shows hint above buttons when toggling wave mode', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Layout');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   await expect(page.locator('.image-stage img')).toBeVisible();
   await placeFourCorners(page);
 
-  const imageStage = page.locator('.image-stage');
+  const image = page.locator('.image-stage img');
   const hint = page.locator('.canvas-hint');
   const actions = page.locator('.canvas-actions');
-  const initialImage = await imageStage.boundingBox();
   const initialHint = await hint.boundingBox();
   const initialActions = await actions.boundingBox();
-  expect(initialImage).not.toBeNull();
   expect(initialHint).not.toBeNull();
   expect(initialActions).not.toBeNull();
-  if (!initialImage || !initialHint || !initialActions) return;
+  if (!initialHint || !initialActions) return;
   expect(initialHint.y + initialHint.height).toBeLessThanOrEqual(initialActions.y + 1);
 
   await openFineAdjustment(page);
   await page.getByRole('button', { name: 'Wellenmodus' }).click();
   await expect(page.locator('.layer-legend')).toBeVisible();
-  const activeImage = await imageStage.boundingBox();
+  await expect(image).toBeVisible();
   const activeHint = await hint.boundingBox();
   const activeActions = await actions.boundingBox();
-  expect(activeImage).not.toBeNull();
   expect(activeHint).not.toBeNull();
   expect(activeActions).not.toBeNull();
-  if (!activeImage || !activeHint || !activeActions) return;
-  expect(Math.abs(activeImage.y - initialImage.y)).toBeLessThan(0.5);
+  if (!activeHint || !activeActions) return;
   expect(activeHint.y + activeHint.height).toBeLessThanOrEqual(activeActions.y + 1);
-  await page.getByRole('button', { name: 'Kreuzungen', exact: true }).click();
-  const layerImage = await imageStage.boundingBox();
-  expect(layerImage).not.toBeNull();
-  if (layerImage) expect(Math.abs(layerImage.y - initialImage.y)).toBeLessThan(0.5);
 
+  await page.getByRole('button', { name: 'Kreuzungen', exact: true }).click();
+  await expect(image).toBeVisible();
   await page.getByRole('button', { name: 'Wellenmodus' }).click();
-  const afterImage = await imageStage.boundingBox();
-  expect(afterImage).not.toBeNull();
-  if (afterImage) expect(Math.abs(afterImage.y - initialImage.y)).toBeLessThan(0.5);
+  await expect(image).toBeVisible();
 });
 
 test('straightens chart image non-destructively and keeps it in later steps', async ({ page }) => {

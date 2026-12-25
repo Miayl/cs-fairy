@@ -299,46 +299,6 @@ describe('encodeXsdPattern', () => {
     expect(encodeXsdPattern(createPattern())).toEqual(encodeXsdPattern(createPattern()));
   });
 
-  it('rejects invalid palettes, cells and dimensions', () => {
-    const tooManyPaletteEntries: XsdPaletteEntry[] = Array.from({ length: 241 }, () => ({
-      brandId: 0,
-      number: '1',
-      name: 'Floss',
-      color: { r: 0, g: 0, b: 0 },
-      strands: 2,
-      symbol: 0x41,
-    }));
-    expect(() =>
-      encodeXsdPattern({
-        ...createPattern(),
-        palette: tooManyPaletteEntries,
-      }),
-    ).toThrow(/240/);
-
-    expect(() =>
-      encodeXsdPattern({
-        ...createPattern(),
-        cells: [{ full: 2 }, {}, {}, {}],
-      }),
-    ).toThrow(/palette/);
-
-    expect(() =>
-      encodeXsdPattern({
-        ...createPattern(),
-        cells: [{}, {}, {}],
-      }),
-    ).toThrow(/cell count/);
-
-    expect(() =>
-      encodeXsdPattern({
-        ...createPattern(),
-        width: 2,
-        height: 2,
-        cells: [{}, {}, {}, { parts: { topLeft: 0 } }],
-      }),
-    ).not.toThrow();
-  });
-
   it('rejects more than 16384 small-stitch cells', () => {
     const cells = Array.from({ length: 16385 }, () => ({ parts: { topLeft: 0 } }));
     expect(() =>

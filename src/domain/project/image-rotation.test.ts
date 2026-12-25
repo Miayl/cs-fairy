@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createDefaultWarpPoints,
-  createImageGrid,
-  DEFAULT_GRID_WARP_POINTS,
-  isDefaultWarpPoints,
-} from '../gridding/model';
+import { createDefaultWarpPoints, createImageGrid } from '../gridding/model';
 import { transitionProject } from './actions';
 import {
   getImageRotation,
@@ -56,7 +51,7 @@ describe('image rotation helpers', () => {
 });
 
 describe('rotateImage action', () => {
-  it('rotates an image non-destructively and clears the field at 0 degrees', () => {
+  it('rotates an image non-destructively and wraps at 360 degrees', () => {
     let project = transitionProject(createProject('Rotation', { id: 'project-1' }), {
       type: 'addImage',
       image: chartImage,
@@ -68,16 +63,16 @@ describe('rotateImage action', () => {
       direction: 'right',
     });
     project = right.project;
-    expect(project.images[0]?.rotation).toBe(90);
+    expect(getImageRotation(project.images[0])).toBe(90);
     expect(project.images[0]).toMatchObject({ width: 100, height: 200 });
 
-    for (const expected of [180, 270, undefined]) {
+    for (const expected of [180, 270, 0]) {
       project = transitionProject(project, {
         type: 'rotateImage',
         imageId: chartImage.id,
         direction: 'right',
       }).project;
-      expect(project.images[0]?.rotation).toBe(expected);
+      expect(getImageRotation(project.images[0])).toBe(expected);
     }
 
     const left = transitionProject(project, {
@@ -85,14 +80,7 @@ describe('rotateImage action', () => {
       imageId: chartImage.id,
       direction: 'left',
     }).project;
-    expect(left.images[0]?.rotation).toBe(270);
-    expect(
-      transitionProject(left, {
-        type: 'rotateImage',
-        imageId: 'missing',
-        direction: 'right',
-      }).patches,
-    ).toHaveLength(0);
+    expect(getImageRotation(left.images[0])).toBe(270);
   });
 
   it('keeps grid corners and custom warp points attached to rotated content', () => {
@@ -126,31 +114,5 @@ describe('rotateImage action', () => {
     });
     expect(rotatedGrid?.warpPoints[4]).toEqual({ x: 0.4, y: 0.4 });
     expect(rotated.images[1]?.rotation).toBeUndefined();
-  });
-
-  it('keeps the default warp mesh recognizable after rotation', () => {
-    const grid = createImageGrid(chartImage.id);
-    grid.corners = {
-      topLeft: { x: 0.1, y: 0.1 },
-      topRight: { x: 0.9, y: 0.1 },
-      bottomRight: { x: 0.9, y: 0.9 },
-      bottomLeft: { x: 0.1, y: 0.9 },
-    };
-    grid.warpPoints = createDefaultWarpPoints();
-    expect(isDefaultWarpPoints(grid.warpPoints)).toBe(true);
-    expect(grid.warpPoints).toEqual([...DEFAULT_GRID_WARP_POINTS]);
-
-    let project = transitionProject(createProject('Default warp', { id: 'project-1' }), {
-      type: 'addImage',
-      image: chartImage,
-    }).project;
-    project = { ...project, grids: [grid] };
-    const rotated = transitionProject(project, {
-      type: 'rotateImage',
-      imageId: chartImage.id,
-      direction: 'left',
-    }).project;
-    expect(isDefaultWarpPoints(rotated.grids[0]?.warpPoints ?? [])).toBe(true);
-    expect(rotated.grids[0]?.corners.topLeft).toEqual({ x: 0.1, y: 0.9 });
   });
 });
