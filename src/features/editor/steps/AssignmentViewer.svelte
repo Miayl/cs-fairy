@@ -13,7 +13,6 @@
     type FlossAssignment,
     type GridCellRef,
     getFlossBrandLabel,
-    getFlossIconText,
     getImageDisplayName,
     getStitchTypeLabel,
     gridCellKey,
@@ -31,9 +30,9 @@
   import { t } from '../../../lib/i18n.svelte';
   import type { ProjectImage } from '../../../domain/project/model';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
-  import StitchSymbolSvg from '../../../ui/StitchSymbolSvg.svelte';
   import Icon from '../../../ui/Icon.svelte';
   import { captureFocus, restoreFocus } from '../../../ui/focus-return';
+  import ActiveFlossBadge from '../ActiveFlossBadge.svelte';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
@@ -520,23 +519,7 @@
 
       <div class="assignment-active">
         {#if activeFloss}
-          <span class="active-floss-icon" aria-hidden="true">
-            {#if activeFloss.symbolId}
-              <StitchSymbolSvg symbolId={activeFloss.symbolId} class="active-floss-vector" />
-            {:else if activeFloss.symbolIcon}
-              <img src={activeFloss.symbolIcon} alt="" />
-            {:else}
-              {getFlossIconText(activeFloss)}
-            {/if}
-          </span>
-          <span class="active-floss-text">
-            <span>{t('Aktives Garn:')}</span>
-            <strong>
-              {getStitchTypeLabel(activeFloss.stitchType)} · {getFlossBrandLabel(activeFloss.brand)}{activeFloss.number
-                ? ` · ${activeFloss.number}`
-                : ''}
-            </strong>
-          </span>
+          <ActiveFlossBadge floss={activeFloss} />
         {:else}
           {#if splitMode}{t('Noch kein Garn ausgewählt – bereits zugeordnete Kästchen oder Dreiecke aktivieren ihr Garn, andere Klicks in eine Ecke legen ein neues Garn an.')}{:else}{t('Noch kein Garn ausgewählt – bereits zugeordnete Kästchen aktivieren ihr Garn, andere Klicks legen ein neues Garn an.')}{/if}
         {/if}
@@ -887,47 +870,9 @@
     display: flex;
     flex: 1 1 16rem;
     align-items: center;
-    gap: 0.55rem;
+    min-width: 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-  }
-
-  .active-floss-icon {
-    display: inline-grid;
-    flex: 0 0 auto;
-    width: 2.15rem;
-    height: 2.15rem;
-    place-content: center;
-    overflow: hidden;
-    border: 1px solid var(--color-border);
-    border-radius: 0.4rem;
-    background: var(--color-surface);
-    color: var(--color-accent);
-    font-size: var(--font-size-xs);
-    font-weight: 700;
-  }
-
-  .active-floss-icon img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .active-floss-icon :global(.active-floss-vector) {
-    width: 1.7rem;
-    height: 1.7rem;
-    color: var(--color-text);
-  }
-
-  .active-floss-text {
-    display: grid;
-    gap: 0.05rem;
-    min-width: 0;
-  }
-
-  .assignment-active strong {
-    color: var(--color-text);
   }
 
   .assignment-hint-row {

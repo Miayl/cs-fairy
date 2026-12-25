@@ -29,6 +29,7 @@
       | 'diagonal-slash'
       | 'split-cell'
       | 'straighten'
+      | 'strands'
       | 'sun'
       | 'moon'
       | 'trash'
@@ -170,6 +171,10 @@
     <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z" />
     <path d="M17 21v-8H7v8" />
     <path d="M7 3v5h8" />
+  {:else if name === 'strands'}
+    <path d="M4 6c4 2 12 2 16 0" />
+    <path d="M4 12c4 2 12 2 16 0" />
+    <path d="M4 18c4 2 12 2 16 0" />
   {:else if name === 'straighten'}
     <path d="M5 4h14l2 16H3L5 4Z" />
     <path d="M12 4v16" />

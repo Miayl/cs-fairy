@@ -262,6 +262,11 @@ step 2).
   - Incorrect candidates can be removed.
   - Accepted candidates are marked as associated cells.
 - **Manual assignment:** Cells can also be added manually.
+- **Active floss display:** Assignment and Marking show the active floss
+  identically with its symbol, stitch type, optional number(s) and strand
+  count as a compact number with a strand icon; the brand and the word
+  “strands” are omitted visually, while the strand count keeps its accessible
+  full label.
 - **Floss selection:** Clicking a floss in the sidebar activates it for assignment
   and marking; clicking the active floss again deactivates it (also after
   reloading a project). The sidebar scrolls the active floss into view when
