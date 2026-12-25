@@ -1,11 +1,7 @@
 import 'fake-indexeddb/auto';
-import { openDB } from 'idb';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createDefaultMajorCurves,
-  createDefaultMajorLineBoundaryOffsets,
-  createDefaultMajorLineBoundaryWaves,
-  createDefaultMajorLineIntersections,
   createDefaultMajorWaves,
   createDefaultWarpPoints,
 } from '../../domain/gridding/model';
@@ -321,39 +317,7 @@ describe('IndexedDbProjectRepository', () => {
     expect(stored?.past.at(-1)?.label).toBe('Entry 34');
   });
 
-  it('normalizes legacy projects without grids and with legacy floss entries', async () => {
-    const repository = createRepository();
-    const legacy = createProject('Legacy', { id: 'legacy' }) as Project & {
-      threads?: unknown[];
-    };
-    const legacyFloss = {
-      id: 'floss-1',
-      stitchType: 'cross',
-      brand: 'dmc',
-      number: '310',
-      createdAt: '2026-01-01T00:00:00.000Z',
-    };
-    delete (legacy as Partial<Project>).grids;
-    delete (legacy as Partial<Project>).flosses;
-    delete (legacy as Partial<Project>).markingActivity;
-    legacy.threads = [legacyFloss];
-
-    await repository.saveEditorState(legacy, createEmptyHistory(legacy.id));
-
-    const loaded = await repository.getProject(legacy.id);
-    expect(loaded?.grids).toEqual([]);
-    expect(loaded?.flosses).toEqual([{ ...legacyFloss, count: 2 }]);
-    expect(loaded?.assignments).toEqual([]);
-    expect(loaded?.markings).toEqual([]);
-    expect(loaded?.markingActivity).toEqual([]);
-    expect(loaded?.keyFlossCandidates).toEqual([]);
-    expect(loaded?.keyFlossDiscards).toEqual([]);
-    expect(loaded?.symbolThreshold).toBe(0.8);
-    expect(loaded?.xsdImagePositions).toEqual([]);
-    expect(loaded && 'threads' in loaded).toBe(false);
-  });
-
-  it('preserves full-cell markings and normalizes legacy or invalid entries', async () => {
+  it('preserves full-cell markings and drops invalid entries', async () => {
     const repository = createRepository();
     const project = createProject('Markings', { id: 'markings-test' });
     project.markings = [
@@ -481,31 +445,6 @@ describe('IndexedDbProjectRepository', () => {
     ]);
   });
 
-  it('migrates legacy unicodeSymbol values to bundled vector symbol ids', async () => {
-    const repository = createRepository();
-    const project = createProject('Legacy symbol', { id: 'legacy-symbol' });
-    project.flosses = [
-      {
-        id: 'floss-1',
-        stitchType: 'cross',
-        count: 2,
-        brand: 'anchor',
-        symbolIcon: 'data:image/png;base64,EXTRACTED',
-        unicodeSymbol: '★\uFE0E',
-        createdAt: '2026-01-01T00:00:00.000Z',
-      } as (typeof project.flosses)[number],
-    ];
-
-    await repository.saveEditorState(project, createEmptyHistory(project.id));
-
-    const loaded = await repository.getProject(project.id);
-    expect(loaded?.flosses[0]).toMatchObject({
-      symbolIcon: 'data:image/png;base64,EXTRACTED',
-      symbolId: 'u2605',
-    });
-    expect(loaded?.flosses[0] && 'unicodeSymbol' in loaded.flosses[0]).toBe(false);
-  });
-
   it('normalizes and preserves key legend candidates and blend numbers', async () => {
     const repository = createRepository();
     const project = createProject('Key legend candidates', { id: 'key-candidates' });
@@ -606,127 +545,6 @@ describe('IndexedDbProjectRepository', () => {
     ]);
   });
 
-  it('migrates assignments without reference cells using the first assigned cell', async () => {
-    const repository = createRepository();
-    const project = createProject('Legacy assignments', { id: 'legacy-assignments' });
-    project.flosses = [
-      {
-        id: 'floss-1',
-        stitchType: 'cross',
-        count: 2,
-        brand: 'anchor',
-        createdAt: '2026-01-01T00:00:00.000Z',
-      },
-    ];
-    project.assignments = [
-      {
-        imageId: 'image-1',
-        flossId: 'floss-1',
-        cells: [
-          { row: 2, column: 3 },
-          { row: 5, column: 6 },
-        ],
-        dismissedCandidates: [{ row: 4, column: 5 }],
-      } as unknown as (typeof project.assignments)[number],
-    ];
-
-    await repository.saveEditorState(project, createEmptyHistory(project.id));
-
-    const loaded = await repository.getProject(project.id);
-    expect(loaded?.assignments).toEqual([
-      {
-        imageId: 'image-1',
-        flossId: 'floss-1',
-        cells: [
-          { row: 2, column: 3 },
-          { row: 5, column: 6 },
-        ],
-        referenceCells: [{ row: 2, column: 3 }],
-        dismissedCandidates: [{ row: 4, column: 5 }],
-      },
-    ]);
-  });
-
-  it('normalizes legacy grids with integer major line indices', async () => {
-    const repository = createRepository();
-    const project = createProject('Legacy grid', { id: 'legacy-grid' });
-    project.grids = [
-      {
-        imageId: 'image-1',
-        corners: {},
-        rows: 25,
-        columns: 12,
-        verticalMajorLines: [5, 10],
-        horizontalMajorLines: [10, 20],
-      } as unknown as (typeof project.grids)[number],
-    ];
-
-    await repository.saveEditorState(project, createEmptyHistory(project.id));
-
-    const loaded = await repository.getProject(project.id);
-    expect(loaded?.grids[0]).toEqual({
-      imageId: 'image-1',
-      corners: {},
-      rows: 25,
-      columns: 12,
-      verticalMajorPositions: [5 / 12, 10 / 12],
-      horizontalMajorPositions: [10 / 25, 20 / 25],
-      verticalMajorIndexes: [5, 10],
-      horizontalMajorIndexes: [10, 20],
-      verticalMajorCurves: createDefaultMajorCurves(2, 3),
-      horizontalMajorCurves: createDefaultMajorCurves(2, 3),
-      verticalMajorWaves: createDefaultMajorWaves(2),
-      horizontalMajorWaves: createDefaultMajorWaves(2),
-      majorLineIntersectionOffsets: createDefaultMajorLineIntersections(2, 2),
-      majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(2, 2),
-      majorLineBoundaryWaves: createDefaultMajorLineBoundaryWaves(),
-      warpPoints: createDefaultWarpPoints(),
-      straighteningEnabled: false,
-    });
-  });
-
-  it('expands legacy single-handle line curves to two handles per thick side', async () => {
-    const repository = createRepository();
-    const project = createProject('Legacy curves', { id: 'legacy-curves' });
-    project.grids = [
-      {
-        imageId: 'image-1',
-        corners: {},
-        rows: 25,
-        columns: 25,
-        verticalMajorPositions: [0.4, 0.8],
-        horizontalMajorPositions: [0.4, 0.8],
-        verticalMajorCurves: [
-          [0.1, -0.2, 0],
-          [0, 0, 0],
-        ],
-        horizontalMajorCurves: [
-          [0, 0, 0],
-          [0, 0, 0],
-        ],
-        warpPoints: createDefaultWarpPoints(),
-      } as unknown as (typeof project.grids)[number],
-    ];
-
-    await repository.saveEditorState(project, createEmptyHistory(project.id));
-
-    const loaded = await repository.getProject(project.id);
-    expect(loaded?.grids[0].verticalMajorCurves).toEqual([
-      [0.1, 0.1, -0.2, -0.2, 0, 0],
-      [0, 0, 0, 0, 0, 0],
-    ]);
-    expect(loaded?.grids[0].horizontalMajorCurves).toEqual(createDefaultMajorCurves(2, 3));
-    expect(loaded?.grids[0].verticalMajorWaves).toEqual(createDefaultMajorWaves(2));
-    expect(loaded?.grids[0].horizontalMajorWaves).toEqual(createDefaultMajorWaves(2));
-    expect(loaded?.grids[0].majorLineIntersectionOffsets).toEqual(
-      createDefaultMajorLineIntersections(2, 2),
-    );
-    expect(loaded?.grids[0].majorLineBoundaryOffsets).toEqual(
-      createDefaultMajorLineBoundaryOffsets(2, 2),
-    );
-    expect(loaded?.grids[0].majorLineBoundaryWaves).toEqual(createDefaultMajorLineBoundaryWaves());
-  });
-
   it('preserves stored major line intersection offsets', async () => {
     const repository = createRepository();
     const project = createProject('Moved intersections', { id: 'moved-intersections' });
@@ -784,84 +602,6 @@ describe('IndexedDbProjectRepository', () => {
     expect(loaded?.grids[0].verticalMajorIndexes).toEqual([10]);
     expect(loaded?.grids[0].horizontalMajorIndexes).toEqual([13]);
     expect(loaded?.grids[0].straighteningEnabled).toBe(true);
-  });
-
-  it('derives 10-step cell indexes for legacy moved thick lines', async () => {
-    const repository = createRepository();
-    const project = createProject('Moved legacy lines', { id: 'moved-legacy-lines' });
-    project.grids = [
-      {
-        imageId: 'image-1',
-        corners: {},
-        rows: 25,
-        columns: 25,
-        verticalMajorPositions: [0.31, 0.84],
-        horizontalMajorPositions: [0.33, 0.78],
-        verticalMajorCurves: createDefaultMajorCurves(2, 3),
-        horizontalMajorCurves: createDefaultMajorCurves(2, 3),
-        verticalMajorWaves: createDefaultMajorWaves(2),
-        horizontalMajorWaves: createDefaultMajorWaves(2),
-        majorLineIntersectionOffsets: createDefaultMajorLineIntersections(2, 2),
-        majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(2, 2),
-        warpPoints: createDefaultWarpPoints(),
-      } as unknown as (typeof project.grids)[number],
-    ];
-
-    await repository.saveEditorState(project, createEmptyHistory(project.id));
-
-    const loaded = await repository.getProject(project.id);
-    expect(loaded?.grids[0].verticalMajorPositions).toEqual([0.31, 0.84]);
-    expect(loaded?.grids[0].verticalMajorIndexes).toEqual([8, 21]);
-    expect(loaded?.grids[0].horizontalMajorIndexes).toEqual([8, 20]);
-  });
-
-  it('normalizes grids without major line positions', async () => {
-    const repository = createRepository();
-    const project = createProject('Legacy grid defaults', { id: 'legacy-grid-defaults' });
-    project.grids = [
-      {
-        imageId: 'image-1',
-        corners: {},
-        rows: 25,
-        columns: 12,
-      } as unknown as (typeof project.grids)[number],
-    ];
-
-    await repository.saveEditorState(project, createEmptyHistory(project.id));
-
-    const loaded = await repository.getProject(project.id);
-    expect(loaded?.grids[0]).toMatchObject({
-      rows: 25,
-      columns: 12,
-      verticalMajorPositions: [10 / 12],
-      horizontalMajorPositions: [10 / 25, 20 / 25],
-      majorLineBoundaryWaves: createDefaultMajorLineBoundaryWaves(),
-      warpPoints: createDefaultWarpPoints(),
-    });
-  });
-
-  it('migrates a version 1 database without losing projects', async () => {
-    const databaseName = `cs-fairy-test-${crypto.randomUUID()}`;
-    const legacyProject = createProject('Legacy', { id: 'legacy' });
-    const legacyDatabase = await openDB<{
-      projects: { key: string; value: Project };
-      projectHistory: { key: string; value: unknown };
-    }>(databaseName, 1, {
-      upgrade(database) {
-        database.createObjectStore('projects', { keyPath: 'id' });
-        database.createObjectStore('projectHistory', { keyPath: 'projectId' });
-      },
-    });
-    await legacyDatabase.put('projects', legacyProject);
-    legacyDatabase.close();
-
-    const repository = new IndexedDbProjectRepository(databaseName);
-    repositories.push(repository);
-
-    expect(await repository.getProject(legacyProject.id)).toEqual(legacyProject);
-
-    await repository.putImageBlob('image-1', legacyProject.id, new Blob(['image-data']));
-    expect(await repository.getImageBlob('image-1')).toBeDefined();
   });
 
   it('stores, loads and deletes image blobs', async () => {

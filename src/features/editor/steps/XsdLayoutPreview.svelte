@@ -89,8 +89,7 @@
     opacity: 0.45;
   }
 
-  .xsd-preview-cell :global(.xsd-layout-thumb),
-  .xsd-preview-cell :global(.xsd-layout-thumb-placeholder) {
+  .xsd-preview-cell :global(.xsd-layout-thumb-frame) {
     height: 2.1rem;
     border-radius: 0;
   }
@@ -101,8 +100,7 @@
     }
 
     .xsd-preview-cell,
-    .xsd-preview-cell :global(.xsd-layout-thumb),
-    .xsd-preview-cell :global(.xsd-layout-thumb-placeholder) {
+    .xsd-preview-cell :global(.xsd-layout-thumb-frame) {
       min-height: 2.6rem;
       height: 2.6rem;
     }

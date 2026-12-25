@@ -1,5 +1,6 @@
 import { strFromU8, strToU8, unzipSync, type Zippable, zipSync } from 'fflate';
 import packageInfo from '../../../package.json';
+import { isImageRotation } from '../../domain/project/image-rotation';
 import type { Project } from '../../domain/project/model';
 import { sha256Hex } from '../crypto/sha256';
 import { extensionForImageMimeType } from '../images/image-mime';
@@ -486,6 +487,7 @@ export async function decodeProjectArchive(
       typeof image.width !== 'number' ||
       typeof image.height !== 'number' ||
       typeof image.createdAt !== 'string' ||
+      (image.rotation !== undefined && !isImageRotation(image.rotation)) ||
       (image.kind !== 'chart' && image.kind !== 'key') ||
       projectImageIds.has(image.id)
     ) {

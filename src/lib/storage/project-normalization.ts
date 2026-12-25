@@ -18,6 +18,7 @@ import {
   normalizeMajorLineIntersections,
   normalizeMajorWaves,
 } from '../../domain/gridding/model';
+import { isImageRotation } from '../../domain/project/image-rotation';
 import {
   DEFAULT_STITCH_TYPE,
   DEFAULT_SYMBOL_THRESHOLD,
@@ -541,7 +542,8 @@ function normalizeProjectImages(value: unknown): ProjectImage[] {
       image.height <= 0 ||
       typeof image.createdAt !== 'string' ||
       (image.displayName !== undefined && typeof image.displayName !== 'string') ||
-      (image.description !== undefined && typeof image.description !== 'string')
+      (image.description !== undefined && typeof image.description !== 'string') ||
+      (image.rotation !== undefined && !isImageRotation(image.rotation))
     ) {
       continue;
     }

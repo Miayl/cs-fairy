@@ -1,5 +1,6 @@
 import { isGridComplete } from '../../domain/gridding/model';
 import { createId } from '../../domain/id';
+import { getImageRotation } from '../../domain/project/image-rotation';
 import type { Project } from '../../domain/project/model';
 import { makeUniqueProjectName } from '../../domain/project/project-name';
 import { createEmptyHistory } from '../history/project-history';
@@ -81,6 +82,7 @@ export function createProjectCopy(
     return { imageId, blob: image.blob };
   });
 
+  const copiedImagesById = new Map(copied.images.map((image) => [image.id, image]));
   const copiedRectifiedImages = (options.rectifiedImages ?? [])
     .map((rectified) => {
       const imageId = imageIdMap.get(rectified.imageId);
@@ -91,7 +93,7 @@ export function createProjectCopy(
       if (!grid || !isGridComplete(grid.corners)) return null;
       return {
         imageId,
-        gridKey: getRectificationKey(grid),
+        gridKey: getRectificationKey(grid, getImageRotation(copiedImagesById.get(imageId))),
         blob: rectified.blob,
       };
     })

@@ -209,6 +209,11 @@ initially on Firefox and Chromium-based browsers.
   the image card, are kept in the project (archive/sync), shown on the card
   and in the fullscreen view, and display names are used in image selectors,
   lists and statistics.
+- Images can be rotated non-destructively in 90° steps (clockwise or
+  counterclockwise) directly on the image card and in the fullscreen view. The
+  rotation is undoable, stored in the project (archive/sync), and applied
+  consistently to previews, Grid, Assignment, Marking, legend extraction and
+  export; existing grid geometry stays attached to the rotated image content.
 - Images are distinguished into two types:
   - **Chart images:** Serve as the basis for Grid, Assignment and Marking.
   - **Legends:** Serve as a reference (e.g. the original legend) and for
@@ -495,7 +500,8 @@ step 2).
     when local and remote changes diverge; `.csfairy` remains an independent
     backup.
 - **Images:** Import via file selection or drag & drop, chart image/legend type,
-  sorting, removing, fullscreen view with zoom and pan, overlay,
+  sorting, removing, non-destructive 90° rotation on the card and in fullscreen
+  view, fullscreen view with zoom and pan, overlay,
   HEIC/HEIF conversion to PNG, legends as reference and extraction source.
 - **Grid:**
   - Set/move/reset grid corners, magnifier and toggleable

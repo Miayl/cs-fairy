@@ -661,6 +661,7 @@
         <GriddingCanvas
           src={chartView.imageUrl}
           fileName={getImageDisplayName(selectedImage)}
+          rotation={chartView.imageRotation}
           {grid}
           readOnly
         />

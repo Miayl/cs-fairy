@@ -2,6 +2,9 @@ import { t } from '../../lib/i18n.svelte';
 import { normalizeStitchSymbolId } from '../../lib/symbols/stitch-symbols';
 import type { ImageGrid } from '../gridding/model';
 import { createId } from '../id';
+import type { ImageRotation } from './image-rotation';
+
+export type { ImageRotation, ImageRotationDirection } from './image-rotation';
 
 export const PROJECT_STEPS = [
   'images',
@@ -93,6 +96,8 @@ export interface ProjectImage {
   size: number;
   width: number;
   height: number;
+  /** Optional non-destructive clockwise rotation of the original image. */
+  rotation?: ImageRotation;
   createdAt: string;
 }
 

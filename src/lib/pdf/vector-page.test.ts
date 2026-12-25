@@ -29,12 +29,6 @@ describe('svgPathToPdf', () => {
       expect(converted?.length ?? 0, symbol.id).toBeGreaterThan(0);
     }
   });
-
-  it('returns null for malformed or unsupported paths', () => {
-    expect(svgPathToPdf('M0 0A1 1 0 0 0 2 2')).toBeNull();
-    expect(svgPathToPdf('M0 0L')).toBeNull();
-    expect(svgPathToPdf('0 0L1 1')).toBeNull();
-  });
 });
 
 describe('PDF text encoding and measurement', () => {

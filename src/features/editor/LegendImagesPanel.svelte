@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getImageRotation } from '../../domain/project/image-rotation';
   import { getImageDisplayName, type ProjectImage } from '../../domain/project/model';
   import { t } from '../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
@@ -102,6 +103,7 @@
         src={legendImage.url}
         alt={getImageDisplayName(selectedImage)}
         title={t('Legende als Referenz')}
+        rotation={getImageRotation(selectedImage)}
         bind:zoom
       />
     {/if}

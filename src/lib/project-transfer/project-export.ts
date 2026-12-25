@@ -1,4 +1,5 @@
 import { isGridComplete } from '../../domain/gridding/model';
+import { getImageRotation } from '../../domain/project/image-rotation';
 import type { Project } from '../../domain/project/model';
 import { getRectificationKey } from '../image/rectify';
 import type { ProjectRepository } from '../storage/project-repository';
@@ -27,7 +28,7 @@ export async function exportProjectToArchive(
     const grid = gridsByImage.get(image.id);
     if (!grid || !isGridComplete(grid.corners)) continue;
     const rectified = await repository.getRectifiedImage(image.id);
-    if (rectified && rectified.gridKey === getRectificationKey(grid)) {
+    if (rectified && rectified.gridKey === getRectificationKey(grid, getImageRotation(image))) {
       rectifiedImages.push({
         imageId: image.id,
         gridKey: rectified.gridKey,

@@ -377,6 +377,7 @@
         <GriddingCanvas
           src={view.imageUrl}
           fileName={getImageDisplayName(view.selectedImage)}
+          rotation={view.imageRotation}
           grid={selectedGrid}
           readOnly
         />

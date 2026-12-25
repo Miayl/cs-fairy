@@ -1,6 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import {
+    getImageRotation,
+    type ImageRotationDirection,
+  } from '../../../domain/project/image-rotation';
+  import {
     getImageDisplayName,
     type ImageKind,
     type ProjectImage,
@@ -30,6 +34,7 @@
       changes: { displayName?: string; description?: string },
     ) => void;
     onMoveImage: (imageId: string, toIndex: number) => void;
+    onRotateImage: (imageId: string, direction: ImageRotationDirection) => void;
   }
 
   let {
@@ -43,6 +48,7 @@
     onChangeImageKind,
     onUpdateImageDetails,
     onMoveImage,
+    onRotateImage,
   }: Props = $props();
 
   let importKind = $state<ImageKind>('chart');
@@ -51,11 +57,15 @@
   let importErrors = $state<string[]>([]);
   let dragActive = $state(false);
   let fileInput: HTMLInputElement | undefined = $state();
-  let viewing = $state<{ image: ProjectImage; url: string } | null>(null);
+  let viewingId = $state<string | null>(null);
+  let viewingUrl = $state<string | null>(null);
   let layoutDialogOpen = $state(false);
 
   const chartImages = $derived(images.filter((image) => image.kind === 'chart'));
   const keyImages = $derived(images.filter((image) => image.kind === 'key'));
+  const viewingImage = $derived(
+    viewingId ? (images.find((image) => image.id === viewingId) ?? null) : null,
+  );
   let rememberedChartImageId = $state<string | null>(
     untrack(() => readChartSelection(selectionStorageKey)),
   );
@@ -140,11 +150,13 @@
       rememberedChartImageId = image.id;
       writeChartSelection(selectionStorageKey, image.id);
     }
-    viewing = { image, url };
+    viewingId = image.id;
+    viewingUrl = url;
   }
 
   function closeLightbox(): void {
-    viewing = null;
+    viewingId = null;
+    viewingUrl = null;
   }
 </script>
 
@@ -253,6 +265,7 @@
               onKindChange={onChangeImageKind}
               onUpdateDetails={onUpdateImageDetails}
               onMove={moveImage}
+              onRotate={onRotateImage}
               onRemove={onRemoveImage}
             />
           </li>
@@ -287,6 +300,7 @@
               onKindChange={onChangeImageKind}
               onUpdateDetails={onUpdateImageDetails}
               onMove={moveImage}
+              onRotate={onRotateImage}
               onRemove={onRemoveImage}
             />
           </li>
@@ -296,11 +310,13 @@
   </section>
 {/if}
 
-{#if viewing}
+{#if viewingImage && viewingUrl}
   <ImageLightbox
-    src={viewing.url}
-    title={getImageDisplayName(viewing.image)}
-    description={viewing.image.description}
+    src={viewingUrl}
+    title={getImageDisplayName(viewingImage)}
+    description={viewingImage.description}
+    rotation={getImageRotation(viewingImage)}
+    onRotate={(direction) => onRotateImage(viewingImage.id, direction)}
     onClose={closeLightbox}
   />
 {/if}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { getImageRotation } from '../../domain/project/image-rotation';
   import type { KeyFlossCandidateChanges } from '../../domain/project/actions';
   import {
     findBestFlossMatch,
@@ -484,6 +485,7 @@
     try {
       const result = await scanKeyLegendDetailed(keyImage.url, region, {
         symbolSide,
+        rotation: getImageRotation(selectedKeyImage),
         onProgress: handleScanProgress,
       });
       const scannedDiscards: KeyFlossDiscard[] = result.discarded.map((entry, index) => ({
@@ -777,6 +779,7 @@
                   src={keyImage.url}
                   alt={getImageDisplayName(selectedKeyImage)}
                   title={t('Legendenbereich in der Legende markieren')}
+                  rotation={getImageRotation(selectedKeyImage)}
                   bind:zoom={keyPreviewZoom}
                   overlay={regionOverlay}
                 />

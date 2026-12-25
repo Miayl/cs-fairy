@@ -587,6 +587,12 @@ const EN: Record<string, string> = {
   '{name} nach unten verschieben': 'Move {name} down',
   'Nach unten': 'Move down',
   '{name} entfernen': 'Remove {name}',
+  'Nach links drehen': 'Rotate left',
+  'Nach rechts drehen': 'Rotate right',
+  '{name} nach links drehen': 'Rotate {name} left',
+  '{name} nach rechts drehen': 'Rotate {name} right',
+  'Bild nach links drehen': 'Rotate image left',
+  'Bild nach rechts drehen': 'Rotate image right',
   'Bitte eine Cloud-URL angeben.': 'Please enter a Cloud URL.',
   'Die Cloud-URL ist ungültig.': 'The Cloud URL is invalid.',
   'Die Cloud-URL muss mit http:// oder https:// beginnen.':

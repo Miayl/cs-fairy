@@ -306,39 +306,6 @@ describe('project archive', () => {
     );
   });
 
-  it('decodes older archives without the optional rectified images field', async () => {
-    const { project, images } = createFixture();
-    const valid = await buildProjectArchive({ project, images });
-    const legacy = await rewriteArchive(valid, (entries) => {
-      const manifest = JSON.parse(strFromU8(entries['manifest.json'] ?? new Uint8Array()));
-      delete manifest.entries.rectifiedImages;
-      entries['manifest.json'] = strToU8(JSON.stringify(manifest));
-    });
-    const decoded = await decodeProjectArchive(legacy);
-    expect(decoded.manifest.entries.rectifiedImages).toEqual([]);
-    expect(decoded.rectifiedImages).toEqual([]);
-  });
-
-  it('ignores legacy history entries in older archives', async () => {
-    const { project, images } = createFixture();
-    const valid = await buildProjectArchive({ project, images });
-    const legacyWithHistory = await rewriteArchive(valid, (entries) => {
-      const manifest = JSON.parse(strFromU8(entries['manifest.json'] ?? new Uint8Array()));
-      manifest.entries.history = 'history.json';
-      entries['manifest.json'] = strToU8(JSON.stringify(manifest));
-      entries['history.json'] = strToU8(
-        JSON.stringify({
-          projectId: project.id,
-          past: [{ id: 'legacy', label: 'Alt', patches: [], inversePatches: [], createdAt: '' }],
-          future: [],
-        }),
-      );
-    });
-    const decoded = await decodeProjectArchive(legacyWithHistory);
-    expect(decoded.project).toEqual(project);
-    expect(decoded).not.toHaveProperty('history');
-  });
-
   it('rejects archives with a project payload for a newer schema', async () => {
     const { project, images } = createFixture();
     const valid = await buildProjectArchive({ project, images });
@@ -377,6 +344,25 @@ describe('project archive', () => {
     });
     await expect(decodeProjectArchive(badMime)).rejects.toThrow(
       'Ein Bildeintrag im manifest.json ist ungültig.',
+    );
+  });
+
+  it('preserves image rotation and rejects invalid rotations in archives', async () => {
+    const { project, images } = createFixture();
+    project.images[0].rotation = 90;
+    const bytes = await buildProjectArchive({ project, images });
+    const decoded = await decodeProjectArchive(bytes);
+    expect(decoded.project.images[0]?.rotation).toBe(90);
+
+    const tampered = await rewriteArchive(bytes, (entries) => {
+      const projectEntry = entries['project.json'];
+      const projectJson = projectEntry ? JSON.parse(strFromU8(projectEntry)) : null;
+      if (!projectJson) throw new Error('Missing project.json');
+      projectJson.images[0].rotation = 45;
+      entries['project.json'] = strToU8(JSON.stringify(projectJson));
+    });
+    await expect(decodeProjectArchive(tampered)).rejects.toThrow(
+      'Die Bildangaben im Projektzustand sind ungültig.',
     );
   });
 

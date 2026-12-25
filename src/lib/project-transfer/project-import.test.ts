@@ -149,6 +149,36 @@ describe('project copy', () => {
     expect(project.images.map((image) => image.id)).toEqual(['image-chart', 'image-key']);
     expect(project.keyFlossCandidates[0]?.id).toBe('image-key:legend-row:0');
   });
+
+  it('uses the rotated image when keying a copied rectified image', () => {
+    const project = createFixture();
+    project.images[0].rotation = 270;
+    const copied = createProjectCopy(
+      project,
+      [{ imageId: 'image-chart', blob: new Blob(['abc'], { type: 'image/png' }) }],
+      {
+        now: new Date('2026-05-06T07:08:09.000Z'),
+        createId: (() => {
+          const ids = ['project-copy', 'image-chart-copy', 'image-key-copy'];
+          return () => ids.shift() ?? 'extra';
+        })(),
+        rectifiedImages: [
+          {
+            imageId: 'image-chart',
+            gridKey: 'old-grid-key',
+            blob: new Blob(['rectified'], { type: 'image/png' }),
+          },
+        ],
+      },
+    );
+    const copiedImage = copied.project.images[0];
+    const copiedGrid = copied.project.grids[0];
+    expect(copiedImage?.rotation).toBe(270);
+    expect(copiedGrid).toBeDefined();
+    if (copiedGrid) {
+      expect(copied.rectifiedImages?.[0]?.gridKey).toBe(getRectificationKey(copiedGrid, 270));
+    }
+  });
 });
 
 describe('importProjectArchive', () => {

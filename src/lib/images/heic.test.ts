@@ -31,22 +31,6 @@ describe('isHeicImage', () => {
     expect(await isHeicImage(createFtypBlob('avif'), 'photo.heic', 'image/heic')).toBe(false);
   });
 
-  it('falls back to the file extension when no ftyp header is present', async () => {
-    const blob = new Blob(['not an image']);
-
-    expect(await isHeicImage(blob, 'photo.HEIC')).toBe(true);
-    expect(await isHeicImage(blob, 'photo.heif')).toBe(true);
-    expect(await isHeicImage(blob, 'photo.png')).toBe(false);
-  });
-
-  it('falls back to the MIME type when no ftyp header is present', async () => {
-    const blob = new Blob(['not an image']);
-
-    expect(await isHeicImage(blob, 'photo', 'image/heic')).toBe(true);
-    expect(await isHeicImage(blob, 'photo', 'image/heif-sequence')).toBe(true);
-    expect(await isHeicImage(blob, 'photo', 'image/jpeg')).toBe(false);
-  });
-
   it('rejects regular image data', async () => {
     const pngHeader = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 

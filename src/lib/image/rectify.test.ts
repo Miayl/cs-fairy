@@ -94,6 +94,7 @@ describe('image rectification', () => {
     );
 
     const key = getRectificationKey(grid);
+    expect(getRectificationKey(grid, 90)).not.toBe(key);
     grid.straighteningEnabled = true;
     expect(getRectificationKey(grid)).toBe(key);
     grid.verticalMajorWaves = [[{ segmentIndex: 0, position: 0.5, offset: 0.12 }]];

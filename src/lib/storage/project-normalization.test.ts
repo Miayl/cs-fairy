@@ -58,4 +58,27 @@ describe('project normalization security', () => {
     expect(normalized.keyFlossDiscards[0]?.symbolIcon).toBeUndefined();
     expect(normalized.keyFlossDiscards[0]?.previewImage).toBeUndefined();
   });
+
+  it('keeps valid image rotations and rejects invalid ones', () => {
+    const project = createProject('Rotation', { id: 'project-1' });
+    const baseImage = {
+      id: 'image-1',
+      kind: 'chart' as const,
+      fileName: 'chart.png',
+      mimeType: 'image/png',
+      size: 1,
+      width: 10,
+      height: 10,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    project.images = [
+      { ...baseImage, rotation: 270 },
+      { ...baseImage, id: 'image-invalid', rotation: 45 as never },
+    ];
+
+    const normalized = normalizeProject(project);
+
+    expect(normalized.images).toHaveLength(1);
+    expect(normalized.images[0]).toMatchObject({ id: 'image-1', rotation: 270 });
+  });
 });

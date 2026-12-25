@@ -1,5 +1,11 @@
 <script lang="ts">
   import {
+    getImageRotation,
+    getOrientedImageSize,
+    isQuarterTurnRotation,
+    type ImageRotationDirection,
+  } from '../../../domain/project/image-rotation';
+  import {
     getImageDisplayName,
     type ImageKind,
     type ProjectImage,
@@ -25,6 +31,7 @@
       changes: { displayName?: string; description?: string },
     ) => void;
     onMove: (imageId: string, direction: 'up' | 'down') => void;
+    onRotate: (imageId: string, direction: ImageRotationDirection) => void;
     onRemove: (imageId: string) => void;
   }
 
@@ -38,6 +45,7 @@
     onKindChange,
     onUpdateDetails,
     onMove,
+    onRotate,
     onRemove,
   }: Props = $props();
 
@@ -47,6 +55,9 @@
   let editDescription = $state('');
   const coarsePointer = createCoarsePointer();
   const displayName = $derived(getImageDisplayName(image));
+  const rotation = $derived(getImageRotation(image));
+  const isQuarterTurn = $derived(isQuarterTurnRotation(rotation));
+  const displaySize = $derived(getOrientedImageSize(image.width, image.height, rotation));
   const preview = createImageBlobResource(() => repository, () => image.id, {
     notFoundError: t('Vorschau nicht verfügbar'),
     loadError: t('Vorschau nicht verfügbar'),
@@ -129,7 +140,12 @@
     aria-label={t('{name} im Vollbild ansehen', { name: displayName })}
   >
     {#if preview.url}
-      <img src={preview.url} alt="" />
+      <img
+        class={isQuarterTurn ? 'preview-image rotated-quarter' : 'preview-image'}
+        style={`--image-rotation: ${rotation}deg;`}
+        src={preview.url}
+        alt=""
+      />
     {:else if preview.error !== null}
       <span class="preview-state">{t('Vorschau nicht verfügbar')}</span>
     {:else}
@@ -139,7 +155,9 @@
 
   <div class="image-details">
     <h3>{displayName}</h3>
-    <p class="image-meta">{image.width} × {image.height} px · {formatBytes(image.size)}</p>
+    <p class="image-meta">
+      {displaySize.width} × {displaySize.height} px · {formatBytes(image.size)}
+    </p>
     {#if image.description?.trim()}
       <p class="image-description">{image.description}</p>
     {/if}
@@ -162,6 +180,24 @@
         title={t('Vollbild')}
       >
         <Icon name="expand" />
+      </button>
+      <button
+        class="button button-small icon-button"
+        type="button"
+        onclick={() => onRotate(image.id, 'left')}
+        aria-label={t('{name} nach links drehen', { name: displayName })}
+        title={t('Nach links drehen')}
+      >
+        <Icon name="rotate-ccw" />
+      </button>
+      <button
+        class="button button-small icon-button"
+        type="button"
+        onclick={() => onRotate(image.id, 'right')}
+        aria-label={t('{name} nach rechts drehen', { name: displayName })}
+        title={t('Nach rechts drehen')}
+      >
+        <Icon name="rotate-cw" />
       </button>
       <button
         class="button button-small icon-button"
@@ -256,12 +292,22 @@
     border-radius: var(--radius-sm);
     background: var(--color-surface-muted);
     color: var(--color-text-muted);
+    container-type: size;
   }
 
-  .preview-button img {
-    width: 100%;
-    height: 100%;
+  .preview-image {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
     object-fit: contain;
+    transform: rotate(var(--image-rotation, 0deg));
+  }
+
+  .preview-image.rotated-quarter {
+    max-width: 100cqh;
+    max-height: 100cqw;
   }
 
   .preview-state {
