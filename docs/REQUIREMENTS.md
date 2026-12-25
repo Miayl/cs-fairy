@@ -222,8 +222,9 @@ The grid consists of several sub-steps:
 1. **Choose grid corners:** Select the corners of the grid on an image.
 2. **Create grid:** Specify the number of rows and columns. Image detection
    provides an initial suggestion that is applied automatically to an untouched
-   grid. A manual size change dismisses the **Apply suggestion** button until
-   the corners change or are reset.
+   grid. The **Apply suggestion** button is only offered initially or after
+   setting corners when the columns or rows field is empty; manual size entries
+   suppress it until a size field is cleared.
 3. **Move thick lines:** Chart images consist of 10×10 blocks that are
    separated by thick lines. The thick lines of the suggestion can be
    moved.
@@ -498,8 +499,10 @@ step 2).
     tooltips; default values and 10-unit grid lines.
   - Automatic initial suggestion for columns/rows from the chart image crop
     rectified using the grid corners (line analysis despite symbols);
-    display with Apply suggestion button, automatic application only for an untouched
-    10×10 default grid, manual adjustment possible at any time.
+    automatic application only for an untouched 10×10 default grid, manual
+    adjustment possible at any time. The **Apply suggestion** button is shown
+    only initially or when corners are set and the columns or rows field is
+    empty; manual size entries suppress it.
   - Move, add, delete thick lines every 10; whole
     cell labels outside the grid (via vertical, left of horizontal lines); thin lines distributed proportionally between the frame and
     moved thick lines, with integer cell boundaries per block derived from the position
