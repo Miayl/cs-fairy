@@ -84,6 +84,7 @@ function buildPalette(flosses: readonly Floss[]): {
     const brand = resolveFlossBrand(floss.brand);
     const brandId = XSD_BRAND_IDS[brand] ?? 253;
     const strands = Math.max(1, Math.min(255, Math.floor(floss.count)));
+    const blendStrands = Math.max(1, Math.min(255, Math.floor(floss.count2 ?? floss.count)));
     const symbol = getStitchSymbolById(floss.symbolId);
     const color = getFlossColor(brand, floss.number ?? floss.number2);
     const entry: XsdPaletteEntry = {
@@ -95,7 +96,7 @@ function buildPalette(flosses: readonly Floss[]): {
       symbol: flossSymbolCode(floss, symbol),
     };
     if (floss.number2) {
-      entry.blend = { brandId, number: floss.number2, strands };
+      entry.blend = { brandId, number: floss.number2, strands: blendStrands };
     }
     return entry;
   });

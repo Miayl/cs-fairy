@@ -7,6 +7,7 @@ import {
   FLOSS_BRANDS,
   flossIdentityKey,
   formatFlossStrandCount,
+  formatFlossStrandCounts,
   getFlossBrandLabel,
   getFlossNumberLabel,
   gridCellKey,
@@ -105,6 +106,7 @@ describe('createFloss', () => {
       brand: 'anchor',
       createdAt: '2026-01-02T03:04:05.000Z',
     });
+    expect(floss.count2).toBeUndefined();
   });
 
   it('stores a whole-number count (default 2, zero and invalid values fall back)', () => {
@@ -113,10 +115,17 @@ describe('createFloss', () => {
     expect(createFloss({ count: -1 }).count).toBe(2);
     expect(createFloss({ count: 2.5 }).count).toBe(2);
     expect(createFloss({ count: Number.NaN }).count).toBe(2);
+    expect(createFloss({ count: 4 }).count2).toBeUndefined();
+    expect(createFloss({ count: 4, number2: '379' }).count2).toBe(4);
+    expect(createFloss({ count: 4, number2: '379', count2: null }).count2).toBeUndefined();
+    expect(createFloss({ count: 4, count2: 1 })).toMatchObject({ count: 4, count2: 1 });
+    expect(createFloss({ count: 4, number2: '379', count2: 0 }).count2).toBe(4);
+    expect(createFloss({ count: 4, count2: 2.5 }).count2).toBeUndefined();
     expect(normalizeFlossCount(3)).toBe(3);
     expect(normalizeFlossCount(1)).toBe(1);
     expect(normalizeFlossCount(0)).toBe(2);
     expect(normalizeFlossCount(undefined)).toBe(2);
+    expect(normalizeFlossCount(undefined, 5)).toBe(5);
   });
 
   it('stores the selected brand and a numeric floss number', () => {
@@ -174,6 +183,11 @@ describe('createFloss', () => {
 
     expect(floss.number).toBe('310');
     expect(floss.number2).toBe('379');
+    expect(floss.count2).toBe(2);
+    expect(createFloss({ count: 3, count2: 1, number: '310', number2: '379' })).toMatchObject({
+      count: 3,
+      count2: 1,
+    });
     expect(floss.symbolIcon).toBe('data:image/png;base64,AAA');
     expect(getFlossNumberLabel(floss)).toBe('310 + 379');
     expect(getFlossNumberLabel({ number: '310' })).toBe('310');
@@ -213,6 +227,12 @@ describe('flossIdentityKey', () => {
     expect(flossIdentityKey({ stitchType: 'cross', count: 2 })).not.toBe(
       flossIdentityKey({ stitchType: 'cross', count: 3 }),
     );
+    expect(flossIdentityKey({ stitchType: 'cross', count: 2 })).toBe(
+      flossIdentityKey({ stitchType: 'cross', count: 2, count2: 2 }),
+    );
+    expect(flossIdentityKey({ stitchType: 'cross', count: 2, count2: 2, number2: '379' })).not.toBe(
+      flossIdentityKey({ stitchType: 'cross', count: 2, count2: 1, number2: '379' }),
+    );
   });
 });
 
@@ -220,6 +240,17 @@ describe('formatFlossStrandCount', () => {
   it('uses singular for one strand and plural otherwise', () => {
     expect(formatFlossStrandCount(1)).toBe('1 Faden');
     expect(formatFlossStrandCount(2)).toBe('2 Fäden');
+  });
+
+  it('formats separate strand counts for primary and blend numbers', () => {
+    expect(formatFlossStrandCounts({ count: 3 })).toBe('3 Fäden');
+    expect(formatFlossStrandCounts({ count: 3, count2: 1, number2: '379' })).toBe(
+      '3 Fäden + 1 Faden',
+    );
+    expect(formatFlossStrandCounts({ count: 2, count2: 2, number2: '379' })).toBe(
+      '2 Fäden + 2 Fäden',
+    );
+    expect(formatFlossStrandCounts({ count: 3, number2: '379' })).toBe('3 Fäden');
   });
 });
 

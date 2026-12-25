@@ -11,21 +11,29 @@
   interface Props {
     stitchType?: StitchTypeId;
     count?: string;
+    count2?: string;
     brand?: FlossBrandId;
     number?: string;
     number2?: string;
     layout?: 'two-column' | 'single-column';
     showNumberPlaceholders?: boolean;
+    onCountInput?: (value: string) => void;
+    onCount2Input?: (value: string) => void;
+    onNumber2Input?: (value: string) => void;
   }
 
   let {
     stitchType = $bindable(),
     count = $bindable(),
+    count2 = $bindable(),
     brand = $bindable(),
     number = $bindable(),
     number2 = $bindable(),
     layout = 'two-column',
     showNumberPlaceholders = false,
+    onCountInput,
+    onCount2Input,
+    onNumber2Input,
   }: Props = $props();
 
   function readDigits(event: Event): string {
@@ -37,6 +45,12 @@
 
   function handleCountInput(event: Event): void {
     count = (event.currentTarget as HTMLInputElement).value;
+    onCountInput?.(count);
+  }
+
+  function handleCount2Input(event: Event): void {
+    count2 = (event.currentTarget as HTMLInputElement).value;
+    onCount2Input?.(count2);
   }
 
   function handleNumberInput(event: Event): void {
@@ -45,6 +59,7 @@
 
   function handleNumber2Input(event: Event): void {
     number2 = readDigits(event);
+    onNumber2Input?.(number2);
   }
 </script>
 
@@ -53,23 +68,9 @@
     {t('Stichart')}
     <select class="input" bind:value={stitchType}>
       {#each STITCH_TYPES as option (option.id)}
-        <option value={option.id}>{option.label}</option>
+        <option value={option.id}>{t(option.label)}</option>
       {/each}
     </select>
-  </label>
-
-  <label class="field-label">
-    {t('Anzahl Fäden')}
-    <input
-      class="input"
-      type="number"
-      min="1"
-      step="1"
-      inputmode="numeric"
-      required
-      value={count}
-      oninput={handleCountInput}
-    />
   </label>
 
   <label class="field-label">
@@ -96,7 +97,21 @@
     />
   </label>
 
-  <label class={layout === 'two-column' ? 'field-label wide' : 'field-label'}>
+  <label class="field-label">
+    {t('Anzahl Fäden')}
+    <input
+      class="input"
+      type="number"
+      min="1"
+      step="1"
+      inputmode="numeric"
+      required
+      value={count}
+      oninput={handleCountInput}
+    />
+  </label>
+
+  <label class="field-label">
     {t('Blend-Nummer (optional)')}
     <input
       class="input"
@@ -108,6 +123,20 @@
       autocomplete="off"
       value={number2}
       oninput={handleNumber2Input}
+    />
+  </label>
+
+  <label class="field-label">
+    {t('Anzahl Fäden (Blend-Nummer)')}
+    <input
+      class="input"
+      type="number"
+      min="1"
+      step="1"
+      inputmode="numeric"
+      placeholder={t('optional')}
+      value={count2}
+      oninput={handleCount2Input}
     />
   </label>
 </div>
@@ -122,9 +151,5 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.55rem 0.6rem;
     align-items: end;
-  }
-
-  .floss-fields.two-column .wide {
-    grid-column: 1 / -1;
   }
 </style>

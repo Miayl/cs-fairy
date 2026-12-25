@@ -13,7 +13,7 @@ import {
   CELL_PARTS,
   type CellPart,
   type Floss,
-  formatFlossStrandCount,
+  formatFlossStrandCounts,
   getFlossBrandLabel,
   getFlossIconText,
   getFlossNumberLabel,
@@ -521,7 +521,7 @@ function drawLegendBody(
       ctx.fillText(
         fitText(
           ctx,
-          `${getFlossBrandLabel(floss.brand)} · ${formatFlossStrandCount(floss.count)}`,
+          `${getFlossBrandLabel(floss.brand)} · ${formatFlossStrandCounts(floss)}`,
           textWidth,
         ),
         textX,
@@ -640,7 +640,7 @@ function drawLegendBodyVector(
         return false;
       }
 
-      const secondary = `${getFlossBrandLabel(floss.brand)} · ${formatFlossStrandCount(floss.count)}`;
+      const secondary = `${getFlossBrandLabel(floss.brand)} · ${formatFlossStrandCounts(floss)}`;
       if (
         !page.drawText(
           fitPdfText(secondary, textWidth, metrics.secondaryFont, false),

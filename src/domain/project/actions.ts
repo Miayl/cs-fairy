@@ -349,6 +349,7 @@ function getMajorLineAxis(grid: Draft<ImageGrid>, axis: GridAxis) {
 export interface FlossChanges {
   stitchType?: StitchTypeId;
   count?: number;
+  count2?: number | null;
   brand?: FlossBrandId;
   number?: string;
   number2?: string;
@@ -360,6 +361,7 @@ export interface KeyFlossCandidateChanges {
   brand?: FlossBrandId;
   stitchType?: StitchTypeId;
   count?: number;
+  count2?: number | null;
   number?: string;
   number2?: string;
 }
@@ -563,6 +565,15 @@ export function applyProjectAction(
         action.changes.count >= 1
       ) {
         floss.count = action.changes.count;
+      }
+
+      if ('count2' in action.changes) {
+        const count2 = action.changes.count2;
+        if (typeof count2 === 'number' && Number.isInteger(count2) && count2 >= 1) {
+          floss.count2 = count2;
+        } else {
+          delete floss.count2;
+        }
       }
 
       if (action.changes.brand !== undefined) {
@@ -851,6 +862,13 @@ export function applyProjectAction(
           count: normalizeFlossCount(candidate.count),
           dismissed: false,
         };
+        if (
+          typeof candidate.count2 === 'number' &&
+          Number.isInteger(candidate.count2) &&
+          candidate.count2 >= 1
+        ) {
+          normalized.count2 = candidate.count2;
+        }
         const number = normalizeFlossNumber(candidate.number);
         if (number !== undefined) normalized.number = number;
         const number2 = normalizeFlossNumber(candidate.number2);
@@ -910,6 +928,14 @@ export function applyProjectAction(
       ) {
         candidate.count = action.changes.count;
       }
+      if ('count2' in action.changes) {
+        const count2 = action.changes.count2;
+        if (typeof count2 === 'number' && Number.isInteger(count2) && count2 >= 1) {
+          candidate.count2 = count2;
+        } else {
+          delete candidate.count2;
+        }
+      }
       if ('number' in action.changes) {
         const number = normalizeFlossNumber(action.changes.number);
         if (number === undefined) {
@@ -956,6 +982,7 @@ export function applyProjectAction(
         const floss = createFloss({
           stitchType: candidate.stitchType,
           count: candidate.count,
+          count2: candidate.count2,
           brand: candidate.brand,
           number: candidate.number,
           number2: candidate.number2,

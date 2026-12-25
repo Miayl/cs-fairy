@@ -453,6 +453,7 @@ describe('IndexedDbProjectRepository', () => {
         id: 'floss-blend',
         stitchType: 'cross',
         count: 4,
+        count2: 1,
         brand: 'dmc',
         number: '310',
         number2: '379',
@@ -466,6 +467,7 @@ describe('IndexedDbProjectRepository', () => {
         brand: 'dmc',
         stitchType: 'half',
         count: 3,
+        count2: 3,
         number: '0310',
         number2: '379',
         symbolIcon: 'data:image/png;base64,KEY',
@@ -505,7 +507,12 @@ describe('IndexedDbProjectRepository', () => {
     await repository.saveEditorState(project, createEmptyHistory(project.id));
 
     const loaded = await repository.getProject(project.id);
-    expect(loaded?.flosses[0]).toMatchObject({ count: 4, number: '310', number2: '379' });
+    expect(loaded?.flosses[0]).toMatchObject({
+      count: 4,
+      count2: 1,
+      number: '310',
+      number2: '379',
+    });
     expect(loaded?.keyFlossCandidates).toEqual([
       {
         id: 'candidate-1',
@@ -513,6 +520,7 @@ describe('IndexedDbProjectRepository', () => {
         brand: 'dmc',
         stitchType: 'half',
         count: 3,
+        count2: 3,
         number: '0310',
         number2: '379',
         symbolIcon: 'data:image/png;base64,KEY',

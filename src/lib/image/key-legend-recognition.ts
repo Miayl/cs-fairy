@@ -11,7 +11,7 @@ export interface NormalizedRegion {
   height: number;
 }
 
-export type KeyLegendSymbolSide = 'left' | 'right';
+export type KeyLegendSymbolSide = 'left' | 'right' | 'above';
 
 export interface ScanKeyLegendOptions {
   symbolSide: KeyLegendSymbolSide;
@@ -22,6 +22,8 @@ export interface ScanKeyLegendOptions {
 export interface ScannedKeyLegendEntry {
   number?: string;
   number2?: string;
+  count?: number;
+  count2?: number;
   symbolIcon?: string;
   ocrConfidence?: number;
 }
@@ -1476,6 +1478,602 @@ async function scanBoxedSymbols(
   return { entries, discarded };
 }
 
+export interface StackedKeyLegendReading {
+  number?: string;
+  number2?: string;
+  count?: number;
+  count2?: number;
+  confidence?: number;
+}
+
+interface StackedKeyLegendLine {
+  centerY: number;
+  numbers: string[];
+  confidence?: number;
+}
+
+export function parseStackedKeyLegendWords(
+  words: readonly KeyLegendOcrWord[],
+): StackedKeyLegendReading {
+  const numericWords: KeyLegendOcrWord[] = [];
+  for (const word of words) {
+    if (!word.text.trim()) continue;
+    if (extractNumbersFromOcrText(word.text).length === 0) continue;
+    numericWords.push(word);
+  }
+  if (numericWords.length === 0) return {};
+
+  const averageHeight = average(
+    numericWords.map((word) => Math.max(1, word.bbox.y1 - word.bbox.y0)),
+  );
+  const tolerance = Math.max(4, averageHeight * 0.65);
+  const sortedWords = [...numericWords].sort(
+    (left, right) =>
+      (left.bbox.y0 + left.bbox.y1) / 2 - (right.bbox.y0 + right.bbox.y1) / 2 ||
+      left.bbox.x0 - right.bbox.x0,
+  );
+  const clusters: Array<{ words: KeyLegendOcrWord[]; centerY: number }> = [];
+  for (const word of sortedWords) {
+    const centerY = (word.bbox.y0 + word.bbox.y1) / 2;
+    const last = clusters[clusters.length - 1];
+    if (last && Math.abs(centerY - last.centerY) <= tolerance) {
+      last.words.push(word);
+      last.centerY = average(last.words.map((entry) => (entry.bbox.y0 + entry.bbox.y1) / 2));
+    } else {
+      clusters.push({ words: [word], centerY });
+    }
+  }
+  const lines: StackedKeyLegendLine[] = clusters
+    .sort((left, right) => left.centerY - right.centerY)
+    .map((cluster) => {
+      const sorted = [...cluster.words].sort((left, right) => left.bbox.x0 - right.bbox.x0);
+      const numbers: string[] = [];
+      for (const word of sorted) {
+        for (const part of word.text.split('+')) {
+          for (const number of extractNumbersFromOcrText(part)) {
+            numbers.push(number);
+          }
+        }
+      }
+      const confidences = sorted
+        .map((word) => word.confidence)
+        .filter(
+          (value): value is number => value !== undefined && Number.isFinite(value) && value > 0,
+        );
+      return {
+        centerY: cluster.centerY,
+        numbers,
+        ...(confidences.length > 0 ? { confidence: Math.min(1, average(confidences) / 100) } : {}),
+      };
+    })
+    .filter((line) => line.numbers.length > 0);
+  if (lines.length === 0) return {};
+
+  const colorLine = lines[0];
+  if (!colorLine) return {};
+  const number = colorLine.numbers[0];
+  if (!number) return {};
+  const number2 = colorLine.numbers.slice(1).find((value) => value !== number);
+  const countLine = lines[1];
+  let count: number | undefined;
+  let count2: number | undefined;
+  if (countLine) {
+    const countNumbers = countLine.numbers
+      .map((value) => Number.parseInt(value, 10))
+      .filter((value) => Number.isInteger(value) && value >= 1 && value <= 20);
+    if (countNumbers.length === countLine.numbers.length && countNumbers.length > 0) {
+      count = countNumbers[0];
+      if (countNumbers.length > 1) {
+        const blendTotal = countNumbers.slice(1).reduce((sum, value) => sum + value, 0);
+        if (blendTotal >= 1 && blendTotal <= 99) count2 = blendTotal;
+      }
+    }
+  }
+  const confidenceValues = [colorLine.confidence, countLine?.confidence].filter(
+    (value): value is number => value !== undefined,
+  );
+  return {
+    number,
+    ...(number2 ? { number2 } : {}),
+    ...(count !== undefined ? { count } : {}),
+    ...(count2 !== undefined ? { count2 } : {}),
+    ...(confidenceValues.length > 0 ? { confidence: average(confidenceValues) } : {}),
+  };
+}
+
+interface StackedColumnCrop {
+  canvas: HTMLCanvasElement;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  hasCountBand: boolean;
+  previewBox: OcrBoundingBox;
+  symbolIcon?: string;
+}
+
+interface InkBand {
+  top: number;
+  bottom: number;
+}
+
+function findInkBands(
+  mask: Uint8Array,
+  width: number,
+  height: number,
+  x0: number,
+  x1: number,
+  yStart: number,
+  yEnd: number,
+  minInk: number,
+  minHeight: number,
+  mergeGap: number,
+): InkBand[] {
+  const bands: InkBand[] = [];
+  let current: InkBand | null = null;
+  let gap = 0;
+  const from = Math.max(0, Math.floor(yStart));
+  const to = Math.min(height - 1, Math.ceil(yEnd));
+  for (let y = from; y <= to; y += 1) {
+    let ink = 0;
+    const rowOffset = y * width;
+    for (let x = x0; x < x1; x += 1) {
+      if (mask[rowOffset + x] === 1) ink += 1;
+    }
+    if (ink >= minInk) {
+      if (current && gap <= mergeGap) {
+        current.bottom = y;
+      } else {
+        if (current) bands.push(current);
+        current = { top: y, bottom: y };
+      }
+      gap = 0;
+    } else if (current) {
+      gap += 1;
+    }
+  }
+  if (current) bands.push(current);
+  return bands.filter((band) => band.bottom - band.top + 1 >= minHeight);
+}
+
+function findNearestInkClusterX(
+  mask: Uint8Array,
+  width: number,
+  height: number,
+  y0: number,
+  y1: number,
+  xStart: number,
+  xEnd: number,
+  centerX: number,
+  mergeGap: number,
+): InkBand | null {
+  const from = Math.max(0, Math.floor(xStart));
+  const to = Math.min(width - 1, Math.ceil(xEnd));
+  const top = Math.max(0, Math.floor(y0));
+  const bottom = Math.min(height - 1, Math.ceil(y1));
+  if (to < from || bottom < top) return null;
+  const runs: InkBand[] = [];
+  let runStart = -1;
+  for (let x = from; x <= to + 1; x += 1) {
+    let hasInk = false;
+    if (x <= to) {
+      for (let y = top; y <= bottom; y += 1) {
+        if (mask[y * width + x] === 1) {
+          hasInk = true;
+          break;
+        }
+      }
+    }
+    if (hasInk) {
+      if (runStart < 0) runStart = x;
+    } else if (runStart >= 0) {
+      runs.push({ top: runStart, bottom: x - 1 });
+      runStart = -1;
+    }
+  }
+  if (runs.length === 0) return null;
+  const merged: InkBand[] = [];
+  for (const run of runs) {
+    const last = merged[merged.length - 1];
+    if (last && run.top - last.bottom - 1 <= mergeGap) {
+      last.bottom = run.bottom;
+    } else {
+      merged.push({ ...run });
+    }
+  }
+  let best = merged[0] ?? null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const cluster of merged) {
+    const distance =
+      centerX < cluster.top
+        ? cluster.top - centerX
+        : centerX > cluster.bottom
+          ? centerX - cluster.bottom
+          : 0;
+    if (distance < bestDistance) {
+      best = cluster;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+function createScaledCropCanvas(
+  canvas: HTMLCanvasElement,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  scaleX: number,
+  scaleY: number = scaleX,
+): HTMLCanvasElement {
+  const sourceWidth = Math.max(1, x1 - x0);
+  const sourceHeight = Math.max(1, y1 - y0);
+  const target = document.createElement('canvas');
+  target.width = Math.max(1, Math.round(sourceWidth * scaleX));
+  target.height = Math.max(1, Math.round(sourceHeight * scaleY));
+  const context = target.getContext('2d');
+  if (!context) return target;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, target.width, target.height);
+  context.imageSmoothingEnabled = true;
+  context.drawImage(canvas, x0, y0, sourceWidth, sourceHeight, 0, 0, target.width, target.height);
+  return target;
+}
+
+export function groupSymbolBoxesIntoRows(boxes: readonly SymbolBox[]): SymbolBox[][] {
+  if (boxes.length === 0) return [];
+  const averageHeight = average(boxes.map((box) => box.height));
+  const maxGap = Math.max(4, averageHeight * 0.8);
+  const sorted = [...boxes].sort(
+    (left, right) => left.y + left.height / 2 - (right.y + right.height / 2) || left.x - right.x,
+  );
+  const rows: SymbolBox[][] = [];
+  let previousCenterY = Number.NEGATIVE_INFINITY;
+  for (const box of sorted) {
+    const centerY = box.y + box.height / 2;
+    if (rows.length === 0 || centerY - previousCenterY > maxGap) {
+      rows.push([box]);
+    } else {
+      rows[rows.length - 1]?.push(box);
+    }
+    previousCenterY = centerY;
+  }
+  return rows.map((row) => row.sort((left, right) => left.x - right.x));
+}
+
+export function detectStackedSymbolBoxes(
+  darkMask: Uint8Array,
+  width: number,
+  height: number,
+): SymbolBox[] {
+  if (width < 20 || height < 20) return [];
+  const visited = new Uint8Array(width * height);
+  const boxes: SymbolBox[] = [];
+  const stack: number[] = [];
+  for (let start = 0; start < darkMask.length; start += 1) {
+    if (darkMask[start] !== 1 || visited[start] === 1) continue;
+    stack.length = 0;
+    stack.push(start);
+    visited[start] = 1;
+    let minX = width;
+    let maxX = -1;
+    let minY = height;
+    let maxY = -1;
+    let count = 0;
+    while (stack.length > 0) {
+      const index = stack.pop() ?? 0;
+      const y = Math.floor(index / width);
+      const x = index - y * width;
+      count += 1;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= height) continue;
+        for (let dx = -1; dx <= 1; dx += 1) {
+          if (dx === 0 && dy === 0) continue;
+          const nx = x + dx;
+          if (nx < 0 || nx >= width) continue;
+          const neighbor = ny * width + nx;
+          if (darkMask[neighbor] === 1 && visited[neighbor] !== 1) {
+            visited[neighbor] = 1;
+            stack.push(neighbor);
+          }
+        }
+      }
+    }
+    const boxWidth = maxX - minX + 1;
+    const boxHeight = maxY - minY + 1;
+    const minDimension = Math.max(8, Math.round(Math.min(width, height) * 0.06));
+    if (boxWidth < minDimension || boxHeight < minDimension) continue;
+    const ratio = boxWidth / boxHeight;
+    if (ratio < 0.72 || ratio > 1.38) continue;
+    const density = count / (boxWidth * boxHeight);
+    if (density < 0.27) continue;
+    boxes.push({ x: minX, y: minY, width: boxWidth, height: boxHeight });
+  }
+  const outerBoxes = boxes.filter((box) => {
+    const boxArea = box.width * box.height;
+    for (const other of boxes) {
+      if (other === box) continue;
+      const otherArea = other.width * other.height;
+      if (otherArea <= boxArea) continue;
+      const overlapX = Math.max(
+        0,
+        Math.min(box.x + box.width, other.x + other.width) - Math.max(box.x, other.x),
+      );
+      const overlapY = Math.max(
+        0,
+        Math.min(box.y + box.height, other.y + other.height) - Math.max(box.y, other.y),
+      );
+      if ((overlapX * overlapY) / boxArea > 0.7) return false;
+    }
+    return true;
+  });
+  if (outerBoxes.length === 0) return [];
+  const maxWidth = Math.max(...outerBoxes.map((box) => box.width));
+  const maxHeight = Math.max(...outerBoxes.map((box) => box.height));
+  return outerBoxes
+    .filter((box) => box.width >= maxWidth * 0.6 && box.height >= maxHeight * 0.6)
+    .sort((left, right) => left.y - right.y || left.x - right.x);
+}
+
+export function fillRowColumnGaps(rowBoxes: readonly SymbolBox[]): SymbolBox[] {
+  const sorted = [...rowBoxes].sort((left, right) => left.x - right.x);
+  if (sorted.length < 2) return sorted;
+  const centers = sorted.map((box) => box.x + box.width / 2);
+  const gaps: number[] = [];
+  for (let index = 1; index < centers.length; index += 1) {
+    gaps.push((centers[index] ?? 0) - (centers[index - 1] ?? 0));
+  }
+  const shortestGap = Math.min(...gaps);
+  const pitch = Math.min(median(gaps), shortestGap * 1.25);
+  if (pitch <= 0) return sorted;
+  const filled: SymbolBox[] = [];
+  for (let index = 0; index < sorted.length; index += 1) {
+    const box = sorted[index];
+    if (!box) continue;
+    filled.push(box);
+    const next = sorted[index + 1];
+    if (!next) continue;
+    const centerX = box.x + box.width / 2;
+    const nextCenterX = next.x + next.width / 2;
+    const gap = nextCenterX - centerX;
+    const missingCount = Math.max(0, Math.round(gap / pitch) - 1);
+    for (let missingIndex = 1; missingIndex <= missingCount; missingIndex += 1) {
+      const t = missingIndex / (missingCount + 1);
+      const width = Math.round(box.width + (next.width - box.width) * t);
+      const height = Math.round(box.height + (next.height - box.height) * t);
+      const center = centerX + gap * t;
+      const y = Math.round(box.y + (next.y - box.y) * t);
+      filled.push({
+        x: Math.round(center - width / 2),
+        y: Math.round(Math.max(0, y)),
+        width,
+        height,
+      });
+    }
+  }
+  return filled.sort((left, right) => left.x - right.x);
+}
+
+async function scanStackedSymbols(
+  worker: TesseractWorkerLike,
+  canvas: HTMLCanvasElement,
+  darkMask: Uint8Array,
+  boxes: readonly SymbolBox[],
+): Promise<KeyLegendScanResult> {
+  const rows = groupSymbolBoxesIntoRows(boxes);
+  const crops: StackedColumnCrop[] = [];
+  const discarded: DiscardedKeyLegendEntry[] = [];
+  const sourceWidth = canvas.width;
+  const sourceHeight = canvas.height;
+
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+    const rawRowBoxes = rows[rowIndex] ?? [];
+    if (rawRowBoxes.length === 0) continue;
+    const rowBoxes = fillRowColumnGaps(rawRowBoxes);
+    const centers = rowBoxes.map((box) => box.x + box.width / 2);
+    const gaps: number[] = [];
+    for (let index = 1; index < centers.length; index += 1) {
+      gaps.push((centers[index] ?? 0) - (centers[index - 1] ?? 0));
+    }
+    const averageWidth = average(rowBoxes.map((box) => box.width));
+    const averageHeight = average(rowBoxes.map((box) => box.height));
+    const pitch = gaps.length > 0 ? median(gaps) : averageWidth * 1.8;
+    const nextRowTop =
+      rowIndex + 1 < rows.length
+        ? Math.min(...(rows[rowIndex + 1] ?? []).map((box) => box.y))
+        : Number.POSITIVE_INFINITY;
+    const minInk = Math.max(1, Math.floor(Math.max(1, pitch) * 0.015));
+    const minBandHeight = Math.max(2, Math.round(averageHeight * 0.12));
+    const mergeGap = Math.max(1, Math.round(averageHeight * 0.06));
+
+    for (let index = 0; index < rowBoxes.length; index += 1) {
+      const box = rowBoxes[index];
+      if (!box) continue;
+      const centerX = box.x + box.width / 2;
+      const left =
+        index > 0 ? ((centers[index - 1] ?? centerX) + centerX) / 2 : centerX - pitch / 2;
+      const right =
+        index + 1 < rowBoxes.length
+          ? (centerX + (centers[index + 1] ?? centerX)) / 2
+          : centerX + pitch / 2;
+      const x0 = Math.max(0, Math.floor(left));
+      const x1 = Math.min(sourceWidth, Math.ceil(right));
+      const searchTop = Math.min(
+        sourceHeight - 1,
+        Math.floor(box.y + box.height + averageHeight * 0.1),
+      );
+      const searchBottom = Math.min(
+        sourceHeight - 1,
+        Number.isFinite(nextRowTop)
+          ? Math.floor(nextRowTop - averageHeight * 0.8)
+          : sourceHeight - 1,
+      );
+      const bands = findInkBands(
+        darkMask,
+        sourceWidth,
+        sourceHeight,
+        x0,
+        x1,
+        searchTop,
+        searchBottom,
+        minInk,
+        minBandHeight,
+        mergeGap,
+      );
+      const colorBand = bands[bands.length - 2] ?? bands[bands.length - 1];
+      const countBand = bands.length >= 2 ? bands[bands.length - 1] : undefined;
+      if (!colorBand) {
+        const padding = Math.max(3, Math.round(box.height * 0.12));
+        const previewBox: OcrBoundingBox = {
+          x0: Math.max(0, Math.min(box.x, x0) - padding),
+          y0: Math.max(0, box.y - padding),
+          x1: Math.min(sourceWidth, Math.max(box.x + box.width, x1) + padding),
+          y1: Math.min(sourceHeight, searchBottom),
+        };
+        const inset = Math.max(2, Math.round(Math.min(box.width, box.height) * 0.12));
+        const symbolIcon = cropToSquareIconDataUrl(canvas, {
+          x0: box.x + inset,
+          y0: box.y + inset,
+          x1: box.x + box.width - inset,
+          y1: box.y + box.height - inset,
+        });
+        const previewImage = cropRowPreviewDataUrl(canvas, previewBox);
+        discarded.push({
+          reason: 'number-area-too-small',
+          ...(symbolIcon ? { symbolIcon } : {}),
+          ...(previewImage ? { previewImage } : {}),
+        });
+        continue;
+      }
+      const bandBottom = (countBand ?? colorBand).bottom;
+      const bandHeight = Math.max(
+        colorBand.bottom - colorBand.top + 1,
+        (countBand ?? colorBand).bottom - (countBand ?? colorBand).top + 1,
+      );
+      const paddingY = Math.max(2, Math.round(bandHeight * 0.28));
+      const cropY0 = Math.max(0, Math.floor(colorBand.top - paddingY));
+      const cropY1 = Math.min(sourceHeight, Math.ceil(bandBottom + paddingY));
+      const clusterSearchPadding = Math.max(4, Math.round(Math.max(1, pitch) * 0.22));
+      const textCluster = findNearestInkClusterX(
+        darkMask,
+        sourceWidth,
+        sourceHeight,
+        colorBand.top,
+        bandBottom,
+        Math.max(0, centerX - pitch * 0.5 - clusterSearchPadding),
+        Math.min(sourceWidth - 1, centerX + pitch * 0.5 + clusterSearchPadding),
+        centerX,
+        Math.max(2, Math.round(Math.max(1, pitch) * 0.12)),
+      );
+      const horizontalPadding = Math.max(2, Math.round(box.height * 0.22));
+      const cropX0 = Math.max(
+        0,
+        textCluster ? Math.floor(textCluster.top - horizontalPadding) : x0,
+      );
+      const cropX1 = Math.min(
+        sourceWidth,
+        textCluster ? Math.ceil(textCluster.bottom + 1 + horizontalPadding) : x1,
+      );
+      const previewPadding = Math.max(3, Math.round(box.height * 0.12));
+      const previewBox: OcrBoundingBox = {
+        x0: Math.max(0, Math.min(box.x, x0) - previewPadding),
+        y0: Math.max(0, box.y - previewPadding),
+        x1: Math.min(sourceWidth, Math.max(box.x + box.width, x1) + previewPadding),
+        y1: Math.min(sourceHeight, cropY1 + previewPadding),
+      };
+      const inset = Math.max(2, Math.round(Math.min(box.width, box.height) * 0.12));
+      const symbolIcon = cropToSquareIconDataUrl(canvas, {
+        x0: box.x + inset,
+        y0: box.y + inset,
+        x1: box.x + box.width - inset,
+        y1: box.y + box.height - inset,
+      });
+      if (cropX1 - cropX0 < 6 || cropY1 - cropY0 < 6) {
+        discarded.push({
+          reason: 'number-area-too-small',
+          ...(symbolIcon ? { symbolIcon } : {}),
+          ...(cropRowPreviewDataUrl(canvas, previewBox)
+            ? { previewImage: cropRowPreviewDataUrl(canvas, previewBox) }
+            : {}),
+        });
+        continue;
+      }
+      const cropCanvas = createScaledCropCanvas(canvas, cropX0, cropY0, cropX1, cropY1, 2.5, 2);
+      crops.push({
+        canvas: cropCanvas,
+        x0: cropX0,
+        y0: cropY0,
+        x1: cropX1,
+        y1: cropY1,
+        hasCountBand: Boolean(countBand),
+        previewBox,
+        ...(symbolIcon ? { symbolIcon } : {}),
+      });
+    }
+  }
+
+  if (crops.length === 0) {
+    return { entries: [], discarded: rows.length > 0 ? discarded : [] };
+  }
+
+  const recognizeReading = async (
+    cropCanvas: HTMLCanvasElement,
+  ): Promise<StackedKeyLegendReading> => {
+    const result = await worker.recognize(cropCanvas, {}, { blocks: true, text: false });
+    return parseStackedKeyLegendWords(flattenOcrWords(result.data));
+  };
+
+  const entries: ScannedKeyLegendEntry[] = [];
+  for (const crop of crops) {
+    let reading = await recognizeReading(crop.canvas);
+    if (!reading.number || (crop.hasCountBand && reading.count === undefined)) {
+      const fallbackCanvas = createScaledCropCanvas(
+        canvas,
+        crop.x0,
+        crop.y0,
+        crop.x1,
+        crop.y1,
+        2,
+        2,
+      );
+      const fallbackReading = await recognizeReading(fallbackCanvas);
+      if (
+        fallbackReading.number &&
+        (!reading.number ||
+          (reading.count === undefined && fallbackReading.count !== undefined) ||
+          ((fallbackReading.confidence ?? 0) > (reading.confidence ?? 0) &&
+            reading.number === fallbackReading.number))
+      ) {
+        reading = fallbackReading;
+      }
+    }
+    if (!reading.number) {
+      const previewImage = cropRowPreviewDataUrl(canvas, crop.previewBox);
+      discarded.push({
+        reason: 'no-number-recognized',
+        ...(crop.symbolIcon ? { symbolIcon: crop.symbolIcon } : {}),
+        ...(previewImage ? { previewImage } : {}),
+      });
+      continue;
+    }
+    entries.push({
+      number: reading.number,
+      ...(reading.number2 ? { number2: reading.number2 } : {}),
+      ...(reading.count !== undefined ? { count: reading.count } : {}),
+      ...(reading.count2 !== undefined ? { count2: reading.count2 } : {}),
+      ...(crop.symbolIcon ? { symbolIcon: crop.symbolIcon } : {}),
+      ...(reading.confidence !== undefined ? { ocrConfidence: reading.confidence } : {}),
+    });
+  }
+  return { entries, discarded };
+}
+
 export async function scanKeyLegendDetailed(
   imageUrl: string,
   region: NormalizedRegion,
@@ -1508,6 +2106,9 @@ export async function scanKeyLegendDetailed(
   let scale = 1;
   if (sourceWidth < 700) scale = Math.min(2.5, 700 / sourceWidth);
   else if (sourceWidth > 2200) scale = 2200 / sourceWidth;
+  if (options.symbolSide === 'above') {
+    scale = Math.max(scale, Math.min(2, 3200 / Math.max(1, sourceWidth)));
+  }
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(sourceWidth * scale));
   canvas.height = Math.max(1, Math.round(sourceHeight * scale));
@@ -1550,6 +2151,16 @@ export async function scanKeyLegendDetailed(
 
   activeProgressHandler = options.onProgress ?? null;
   try {
+    if (options.symbolSide === 'above') {
+      const stackedBoxes = detectStackedSymbolBoxes(
+        boxMask,
+        workingCanvas.width,
+        workingCanvas.height,
+      );
+      if (stackedBoxes.length === 0) return { entries: [], discarded: [] };
+      const stackedWorker = await getOcrWorker('numeric');
+      return await scanStackedSymbols(stackedWorker, workingCanvas, boxMask, stackedBoxes);
+    }
     let boxedResult: KeyLegendScanResult | null = null;
     if (symbolBoxes.length >= 4) {
       const numericWorker = await getOcrWorker('numeric');
