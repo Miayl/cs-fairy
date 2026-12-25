@@ -1,14 +1,13 @@
 <script lang="ts">
   import {
-    formatFlossStrandCount,
     type Floss,
     getFlossIconText,
     getFlossNumberLabel,
     getStitchTypeLabel,
   } from '../../domain/project/model';
   import { t } from '../../lib/i18n.svelte';
-  import Icon from '../../ui/Icon.svelte';
   import StitchSymbolSvg from '../../ui/StitchSymbolSvg.svelte';
+  import StrandCount from './StrandCount.svelte';
 
   interface Props {
     floss: Floss;
@@ -21,7 +20,6 @@
       .filter((part) => part.length > 0)
       .join(' · '),
   );
-  const strandLabel = $derived(formatFlossStrandCount(floss.count));
 </script>
 
 <span class="active-floss-badge">
@@ -37,15 +35,7 @@
   <span class="active-floss-text">
     <span>{t('Aktives Garn:')}</span>
     <strong>
-      {details}{#if details}{' · '}{/if}<span
-        class="active-floss-strands"
-        role="img"
-        aria-label={strandLabel}
-        title={strandLabel}
-      >
-        <span aria-hidden="true">{floss.count}</span>
-        <Icon name="strands" />
-      </span>
+      {details}{#if details}{' · '}{/if}<StrandCount count={floss.count} />
     </strong>
   </span>
 </span>
@@ -100,17 +90,5 @@
   .active-floss-text strong {
     color: var(--color-text);
     overflow-wrap: anywhere;
-  }
-
-  .active-floss-strands {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.16rem;
-    vertical-align: middle;
-  }
-
-  .active-floss-strands :global(svg) {
-    width: 0.95em;
-    height: 0.95em;
   }
 </style>

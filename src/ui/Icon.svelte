@@ -172,9 +172,7 @@
     <path d="M17 21v-8H7v8" />
     <path d="M7 3v5h8" />
   {:else if name === 'strands'}
-    <path d="M4 6c4 2 12 2 16 0" />
-    <path d="M4 12c4 2 12 2 16 0" />
-    <path d="M4 18c4 2 12 2 16 0" />
+    <path d="M4 17c2-6 5-10 9-7s6 3 7-5" />
   {:else if name === 'straighten'}
     <path d="M5 4h14l2 16H3L5 4Z" />
     <path d="M12 4v16" />
