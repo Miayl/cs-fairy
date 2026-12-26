@@ -89,7 +89,7 @@ async function loadSymbolLibrary() {
     try {
       const source = await readFile(filePath, 'utf8');
       const pattern =
-        /\{\s*id:\s*'((?:\\.|[^'])*)',\s*(?:character:\s*'((?:\\.|[^'])*)',\s*)?name:\s*'((?:\\.|[^'])*)',\s*category:\s*'((?:\\.|[^'])*)',\s*path:\s*'((?:\\.|[^'])*)',\s*\}/g;
+        /\{\s*id:\s*'((?:[^'\\]|\\.)*)',\s*(?:character:\s*'((?:[^'\\]|\\.)*)',\s*)?name:\s*'((?:[^'\\]|\\.)*)',\s*category:\s*'((?:[^'\\]|\\.)*)',\s*path:\s*'((?:[^'\\]|\\.)*)',\s*\}/g;
       for (const match of source.matchAll(pattern)) {
         const symbol = {
           id: decodeTsString(match[1] || ''),
@@ -112,7 +112,7 @@ async function loadSymbolLibrary() {
 async function collectCategoriesFromFile(filePath, categories) {
   try {
     const source = await readFile(filePath, 'utf8');
-    const pattern = /category:\s*'((?:\\.|[^'])*)'/g;
+    const pattern = /category:\s*'((?:[^'\\]|\\.)*)'/g;
     for (const match of source.matchAll(pattern)) {
       const category = decodeTsString(match[1] || '').trim();
       if (category && !categories.includes(category)) categories.push(category);

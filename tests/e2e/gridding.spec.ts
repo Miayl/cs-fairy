@@ -6056,7 +6056,7 @@ test('suggests matching symbols for extracted legend icons', async ({ page }) =>
   const localOcrRequests: string[] = [];
   page.on('request', (request) => {
     const url = request.url();
-    if (url.includes('cdn.jsdelivr.net')) externalOcrRequests.push(url);
+    if (new URL(url).hostname === 'cdn.jsdelivr.net') externalOcrRequests.push(url);
     if (url.includes('/ocr/')) localOcrRequests.push(url);
   });
   await createProjectWithImage(page, 'E2E-IconSuggestionN', keyLegendPhotoFixture, 'key');

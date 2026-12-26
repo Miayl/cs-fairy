@@ -77,12 +77,15 @@
     const query = searchQuery.trim().toLowerCase();
     const groups = new Map<string, StitchSymbol[]>();
     for (const symbol of STITCH_SYMBOLS) {
-      if (
-        query.length > 0 &&
-        !symbol.name.toLowerCase().includes(query) &&
-        symbol.character !== query
-      ) {
-        continue;
+      if (query.length > 0) {
+        const translatedName = t(symbol.name).toLowerCase();
+        const translatedCategory = t(symbol.category).toLowerCase();
+        const matches =
+          symbol.name.toLowerCase().includes(query) ||
+          translatedName.includes(query) ||
+          translatedCategory.includes(query) ||
+          symbol.character === query;
+        if (!matches) continue;
       }
       const existing = groups.get(symbol.category);
       if (existing) existing.push(symbol);
@@ -151,7 +154,8 @@
   });
 
   function symbolAriaLabel(symbol: StitchSymbol): string {
-    return symbol.character ? `${symbol.name} (${symbol.character})` : symbol.name;
+    const name = t(symbol.name);
+    return symbol.character ? `${name} (${symbol.character})` : name;
   }
 
   function selectSymbol(symbolId: string): void {
@@ -248,7 +252,7 @@
       <h3>{t('Vorschau')}</h3>
       {#if selectedSymbol}
         <p class="preview-selection">
-          {t('Symbol')} <strong>{selectedSymbol.name}</strong>
+          {t('Symbol')} <strong>{t(selectedSymbol.name)}</strong>
           {#if selectedSymbol.character}
             <span class="preview-symbol-ref">{selectedSymbol.character}</span>
           {/if}
@@ -441,10 +445,10 @@
               type="button"
               aria-pressed={selectedSymbolId === suggestion.symbol.id}
               onclick={() => selectSymbol(suggestion.symbol.id)}
-              title={`${suggestion.symbol.name} – ${Math.round(suggestion.similarity * 100)} %`}
+              title={`${t(suggestion.symbol.name)} – ${Math.round(suggestion.similarity * 100)} %`}
             >
               <StitchSymbolSvg symbolId={suggestion.symbol.id} class="suggestion-glyph" />
-              <span class="suggestion-name">{suggestion.symbol.name}</span>
+              <span class="suggestion-name">{t(suggestion.symbol.name)}</span>
               <span class="suggestion-score">
                 {Math.round(suggestion.similarity * 100)} %
               </span>
@@ -489,11 +493,11 @@
                     type="button"
                     aria-pressed={selectedSymbolId === symbol.id}
                     aria-label={symbolAriaLabel(symbol)}
-                    title={`${symbol.name}${symbol.character ? ` – ${symbol.character}` : ''}`}
+                    title={`${t(symbol.name)}${symbol.character ? ` – ${symbol.character}` : ''}`}
                     onclick={() => selectSymbol(symbol.id)}
                   >
                     <StitchSymbolSvg symbolId={symbol.id} class="symbol-glyph" />
-                    <span class="symbol-name">{symbol.name}</span>
+                    <span class="symbol-name">{t(symbol.name)}</span>
                   </button>
                 {/each}
               </div>
