@@ -554,33 +554,69 @@ test('keeps all workflow steps visible without horizontal scrolling on iPad', as
   expect(smallStepBoxes.every((height) => height >= 43)).toBe(true);
 });
 
-test('bundles language and theme controls in a touch-friendly menu', async ({ page }) => {
+test('switches language and theme directly from touch dropdowns', async ({ page }) => {
   await page.goto('/');
   const menu = page.locator('.display-menu');
-  const toggle = menu.locator('summary');
-  await expect(toggle).toBeVisible();
   await expect(menu.locator('.display-menu-panel')).not.toBeVisible();
-  const toggleBox = await toggle.boundingBox();
-  expect(toggleBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await expect(menu.locator('summary')).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: 'Display', exact: true })).toHaveCount(0);
+  const triggers = menu.locator('.display-selector-button');
+  await expect(triggers).toHaveCount(2);
+  const languageTrigger = triggers.nth(0);
+  const themeTrigger = triggers.nth(1);
+  await expect(languageTrigger).toHaveAccessibleName('Language: English');
+  await expect(themeTrigger).toHaveAccessibleName('Color scheme: Dark');
+  for (const trigger of [languageTrigger, themeTrigger]) {
+    const box = await trigger.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(43);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(43);
+  }
 
-  await toggle.click();
+  const viewportWidth = page.viewportSize()?.width ?? 0;
+  const expectInViewport = async (locator: ReturnType<Page['locator']>) => {
+    const box = await locator.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
+  };
+
+  await languageTrigger.click();
   const language = menu.getByRole('group', { name: 'Language', exact: true });
   await expect(language).toBeVisible();
+  await expect(menu.locator('#display-language-dropdown')).toBeVisible();
+  await expect(menu.locator('#display-theme-dropdown')).toHaveCount(0);
+  await expectInViewport(menu.locator('#display-language-dropdown'));
   const german = language.getByRole('button', { name: 'Deutsch', exact: true });
   const germanBox = await german.boundingBox();
   expect(germanBox?.width ?? 0).toBeGreaterThanOrEqual(43);
   expect(germanBox?.height ?? 0).toBeGreaterThanOrEqual(43);
   await german.click();
-  await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).toBeVisible();
+  await expect(language).not.toBeVisible();
+  await expect(languageTrigger).toHaveAccessibleName('Sprache: Deutsch');
+  await expect(themeTrigger).toHaveAccessibleName('Farbschema: Dunkel');
 
+  await themeTrigger.click();
   const theme = menu.getByRole('group', { name: 'Farbschema', exact: true });
+  await expect(theme).toBeVisible();
+  await expect(menu.locator('#display-language-dropdown')).toHaveCount(0);
+  await expectInViewport(menu.locator('#display-theme-dropdown'));
   const light = theme.getByRole('button', { name: 'Hell', exact: true });
   const lightBox = await light.boundingBox();
   expect(lightBox?.width ?? 0).toBeGreaterThanOrEqual(43);
   expect(lightBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await light.click();
+  await expect(theme).not.toBeVisible();
+  await expect(themeTrigger).toHaveAccessibleName('Farbschema: Hell');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
+  await themeTrigger.click();
+  await expect(menu.getByRole('group', { name: 'Farbschema', exact: true })).toBeVisible();
   await page.locator('.projects-page h1').click();
-  await expect(menu.locator('.display-menu-panel')).not.toBeVisible();
+  await expect(menu.getByRole('group', { name: 'Farbschema', exact: true })).not.toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
 });
 
 test('keeps the compact display menu reachable after switching editor tabs on touch', async ({
@@ -592,22 +628,30 @@ test('keeps the compact display menu reachable after switching editor tabs on to
   await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
   await page.locator('.editor-header').waitFor();
 
-  const menu = page.locator('.editor-header details.display-menu');
-  const toggle = menu.locator('summary');
-  await expect(toggle).toBeVisible();
-  await toggle.click();
+  const menu = page.locator('.editor-header .display-menu');
+  const triggers = menu.locator('.display-selector-button');
+  await expect(triggers).toHaveCount(2);
+  const languageTrigger = triggers.nth(0);
+  const themeTrigger = triggers.nth(1);
+  await expect(languageTrigger).toHaveAccessibleName('Sprache: Deutsch');
+  await expect(themeTrigger).toHaveAccessibleName('Farbschema: Dunkel');
+  await languageTrigger.click();
   await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
-  await expect(toggle).toBeVisible();
+  await expect(languageTrigger).toBeVisible();
+  await expect(themeTrigger).toBeVisible();
   await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).not.toBeVisible();
-  await toggle.click();
+  await languageTrigger.click();
   await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).toBeVisible();
+  await themeTrigger.click();
   await expect(menu.getByRole('group', { name: 'Farbschema', exact: true })).toBeVisible();
+  await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).not.toBeVisible();
 
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
-  await expect(toggle).toBeVisible();
-  await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).not.toBeVisible();
+  await expect(languageTrigger).toBeVisible();
+  await expect(themeTrigger).toBeVisible();
+  await expect(menu.getByRole('group', { name: 'Farbschema', exact: true })).not.toBeVisible();
 });
 
 test('opens visible keyboard shortcut help and restores focus on touch', async ({ page }) => {

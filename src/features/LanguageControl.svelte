@@ -1,10 +1,22 @@
 <script lang="ts">
   import { LOCALES, getLocale, setLocale, t, type Locale } from '../lib/i18n.svelte';
 
+  interface Props {
+    variant?: 'segmented' | 'list';
+    onSelect?: () => void;
+  }
+
+  let { variant = 'segmented', onSelect }: Props = $props();
+
   let current = $derived(getLocale());
+
+  function selectLocale(locale: Locale): void {
+    setLocale(locale);
+    onSelect?.();
+  }
 </script>
 
-<div class="language-control" role="group" aria-label={t('Sprache')}>
+<div class={variant === 'list' ? 'language-control list' : 'language-control'} role="group" aria-label={t('Sprache')}>
   {#each LOCALES as option (option.id)}
     <button
       class={current === option.id ? 'language-button active' : 'language-button'}
@@ -12,7 +24,7 @@
       aria-pressed={current === option.id}
       aria-label={option.label}
       title={option.label}
-      onclick={() => setLocale(option.id as Locale)}
+      onclick={() => selectLocale(option.id as Locale)}
     >
       {#if option.id === 'de'}
         <svg class="language-flag" viewBox="0 0 24 16" aria-hidden="true">
@@ -28,6 +40,9 @@
           <path d="M12 0 V16 M0 8 H24" stroke="#ffffff" stroke-width="5" />
           <path d="M12 0 V16 M0 8 H24" stroke="#c8102e" stroke-width="3" />
         </svg>
+      {/if}
+      {#if variant === 'list'}
+        <span class="language-option-label">{option.label}</span>
       {/if}
     </button>
   {/each}
@@ -76,6 +91,46 @@
       width: 2.75rem;
       height: 2.75rem;
     }
+  }
+
+  .language-control.list {
+    display: grid;
+    gap: 0.25rem;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .language-control.list .language-button {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.55rem;
+    width: 100%;
+    min-height: 2.75rem;
+    height: auto;
+    padding: 0.4rem 0.55rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  .language-control.list .language-button.active {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface));
+    box-shadow: none;
+  }
+
+  .language-control.list .language-flag {
+    flex: 0 0 auto;
+    width: 1.6rem;
+  }
+
+  .language-option-label {
+    font-size: var(--font-size-sm);
+    font-weight: 600;
   }
 
   .language-flag {

@@ -287,20 +287,24 @@ test('closes the compact display menu when switching from desktop to a narrow la
   await page.goto('/');
   const menu = page.locator('.display-menu');
   const panel = menu.locator('.display-menu-panel');
+  const selectors = menu.locator('.display-selectors');
   await expect(panel).toBeVisible();
-  await expect(menu.locator('summary')).not.toBeVisible();
+  await expect(selectors).not.toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Anzeige', exact: true })).toHaveCount(0);
 
   await page.setViewportSize({ width: 820, height: 1180 });
-  await expect(menu.locator('summary')).toBeVisible();
+  await expect(selectors).toBeVisible();
   await expect(panel).not.toBeVisible();
-
-  await menu.locator('summary').click();
-  await expect(panel).toBeVisible();
+  const languageTrigger = menu.locator('.display-selector-button').first();
+  await expect(languageTrigger).toHaveAccessibleName(/^Sprache: /);
+  await languageTrigger.click();
+  const language = menu.getByRole('group', { name: 'Sprache', exact: true });
+  await expect(language).toBeVisible();
   await page.locator('.projects-page h1').click();
-  await expect(panel).not.toBeVisible();
+  await expect(language).not.toBeVisible();
 
   await page.setViewportSize({ width: 1400, height: 1000 });
-  await expect(menu.locator('summary')).not.toBeVisible();
+  await expect(selectors).not.toBeVisible();
   await expect(panel).toBeVisible();
 });
 
