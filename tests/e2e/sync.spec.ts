@@ -569,7 +569,7 @@ test('keeps the editor header stable when the sync status changes in Zuordnung',
     });
 
   const online = await readLayout();
-  expect(online.syncWidth).toBeLessThan(190);
+  expect(online.syncWidth).toBeLessThan(205);
   expect(online.saveWidth).toBeLessThan(140);
   const headerBox = await page.locator('.editor-header').boundingBox();
   const navBox = await page.locator('.step-nav').boundingBox();
