@@ -361,10 +361,10 @@
     aria-label={t('Garn {floss} entfernen', {
       floss: getStitchTypeLabel(floss.stitchType),
     })}
-    title={t('Löschen')}
+    title={t('Garn entfernen')}
   >
     <Icon name="trash" />
-    {#if labelled}{t('Löschen')}{/if}
+    {#if labelled}{t('Garn entfernen')}{/if}
   </button>
 {/snippet}
 

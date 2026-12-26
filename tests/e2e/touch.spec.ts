@@ -340,6 +340,110 @@ test('pans the legend preview on touch and draws the scan region only in mark mo
   await expect(readout).toContainText('Bereich: 20 % / 20 % · 40 % × 30 %');
 });
 
+test('guides legend extraction in two touch steps and resets the scan area', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchLegendSteps');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.locator('input[type="file"]').waitFor({ state: 'attached' });
+  await page.getByLabel('Bildtyp').selectOption('key');
+  await page.locator('input[type="file"]').setInputFiles(keyLegendFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page.getByRole('button', { name: /Garne aus Legende extrahieren/ }).click();
+  const dialog = page.locator('dialog.key-extraction-dialog');
+  await expect(dialog).toBeVisible();
+
+  const scanStep = dialog.locator('.extraction-steps').getByRole('button', {
+    name: 'Bereich wählen & scannen',
+    exact: true,
+  });
+  const reviewStep = dialog.locator('.extraction-steps').getByRole('button', {
+    name: 'Kandidaten prüfen',
+    exact: true,
+  });
+  await expect(scanStep).toHaveAttribute('aria-current', 'step');
+  await expect(dialog.locator('.scan-panel')).toBeVisible();
+  await expect(dialog.locator('.review-panel')).toHaveCount(0);
+  await expect(dialog.locator('.region-status')).toHaveText('Gesamte Legende ausgewählt');
+  const previewHeight = await dialog
+    .locator('.key-image-viewport')
+    .evaluate((element) => element.getBoundingClientRect().height);
+  expect(previewHeight).toBeGreaterThanOrEqual(400);
+
+  await reviewStep.click();
+  await expect(dialog.locator('.review-panel')).toBeVisible();
+  await expect(dialog.locator('.scan-panel')).toHaveCount(0);
+  await expect(dialog.locator('.empty-state')).toContainText('Noch keine Kandidaten');
+  await scanStep.click();
+  await expect(dialog.locator('.scan-panel')).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Bereich markieren', exact: true }).click();
+  await page.evaluate(() => {
+    const layer = document.querySelector('.key-region-layer');
+    if (!layer) throw new Error('Region layer missing');
+    const rect = layer.getBoundingClientRect();
+    const point = (x: number, y: number) => ({
+      x: rect.left + rect.width * x,
+      y: rect.top + rect.height * y,
+    });
+    const fire = (type: string, x: number, y: number, buttons: number) => {
+      layer.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          pointerId: 31,
+          pointerType: 'touch',
+          isPrimary: true,
+          button: 0,
+          buttons,
+          clientX: x,
+          clientY: y,
+        }),
+      );
+    };
+    const start = point(0.2, 0.2);
+    const end = point(0.6, 0.5);
+    fire('pointerdown', start.x, start.y, 1);
+    fire('pointermove', end.x, end.y, 1);
+    fire('pointerup', end.x, end.y, 0);
+  });
+  await expect(dialog.locator('.region-status')).toHaveText('Bereich markiert');
+  const resetArea = dialog.getByRole('button', { name: 'Bereich zurücksetzen', exact: true });
+  await expect(resetArea).toBeVisible();
+  await resetArea.click();
+  await expect(dialog.locator('.region-status')).toHaveText('Gesamte Legende ausgewählt');
+  await expect(dialog.locator('.region-readout')).toContainText(
+    'Bereich: 0 % / 0 % · 100 % × 100 %',
+  );
+  await expect(resetArea).toHaveCount(0);
+
+  await dialog.getByRole('button', { name: 'Legende scannen', exact: true }).click();
+  await expect(dialog.locator('.key-candidate-card.new')).toHaveCount(4, { timeout: 90_000 });
+  await expect(reviewStep).toHaveAttribute('aria-current', 'step');
+  await expect(dialog.locator('.review-panel')).toBeVisible();
+  await expect(dialog.locator('.scan-panel')).toHaveCount(0);
+  const footer = dialog.locator('.dialog-footer.compact');
+  await expect(footer).toBeVisible();
+  await expect(
+    footer.getByRole('button', { name: 'Alle neuen übernehmen', exact: true }),
+  ).toBeVisible();
+  await expect(footer.getByRole('button', { name: 'Alle verwerfen', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Alle verwerfen', exact: true })).toHaveCount(1);
+  expect(
+    await dialog
+      .locator('.dialog-body')
+      .evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
+  ).toBe(true);
+
+  await footer.getByRole('button', { name: 'Zurück zum Scannen', exact: true }).click();
+  await expect(scanStep).toHaveAttribute('aria-current', 'step');
+  await expect(dialog.locator('.scan-panel')).toBeVisible();
+});
+
 test('shows the existing floss list in the sidebar at iPad portrait width', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
   await page.goto('/');
@@ -434,41 +538,91 @@ test('keeps all workflow steps visible without horizontal scrolling on iPad', as
   };
 
   await assertStepsFit();
+  const stepBoxes = await page
+    .locator('.step-button')
+    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
+  expect(stepBoxes.every((height) => height >= 43)).toBe(true);
   const headerBox = await page.locator('.editor-header').boundingBox();
   expect(headerBox).not.toBeNull();
   if (headerBox) expect(headerBox.height).toBeLessThan(130);
 
   await page.setViewportSize({ width: 744, height: 1133 });
   await assertStepsFit();
+  const smallStepBoxes = await page
+    .locator('.step-button')
+    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
+  expect(smallStepBoxes.every((height) => height >= 43)).toBe(true);
 });
 
-test('bundles language and theme controls in a touch-friendly menu', async ({ page }) => {
+test('switches language and theme directly from touch dropdowns', async ({ page }) => {
   await page.goto('/');
   const menu = page.locator('.display-menu');
-  const toggle = menu.locator('summary');
-  await expect(toggle).toBeVisible();
   await expect(menu.locator('.display-menu-panel')).not.toBeVisible();
-  const toggleBox = await toggle.boundingBox();
-  expect(toggleBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await expect(menu.locator('summary')).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: 'Display', exact: true })).toHaveCount(0);
+  const triggers = menu.locator('.display-selector-button');
+  await expect(triggers).toHaveCount(2);
+  const languageTrigger = triggers.nth(0);
+  const themeTrigger = triggers.nth(1);
+  await expect(languageTrigger).toHaveAccessibleName('Language: English');
+  await expect(themeTrigger).toHaveAccessibleName('Color scheme: Dark');
+  await expect(languageTrigger).toHaveText('');
+  await expect(themeTrigger).toHaveText('');
+  await expect(languageTrigger.locator('svg')).toHaveCount(1);
+  await expect(themeTrigger.locator('svg')).toHaveCount(1);
+  await expect(themeTrigger.locator('svg[data-icon]')).toHaveAttribute('data-icon', 'moon');
+  for (const trigger of [languageTrigger, themeTrigger]) {
+    const box = await trigger.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(43);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(43);
+  }
 
-  await toggle.click();
+  const viewportWidth = page.viewportSize()?.width ?? 0;
+  const expectInViewport = async (locator: ReturnType<Page['locator']>) => {
+    const box = await locator.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
+  };
+
+  await languageTrigger.click();
   const language = menu.getByRole('group', { name: 'Language', exact: true });
   await expect(language).toBeVisible();
+  await expect(menu.locator('#display-language-dropdown')).toBeVisible();
+  await expect(menu.locator('#display-theme-dropdown')).toHaveCount(0);
+  await expectInViewport(menu.locator('#display-language-dropdown'));
   const german = language.getByRole('button', { name: 'Deutsch', exact: true });
   const germanBox = await german.boundingBox();
   expect(germanBox?.width ?? 0).toBeGreaterThanOrEqual(43);
   expect(germanBox?.height ?? 0).toBeGreaterThanOrEqual(43);
   await german.click();
-  await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).toBeVisible();
+  await expect(language).not.toBeVisible();
+  await expect(languageTrigger).toHaveAccessibleName('Sprache: Deutsch');
+  await expect(themeTrigger).toHaveAccessibleName('Farbschema: Dunkel');
 
+  await themeTrigger.click();
   const theme = menu.getByRole('group', { name: 'Farbschema', exact: true });
+  await expect(theme).toBeVisible();
+  await expect(menu.locator('#display-language-dropdown')).toHaveCount(0);
+  await expectInViewport(menu.locator('#display-theme-dropdown'));
   const light = theme.getByRole('button', { name: 'Hell', exact: true });
   const lightBox = await light.boundingBox();
   expect(lightBox?.width ?? 0).toBeGreaterThanOrEqual(43);
   expect(lightBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await light.click();
+  await expect(theme).not.toBeVisible();
+  await expect(themeTrigger).toHaveAccessibleName('Farbschema: Hell');
+  await expect(themeTrigger.locator('svg[data-icon]')).toHaveAttribute('data-icon', 'sun');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
+  await themeTrigger.click();
+  await expect(menu.getByRole('group', { name: 'Farbschema', exact: true })).toBeVisible();
   await page.locator('.projects-page h1').click();
-  await expect(menu.locator('.display-menu-panel')).not.toBeVisible();
+  await expect(menu.getByRole('group', { name: 'Farbschema', exact: true })).not.toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
 });
 
 test('keeps the compact display menu reachable after switching editor tabs on touch', async ({
@@ -480,22 +634,42 @@ test('keeps the compact display menu reachable after switching editor tabs on to
   await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
   await page.locator('.editor-header').waitFor();
 
-  const menu = page.locator('.editor-header details.display-menu');
-  const toggle = menu.locator('summary');
-  await expect(toggle).toBeVisible();
-  await toggle.click();
+  const menu = page.locator('.editor-header .display-menu');
+  const triggers = menu.locator('.display-selector-button');
+  await expect(triggers).toHaveCount(2);
+  const languageTrigger = triggers.nth(0);
+  const themeTrigger = triggers.nth(1);
+  await expect(languageTrigger).toHaveAccessibleName('Sprache: Deutsch');
+  await expect(themeTrigger).toHaveAccessibleName('Farbschema: Dunkel');
+  const viewportWidth = page.viewportSize()?.width ?? 0;
+  const expectDropdownInViewport = async (selector: string) => {
+    const panel = menu.locator(selector);
+    await expect(panel).toBeVisible();
+    const box = await panel.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
+  };
+  await languageTrigger.click();
   await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).toBeVisible();
+  await expectDropdownInViewport('#display-language-dropdown');
 
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
-  await expect(toggle).toBeVisible();
+  await expect(languageTrigger).toBeVisible();
+  await expect(themeTrigger).toBeVisible();
   await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).not.toBeVisible();
-  await toggle.click();
+  await languageTrigger.click();
   await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).toBeVisible();
+  await themeTrigger.click();
   await expect(menu.getByRole('group', { name: 'Farbschema', exact: true })).toBeVisible();
+  await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).not.toBeVisible();
+  await expectDropdownInViewport('#display-theme-dropdown');
 
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
-  await expect(toggle).toBeVisible();
-  await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).not.toBeVisible();
+  await expect(languageTrigger).toBeVisible();
+  await expect(themeTrigger).toBeVisible();
+  await expect(menu.getByRole('group', { name: 'Farbschema', exact: true })).not.toBeVisible();
 });
 
 test('opens visible keyboard shortcut help and restores focus on touch', async ({ page }) => {
@@ -592,6 +766,7 @@ test('offers floss actions in a touch menu and warns about assigned cells before
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   const gridImage = page.locator('.image-stage img');
   await expect(gridImage).toBeVisible();
+  await gridImage.scrollIntoViewIfNeeded();
   const gridBox = await gridImage.boundingBox();
   expect(gridBox).not.toBeNull();
   if (!gridBox) return;
@@ -661,9 +836,7 @@ test('offers floss actions in a touch menu and warns about assigned cells before
   await expect(page.locator('.floss-status')).toContainText('wurde gelöscht');
 });
 
-test('shows guided grid progress and keeps fine adjustment collapsed on touch', async ({
-  page,
-}) => {
+test('shows guided grid progress and phase tools on touch', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
   await page.goto('/');
   await page.getByLabel('Projektname').fill('E2E-TouchGridGuide');
@@ -680,16 +853,27 @@ test('shows guided grid progress and keeps fine adjustment collapsed on touch', 
     page.locator('.controls-panel').getByRole('group', { name: 'Bild und Rastergröße' }),
   ).toBeVisible();
   await expect(
-    page.locator('.controls-panel').getByRole('group', { name: 'Ansicht und Begradigung' }),
+    page.locator('.controls-panel').getByRole('group', { name: 'Raster zurücksetzen' }),
   ).toBeVisible();
+  const columnsBox = await page.getByRole('spinbutton', { name: 'Spalten' }).boundingBox();
+  const rowsBox = await page.getByRole('spinbutton', { name: 'Zeilen' }).boundingBox();
+  expect(columnsBox).not.toBeNull();
+  expect(rowsBox).not.toBeNull();
+  if (!columnsBox || !rowsBox) return;
+  expect(Math.abs(columnsBox.y - rowsBox.y)).toBeLessThanOrEqual(2);
+  expect(rowsBox.x).toBeGreaterThan(columnsBox.x);
 
-  const fineAdjustment = page.locator('details.fine-adjustment');
-  await expect(fineAdjustment).not.toHaveAttribute('open', '');
-  const summary = fineAdjustment.locator('summary');
-  await expect(summary).toContainText('Feinjustierung');
-  const summaryBox = await summary.boundingBox();
-  expect(summaryBox?.height ?? 0).toBeGreaterThanOrEqual(43);
-  await expect(page.getByRole('button', { name: 'Wellenmodus', exact: true })).toBeHidden();
+  const phases = page.getByRole('group', { name: 'Raster-Phasen' });
+  const cornersPhase = phases.getByRole('button', { name: '1 Ecken setzen', exact: true });
+  await expect(cornersPhase).toHaveAttribute('aria-pressed', 'true');
+  const cornersPhaseBox = await cornersPhase.boundingBox();
+  expect(cornersPhaseBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+
+  const cornersTool = page.getByRole('button', { name: 'Verschieben', exact: true });
+  await expect(cornersTool).toBeVisible();
+  await expect(cornersTool).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Wellenmodus', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Kreuzungen', exact: true })).toHaveCount(0);
 
   const gridImage = page.locator('.image-stage img');
   await expect(gridImage).toBeVisible();
@@ -708,16 +892,36 @@ test('shows guided grid progress and keeps fine adjustment collapsed on touch', 
   }
   await expect(page.locator('.corner-marker')).toHaveCount(4);
   await expect(progress).toContainText('Alle 4 Ecken gesetzt');
+  await expect(phases.getByRole('button', { name: '2 Dicke Linien', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const straightenButton = page
+    .getByRole('group', { name: 'Bild begradigen' })
+    .getByRole('button', { name: 'Begradigen', exact: true });
+  await expect(straightenButton).toBeVisible();
+  await expect(straightenButton).toBeEnabled();
+  await expect(straightenButton).toHaveClass(/button-primary/);
+  const straightenBox = await straightenButton.boundingBox();
+  expect(straightenBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.locator('.grid-suggestion')).toContainText('übernommen');
 
-  await summary.click();
-  await expect(fineAdjustment).toHaveAttribute('open', '');
+  await phases.getByRole('button', { name: '4 Wellenpunkte', exact: true }).click();
   const waveButton = page.getByRole('button', { name: 'Wellenmodus', exact: true });
   await expect(waveButton).toBeVisible();
+  await expect(waveButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(waveButton.locator('svg[data-icon="waves"]')).toBeVisible();
   const waveBox = await waveButton.boundingBox();
   expect(waveBox?.height ?? 0).toBeGreaterThanOrEqual(43);
-  const intersectionButton = page.getByRole('button', { name: 'Kreuzungen', exact: true });
+  await phases.getByRole('button', { name: '3 Kreuzungen', exact: true }).click();
+  const intersectionButton = page.getByRole('button', { name: 'Verschieben', exact: true });
   await expect(intersectionButton).toBeVisible();
+  await expect(intersectionButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(intersectionButton.locator('svg[data-icon="pencil"]')).toBeVisible();
   const intersectionBox = await intersectionButton.boundingBox();
   expect(intersectionBox?.height ?? 0).toBeGreaterThanOrEqual(43);
   await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toHaveCount(0);
@@ -810,6 +1014,280 @@ test('keeps editor toolbars sticky and hints collapsible on touch', async ({ pag
   await expect(page.locator('.marking-hint')).not.toBeVisible();
   await page.locator('.marking-toolbar .toolbar-help summary').click();
   await expect(page.locator('.marking-hint')).toBeVisible();
+});
+
+test('switches the active floss from the sticky touch toolbar', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchFlossPicker');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles(gridChartFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const gridImage = page.locator('.image-stage img');
+  await expect(gridImage).toBeVisible();
+  await gridImage.scrollIntoViewIfNeeded();
+  const gridBox = await gridImage.boundingBox();
+  expect(gridBox).not.toBeNull();
+  if (!gridBox) return;
+  for (const [nx, ny] of [
+    [0.1, 0.125],
+    [0.9, 0.125],
+    [0.9, 0.875],
+    [0.1, 0.875],
+  ]) {
+    await touchTap(page, gridBox.x + gridBox.width * nx, gridBox.y + gridBox.height * ny);
+  }
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const addForm = page.locator('.add-form');
+  await addForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('111');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await addForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('222');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.assignment-active')).toContainText('222');
+
+  const pickerTrigger = page.locator('.assignment-toolbar .active-floss-picker button');
+  await expect(pickerTrigger).toBeVisible();
+  await pickerTrigger.click();
+  const pickerDialog = page.getByRole('dialog', { name: 'Garn wechseln', exact: true });
+  await expect(pickerDialog).toBeVisible();
+  await pickerDialog.getByRole('searchbox').fill('111');
+  await pickerDialog.getByRole('button', { name: /111/ }).click();
+  await expect(pickerDialog).not.toBeVisible();
+  await expect(page.locator('.assignment-active')).toContainText('111');
+  const assignmentStatusRow = page.locator('.assignment-toolbar .assignment-status-row');
+  const assignmentCountBox = await assignmentStatusRow.locator('.unassigned-count').boundingBox();
+  const assignmentActiveBox = await assignmentStatusRow.locator('.assignment-active').boundingBox();
+  const assignmentBadgeBox = await assignmentStatusRow.locator('.active-floss-badge').boundingBox();
+  const assignmentPickerBox = await assignmentStatusRow
+    .locator('.active-floss-picker button')
+    .boundingBox();
+  expect(assignmentCountBox).not.toBeNull();
+  expect(assignmentActiveBox).not.toBeNull();
+  expect(assignmentBadgeBox).not.toBeNull();
+  expect(assignmentPickerBox).not.toBeNull();
+  if (assignmentCountBox && assignmentActiveBox && assignmentBadgeBox && assignmentPickerBox) {
+    expect(assignmentActiveBox.y).toBeGreaterThanOrEqual(
+      assignmentCountBox.y + assignmentCountBox.height - 1,
+    );
+    expect(
+      Math.abs(
+        assignmentBadgeBox.y +
+          assignmentBadgeBox.height / 2 -
+          (assignmentPickerBox.y + assignmentPickerBox.height / 2),
+      ),
+    ).toBeLessThan(16);
+  }
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expect(page.locator('.marking-active-floss')).toContainText('111');
+  const markingStatusRow = page.locator('.marking-toolbar .marking-status-row');
+  const markingCountBox = await markingStatusRow.locator('.marking-count').boundingBox();
+  const markingActiveBox = await markingStatusRow.locator('.marking-active').boundingBox();
+  const markingBadgeBox = await markingStatusRow.locator('.active-floss-badge').boundingBox();
+  const markingPickerBox = await markingStatusRow
+    .locator('.active-floss-picker button')
+    .boundingBox();
+  expect(markingCountBox).not.toBeNull();
+  expect(markingActiveBox).not.toBeNull();
+  expect(markingBadgeBox).not.toBeNull();
+  expect(markingPickerBox).not.toBeNull();
+  if (markingCountBox && markingActiveBox && markingBadgeBox && markingPickerBox) {
+    expect(markingActiveBox.y).toBeGreaterThanOrEqual(
+      markingCountBox.y + markingCountBox.height - 1,
+    );
+    expect(
+      Math.abs(
+        markingBadgeBox.y +
+          markingBadgeBox.height / 2 -
+          (markingPickerBox.y + markingPickerBox.height / 2),
+      ),
+    ).toBeLessThan(16);
+  }
+  await page.locator('.marking-toolbar .active-floss-picker button').click();
+  const markingPicker = page.getByRole('dialog', { name: 'Garn wechseln', exact: true });
+  await markingPicker.getByRole('searchbox').fill('222');
+  await markingPicker.getByRole('button', { name: /222/ }).click();
+  await expect(page.locator('.marking-active-floss')).toContainText('222');
+});
+
+test('shows a touch save toast while saving and removes it when done', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchSaveToast');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.locator('.editor-header').waitFor();
+  await page.evaluate(() => {
+    const records: Array<{ status: string | null; display: string; height: number }> = [];
+    (window as unknown as { __saveToastRecords: typeof records }).__saveToastRecords = records;
+    const observer = new MutationObserver(() => {
+      const toast = document.querySelector('.touch-save-toast');
+      if (!(toast instanceof HTMLElement)) return;
+      const rect = toast.getBoundingClientRect();
+      const entry = {
+        status: toast.getAttribute('data-status'),
+        display: getComputedStyle(toast).display,
+        height: rect.height,
+      };
+      if (
+        !records.some(
+          (existing) => existing.status === entry.status && existing.display === entry.display,
+        )
+      ) {
+        records.push(entry);
+      }
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-status'],
+    });
+  });
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('310');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              __saveToastRecords: Array<{ status: string | null; display: string; height: number }>;
+            }
+          ).__saveToastRecords.length,
+      ),
+    )
+    .toBeGreaterThan(0);
+  const records = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __saveToastRecords: Array<{ status: string | null; display: string; height: number }>;
+        }
+      ).__saveToastRecords,
+  );
+  expect(
+    records.some(
+      (record) => record.status === 'saving' && record.display !== 'none' && record.height > 0,
+    ),
+  ).toBe(true);
+  await expect(page.locator('.touch-save-toast')).toHaveCount(0);
+});
+
+test('organizes the icon editor into touch tabs with a compact preview and fixed footer', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchIconTabs');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('310');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  const flossItem = page.locator('.floss-item');
+  await flossItem.locator('details.floss-menu summary').click();
+  await flossItem
+    .getByRole('button', { name: 'Icon von Kreuz 310 bearbeiten', exact: true })
+    .click();
+
+  const dialog = page.locator('dialog.icon-editor-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.compact-preview-shell .icon-preview-frame')).toBeVisible();
+  await expect(dialog.locator('.editor-choice-hint')).toContainText('Entweder Farbe oder Symbol');
+  const tabs = dialog.getByRole('tablist', { name: 'Bereiche der Icon-Bearbeitung' });
+  const colorTab = tabs.getByRole('tab', { name: 'Farbe', exact: true });
+  const symbolsTab = tabs.getByRole('tab', { name: /Symbole/ });
+  await expect(tabs.getByRole('tab')).toHaveCount(2);
+  await expect(colorTab).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.locator('.color-panel')).toBeVisible();
+  await expect(dialog.locator('.suggestions-panel')).toHaveCount(0);
+  await expect(dialog.locator('.overview-panel')).toHaveCount(0);
+  const dialogBox = await dialog.boundingBox();
+  expect(dialogBox).not.toBeNull();
+  if (!dialogBox) return;
+  expect(dialogBox.width).toBeLessThanOrEqual(820);
+  expect(dialogBox.height).toBeLessThanOrEqual(1180);
+  const footer = dialog.locator('.dialog-footer');
+  await expect(footer).toBeVisible();
+  const footerBox = await footer.boundingBox();
+  expect(footerBox).not.toBeNull();
+  if (footerBox)
+    expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(dialogBox.y + dialogBox.height + 1);
+
+  await dialog.getByRole('button', { name: 'Farbe Rot', exact: true }).click();
+  await expect(dialog.locator('.icon-preview-color')).toHaveCSS(
+    'background-color',
+    'rgb(211, 47, 47)',
+  );
+  await symbolsTab.click();
+  await expect(dialog.locator('.symbols-tab-panel')).toBeVisible();
+  await expect(dialog.locator('.suggestions-panel')).toBeVisible();
+  await expect(dialog.locator('.overview-panel')).toBeVisible();
+  await expect(dialog.locator('.color-panel')).toHaveCount(0);
+  await dialog.getByLabel('Suche', { exact: true }).fill('★');
+  await expect(dialog.locator('.symbol-tile')).toHaveCount(1);
+  await dialog.locator('.symbol-tile').click();
+  await expect(dialog.locator('.icon-preview-vector')).toHaveAttribute('data-symbol-id', 'u2605');
+  await expect(dialog.locator('.icon-preview-color')).toHaveCount(0);
+  expect(
+    await dialog.locator('.dialog-body').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+
+  await footer.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.floss-item .floss-vector-icon')).toHaveAttribute(
+    'data-symbol-id',
+    'u2605',
+  );
+});
+
+test('shows export preflight summary and keeps export actions in a sticky bar', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchExportBar');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles([chartFixture, gridChartFixture]);
+  await expect(page.getByText('2 Bilder importiert.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  const preflight = page.locator('.export-preflight');
+  await expect(preflight).toBeVisible();
+  await expect(preflight).toContainText('2 Stickvorlagen');
+  await expect(preflight).toContainText('2 ohne vollständiges Raster');
+  await expect(preflight).toContainText('PDF nicht verfügbar');
+  await expect(preflight).toContainText('XSD benötigt mindestens eine Zuordnung');
+
+  const bar = page.locator('.export-action-bar');
+  await expect(bar).toBeVisible();
+  expect(await bar.evaluate((element) => getComputedStyle(element).position)).toBe('sticky');
+  await expect(bar.getByRole('button', { name: 'PDF exportieren', exact: true })).toHaveCount(1);
+  await expect(bar.getByRole('button', { name: 'XSD exportieren', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'PDF exportieren', exact: true })).toHaveCount(1);
+  const pdfBox = await bar
+    .getByRole('button', { name: 'PDF exportieren', exact: true })
+    .boundingBox();
+  expect(pdfBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(bar).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  ).toBe(true);
 });
 
 test('opens projects from the card and deletes with a custom dialog', async ({ page }) => {

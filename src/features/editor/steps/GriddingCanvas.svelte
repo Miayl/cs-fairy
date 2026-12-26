@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import {
+    type CompleteGridCorners,
     GRID_CORNERS,
     GRID_CORNER_LABELS,
     type GridAxis,
@@ -43,6 +45,7 @@
     gridCellKey,
   } from '../../../domain/project/model';
   import { t } from '../../../lib/i18n.svelte';
+  import type { GridPhase } from './grid-phase';
   import Icon from '../../../ui/Icon.svelte';
   import ImageViewport from '../../../ui/ImageViewport.svelte';
   import ZoomControls from '../../../ui/ZoomControls.svelte';
@@ -83,6 +86,13 @@
     ) => void;
     onRemoveMajorLineWavePoint?: (axis: GridAxis, lineIndex: number, waveIndex: number) => void;
     onResetWarp?: () => void;
+    phase?: GridPhase;
+    showPhases?: boolean;
+    straighteningEnabled?: boolean;
+    straightenedView?: boolean;
+    onToggleStraightening?: () => void;
+    onToggleStraightenedView?: () => void;
+    onRequestEditPhase?: (phase: GridPhase) => void;
     assignmentRows?: number;
     assignmentColumns?: number;
     coloredCharts?: boolean;
@@ -126,6 +136,13 @@
     onSetMajorLineWavePoint,
     onRemoveMajorLineWavePoint,
     onResetWarp,
+    phase = $bindable<GridPhase>('corners'),
+    showPhases,
+    straighteningEnabled = false,
+    straightenedView = false,
+    onToggleStraightening,
+    onToggleStraightenedView,
+    onRequestEditPhase,
     assignmentRows,
     assignmentColumns,
     coloredCharts = false,
@@ -166,6 +183,7 @@
   }
 
   type LineAdjustmentMode = 'waves' | 'intersections';
+  const phasesVisible = $derived(showPhases ?? !readOnly);
 
   const LOUPE_SIZE = 144;
   const LOUPE_MAGNIFICATION = 6;
@@ -234,7 +252,9 @@
   let addLineMode = $state<GridAxis | null>(null);
   let deleteLineMode = $state(false);
   let lineAdjustMode = $state<LineAdjustmentMode | null>(null);
-  let editMode = $state(false);
+  let editMode = $state(
+    untrack(() => !readOnly && showOverlay && !!grid && isGridComplete(grid.corners)),
+  );
   const warpMode = $derived(lineAdjustMode === 'waves');
   const intersectionMode = $derived(lineAdjustMode === 'intersections');
   let selectedCornerId = $state<GridCornerId | null>(null);
@@ -290,10 +310,10 @@
   const corners = $derived(grid?.corners ?? {});
   const nextCorner = $derived(getNextGridCorner(corners));
   const placedCount = $derived(getPlacedCornerCount(corners));
+  let lastObservedNextCorner = untrack(() => nextCorner);
   const verticalMajorPositions = $derived(grid?.verticalMajorPositions ?? []);
   const horizontalMajorPositions = $derived(grid?.horizontalMajorPositions ?? []);
   const warpPoints = $derived(grid?.warpPoints ?? DEFAULT_GRID_WARP_POINTS);
-  const displayedWarpPoints = $derived(warpPoints);
   const verticalMajorCurves = $derived(grid?.verticalMajorCurves ?? []);
   const horizontalMajorCurves = $derived(grid?.horizontalMajorCurves ?? []);
   const verticalMajorWaves = $derived(grid?.verticalMajorWaves ?? []);
@@ -491,7 +511,7 @@
         displayedBoundaryWaves,
       );
       if (!base) return;
-      const point = mapGridPoint(grid.corners, base.u, base.v, displayedWarpPoints);
+      const point = mapGridPoint(grid.corners as CompleteGridCorners, base.u, base.v, warpPoints);
       const majorIndex = displayedVerticalMajorIndexes[lineIndex];
       const text = formatGridCellCount(
         majorIndex === undefined ? position : majorIndex / grid.columns,
@@ -519,7 +539,7 @@
         displayedBoundaryWaves,
       );
       if (!base) return;
-      const point = mapGridPoint(grid.corners, base.u, base.v, displayedWarpPoints);
+      const point = mapGridPoint(grid.corners as CompleteGridCorners, base.u, base.v, warpPoints);
       const majorIndex = displayedHorizontalMajorIndexes[lineIndex];
       const text = formatGridCellCount(
         majorIndex === undefined ? position : majorIndex / grid.rows,
@@ -548,7 +568,7 @@
       grid.corners,
       grid.rows,
       grid.columns,
-      displayedWarpPoints,
+      warpPoints,
       displayedVerticalMajorLines,
       displayedHorizontalMajorLines,
       displayedVerticalMajorIndexes,
@@ -577,7 +597,7 @@
           displayedBoundaryOffsets,
           displayedBoundaryWaves,
         );
-        return mapGridPoint(grid.corners, gridPoint.u, gridPoint.v, displayedWarpPoints);
+        return mapGridPoint(grid.corners as CompleteGridCorners, gridPoint.u, gridPoint.v, warpPoints);
       });
     };
     const hasBoundaryShape = (edge: GridBoundaryEdge): boolean => {
@@ -645,7 +665,7 @@
           grid.corners,
           displayedVerticalMajorLines,
           displayedHorizontalMajorLines,
-          displayedWarpPoints,
+          warpPoints,
           verticalMajorCurves,
           horizontalMajorCurves,
           displayedIntersectionOffsets,
@@ -653,6 +673,23 @@
           displayedHorizontalMajorWaves,
           displayedBoundaryOffsets,
           displayedBoundaryWaves,
+        )
+      : [],
+  );
+  const hitTestMajorLineSegments = $derived(
+    grid && isGridComplete(grid.corners)
+      ? getMajorLineSegments(
+          grid.corners,
+          verticalMajorPositions,
+          horizontalMajorPositions,
+          warpPoints,
+          grid.verticalMajorCurves,
+          grid.horizontalMajorCurves,
+          grid.majorLineIntersectionOffsets,
+          grid.verticalMajorWaves,
+          grid.horizontalMajorWaves,
+          boundaryOffsets,
+          grid.majorLineBoundaryWaves,
         )
       : [],
   );
@@ -739,10 +776,10 @@
           );
           if (!gridPoint) return;
           const imagePoint = mapGridPoint(
-            grid.corners,
+            grid.corners as CompleteGridCorners,
             gridPoint.u,
             gridPoint.v,
-            displayedWarpPoints,
+            warpPoints,
           );
           handles.push({
             axis,
@@ -789,10 +826,10 @@
           displayedBoundaryWaves,
         );
         const imagePoint = mapGridPoint(
-          grid.corners,
+          grid.corners as CompleteGridCorners,
           gridPoint.u,
           gridPoint.v,
-          displayedWarpPoints,
+          warpPoints,
         );
         handles.push({
           edge,
@@ -831,10 +868,10 @@
           v: 0,
         };
         const imagePoint = mapGridPoint(
-          grid.corners,
+          grid.corners as CompleteGridCorners,
           verticalPosition + offset.u,
           horizontalPosition + offset.v,
-          displayedWarpPoints,
+          warpPoints,
         );
         handles.push({
           verticalLineIndex,
@@ -883,10 +920,10 @@
       if (!nearTopBoundary) {
         const offset = displayedBoundaryOffsets.verticalTop[lineIndex] ?? { u: 0, v: 0 };
         const point = mapGridPoint(
-          grid.corners,
+          grid.corners as CompleteGridCorners,
           verticalPosition + offset.u,
           offset.v,
-          displayedWarpPoints,
+          warpPoints,
         );
         handles.push({
           edge: 'top',
@@ -899,10 +936,10 @@
       if (!nearBottomBoundary) {
         const offset = displayedBoundaryOffsets.verticalBottom[lineIndex] ?? { u: 0, v: 0 };
         const point = mapGridPoint(
-          grid.corners,
+          grid.corners as CompleteGridCorners,
           verticalPosition + offset.u,
           1 + offset.v,
-          displayedWarpPoints,
+          warpPoints,
         );
         handles.push({
           edge: 'bottom',
@@ -918,10 +955,10 @@
       if (!nearLeftBoundary) {
         const offset = displayedBoundaryOffsets.horizontalLeft[lineIndex] ?? { u: 0, v: 0 };
         const point = mapGridPoint(
-          grid.corners,
+          grid.corners as CompleteGridCorners,
           offset.u,
           horizontalPosition + offset.v,
-          displayedWarpPoints,
+          warpPoints,
         );
         handles.push({
           edge: 'left',
@@ -934,10 +971,10 @@
       if (!nearRightBoundary) {
         const offset = displayedBoundaryOffsets.horizontalRight[lineIndex] ?? { u: 0, v: 0 };
         const point = mapGridPoint(
-          grid.corners,
+          grid.corners as CompleteGridCorners,
           1 + offset.u,
           horizontalPosition + offset.v,
-          displayedWarpPoints,
+          warpPoints,
         );
         handles.push({
           edge: 'right',
@@ -1021,8 +1058,36 @@
     const context = `${fileName}:${grid?.columns ?? 0}:${grid?.rows ?? 0}`;
     if (context === lastGridContext) return;
     lastGridContext = context;
+    // Keep a selected corner when an automatic grid-size suggestion updates
+    // the dimensions; the corner itself still exists. Other selections reset.
+    if (selectedCornerId && grid?.corners?.[selectedCornerId]) {
+      selectedMajorLine = null;
+      return;
+    }
     clearSelection();
   });
+  $effect(() => {
+    const current = nextCorner;
+    if (current === lastObservedNextCorner) return;
+    lastObservedNextCorner = current;
+    if (current) {
+      phase = 'corners';
+      editMode = false;
+      addLineMode = null;
+      deleteLineMode = false;
+      lineAdjustMode = null;
+      addLinePreview = null;
+      hoveredMajorLine = null;
+      clearSelection();
+      clearWarpSelection();
+      clearDragState();
+      loupe = null;
+    } else if (untrack(() => phase) === 'corners') {
+      phase = 'lines';
+      editMode = untrack(() => canEditElements);
+    }
+  });
+
   const canAddLine = $derived(canEditLines && !!onAddMajorLine);
   const canDeleteLine = $derived(
     canEditLines &&
@@ -1051,8 +1116,18 @@
         )),
   );
   const canResetWarp = $derived(canWaveMode && !!onResetWarp && hasWarpChanges);
+  const placingCorners = $derived(
+    !readOnly &&
+      showOverlay &&
+      !!nextCorner &&
+      !editMode &&
+      !addLineMode &&
+      !deleteLineMode &&
+      !warpMode &&
+      !intersectionMode,
+  );
   const hintText = $derived.by(() => {
-    if (!showOverlay) return t('Overlay ist ausgeblendet.');
+    if (!showOverlay) return t('Rasterhilfe ist ausgeblendet.');
     if (intersectionMode) {
       return t('Kreuzungen verschieben: Punkt auswählen, dann ziehen (Esc beendet).');
     }
@@ -1082,10 +1157,13 @@
       if (selectedCornerId) {
         return t('Ecke ausgewählt – ziehen zum Verschieben (Esc beendet).');
       }
-      return t('Ecke oder dicke Linie antippen/anklicken, um sie auszuwählen.');
+      if (phase === 'corners') {
+        return t('Ecken verschieben: Ecke antippen/anklicken, dann ziehen (Esc beendet).');
+      }
+      return t('Alle 4 Ecken gesetzt – Ecke oder dicke Linie antippen/anklicken, um sie auszuwählen.');
     }
     if (nextCorner) {
-      return t('Ecke {index} von 4: {corner} im Bild anklicken.', {
+      return t('Nächste Ecke: {corner} · Ecke {index} von 4 im Bild anklicken.', {
         index: placedCount + 1,
         corner: t(GRID_CORNER_LABELS[nextCorner]),
       });
@@ -1356,19 +1434,7 @@
     const pointX = point.x * rect.width;
     const pointY = point.y * rect.height;
     const hitTolerance = event.pointerType === 'touch' ? 22 : 12;
-    const segments = getMajorLineSegments(
-      grid.corners,
-      verticalMajorPositions,
-      horizontalMajorPositions,
-      grid.warpPoints,
-      grid.verticalMajorCurves,
-      grid.horizontalMajorCurves,
-      grid.majorLineIntersectionOffsets,
-      grid.verticalMajorWaves,
-      grid.horizontalMajorWaves,
-      boundaryOffsets,
-      grid.majorLineBoundaryWaves,
-    );
+    const segments = hitTestMajorLineSegments;
 
     let bestSegment: (typeof segments)[number] | null = null;
     let bestDistance = Number.POSITIVE_INFINITY;
@@ -1480,19 +1546,18 @@
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const edge of BOUNDARY_EDGES) {
       const sampleCount = getBoundarySampleCount(edge, boundaryWaves);
+      const startGridPoint = getGridBoundaryGridPoint(
+        edge,
+        0,
+        verticalMajorPositions,
+        horizontalMajorPositions,
+        boundaryOffsets,
+        boundaryWaves,
+      );
       let previous = mapGridPoint(
         grid.corners,
-        ...(() => {
-          const gridPoint = getGridBoundaryGridPoint(
-            edge,
-            0,
-            verticalMajorPositions,
-            horizontalMajorPositions,
-            boundaryOffsets,
-            boundaryWaves,
-          );
-          return [gridPoint.u, gridPoint.v] as const;
-        })(),
+        startGridPoint.u,
+        startGridPoint.v,
         grid.warpPoints,
       );
       for (let step = 1; step <= sampleCount; step += 1) {
@@ -1561,6 +1626,52 @@
     if (image) image.style.cursor = cursor;
   }
 
+  function selectPhase(next: GridPhase): void {
+    if (readOnly) {
+      if (next !== 'corners' && placedCount < 4) return;
+      onRequestEditPhase?.(next);
+      return;
+    }
+    if (phase === next) return;
+    if (next !== 'corners' && placedCount < 4) return;
+    if (next === 'intersections' && !canIntersectionMode) return;
+    if (next === 'waves' && !canWaveMode) return;
+    addLineMode = null;
+    deleteLineMode = false;
+    addLinePreview = null;
+    hoveredMajorLine = null;
+    clearWarpSelection();
+    clearDragState();
+    loupe = null;
+    clearSelection();
+    if (next === 'corners') {
+      lineAdjustMode = null;
+      phase = 'corners';
+      editMode = !nextCorner && canEditElements;
+      setStageCursor('');
+      return;
+    }
+    if (next === 'lines') {
+      lineAdjustMode = null;
+      editMode = canEditElements;
+      phase = 'lines';
+      setStageCursor('');
+      return;
+    }
+    editMode = false;
+    lineAdjustMode = next === 'intersections' ? 'intersections' : 'waves';
+    phase = next;
+    setStageCursor('');
+  }
+
+  function toggleStraightening(): void {
+    onToggleStraightening?.();
+  }
+
+  function toggleStraightenedView(): void {
+    onToggleStraightenedView?.();
+  }
+
   function toggleEditMode(): void {
     if (!canEditElements && !editMode) return;
     editMode = !editMode;
@@ -1591,6 +1702,7 @@
     hoveredMajorLine = null;
     loupe = null;
     clearDragState();
+    phase = 'lines';
     setStageCursor(addLineMode ? 'crosshair' : '');
   }
 
@@ -1608,6 +1720,7 @@
     hoveredMajorLine = null;
     loupe = null;
     clearDragState();
+    phase = 'lines';
     setStageCursor(deleteLineMode ? 'pointer' : '');
   }
 
@@ -1626,6 +1739,11 @@
     hoveredMajorLine = null;
     loupe = null;
     clearDragState();
+    if (lineAdjustMode) {
+      phase = mode === 'waves' ? 'waves' : 'intersections';
+    } else {
+      phase = untrack(() => nextCorner) ? 'corners' : 'lines';
+    }
     setStageCursor('');
   }
 
@@ -1935,6 +2053,7 @@
       hoveredMajorLine = null;
       clearDragState();
       loupe = null;
+      phase = nextCorner ? 'corners' : 'lines';
       setStageCursor('');
     }
   }
@@ -1952,8 +2071,21 @@
         const position = Math.min(0.95, Math.max(0.05, side.localT));
         event.preventDefault();
         event.stopPropagation();
-        clearWarpSelection();
+        const lineWaves =
+          side.axis === 'vertical'
+            ? verticalMajorWaves[side.lineIndex]
+            : horizontalMajorWaves[side.lineIndex];
+        const waveIndex = lineWaves?.length ?? 0;
         onAddMajorLineWavePoint?.(side.axis, side.lineIndex, side.segmentIndex, position);
+        if (lineWaves && onAddMajorLineWavePoint) {
+          selectedWarpTarget = {
+            kind: 'wave',
+            axis: side.axis,
+            lineIndex: side.lineIndex,
+            waveIndex,
+          };
+          hoveredMajorLine = null;
+        }
         return;
       }
       if (onAddGridBoundaryWavePoint) {
@@ -1967,8 +2099,10 @@
           );
           event.preventDefault();
           event.stopPropagation();
-          clearWarpSelection();
+          const waveIndex = boundaryWaves[boundary.edge].length;
           onAddGridBoundaryWavePoint(boundary.edge, position);
+          selectedWarpTarget = { kind: 'boundaryWave', edge: boundary.edge, waveIndex };
+          hoveredMajorLine = null;
         }
       }
       return;
@@ -2808,10 +2942,82 @@
 
 <div class="gridding-canvas" style={overlayStrokeStyle}>
   <div class="canvas-toolbar">
-    <p class="canvas-hint">{hintText}</p>
+    <p class={placingCorners ? 'canvas-hint corner-next' : 'canvas-hint'}>
+      {#if placingCorners}
+        <span class="next-corner-badge" aria-hidden="true">{placedCount + 1}</span>
+      {/if}
+      <span>{hintText}</span>
+    </p>
+    {#if phasesVisible}
+      <div class="grid-phases" role="group" aria-label={t('Raster-Phasen')}>
+        <button
+          class={phase === 'corners' ? 'button button-small phase-button active' : 'button button-small phase-button'}
+          type="button"
+          aria-pressed={phase === 'corners'}
+          onclick={() => selectPhase('corners')}
+          title={t('Ecken setzen oder verschieben')}
+        >
+          <Icon name="corners" />
+          {t('1 Ecken setzen')}
+        </button>
+        <button
+          class={phase === 'lines' ? 'button button-small phase-button active' : 'button button-small phase-button'}
+          type="button"
+          aria-pressed={phase === 'lines'}
+          disabled={placedCount < 4}
+          onclick={() => selectPhase('lines')}
+          title={placedCount < 4
+            ? t('Zuerst alle 4 Ecken setzen')
+            : t('Dicke Linien verschieben, hinzufügen oder löschen')}
+        >
+          <Icon name="bold-lines" />
+          {t('2 Dicke Linien')}
+        </button>
+        <button
+          class={phase === 'intersections' ? 'button button-small phase-button active' : 'button button-small phase-button'}
+          type="button"
+          aria-pressed={phase === 'intersections'}
+          disabled={placedCount < 4 || (!readOnly && !canIntersectionMode)}
+          onclick={() => selectPhase('intersections')}
+          title={placedCount < 4 || (!readOnly && !canIntersectionMode)
+            ? t('Zuerst alle 4 Ecken setzen')
+            : t('Kreuzungen verschieben')}
+        >
+          <Icon name="intersections" />
+          {t('3 Kreuzungen')}
+        </button>
+        <button
+          class={phase === 'waves' ? 'button button-small phase-button active' : 'button button-small phase-button'}
+          type="button"
+          aria-pressed={phase === 'waves'}
+          disabled={placedCount < 4 || (!readOnly && !canWaveMode)}
+          onclick={() => selectPhase('waves')}
+          title={placedCount < 4 || (!readOnly && !canWaveMode)
+            ? t('Zuerst alle 4 Ecken setzen')
+            : t('Linien wellen')}
+        >
+          <Icon name="waves" />
+          {t('4 Wellenpunkte')}
+        </button>
+      </div>
+    {/if}
     <div class="canvas-actions">
       <div class="canvas-actions-primary">
-        {#if !readOnly}
+        {#if !readOnly && phase === 'corners'}
+          <button
+            class={editMode ? 'button button-small active-toggle' : 'button button-small'}
+            type="button"
+            onclick={toggleEditMode}
+            disabled={placedCount < 4 || (!canEditElements && !editMode)}
+            aria-pressed={editMode}
+            title={placedCount < 4
+              ? t('Zuerst alle 4 Ecken setzen')
+              : t('Ecken und dicke Linien auswählen und verschieben')}
+          >
+            <Icon name="pencil" />
+            {t('Verschieben')}
+          </button>
+        {:else if !readOnly && phase === 'lines'}
           <button
             class={editMode ? 'button button-small active-toggle' : 'button button-small'}
             type="button"
@@ -2862,63 +3068,87 @@
             <Icon name="trash-line" />
             {t('Löschen')}
           </button>
+        {:else if !readOnly && phase === 'intersections'}
+          <button
+            class={intersectionMode
+              ? 'button button-small active-toggle'
+              : 'button button-small'}
+            type="button"
+            onclick={() => toggleLineAdjustMode('intersections')}
+            disabled={!canIntersectionMode && !intersectionMode}
+            aria-pressed={intersectionMode}
+            title={t('Kreuzungen verschieben')}
+          >
+            <Icon name="pencil" />
+            {t('Verschieben')}
+          </button>
+        {:else if !readOnly && phase === 'waves'}
+          <button
+            class={warpMode ? 'button button-small active-toggle' : 'button button-small'}
+            type="button"
+            onclick={() => toggleLineAdjustMode('waves')}
+            disabled={!canWaveMode && !warpMode}
+            aria-pressed={warpMode}
+            title={t('Linien wellen')}
+          >
+            <Icon name="waves" />
+            {t('Wellenmodus')}
+          </button>
+          {#if warpMode}
+            <button
+              class="button button-small"
+              type="button"
+              onclick={resetWarp}
+              disabled={!canResetWarp}
+              title={t('Wellen zurücksetzen')}
+            >
+              <Icon name="reset-waves" />
+              {t('Zurücksetzen')}
+            </button>
+          {/if}
         {/if}
       </div>
-      {#if !readOnly}
-        <details class="fine-adjustment">
-          <summary class="button button-small fine-adjustment-toggle">
-            <Icon name="waves" />
-            {t('Feinjustierung')}
-          </summary>
-          <div class="fine-adjustment-body">
-            <div class="fine-adjustment-actions">
-              <button
-                class={warpMode ? 'button button-small active-toggle' : 'button button-small'}
-                type="button"
-                onclick={() => toggleLineAdjustMode('waves')}
-                disabled={!canWaveMode && !warpMode}
-                aria-pressed={warpMode}
-                title={t('Linien wellen')}
-              >
-                <Icon name="waves" />
-                {t('Wellenmodus')}
-              </button>
-              <button
-                class={intersectionMode
-                  ? 'button button-small active-toggle'
-                  : 'button button-small'}
-                type="button"
-                onclick={() => toggleLineAdjustMode('intersections')}
-                disabled={!canIntersectionMode && !intersectionMode}
-                aria-pressed={intersectionMode}
-                title={t('Kreuzungen verschieben')}
-              >
-                <Icon name="intersections" />
-                {t('Kreuzungen')}
-              </button>
-              {#if warpMode}
-                <button
-                  class="button button-small"
-                  type="button"
-                  onclick={resetWarp}
-                  disabled={!canResetWarp}
-                  title={t('Wellen zurücksetzen')}
-                >
-                  <Icon name="reset-waves" />
-                  {t('Zurücksetzen')}
-                </button>
-              {/if}
-            </div>
-          </div>
-        </details>
-      {/if}
       <div class="canvas-actions-secondary">
+        {#if onToggleStraightening}
+          <div class="straighten-controls" role="group" aria-label={t('Bild begradigen')}>
+            <button
+              class={straighteningEnabled
+                ? 'button button-small active-toggle straighten-button'
+                : 'button button-small button-primary straighten-button'}
+              type="button"
+              onclick={toggleStraightening}
+              disabled={placedCount < 4}
+              aria-pressed={straighteningEnabled}
+              title={placedCount < 4
+                ? t('Zuerst alle 4 Ecken setzen')
+                : straighteningEnabled
+                  ? t('Begradigung zurücksetzen (Originalbild bleibt erhalten)')
+                  : t('Bild anhand des Rasters nicht-destruktiv begradigen')}
+            >
+              <Icon name={straighteningEnabled ? 'rotate-ccw' : 'straighten'} />
+              {straighteningEnabled ? t('Begradigung zurücksetzen') : t('Begradigen')}
+            </button>
+            {#if straighteningEnabled && onToggleStraightenedView}
+              <button
+                class="button button-small"
+                type="button"
+                onclick={toggleStraightenedView}
+                title={straightenedView
+                  ? t('Zur bearbeitbaren Originalansicht wechseln (Begradigung bleibt erhalten)')
+                  : t('Bereits berechnete begradigte Ansicht anzeigen')}
+              >
+                <Icon name={straightenedView ? 'pencil' : 'straighten'} />
+                {straightenedView ? t('Originalansicht') : t('Begradigte Ansicht')}
+              </button>
+            {/if}
+          </div>
+        {/if}
         <button
           class="button button-small"
           type="button"
           onclick={toggleOverlay}
           aria-pressed={showOverlay}
-          title={showOverlay ? t('Overlay ausblenden') : t('Overlay einblenden')}
+          title={showOverlay ? t('Rasterhilfe ausblenden') : t('Rasterhilfe einblenden')}
         >
           <Icon name={showOverlay ? 'eye-off' : 'eye'} />
           {showOverlay ? t('Ausblenden') : t('Einblenden')}
@@ -2981,6 +3211,26 @@
     gap: var(--space-2);
   }
 
+  .grid-phases {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.16rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+  }
+
+  .phase-button.active {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface));
+    color: var(--color-text);
+    font-weight: 700;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
+
   .canvas-actions {
     display: flex;
     flex-wrap: wrap;
@@ -3000,50 +3250,55 @@
     margin-left: auto;
   }
 
-  .fine-adjustment {
-    position: relative;
-  }
-
-  .fine-adjustment > summary {
-    list-style: none;
-    cursor: pointer;
-  }
-
-  .fine-adjustment > summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .fine-adjustment[open] > summary {
-    border-color: var(--color-accent);
-    background: var(--color-surface-muted);
-  }
-
-  .fine-adjustment-body {
-    position: absolute;
-    top: calc(100% + 0.35rem);
-    left: 0;
-    z-index: 35;
-    display: grid;
-    gap: 0.55rem;
-    width: max-content;
-    max-width: min(26rem, calc(100vw - 2rem));
-    padding: 0.6rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 35%));
-  }
-
-  .fine-adjustment-actions {
+  .straighten-controls {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    align-items: center;
+    gap: var(--space-2);
   }
 
-  .canvas-hint {
+  .straighten-button {
+    font-weight: 700;
+  }
+
+  .straighten-button:not(.active-toggle):not(:disabled) {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
+
+    .canvas-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    width: fit-content;
+    max-width: 100%;
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+  }
+
+  .canvas-hint.corner-next {
+    padding: 0.16rem 0.55rem 0.16rem 0.28rem;
+    border: 1px solid var(--color-accent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface));
+    color: var(--color-text);
+    font-weight: 700;
+    line-height: 1.25;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 18%, transparent);
+  }
+
+  .next-corner-badge {
+    display: inline-grid;
+    flex: 0 0 auto;
+    width: 1.35rem;
+    height: 1.35rem;
+    place-content: center;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+    font-size: var(--font-size-xs);
+    font-weight: 800;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 25%, transparent);
   }
 
   .canvas-viewport {

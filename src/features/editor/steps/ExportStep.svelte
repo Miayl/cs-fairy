@@ -6,21 +6,23 @@
     resolveChartExportMode,
   } from '../../../domain/project/export';
   import { getImageDisplayName, type Project } from '../../../domain/project/model';
-  import { getLocale, t } from '../../../lib/i18n.svelte';
+  import { getIntlLocale, t } from '../../../lib/i18n.svelte';
   import { buildProjectPdf, downloadProjectPdf } from '../../../lib/pdf/chart-pdf';
   import { buildProjectXsd, downloadProjectXsd } from '../../../lib/xsd/chart-xsd';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
+  import StepHeader from '../../../ui/StepHeader.svelte';
 
   interface Props {
     project: Project;
     repository: ProjectRepository;
+    onOpenImages?: () => void;
   }
 
-  let { project, repository }: Props = $props();
+  let { project, repository, onOpenImages }: Props = $props();
 
   const summaries = $derived(getChartExportSummaries(project));
-  const locale = $derived(getLocale() === 'de' ? 'de-DE' : 'en-US');
+  const locale = $derived(getIntlLocale());
   const numberFormatter = $derived(new Intl.NumberFormat(locale));
 
   let exporting = $state(false);
@@ -28,7 +30,6 @@
   let statusMessage = $state<string | null>(null);
   let errorMessage = $state<string | null>(null);
   let imageModes = $state<Record<string, ChartExportMode>>({});
-  const exportableCount = $derived(summaries.filter((summary) => summary.completeGrid).length);
   const hasAssignments = $derived(
     project.assignments.some((assignment) => assignment.cells.length > 0),
   );
@@ -44,6 +45,79 @@
   function setImageMode(imageId: string, mode: ChartExportMode): void {
     imageModes = { ...imageModes, [imageId]: mode };
   }
+
+  const summaryCounts = $derived.by(() => {
+    let exportable = 0;
+    let incomplete = 0;
+    let openCells = 0;
+    let grid = 0;
+    let image = 0;
+    for (const summary of summaries) {
+      if (!summary.completeGrid) {
+        incomplete += 1;
+        continue;
+      }
+      exportable += 1;
+      if (!summary.fullyAssigned) openCells += 1;
+      if (imageMode(summary) === 'grid') grid += 1;
+      else image += 1;
+    }
+    return { exportable, incomplete, openCells, grid, image };
+  });
+  const exportableCount = $derived(summaryCounts.exportable);
+  const incompleteGridCount = $derived(summaryCounts.incomplete);
+  const openCellsChartCount = $derived(summaryCounts.openCells);
+  const gridExportCount = $derived(summaryCounts.grid);
+  const imageExportCount = $derived(summaryCounts.image);
+  const summaryCountLabel = $derived(
+    summaries.length === 1
+      ? t('1 Stickvorlage')
+      : t('{count} Stickvorlagen', { count: formatNumber(summaries.length) }),
+  );
+  const modeSummaryText = $derived.by(() => {
+    const parts: string[] = [];
+    if (gridExportCount > 0) parts.push(t('{count} als Raster', { count: gridExportCount }));
+    if (imageExportCount > 0) parts.push(t('{count} als Bild', { count: imageExportCount }));
+    if (incompleteGridCount > 0) {
+      parts.push(
+        t('{count} ohne vollständiges Raster', { count: incompleteGridCount }),
+      );
+    }
+    return parts.length > 0 ? parts.join(' · ') : t('Keine exportierbaren Stickvorlagen');
+  });
+  const pdfSummaryLabel = $derived.by(() => {
+    if (exportableCount === 0) return t('PDF nicht verfügbar – kein vollständiges Raster');
+    if (exportableCount === summaries.length) {
+      return t('PDF bereit für alle {count} Stickvorlagen', {
+        count: formatNumber(summaries.length),
+      });
+    }
+    return t('PDF bereit für {ready} von {total} Stickvorlagen', {
+      ready: formatNumber(exportableCount),
+      total: formatNumber(summaries.length),
+    });
+  });
+  const xsdSummaryLabel = $derived.by(() => {
+    if (summaries.length === 0) return '';
+    if (!hasAssignments) return t('XSD benötigt mindestens eine Zuordnung');
+    if (incompleteGridCount > 0) {
+      return t('XSD unvollständig – {count} ohne vollständiges Raster', {
+        count: incompleteGridCount,
+      });
+    }
+    if (openCellsChartCount > 0) {
+      return t('XSD unvollständig – {count} mit offenen Kästchen', {
+        count: openCellsChartCount,
+      });
+    }
+    return t('XSD vollständig');
+  });
+  const xsdSummaryReady = $derived(
+    summaries.length > 0 &&
+      hasAssignments &&
+      incompleteGridCount === 0 &&
+      openCellsChartCount === 0,
+  );
 
   function exportErrorMessage(error: unknown, messageKey: string): string {
     const detail = error instanceof Error && error.message ? ` ${error.message}` : '';
@@ -93,46 +167,62 @@
   }
 </script>
 
+{#snippet exportActions()}
+  <div class="export-actions">
+    <button
+      class="button button-primary export-all-button"
+      type="button"
+      onclick={exportPdf}
+      disabled={exportableCount === 0 || exporting || exportingXsd}
+      title={t('PDF mit allen Chartbildern exportieren')}
+    >
+      <Icon name="download" />
+      {exporting ? t('PDF wird erstellt …') : t('PDF exportieren')}
+    </button>
+    <button
+      class="button export-all-button"
+      type="button"
+      onclick={exportXsd}
+      disabled={!hasAssignments || exporting || exportingXsd}
+      aria-describedby={!hasAssignments ? 'xsd-export-hint' : undefined}
+      title={hasAssignments
+        ? t('XSD mit allen Chartbildern exportieren')
+        : t('Für den XSD-Export muss zuerst mindestens ein Kästchen zugeordnet werden.')}
+    >
+      <Icon name="download" />
+      {exportingXsd ? t('XSD wird erstellt …') : t('XSD exportieren')}
+    </button>
+  </div>
+{/snippet}
+
 <div class="export-step">
+  <StepHeader
+    headingId="export-heading"
+    title={t('Export')}
+    hint={t('Alle Stickvorlagen werden als eine PDF exportiert; die XSD fasst alle Charts in einer Datei zusammen.')}
+    hintClass="export-hint"
+  />
   <section class="export-panel" aria-labelledby="export-heading">
-    <div class="export-panel-header">
-      <div>
-        <h2 id="export-heading">{t('Export')}</h2>
-        <p class="export-hint">
-          {t('Alle Stickvorlagen kommen in eine PDF. Passen Legende und erstes Chart gemeinsam auf Seite 1, teilen sie sich diese; sonst bleibt die Legende allein. Vollständig zugeordnete Charts werden als sauberes Symbolraster exportiert, sonst als begradigtes Bild.')}
-        </p>
-        <p class="export-hint">
-          {t('Die XSD fasst alle Chartbilder des Projekts in einer Datei zusammen.')}
-        </p>
-      </div>
-      {#if summaries.length > 0}
-        <div class="export-actions">
-          <button
-            class="button button-primary export-all-button"
-            type="button"
-            onclick={exportPdf}
-            disabled={exportableCount === 0 || exporting || exportingXsd}
-            title={t('PDF mit allen Chartbildern exportieren')}
-          >
-            <Icon name="download" />
-            {exporting ? t('PDF wird erstellt …') : t('PDF exportieren')}
-          </button>
-          <button
-            class="button export-all-button"
-            type="button"
-            onclick={exportXsd}
-            disabled={!hasAssignments || exporting || exportingXsd}
-            aria-describedby={!hasAssignments ? 'xsd-export-hint' : undefined}
-            title={hasAssignments
-              ? t('XSD mit allen Chartbildern exportieren')
-              : t('Für den XSD-Export muss zuerst mindestens ein Kästchen zugeordnet werden.')}
-          >
-            <Icon name="download" />
-            {exportingXsd ? t('XSD wird erstellt …') : t('XSD exportieren')}
-          </button>
+
+    {#if summaries.length > 0}
+      <section
+        class="export-preflight"
+        aria-label={t('Export-Übersicht')}
+      >
+        <div class="export-preflight-line">
+          <strong class="export-preflight-count">{summaryCountLabel}</strong>
+          <span class="export-preflight-modes">{modeSummaryText}</span>
         </div>
-      {/if}
-    </div>
+        <div class="export-preflight-badges">
+          <span class={exportableCount > 0 ? 'export-preflight-badge ready' : 'export-preflight-badge'}>
+            {pdfSummaryLabel}
+          </span>
+          <span class={xsdSummaryReady ? 'export-preflight-badge ready' : 'export-preflight-badge warning'}>
+            {xsdSummaryLabel}
+          </span>
+        </div>
+      </section>
+    {/if}
 
     {#if summaries.length > 0 && !hasAssignments}
       <p id="xsd-export-hint" class="export-action-hint" role="status" aria-live="polite">
@@ -148,7 +238,14 @@
     {/if}
 
     {#if summaries.length === 0}
-      <p class="export-empty">{t('Für den Export wird zuerst eine Stickvorlage benötigt.')}</p>
+      <div class="export-empty">
+        <p>{t('Für den Export wird zuerst eine Stickvorlage benötigt.')}</p>
+        {#if onOpenImages}
+          <button class="button button-primary button-small" type="button" onclick={onOpenImages}>
+            {t('Zu den Bildern')}
+          </button>
+        {/if}
+      </div>
     {:else}
       <ul class="export-list">
         {#each summaries as summary (summary.image.id)}
@@ -225,6 +322,11 @@
       </ul>
     {/if}
   </section>
+  {#if summaries.length > 0}
+    <div class="export-action-bar" aria-label={t('Export-Aktionen')}>
+      {@render exportActions()}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -243,27 +345,9 @@
     box-shadow: var(--shadow-sm);
   }
 
-  .export-panel-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  .export-panel-header > div:first-child {
-    flex: 1 1 20rem;
-    min-width: 0;
-  }
-
   .export-all-button {
     flex: 0 0 auto;
     min-height: 2.5rem;
-  }
-
-  .export-panel h2 {
-    margin: 0;
-    font-size: var(--font-size-lg);
   }
 
   .export-action-hint {
@@ -273,7 +357,84 @@
     line-height: 1.4;
   }
 
-  .export-hint,
+  .export-preflight {
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+  }
+
+  .export-preflight-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 0.55rem;
+  }
+
+  .export-preflight-count {
+    color: var(--color-text);
+    font-size: var(--font-size-sm);
+  }
+
+  .export-preflight-modes {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  .export-preflight-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .export-preflight-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.14rem 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .export-preflight-badge.ready {
+    border-color: color-mix(in srgb, var(--color-accent) 50%, var(--color-border));
+    background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+    color: var(--color-text);
+  }
+
+  .export-preflight-badge.warning {
+    border-color: var(--color-warning-border);
+    background: var(--color-warning-surface);
+    color: var(--color-warning);
+  }
+
+  .export-action-bar {
+    position: sticky;
+    bottom: 0.5rem;
+    z-index: 8;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+    backdrop-filter: blur(8px);
+  }
+
+  .export-action-bar .export-actions {
+    margin-left: auto;
+  }
+
   .export-item-hint,
   .export-xsd-warning,
   .export-empty,
@@ -285,9 +446,16 @@
   }
 
   .export-empty {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
     padding: var(--space-4);
     border: 1px dashed var(--color-border);
     border-radius: var(--radius-sm);
+  }
+
+  .export-empty p {
+    margin: 0;
   }
 
   .export-status {
@@ -390,6 +558,26 @@
     justify-content: flex-end;
     gap: var(--space-2);
     margin-left: auto;
+  }
+
+  @media (max-width: 900px), (pointer: coarse) {
+    .export-action-bar {
+      bottom: calc(0.5rem + env(safe-area-inset-bottom));
+      padding: 0.55rem 0.7rem;
+    }
+
+    .export-action-bar .export-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+      width: 100%;
+      margin-left: 0;
+    }
+
+    .export-action-bar .export-all-button {
+      width: 100%;
+      min-height: 2.75rem;
+    }
   }
 
   @media (max-width: 600px) {

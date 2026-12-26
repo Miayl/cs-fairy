@@ -22,8 +22,20 @@ const MAX_ANALYSIS_DIMENSION = 800;
 const MIN_CELL_PIXELS = 3;
 const MIN_SPECTRUM_PROMINENCE = 10;
 
+const decodedImageCache = new WeakMap<Blob, Promise<HTMLImageElement>>();
+
 function loadImage(blob: Blob): Promise<HTMLImageElement> {
-  return loadImageFromBlob(blob, 'Chart image could not be loaded for grid detection.');
+  const cached = decodedImageCache.get(blob);
+  if (cached) return cached;
+  const promise = loadImageFromBlob(
+    blob,
+    'Chart image could not be loaded for grid detection.',
+  ).catch((error) => {
+    decodedImageCache.delete(blob);
+    throw error;
+  });
+  decodedImageCache.set(blob, promise);
+  return promise;
 }
 
 function solve3x3(matrix: number[][], vector: number[]): [number, number, number] | null {
@@ -268,15 +280,21 @@ function sampleRectifiedImageData(
       const y1 = Math.min(sourceHeight - 1, y0 + 1);
       const fx = sourceX - x0;
       const fy = sourceY - y0;
+      const topLeftOffset = (y0 * sourceWidth + x0) * 4;
+      const topRightOffset = (y0 * sourceWidth + x1) * 4;
+      const bottomLeftOffset = (y1 * sourceWidth + x0) * 4;
+      const bottomRightOffset = (y1 * sourceWidth + x1) * 4;
+      const inverseX = 1 - fx;
+      const inverseY = 1 - fy;
       const target = (y * width + x) * 4;
       for (let channel = 0; channel < 3; channel += 1) {
-        const topLeft = sourceData[(y0 * sourceWidth + x0) * 4 + channel] ?? 0;
-        const topRight = sourceData[(y0 * sourceWidth + x1) * 4 + channel] ?? 0;
-        const bottomLeft = sourceData[(y1 * sourceWidth + x0) * 4 + channel] ?? 0;
-        const bottomRight = sourceData[(y1 * sourceWidth + x1) * 4 + channel] ?? 0;
-        const top = topLeft * (1 - fx) + topRight * fx;
-        const bottom = bottomLeft * (1 - fx) + bottomRight * fx;
-        output[target + channel] = Math.round(top * (1 - fy) + bottom * fy);
+        const topLeft = sourceData[topLeftOffset + channel] ?? 0;
+        const topRight = sourceData[topRightOffset + channel] ?? 0;
+        const bottomLeft = sourceData[bottomLeftOffset + channel] ?? 0;
+        const bottomRight = sourceData[bottomRightOffset + channel] ?? 0;
+        const top = topLeft * inverseX + topRight * fx;
+        const bottom = bottomLeft * inverseX + bottomRight * fx;
+        output[target + channel] = Math.round(top * inverseY + bottom * fy);
       }
       output[target + 3] = 255;
     }

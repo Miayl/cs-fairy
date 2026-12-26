@@ -86,9 +86,15 @@ function getColor(color: string): PdfRgb {
   return parsed;
 }
 
+const rgbCache = new Map<string, string>();
+
 function formatRgb(color: string): string {
+  const cached = rgbCache.get(color);
+  if (cached !== undefined) return cached;
   const [red, green, blue] = getColor(color);
-  return `${formatPdfNumber(red, 3)} ${formatPdfNumber(green, 3)} ${formatPdfNumber(blue, 3)}`;
+  const formatted = `${formatPdfNumber(red, 3)} ${formatPdfNumber(green, 3)} ${formatPdfNumber(blue, 3)}`;
+  rgbCache.set(color, formatted);
+  return formatted;
 }
 
 export function formatPdfNumber(value: number, precision = 2): string {
@@ -123,23 +129,32 @@ export function encodePdfHexText(text: string): string | null {
   return `<${hex}>`;
 }
 
+const regularGlyphWidthCache = new Map<string, number>();
+const boldGlyphWidthCache = new Map<string, number>();
+
 function glyphWidthUnits(character: string, bold: boolean): number {
   const code = character.codePointAt(0) ?? 0;
   if (code >= 32 && code <= 126) {
     const table = bold ? HELVETICA_BOLD_ASCII_WIDTHS : HELVETICA_ASCII_WIDTHS;
     return table[code - 32] ?? 556;
   }
+  const cache = bold ? boldGlyphWidthCache : regularGlyphWidthCache;
+  const cached = cache.get(character);
+  if (cached !== undefined) return cached;
   const special = SPECIAL_CHAR_WIDTHS[character];
-  if (special !== undefined) return special;
-  const decomposed = character.normalize('NFD').replace(/\p{M}/gu, '');
-  if (decomposed.length === 1) {
-    const baseCode = decomposed.codePointAt(0) ?? 0;
-    if (baseCode >= 32 && baseCode <= 126) {
-      const table = bold ? HELVETICA_BOLD_ASCII_WIDTHS : HELVETICA_ASCII_WIDTHS;
-      return table[baseCode - 32] ?? 556;
+  let width = special ?? 556;
+  if (special === undefined) {
+    const decomposed = character.normalize('NFD').replace(/\p{M}/gu, '');
+    if (decomposed.length === 1) {
+      const baseCode = decomposed.codePointAt(0) ?? 0;
+      if (baseCode >= 32 && baseCode <= 126) {
+        const table = bold ? HELVETICA_BOLD_ASCII_WIDTHS : HELVETICA_ASCII_WIDTHS;
+        width = table[baseCode - 32] ?? 556;
+      }
     }
   }
-  return 556;
+  cache.set(character, width);
+  return width;
 }
 
 export function measurePdfTextWidth(text: string, fontSize: number, bold = false): number {
@@ -151,11 +166,14 @@ export function measurePdfTextWidth(text: string, fontSize: number, bold = false
 export function fitPdfText(text: string, maxWidth: number, fontSize: number, bold = false): string {
   if (measurePdfTextWidth(text, fontSize, bold) <= maxWidth) return text;
   const characters = [...text];
+  const prefixUnits = new Float64Array(characters.length + 1);
+  for (let index = 0; index < characters.length; index += 1) {
+    prefixUnits[index + 1] =
+      (prefixUnits[index] ?? 0) + glyphWidthUnits(characters[index] ?? '', bold);
+  }
+  const ellipsisUnits = glyphWidthUnits('…', bold);
   let end = characters.length;
-  while (
-    end > 0 &&
-    measurePdfTextWidth(`${characters.slice(0, end).join('')}…`, fontSize, bold) > maxWidth
-  ) {
+  while (end > 0 && (((prefixUnits[end] ?? 0) + ellipsisUnits) * fontSize) / 1000 > maxWidth) {
     end -= 1;
   }
   return `${characters.slice(0, end).join('')}…`;

@@ -4,6 +4,7 @@ import { transitionProject } from './actions';
 import {
   getImageRotation,
   getOrientedImageSize,
+  type ImageRotation,
   isImageRotation,
   isQuarterTurnRotation,
   rotateImageRotation,
@@ -24,9 +25,10 @@ const chartImage: ProjectImage = {
 
 describe('image rotation helpers', () => {
   it('accepts only quarter turns and wraps directions', () => {
-    expect([0, 90, 180, 270].every(isImageRotation)).toBe(true);
+    const quarterTurns: readonly ImageRotation[] = [0, 90, 180, 270];
+    expect(quarterTurns.every(isImageRotation)).toBe(true);
     expect([-90, 45, 360, '90', undefined].some(isImageRotation)).toBe(false);
-    expect([0, 90, 180, 270].map(isQuarterTurnRotation)).toEqual([false, true, false, true]);
+    expect(quarterTurns.map(isQuarterTurnRotation)).toEqual([false, true, false, true]);
     expect(getImageRotation(undefined)).toBe(0);
     expect(getImageRotation({ rotation: 180 })).toBe(180);
     expect(rotateImageRotation(270, 'right')).toBe(0);

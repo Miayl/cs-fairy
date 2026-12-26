@@ -16,8 +16,10 @@
     type MarkingChartRange,
     normalizeMarkingChartRange,
   } from '../../../domain/project/statistics';
-  import { getLocale, t } from '../../../lib/i18n.svelte';
+  import { getIntlLocale, t } from '../../../lib/i18n.svelte';
   import Icon from '../../../ui/Icon.svelte';
+  import StepHeader from '../../../ui/StepHeader.svelte';
+  import { createMediaQuery } from '../../../ui/media-query.svelte.ts';
 
   const CHART_SCALES: ReadonlyArray<{
     id: ActivityChartScale;
@@ -34,10 +36,13 @@
     grids: ImageGrid[];
     markings: ImageMarking[];
     markingActivity: MarkingActivityDay[];
+    onOpenGridding?: () => void;
   }
 
-  let { images, grids, markings, markingActivity }: Props = $props();
+  let { images, grids, markings, markingActivity, onOpenGridding }: Props = $props();
 
+  const compactLayoutQuery = createMediaQuery('(max-width: 900px), (pointer: coarse)');
+  let dailyListOpen = $state(!compactLayoutQuery.current);
   let chartScale = $state<ActivityChartScale>('day');
   let rangeOverrides = $state<Partial<Record<ActivityChartScale, MarkingChartRange>>>({});
   let chartScrollElement = $state<HTMLDivElement>();
@@ -67,15 +72,13 @@
       end: chartBounds.max,
     }).map((bucket) => bucket.key);
   });
-  const startPeriodOptions = $derived.by(() => {
-    if (chartScale === 'day') return [];
-    return buildMarkingChartBuckets([], chartScale, {
-      start: chartBounds.min,
-      end: chartBounds.latest,
-    }).map((bucket) => bucket.key);
-  });
+  const startPeriodOptions = $derived(
+    chartScale === 'day'
+      ? []
+      : periodOptions.filter((key) => key <= chartBounds.latest),
+  );
   const progressPercent = $derived(Math.min(100, Math.max(0, stats.completionPercent)));
-  const locale = $derived(getLocale() === 'de' ? 'de-DE' : 'en-US');
+  const locale = $derived(getIntlLocale());
   const numberFormatter = $derived(new Intl.NumberFormat(locale));
   const decimalFormatter = $derived(new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }));
   const dateFormatter = $derived(new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }));
@@ -129,14 +132,17 @@
   );
 
   $effect(() => {
-    chartBuckets.length;
-    chartScale;
-    void tick().then(updateChartScrollState);
     const element = chartScrollElement;
     if (!element) return;
     const observer = new ResizeObserver(updateChartScrollState);
     observer.observe(element);
     return () => observer.disconnect();
+  });
+
+  $effect(() => {
+    chartBuckets.length;
+    chartScale;
+    void tick().then(updateChartScrollState);
   });
 
   function updateChartScrollState(): void {
@@ -300,15 +306,24 @@
   });
 </script>
 
-{#if stats.totalStitches === 0}
-  <section class="statistics-panel empty-panel" aria-labelledby="statistics-empty-heading">
-    <h2 id="statistics-empty-heading">{t('Statistiken')}</h2>
-    <p class="statistics-empty">
-      {t('Für die Statistiken wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
-    </p>
-  </section>
-{:else}
-  <div class="statistics-step">
+<div class="statistics-step">
+  <StepHeader
+    headingId="statistics-heading"
+    title={t('Statistiken')}
+    hint={t('Fortschritt, Aktivität und verbleibende Stiche im Überblick.')}
+  />
+  {#if stats.totalStitches === 0}
+    <section class="statistics-panel empty-panel" aria-labelledby="statistics-heading">
+      <p class="statistics-empty">
+        {t('Für die Statistiken wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
+      </p>
+      {#if onOpenGridding}
+        <button class="button button-primary button-small statistics-empty-action" type="button" onclick={onOpenGridding}>
+          {t('Zum Raster')}
+        </button>
+      {/if}
+    </section>
+  {:else}
     <section class="statistics-panel" aria-labelledby="statistics-progress-heading">
       <div class="panel-header">
         <div>
@@ -527,10 +542,15 @@
           </button>
         {/if}
       </div>
+      {#if chartCanScroll}
+        <p class="chart-scroll-hint" role="status">
+          {t('Diagramm horizontal scrollen oder die Pfeile verwenden, um alle Zeiträume zu sehen.')}
+        </p>
+      {/if}
       {#if stats.activityDays.length === 0}
         <p class="statistics-empty">{t('Noch keine Tageswerte erfasst.')}</p>
       {:else}
-        <details class="daily-list-details" open>
+        <details class="daily-list-details" bind:open={dailyListOpen}>
           <summary>
             {t('Erfasste Tageswerte')}
             <span class="section-count">{stats.activityDays.length}</span>
@@ -622,8 +642,8 @@
         </section>
       {/if}
     </div>
-  </div>
-{/if}
+  {/if}
+</div>
 
 <style>
   .statistics-step {
@@ -660,6 +680,10 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .statistics-empty-action {
+    margin-top: var(--space-3);
+  }
+
   .statistics-hint {
     margin: 0.3rem 0 var(--space-3);
     color: var(--color-text-muted);
@@ -669,6 +693,10 @@
   .statistics-empty {
     margin: var(--space-2) 0 0;
     color: var(--color-text-muted);
+  }
+
+  .empty-panel .statistics-empty {
+    margin-top: 0;
   }
 
   .progress-track {
@@ -763,6 +791,13 @@
     align-items: stretch;
     gap: 0.3rem;
     margin-top: var(--space-3);
+  }
+
+  .chart-scroll-hint {
+    margin: 0.35rem 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    line-height: 1.35;
   }
 
   .daily-chart-viewport {
@@ -1020,6 +1055,25 @@
   .chart-progress-count {
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 900px), (pointer: coarse) {
+    .range-controls {
+      position: sticky;
+      top: 0.35rem;
+      z-index: 5;
+      margin: var(--space-3) -0.3rem 0;
+      padding: 0.45rem 0.3rem;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(6px);
+    }
+
+    .range-quick-actions {
+      margin-left: 0;
+    }
   }
 
   @media (pointer: coarse) {

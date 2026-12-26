@@ -18,7 +18,10 @@
   import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
+  import StepHeader from '../../../ui/StepHeader.svelte';
   import ActiveFlossBadge from '../ActiveFlossBadge.svelte';
+  import ActiveFlossPicker from '../ActiveFlossPicker.svelte';
+  import ChartColorSetting from '../ChartColorSetting.svelte';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
@@ -30,10 +33,16 @@
     markings: ImageMarking[];
     activeFlossId: string | null;
     coloredCharts: boolean;
+    coloredChartsManual?: boolean;
+    onSetColoredCharts?: (colored: boolean) => void;
+    onResetColoredCharts?: () => Promise<void> | void;
     repository: ProjectRepository;
     onToggleMarkedCell: (imageId: string, cell: GridCellRef) => void;
     onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
     onUnmarkCells: (imageId: string, cells: GridCellRef[]) => void;
+    onActivateFloss?: (flossId: string) => void;
+    onOpenImages?: () => void;
+    onOpenGridding?: () => void;
     selectionStorageKey: string;
   }
 
@@ -45,10 +54,16 @@
     markings,
     activeFlossId,
     coloredCharts,
+    coloredChartsManual = false,
+    onSetColoredCharts,
+    onResetColoredCharts,
     repository,
     onToggleMarkedCell,
     onMarkCells,
     onUnmarkCells,
+    onActivateFloss,
+    onOpenImages,
+    onOpenGridding,
     selectionStorageKey,
   }: Props = $props();
 
@@ -84,16 +99,20 @@
       ? (markings.find((marking) => marking.imageId === view.selectedImage?.id)?.cells ?? [])
       : [],
   );
+  const baseMarkedCellMap = $derived.by(() => {
+    const map = new Map<string, GridCellRef>();
+    for (const cell of currentMarkingCells) map.set(gridCellKey(cell), cell);
+    return map;
+  });
   const displayedMarkedCells = $derived.by(() => {
-    const merged = new Map<string, GridCellRef>();
-    for (const cell of currentMarkingCells) merged.set(gridCellKey(cell), cell);
+    const merged = new Map(baseMarkedCellMap);
     const sweepBaseKeys = new Set(sweepCells.map((cell) => gridCellBaseKey(cell)));
     if (sweepMode === 'erase') {
-      for (const [key, cell] of [...merged]) {
+      for (const [key, cell] of merged) {
         if (sweepBaseKeys.has(gridCellBaseKey(cell))) merged.delete(key);
       }
     } else if (sweepMode === 'area') {
-      for (const [key, cell] of [...merged]) {
+      for (const [key, cell] of merged) {
         if (cell.part && sweepBaseKeys.has(gridCellBaseKey(cell))) merged.delete(key);
       }
       for (const cell of sweepCells) merged.set(gridCellKey(cell), cell);
@@ -171,12 +190,16 @@
     onUnmarkCells(image.id, [markingCellAt(cell, localPoint)]);
   }
 
-  function addSweepCell(cell: GridCellRef): void {
-    const normalized: GridCellRef = { row: cell.row, column: cell.column };
-    const key = gridCellKey(normalized);
-    if (sweepKeys.has(key)) return;
-    sweepKeys.add(key);
-    sweepCells = [...sweepCells, normalized];
+  function appendSweepCells(cells: readonly GridCellRef[]): void {
+    const additions: GridCellRef[] = [];
+    for (const cell of cells) {
+      const normalized: GridCellRef = { row: cell.row, column: cell.column };
+      const key = gridCellKey(normalized);
+      if (sweepKeys.has(key)) continue;
+      sweepKeys.add(key);
+      additions.push(normalized);
+    }
+    if (additions.length > 0) sweepCells = [...sweepCells, ...additions];
   }
 
   function cellsAlongLine(from: GridCellRef, to: GridCellRef): GridCellRef[] {
@@ -212,14 +235,14 @@
     sweepMode = toolMode === 'erase' ? 'erase' : 'area';
     const start: GridCellRef = { row: cell.row, column: cell.column };
     lastSweepCell = start;
-    addSweepCell(start);
+    appendSweepCells([start]);
   }
 
   function handleSweepMove(cell: GridCellRef): void {
     if (!sweepImageId) return;
     const target: GridCellRef = { row: cell.row, column: cell.column };
     const from = lastSweepCell ?? target;
-    for (const lineCell of cellsAlongLine(from, target)) addSweepCell(lineCell);
+    appendSweepCells(cellsAlongLine(from, target));
     lastSweepCell = target;
   }
 
@@ -260,8 +283,21 @@
 {/snippet}
 
 <div class="chart-overlay-viewer">
+  <StepHeader
+    headingId="marking-heading"
+    title={t('Markieren')}
+    hint={t('Fertige Kästchen markieren, 3/4-Stiche setzen und den Fortschritt im Blick behalten.')}
+  />
+
   {#if view.chartImages.length === 0}
-    <p class="empty-hint">{t('Für das Markieren wird zuerst eine Stickvorlage benötigt.')}</p>
+    <div class="empty-actions">
+      <p class="empty-hint">{t('Für das Markieren wird zuerst eine Stickvorlage benötigt.')}</p>
+      {#if onOpenImages}
+        <button class="button button-primary button-small" type="button" onclick={onOpenImages}>
+          {t('Zu den Bildern')}
+        </button>
+      {/if}
+    </div>
   {:else}
     <div class="marking-toolbar">
       <label class="field-label image-field">
@@ -302,8 +338,11 @@
           title={t('Markierungen entfernen: Kästchen anklicken oder mit gedrückter Maustaste überstreichen; Rechtsklick entfernt eine Markierung')}
         >
           <Icon name="minus" />
-          {t('Entfernen')}
+          {t('Markierung entfernen')}
         </button>
+      </div>
+
+      <div class="marking-status-row">
         {#if selectedGrid && gridComplete}
           <span class="marking-count" role="status" aria-live="polite">
             {t('{marked} von {total} Kästchen markiert', {
@@ -312,29 +351,51 @@
             })}
           </span>
         {/if}
-        {#if activeFloss}
-          <span class="marking-active-floss">
-            <ActiveFlossBadge floss={activeFloss} />
-          </span>
-        {:else}
-          <span class="marking-active-floss muted">{t('Kein Garn aktiv')}</span>
-        {/if}
+        <div class="marking-active">
+          {#if activeFloss}
+            <span class="marking-active-floss">
+              <ActiveFlossBadge floss={activeFloss} />
+            </span>
+          {:else}
+            <span class="marking-active-floss muted">{t('Kein Garn aktiv')}</span>
+          {/if}
+          {#if onActivateFloss}
+            <ActiveFlossPicker {flosses} {activeFlossId} onSelect={onActivateFloss} />
+          {/if}
+        </div>
       </div>
 
-      <details class="toolbar-help">
-        <summary>{t('Hinweis')}</summary>
-        <p class="marking-hint">
-          {#if splitMode}
-            {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.')}
-          {:else if toolMode === 'area'}
-            {t('Mit gedrückter Maustaste über die Kästchen ziehen, um sie als fertig zu markieren.')}
-          {:else if toolMode === 'erase'}
-            {t('Kästchen anklicken oder mit gedrückter Maustaste überstreichen, um Markierungen zu entfernen. Rechtsklick entfernt eine Markierung.')}
-          {:else}
-            {t('Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt eine Markierung.')}
-          {/if}
-        </p>
-      </details>
+      <div class="toolbar-meta">
+        {#if onSetColoredCharts}
+          <details class="toolbar-options">
+            <summary>{t('Optionen')}</summary>
+            <div class="toolbar-options-body">
+              <ChartColorSetting
+                variant="compact"
+                {coloredCharts}
+                manual={coloredChartsManual}
+                hasImages={images.some((image) => image.kind === 'chart')}
+                {onSetColoredCharts}
+                {onResetColoredCharts}
+              />
+            </div>
+          </details>
+        {/if}
+        <details class="toolbar-help">
+          <summary>{t('Hinweis')}</summary>
+          <p class="marking-hint">
+            {#if splitMode}
+              {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.')}
+            {:else if toolMode === 'area'}
+              {t('Mit gedrückter Maustaste über die Kästchen ziehen, um sie als fertig zu markieren.')}
+            {:else if toolMode === 'erase'}
+              {t('Kästchen anklicken oder mit gedrückter Maustaste überstreichen, um Markierungen zu entfernen. Rechtsklick entfernt eine Markierung.')}
+            {:else}
+              {t('Kästchen anklicken, um sie als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt eine Markierung.')}
+            {/if}
+          </p>
+        </details>
+      </div>
 
       <div class="marking-legend" aria-label={t('Farblegende')}>
         <span class="legend-item">
@@ -348,7 +409,7 @@
           </span>
         {:else}
           <span class="legend-item legend-muted">
-            {t('Kein Garn aktiv – Garn in der Seitenleiste anklicken zum Hervorheben')}
+            {t('Kein Garn aktiv – Garn auswählen, um Kästchen hervorzuheben')}
           </span>
         {/if}
       </div>
@@ -374,9 +435,16 @@
           )}
         {/if}
       {:else}
-        <p class="status-text">
-          {t('Für das Markieren wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
-        </p>
+        <div class="empty-actions">
+          <p class="status-text">
+            {t('Für das Markieren wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
+          </p>
+          {#if onOpenGridding}
+            <button class="button button-primary button-small" type="button" onclick={onOpenGridding}>
+              {t('Zum Raster')}
+            </button>
+          {/if}
+        </div>
         <GriddingCanvas
           src={view.imageUrl}
           fileName={getImageDisplayName(view.selectedImage)}
@@ -408,6 +476,22 @@
     box-shadow: var(--shadow-sm);
   }
 
+  .marking-status-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.9rem;
+    min-width: 0;
+  }
+
+  .marking-active {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.65rem;
+    min-width: 0;
+  }
+
   .marking-active-floss {
     display: inline-flex;
     align-items: center;
@@ -419,6 +503,37 @@
 
   .marking-active-floss.muted {
     font-style: italic;
+  }
+
+  .toolbar-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.35rem 0.8rem;
+    min-width: 0;
+  }
+
+  .toolbar-options {
+    font-size: var(--font-size-sm);
+  }
+
+  .toolbar-options summary {
+    width: fit-content;
+    cursor: pointer;
+    color: var(--color-text-muted);
+    font-weight: 600;
+    user-select: none;
+  }
+
+  .toolbar-options[open] summary {
+    margin-bottom: 0.3rem;
+    color: var(--color-text);
+  }
+
+  .toolbar-options-body {
+    display: grid;
+    gap: var(--space-3);
+    max-width: 20rem;
   }
 
   .toolbar-help {
@@ -504,9 +619,26 @@
     font-style: italic;
   }
 
+  .empty-actions {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+  }
+
   .empty-hint,
   .status-text {
     margin: 0;
     color: var(--color-text-muted);
+  }
+
+  @media (max-width: 1100px), (pointer: coarse) {
+    .marking-status-row {
+      display: grid;
+      gap: 0.35rem;
+    }
+
+    .marking-active {
+      width: 100%;
+    }
   }
 </style>

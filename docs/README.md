@@ -24,8 +24,9 @@ yarn preview   # serve dist/ locally
 - **Trash:** the last 3 deleted projects (local or remote deletion) keep
   images and history and can be restored below the project list.
 - **Images & Grid:** import charts/legends (HEIC/HEIF converts to PNG);
-  rename images and add descriptions/comments; edit corners, columns/rows,
-  thick lines, waves and intersections; automatic grid suggestion. Corners
+  rename images and add descriptions/comments; guided four-phase grid editing
+  workflow (corners, bold lines, intersections, wave points) with a highlighted
+  straighten action in the image toolbar, automatic grid suggestion. Corners
   and thick lines move only in explicit **Move** mode after selecting them by
   tap/click; wave and intersection points also require selection before
   dragging. Selecting any target shows the magnifier right away.
@@ -51,8 +52,8 @@ yarn preview   # serve dist/ locally
   symbols, filters and icon editor (bundled symbols, extracted icons, 16 color presets or free color swatch). Flosses can be activated and deactivated
   in both Assignment and Marking.
 - **Touch & iPad:** touch painting, one-finger pan, pinch zoom, coarse-pointer
-  targets, collapsible floss sidebar, sticky editor toolbars, touch-friendly
-  display menu and responsive tablet layout.
+  targets, collapsible floss sidebar, sticky editor toolbars, direct flag and
+  theme-icon dropdowns on touch and responsive tablet layout.
 - **Languages:** English (default) and German via header flag buttons.
 - **Appearance:** Dark (default) and light via header sun/moon buttons.
 - **Sync & backups:** optional Supabase sync with conflict resolution and
@@ -161,7 +162,7 @@ Import validates versions, paths, sizes and checksums; existing projects offer
 ## Development
 
 ```bash
-yarn check       # TypeScript/Svelte checks
+yarn typecheck   # TypeScript/Svelte checks
 yarn lint        # Biome check
 yarn format      # Biome auto-format
 yarn test        # unit tests

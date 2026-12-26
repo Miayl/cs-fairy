@@ -79,8 +79,7 @@ export class ProjectEditorController {
     }
   }
 
-  private async detectProjectColoredCharts(project: Project): Promise<boolean> {
-    if (project.coloredChartsManual || project.coloredCharts) return false;
+  private async detectChartImagesColored(project: Project): Promise<boolean> {
     const chartImages = project.images.filter((image) => image.kind === 'chart');
     for (const chartImage of chartImages) {
       try {
@@ -91,6 +90,19 @@ export class ProjectEditorController {
       }
     }
     return false;
+  }
+
+  private async detectProjectColoredCharts(project: Project): Promise<boolean> {
+    if (project.coloredChartsManual || project.coloredCharts) return false;
+    return this.detectChartImagesColored(project);
+  }
+
+  async resetColoredChartsToAuto(): Promise<void> {
+    const project = this.project;
+    if (!project || this.locked) return;
+    const colored = await this.detectChartImagesColored(project);
+    if (this.locked || this.project?.id !== project.id) return;
+    this.dispatch({ type: 'resetColoredCharts', colored }, 'Reset chart colors to automatic');
   }
 
   lock(): void {

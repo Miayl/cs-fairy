@@ -2,7 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { isProjectNameTaken, makeUniqueProjectName } from '../../domain/project/project-name';
   import type { ImageRotationDirection } from '../../domain/project/image-rotation';
-  import type { Project } from '../../domain/project/model';
+  import type { FlossAssignment, Project, ProjectImage } from '../../domain/project/model';
   import type {
     GridAxis,
     GridBoundaryEdge,
@@ -25,7 +25,6 @@
     flossIdentityKey,
     getImageDisplayName,
     getProjectStepLabel,
-    getFlossBrandLabel,
   } from '../../domain/project/model';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
   import {
@@ -123,7 +122,13 @@
     readLocalStorage(FLOSS_SIDEBAR_VISIBILITY_STORAGE_KEY) !== 'false',
   );
 
-  const keyImages = $derived((project?.images ?? []).filter((image) => image.kind === 'key'));
+  const EMPTY_IMAGES: ProjectImage[] = [];
+  const EMPTY_ASSIGNMENTS: FlossAssignment[] = [];
+  const EMPTY_KEY_CANDIDATES: KeyFlossCandidate[] = [];
+  const projectImages = $derived(project?.images ?? EMPTY_IMAGES);
+  const projectAssignments = $derived(project?.assignments ?? EMPTY_ASSIGNMENTS);
+  const projectKeyFlossCandidates = $derived(project?.keyFlossCandidates ?? EMPTY_KEY_CANDIDATES);
+  const keyImages = $derived(projectImages.filter((image) => image.kind === 'key'));
   const canShowLegendImages = $derived(
     activeStep === 'tracing' || activeStep === 'marking',
   );
@@ -131,11 +136,11 @@
     canShowLegendImages && showLegendImages && keyImages.length > 0,
   );
   const pendingKeyFlossCount = $derived(
-    (project?.keyFlossCandidates ?? []).filter((candidate) => !candidate.dismissed).length,
+    projectKeyFlossCandidates.filter((candidate) => !candidate.dismissed).length,
   );
   const assignedCellCounts = $derived.by<Record<string, number>>(() => {
     const counts: Record<string, number> = {};
-    for (const assignment of project?.assignments ?? []) {
+    for (const assignment of projectAssignments) {
       counts[assignment.flossId] = (counts[assignment.flossId] ?? 0) + assignment.cells.length;
     }
     return counts;
@@ -392,6 +397,10 @@
 
   function setColoredCharts(colored: boolean): void {
     editor.dispatch({ type: 'setColoredCharts', colored, manual: true }, 'Set chart colors');
+  }
+
+  async function resetColoredCharts(): Promise<void> {
+    await editor.resetColoredChartsToAuto();
   }
 
 
@@ -922,7 +931,10 @@
           <ImagesStep
             images={project.images}
             coloredCharts={project.coloredCharts}
+            coloredChartsManual={project.coloredChartsManual}
             onSetColoredCharts={setColoredCharts}
+            onResetColoredCharts={resetColoredCharts}
+            onContinue={() => selectStep('gridding')}
             {repository}
             selectionStorageKey={chartSelectionStorageKey(project.id, 'images')}
             xsdImagePositions={project.xsdImagePositions}
@@ -957,6 +969,7 @@
             onResetGridWarp={resetGridWarp}
             onSetGridStraightening={setGridStraightening}
             onOpenImages={() => selectStep('images')}
+            onContinue={() => selectStep('tracing')}
           />
         {:else if activeStep === 'tracing'}
           <TracingStep
@@ -967,6 +980,9 @@
             activeFlossId={selectedFlossId}
             symbolThreshold={project.symbolThreshold}
             coloredCharts={project.coloredCharts}
+            coloredChartsManual={project.coloredChartsManual}
+            onSetColoredCharts={setColoredCharts}
+            onResetColoredCharts={resetColoredCharts}
             {repository}
             selectionStorageKey={chartSelectionStorageKey(project.id, 'tracing')}
             onAssignCells={assignGridCells}
@@ -974,6 +990,9 @@
             onResolveCandidates={resolveSymbolCandidates}
             onSetSymbolThreshold={setSymbolThreshold}
             onActivateFloss={activateFloss}
+            onContinue={() => selectStep('marking')}
+            onOpenImages={() => selectStep('images')}
+            onOpenGridding={() => selectStep('gridding')}
           />
             {:else if activeStep === 'marking'}
               <MarkingStep
@@ -984,11 +1003,17 @@
                 markings={project.markings ?? []}
                 activeFlossId={selectedFlossId}
                 coloredCharts={project.coloredCharts}
+                coloredChartsManual={project.coloredChartsManual}
+                onSetColoredCharts={setColoredCharts}
+                onResetColoredCharts={resetColoredCharts}
                 {repository}
                 selectionStorageKey={chartSelectionStorageKey(project.id, 'marking')}
                 onToggleMarkedCell={toggleMarkedCell}
                 onMarkCells={markGridCells}
                 onUnmarkCells={unmarkGridCells}
+                onActivateFloss={activateFloss}
+                onOpenImages={() => selectStep('images')}
+                onOpenGridding={() => selectStep('gridding')}
               />
             {:else if activeStep === 'statistics'}
               <StatisticsStep
@@ -996,9 +1021,10 @@
                 grids={project.grids ?? []}
                 markings={project.markings ?? []}
                 markingActivity={project.markingActivity ?? []}
+                onOpenGridding={() => selectStep('gridding')}
               />
             {:else}
-              <ExportStep {project} {repository} />
+              <ExportStep {project} {repository} onOpenImages={() => selectStep('images')} />
             {/if}
           </div>
           {#if legendImagesOpen}
@@ -1061,6 +1087,18 @@
       <ShortcutHelpDialog onClose={() => (showShortcutHelp = false)} />
     {/if}
 
+    {#if editor.saveStatus === 'saving' || editor.saveStatus === 'error'}
+      <div
+        class={`touch-save-toast ${editor.saveStatus}`}
+        role="status"
+        aria-live="polite"
+        data-status={editor.saveStatus}
+      >
+        <span class="touch-save-dot" aria-hidden="true"></span>
+        {editor.saveStatus === 'saving' ? t('Speichert …') : t('Speichern fehlgeschlagen')}
+      </div>
+    {/if}
+
     <footer class="editor-footer">
       <GitHubLink />
     </footer>
@@ -1095,6 +1133,53 @@
     margin-top: var(--space-6);
     padding-top: var(--space-4);
     border-top: 1px solid var(--color-border);
+  }
+
+  .touch-save-toast {
+    display: none;
+  }
+
+  @media (max-width: 1100px), (pointer: coarse) {
+    .touch-save-toast {
+      position: fixed;
+      right: 1rem;
+      bottom: calc(1rem + env(safe-area-inset-bottom));
+      left: 1rem;
+      z-index: 70;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      width: fit-content;
+      max-width: calc(100vw - 2rem);
+      margin: 0 auto;
+      padding: 0.55rem 0.85rem;
+      border: 1px solid var(--color-border);
+      border-radius: 999px;
+      background: var(--color-surface);
+      color: var(--color-text);
+      box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+      pointer-events: none;
+    }
+
+    .touch-save-dot {
+      width: 0.6rem;
+      height: 0.6rem;
+      flex: 0 0 auto;
+      border-radius: 999px;
+      background: var(--color-accent);
+    }
+
+    .touch-save-toast.error {
+      border-color: var(--color-danger);
+      color: var(--color-danger);
+    }
+
+    .touch-save-toast.error .touch-save-dot {
+      background: var(--color-danger);
+    }
   }
 
   .editor-header {
@@ -1443,6 +1528,12 @@
 
     .step-nav-row {
       gap: 0.45rem;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .step-button {
+      min-height: 2.75rem;
     }
   }
 </style>

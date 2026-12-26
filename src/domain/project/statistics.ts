@@ -428,18 +428,17 @@ export function getProjectStatistics(
       : averageMarkedPerActiveDay > 0
         ? Math.ceil(remainingStitches / averageMarkedPerActiveDay)
         : null;
-  const recentDays = buildMarkingChartBuckets(
-    activity,
-    'day',
-    getDefaultMarkingChartRange('day', today),
-  ).map((bucket) => ({
-    date: bucket.key,
-    marked: bucket.marked,
-    unmarked: bucket.unmarked,
-  }));
-  const activityDays = activity
-    .map(toActivitySummary)
-    .sort((left, right) => right.date.localeCompare(left.date));
+  const recentDays = enumerateChartPeriodKeys('day', getDefaultMarkingChartRange('day', today)).map(
+    (key) => {
+      const entry = activityByDate.get(key);
+      return {
+        date: key,
+        marked: entry?.marked ?? 0,
+        unmarked: entry?.unmarked ?? 0,
+      };
+    },
+  );
+  const activityDays = activity.map(toActivitySummary).reverse();
 
   return {
     totalStitches,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getLocale, t } from '../../lib/i18n.svelte';
+  import { getIntlLocale, t } from '../../lib/i18n.svelte';
   import type {
     SupabaseSyncService,
     SyncConflictResolution,
@@ -30,7 +30,7 @@
       .join('|'),
   );
   const dateFormatter = $derived(
-    new Intl.DateTimeFormat(getLocale() === 'de' ? 'de-DE' : 'en-US', {
+    new Intl.DateTimeFormat(getIntlLocale(), {
       dateStyle: 'medium',
       timeStyle: 'short',
     }),
@@ -45,6 +45,7 @@
     }
     if (!dialog || dialog.open || currentSignature === dismissedSignature) return;
     error = null;
+    dialogOpen = true;
     returnFocus = captureFocus();
     dialog.showModal();
     dialog.focus({ preventScroll: true });
@@ -60,6 +61,7 @@
     if (!dialog || !conflict) return;
     error = null;
     if (!dialog.open) {
+      dialogOpen = true;
       returnFocus = captureFocus();
       dialog.showModal();
       dialog.focus({ preventScroll: true });
@@ -111,10 +113,6 @@
   class="conflict-dialog"
   aria-labelledby="sync-conflict-heading"
   tabindex="-1"
-  onopen={() => {
-    dialogOpen = true;
-    error = null;
-  }}
   onclose={handleDialogClose}
 >
   {#if conflict}

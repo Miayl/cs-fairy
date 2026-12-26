@@ -12,14 +12,15 @@ import {
  * Completely empty cells are returned as full cells; split cells missing one
  * half return only that missing triangle.
  */
-export function getUnassignedCells(
+function scanUnassignedCells(
   assignments: readonly Pick<FlossAssignment, 'cells'>[],
   rows: number,
   columns: number,
-): GridCellRef[] {
+  collect: boolean,
+): GridCellRef[] | number {
   const rowCount = Math.max(0, Math.floor(rows));
   const columnCount = Math.max(0, Math.floor(columns));
-  if (rowCount === 0 || columnCount === 0) return [];
+  if (rowCount === 0 || columnCount === 0) return collect ? [] : 0;
 
   const byBase = new Map<string, { hasFull: boolean; parts: Set<CellPart> }>();
   for (const assignment of assignments) {
@@ -36,11 +37,16 @@ export function getUnassignedCells(
   }
 
   const missing: GridCellRef[] = [];
+  let missingCount = 0;
+  const addMissing = (cell: GridCellRef): void => {
+    if (collect) missing.push(cell);
+    else missingCount += 1;
+  };
   for (let row = 0; row < rowCount; row += 1) {
     for (let column = 0; column < columnCount; column += 1) {
       const entry = byBase.get(`${row}:${column}`);
       if (!entry) {
-        missing.push({ row, column });
+        addMissing({ row, column });
         continue;
       }
       if (entry.hasFull) continue;
@@ -56,13 +62,29 @@ export function getUnassignedCells(
             (part) => part !== present,
           );
           if (missingPart) {
-            missing.push({ row, column, part: missingPart });
+            addMissing({ row, column, part: missingPart });
             continue;
           }
         }
       }
-      missing.push({ row, column });
+      addMissing({ row, column });
     }
   }
-  return missing;
+  return collect ? missing : missingCount;
+}
+
+export function getUnassignedCells(
+  assignments: readonly Pick<FlossAssignment, 'cells'>[],
+  rows: number,
+  columns: number,
+): GridCellRef[] {
+  return scanUnassignedCells(assignments, rows, columns, true) as GridCellRef[];
+}
+
+export function countUnassignedCells(
+  assignments: readonly Pick<FlossAssignment, 'cells'>[],
+  rows: number,
+  columns: number,
+): number {
+  return scanUnassignedCells(assignments, rows, columns, false) as number;
 }

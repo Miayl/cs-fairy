@@ -40,7 +40,6 @@
     };
   });
   const maxBoardColumns = $derived(Math.min(MAX_XSD_LAYOUT_AXIS, images.length));
-  const maxBoardRows = $derived(maxBoardColumns);
 
   let layoutDialog = $state<HTMLDialogElement>();
   let layoutDraft = $state<XsdImagePosition[]>(initialBoard.positions);
@@ -152,7 +151,7 @@
   }
 
   function addRow(): void {
-    if (boardRows < maxBoardRows) boardRows += 1;
+    if (boardRows < maxBoardColumns) boardRows += 1;
   }
 </script>
 
@@ -248,7 +247,7 @@
       <button
         class="button button-small"
         type="button"
-        disabled={boardRows >= maxBoardRows}
+        disabled={boardRows >= maxBoardColumns}
         onclick={addRow}
       >
         <Icon name="rows" />
@@ -370,6 +369,7 @@
     font-size: var(--font-size-xs);
     line-height: 1.25;
     overflow-wrap: anywhere;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }

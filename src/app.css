@@ -163,6 +163,32 @@ button:disabled {
   background: var(--color-accent-strong);
 }
 
+/* Guided workflow actions ("Continue to ...") stay visually distinct from
+   secondary toolbar buttons without competing with primary edit actions. */
+.button.workflow-next-button {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface));
+  color: var(--color-text);
+  font-weight: 700;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--color-accent) 22%, transparent),
+    var(--shadow-sm);
+}
+
+.button.workflow-next-button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.button.workflow-next-button:hover:not(:disabled) {
+  border-color: var(--color-accent-strong);
+  background: color-mix(in srgb, var(--color-accent) 28%, var(--color-surface));
+}
+
+.button.workflow-next-button > svg {
+  color: var(--color-accent-strong);
+}
+
 .button-ghost {
   border-color: transparent;
   background: transparent;

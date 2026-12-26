@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ImageGrid } from '../../domain/gridding/model';
+import { createImageGrid, type ImageGrid } from '../../domain/gridding/model';
 import { createFloss, createProject } from '../../domain/project/model';
 import { normalizeProject } from './project-normalization';
 
@@ -7,6 +7,16 @@ const VALID_ICON =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3G1QAAAABJRU5ErkJggg==';
 
 describe('project normalization security', () => {
+  it('returns the same project and grid references when nothing needs normalization', () => {
+    const project = createProject('Unverändert', { id: 'project-1' });
+    project.grids = [createImageGrid('image-1')];
+
+    const normalized = normalizeProject(project);
+
+    expect(normalized).toBe(project);
+    expect(normalized.grids[0]).toBe(project.grids[0]);
+  });
+
   it('strips external or non-raster image URLs and malformed entries', () => {
     const project = createProject('Sicherheit', { id: 'project-1' });
     project.images = [

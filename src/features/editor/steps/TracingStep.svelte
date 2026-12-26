@@ -25,6 +25,9 @@
     activeFlossId: string | null;
     symbolThreshold: number;
     coloredCharts: boolean;
+    coloredChartsManual?: boolean;
+    onSetColoredCharts?: (colored: boolean) => void;
+    onResetColoredCharts?: () => Promise<void> | void;
     repository: ProjectRepository;
     onAssignCells: (input: AssignCellsInput) => void;
     onRemoveCells: (imageId: string, flossId: string, cells: GridCellRef[]) => void;
@@ -36,6 +39,9 @@
     ) => void;
     onSetSymbolThreshold: (threshold: number) => void;
     onActivateFloss: (flossId: string) => void;
+    onContinue?: () => void;
+    onOpenImages?: () => void;
+    onOpenGridding?: () => void;
     selectionStorageKey: string;
   }
 
@@ -47,12 +53,18 @@
     activeFlossId,
     symbolThreshold,
     coloredCharts,
+    coloredChartsManual = false,
+    onSetColoredCharts,
+    onResetColoredCharts,
     repository,
     onAssignCells,
     onRemoveCells,
     onResolveCandidates,
     onSetSymbolThreshold,
     onActivateFloss,
+    onContinue,
+    onOpenImages,
+    onOpenGridding,
     selectionStorageKey,
   }: Props = $props();
 </script>
@@ -66,12 +78,18 @@
     {activeFlossId}
     {symbolThreshold}
     {coloredCharts}
+    {coloredChartsManual}
+    {onSetColoredCharts}
+    {onResetColoredCharts}
     {repository}
     {onAssignCells}
     {onRemoveCells}
     {onResolveCandidates}
     {onSetSymbolThreshold}
     {onActivateFloss}
+    {onContinue}
+    {onOpenImages}
+    {onOpenGridding}
     {selectionStorageKey}
   />
 </div>
