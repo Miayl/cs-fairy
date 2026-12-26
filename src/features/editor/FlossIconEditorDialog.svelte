@@ -16,6 +16,7 @@
     extractStitchSymbolFeature,
     findSimilarStitchSymbols,
     findSimilarStitchSymbolsToFeature,
+    hasRecognizedSymbolSuggestion,
     type StitchSymbolSuggestion,
   } from '../../lib/image/stitch-symbol-matching';
   import {
@@ -58,12 +59,13 @@
 
   const compactQuery = createMediaQuery('(max-width: 900px), (pointer: coarse)');
   const compact = $derived(compactQuery.current);
-  type EditorTab = 'color' | 'suggestions' | 'overview';
-  const EDITOR_TABS: readonly EditorTab[] = ['color', 'suggestions', 'overview'];
+  type EditorTab = 'color' | 'symbols';
+  const EDITOR_TABS: readonly EditorTab[] = ['color', 'symbols'];
   function initialEditorTab(): EditorTab {
-    return floss.symbolIcon || floss.symbolId ? 'suggestions' : 'color';
+    return floss.symbolIcon || floss.symbolId ? 'symbols' : 'color';
   }
   let activeTab = $state<EditorTab>(untrack(initialEditorTab));
+  let tabTouched = $state(false);
 
   const flossLabel = $derived(
     [getStitchTypeLabel(floss.stitchType), getFlossBrandLabel(floss.brand), getFlossNumberLabel(floss)]
@@ -123,6 +125,15 @@
         if (cancelled) return;
         suggestions = result;
         suggestionsLoading = false;
+        if (
+          compact &&
+          !tabTouched &&
+          floss.symbolIcon &&
+          !floss.symbolId &&
+          !hasRecognizedSymbolSuggestion(result)
+        ) {
+          activeTab = 'color';
+        }
       })
       .catch((error) => {
         console.error('Failed to compare stitch symbols', error);
@@ -130,6 +141,9 @@
         suggestions = [];
         suggestionsError = t('Vorschläge konnten nicht berechnet werden.');
         suggestionsLoading = false;
+        if (compact && !tabTouched && floss.symbolIcon && !floss.symbolId) {
+          activeTab = 'color';
+        }
       });
     return () => {
       cancelled = true;
@@ -196,6 +210,11 @@
     onUseExtracted();
   }
 
+  function selectTab(tab: EditorTab): void {
+    tabTouched = true;
+    activeTab = tab;
+  }
+
   function handleTabKeydown(event: KeyboardEvent, current: EditorTab): void {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
@@ -203,7 +222,7 @@
     const offset = event.key === 'ArrowRight' ? 1 : -1;
     const next = EDITOR_TABS[(index + offset + EDITOR_TABS.length) % EDITOR_TABS.length];
     if (!next) return;
-    activeTab = next;
+    selectTab(next);
     requestAnimationFrame(() => document.getElementById(`icon-tab-${next}`)?.focus());
   }
 </script>
@@ -267,6 +286,9 @@
     <div>
       <h2 id="icon-editor-heading">{t('Icon bearbeiten')}</h2>
       <p class="dialog-subtitle">{flossLabel}</p>
+      <p class="editor-choice-hint" role="note">
+        {t('Entweder Farbe oder Symbol – die Auswahl des einen entfernt das andere.')}
+      </p>
     </div>
     <button
       class="button button-ghost icon-button"
@@ -292,37 +314,23 @@
         aria-selected={activeTab === 'color'}
         aria-controls="icon-panel-color"
         tabindex={activeTab === 'color' ? 0 : -1}
-        onclick={() => (activeTab = 'color')}
+        onclick={() => selectTab('color')}
         onkeydown={(event) => handleTabKeydown(event, 'color')}
       >
         {t('Farbe')}
       </button>
       <button
-        class={activeTab === 'suggestions' ? 'editor-tab active' : 'editor-tab'}
-        id="icon-tab-suggestions"
+        class={activeTab === 'symbols' ? 'editor-tab active' : 'editor-tab'}
+        id="icon-tab-symbols"
         type="button"
         role="tab"
-        aria-selected={activeTab === 'suggestions'}
-        aria-controls="icon-panel-suggestions"
-        tabindex={activeTab === 'suggestions' ? 0 : -1}
-        onclick={() => (activeTab = 'suggestions')}
-        onkeydown={(event) => handleTabKeydown(event, 'suggestions')}
+        aria-selected={activeTab === 'symbols'}
+        aria-controls="icon-panel-symbols"
+        tabindex={activeTab === 'symbols' ? 0 : -1}
+        onclick={() => selectTab('symbols')}
+        onkeydown={(event) => handleTabKeydown(event, 'symbols')}
       >
-        {t('Vorschläge')}
-        <span class="editor-tab-count">{suggestionsLoading ? '…' : suggestions.length}</span>
-      </button>
-      <button
-        class={activeTab === 'overview' ? 'editor-tab active' : 'editor-tab'}
-        id="icon-tab-overview"
-        type="button"
-        role="tab"
-        aria-selected={activeTab === 'overview'}
-        aria-controls="icon-panel-overview"
-        tabindex={activeTab === 'overview' ? 0 : -1}
-        onclick={() => (activeTab = 'overview')}
-        onkeydown={(event) => handleTabKeydown(event, 'overview')}
-      >
-        {t('Alle Symbole')}
+        {t('Symbole')}
         <span class="editor-tab-count">{STITCH_SYMBOLS.length}</span>
       </button>
     </div>
@@ -394,13 +402,14 @@
       </section>
     {/if}
 
-    {#if !compact || activeTab === 'suggestions'}
-      <section
-        class="suggestions-panel"
-        id="icon-panel-suggestions"
+    {#if !compact || activeTab === 'symbols'}
+      <div
+        class="symbols-tab-panel"
+        id="icon-panel-symbols"
         role={compact ? 'tabpanel' : undefined}
-        aria-labelledby="symbol-suggestions-heading"
+        aria-labelledby={compact ? 'icon-tab-symbols' : 'symbol-suggestions-heading'}
       >
+      <section class="suggestions-panel" aria-labelledby="symbol-suggestions-heading">
       <div class="section-header">
         <div>
           <h3 id="symbol-suggestions-heading">
@@ -444,15 +453,7 @@
         </div>
       {/if}
       </section>
-    {/if}
-
-    {#if !compact || activeTab === 'overview'}
-      <section
-        class="overview-panel"
-        id="icon-panel-overview"
-        role={compact ? 'tabpanel' : undefined}
-        aria-labelledby="symbol-overview-heading"
-      >
+      <section class="overview-panel" aria-labelledby="symbol-overview-heading">
       <div class="overview-header">
         <div>
           <h3 id="symbol-overview-heading">
@@ -501,6 +502,7 @@
         {/if}
       </div>
       </section>
+      </div>
     {/if}
   </div>
 
@@ -578,6 +580,14 @@
     margin: 0.2rem 0 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+  }
+
+  .editor-choice-hint {
+    margin: 0.3rem 0 0;
+    color: var(--color-text);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    line-height: 1.35;
   }
 
   .dialog-body {
@@ -691,6 +701,11 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-bg);
+  }
+
+  .symbols-tab-panel {
+    display: grid;
+    gap: var(--space-4);
   }
 
   .preview-panel {
@@ -1054,6 +1069,10 @@
     .dialog-body {
       gap: 0.85rem;
       padding: 0.85rem 1rem;
+    }
+
+    .symbols-tab-panel {
+      gap: 0.85rem;
     }
 
     .preview-panel,

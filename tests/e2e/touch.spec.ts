@@ -998,10 +998,11 @@ test('organizes the icon editor into touch tabs with a compact preview and fixed
   const dialog = page.locator('dialog.icon-editor-dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.compact-preview-shell .icon-preview-frame')).toBeVisible();
+  await expect(dialog.locator('.editor-choice-hint')).toContainText('Entweder Farbe oder Symbol');
   const tabs = dialog.getByRole('tablist', { name: 'Bereiche der Icon-Bearbeitung' });
   const colorTab = tabs.getByRole('tab', { name: 'Farbe', exact: true });
-  const suggestionsTab = tabs.getByRole('tab', { name: /Vorschläge/ });
-  const overviewTab = tabs.getByRole('tab', { name: /Alle Symbole/ });
+  const symbolsTab = tabs.getByRole('tab', { name: /Symbole/ });
+  await expect(tabs.getByRole('tab')).toHaveCount(2);
   await expect(colorTab).toHaveAttribute('aria-selected', 'true');
   await expect(dialog.locator('.color-panel')).toBeVisible();
   await expect(dialog.locator('.suggestions-panel')).toHaveCount(0);
@@ -1023,15 +1024,16 @@ test('organizes the icon editor into touch tabs with a compact preview and fixed
     'background-color',
     'rgb(211, 47, 47)',
   );
-  await suggestionsTab.click();
+  await symbolsTab.click();
+  await expect(dialog.locator('.symbols-tab-panel')).toBeVisible();
   await expect(dialog.locator('.suggestions-panel')).toBeVisible();
-  await expect(dialog.locator('.color-panel')).toHaveCount(0);
-  await overviewTab.click();
   await expect(dialog.locator('.overview-panel')).toBeVisible();
+  await expect(dialog.locator('.color-panel')).toHaveCount(0);
   await dialog.getByLabel('Suche', { exact: true }).fill('★');
   await expect(dialog.locator('.symbol-tile')).toHaveCount(1);
   await dialog.locator('.symbol-tile').click();
   await expect(dialog.locator('.icon-preview-vector')).toHaveAttribute('data-symbol-id', 'u2605');
+  await expect(dialog.locator('.icon-preview-color')).toHaveCount(0);
   expect(
     await dialog.locator('.dialog-body').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
   ).toBe(true);
@@ -1044,7 +1046,7 @@ test('organizes the icon editor into touch tabs with a compact preview and fixed
   );
 });
 
-test('shows export preflight summary and keeps export actions in a fixed touch bar', async ({
+test('shows export preflight summary and keeps export actions in a sticky bar', async ({
   page,
 }) => {
   await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
@@ -1066,7 +1068,7 @@ test('shows export preflight summary and keeps export actions in a fixed touch b
 
   const bar = page.locator('.export-action-bar');
   await expect(bar).toBeVisible();
-  expect(await bar.evaluate((element) => getComputedStyle(element).position)).toBe('fixed');
+  expect(await bar.evaluate((element) => getComputedStyle(element).position)).toBe('sticky');
   await expect(bar.getByRole('button', { name: 'PDF exportieren', exact: true })).toHaveCount(1);
   await expect(bar.getByRole('button', { name: 'XSD exportieren', exact: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'PDF exportieren', exact: true })).toHaveCount(1);

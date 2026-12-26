@@ -3804,7 +3804,9 @@ test('exports all chart images in one PDF and mixes straightened images with gen
   await expect(preflight).toContainText('2 ohne vollständiges Raster');
   await expect(preflight).toContainText('PDF nicht verfügbar');
   await expect(preflight).toContainText('XSD benötigt mindestens eine Zuordnung');
-  await expect(page.locator('.export-action-bar')).toHaveCount(0);
+  const exportBar = page.locator('.export-action-bar');
+  await expect(exportBar).toBeVisible();
+  expect(await exportBar.evaluate((element) => getComputedStyle(element).position)).toBe('sticky');
   await expect(exportItems.nth(0)).toHaveAttribute('data-mode', 'missing');
   await expect(exportItems.nth(1)).toHaveAttribute('data-mode', 'missing');
   await expect(exportItems.nth(0).locator('.export-badge')).toHaveText('Raster unvollständig');

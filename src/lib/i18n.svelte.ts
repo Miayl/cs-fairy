@@ -200,8 +200,9 @@ const EN: Record<string, string> = {
   'Icon-Bearbeitung schließen': 'Close icon editor',
   'Icon-Vorschau': 'Icon preview',
   'Bereiche der Icon-Bearbeitung': 'Icon editor sections',
-  Vorschläge: 'Suggestions',
-  'Alle Symbole': 'All symbols',
+  Symbole: 'Symbols',
+  'Entweder Farbe oder Symbol – die Auswahl des einen entfernt das andere.':
+    'Either color or symbol – choosing one replaces the other.',
   'Extrahiertes Symbol-Icon': 'Extracted symbol icon',
   Vorschau: 'Preview',
   Symbol: 'Symbol',

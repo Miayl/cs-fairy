@@ -11,7 +11,6 @@
   import { buildProjectXsd, downloadProjectXsd } from '../../../lib/xsd/chart-xsd';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
-  import { createMediaQuery } from '../../../ui/media-query.svelte.ts';
 
   interface Props {
     project: Project;
@@ -22,8 +21,6 @@
   let { project, repository, onOpenImages }: Props = $props();
 
   const summaries = $derived(getChartExportSummaries(project));
-  const compactExportQuery = createMediaQuery('(max-width: 900px), (pointer: coarse)');
-  const compactExport = $derived(compactExportQuery.current);
   const locale = $derived(getLocale() === 'de' ? 'de-DE' : 'en-US');
   const numberFormatter = $derived(new Intl.NumberFormat(locale));
 
@@ -185,7 +182,7 @@
   </div>
 {/snippet}
 
-<div class={compactExport && summaries.length > 0 ? 'export-step has-mobile-actions' : 'export-step'}>
+<div class="export-step">
   <section class="export-panel" aria-labelledby="export-heading">
     <div class="export-panel-header">
       <div>
@@ -197,9 +194,6 @@
           {t('Die XSD fasst alle Chartbilder des Projekts in einer Datei zusammen.')}
         </p>
       </div>
-      {#if summaries.length > 0 && !compactExport}
-        {@render exportActions()}
-      {/if}
     </div>
 
     {#if summaries.length > 0}
@@ -320,7 +314,7 @@
       </ul>
     {/if}
   </section>
-  {#if summaries.length > 0 && compactExport}
+  {#if summaries.length > 0}
     <div class="export-action-bar" aria-label={t('Export-Aktionen')}>
       {@render exportActions()}
     </div>
@@ -431,7 +425,24 @@
   }
 
   .export-action-bar {
-    display: none;
+    position: sticky;
+    bottom: 0.5rem;
+    z-index: 8;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+    backdrop-filter: blur(8px);
+  }
+
+  .export-action-bar .export-actions {
+    margin-left: auto;
   }
 
   .export-hint,
@@ -561,28 +572,16 @@
   }
 
   @media (max-width: 900px), (pointer: coarse) {
-    .export-step.has-mobile-actions {
-      padding-bottom: 5.75rem;
-    }
-
     .export-action-bar {
-      position: fixed;
-      right: 0;
-      bottom: 0;
-      left: 0;
-      z-index: 40;
-      display: block;
-      padding: 0.55rem 0.85rem calc(0.55rem + env(safe-area-inset-bottom));
-      border-top: 1px solid var(--color-border);
-      background: color-mix(in srgb, var(--color-surface) 96%, transparent);
-      box-shadow: 0 -8px 24px rgb(0 0 0 / 18%);
-      backdrop-filter: blur(8px);
+      bottom: calc(0.5rem + env(safe-area-inset-bottom));
+      padding: 0.55rem 0.7rem;
     }
 
     .export-action-bar .export-actions {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.5rem;
+      width: 100%;
       margin-left: 0;
     }
 

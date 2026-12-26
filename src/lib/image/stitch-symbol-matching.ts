@@ -13,6 +13,16 @@ export interface StitchSymbolSuggestion {
   similarity: number;
 }
 
+export const RECOGNIZED_SYMBOL_SIMILARITY_THRESHOLD = 0.5;
+
+export function hasRecognizedSymbolSuggestion(
+  suggestions: readonly Pick<StitchSymbolSuggestion, 'similarity'>[],
+): boolean {
+  return suggestions.some(
+    (suggestion) => suggestion.similarity >= RECOGNIZED_SYMBOL_SIMILARITY_THRESHOLD,
+  );
+}
+
 const SYMBOL_CANVAS_SIZE = 64;
 const symbolFeatureCache = new Map<string, Float32Array>();
 
