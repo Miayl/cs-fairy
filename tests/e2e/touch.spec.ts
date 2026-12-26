@@ -566,6 +566,11 @@ test('switches language and theme directly from touch dropdowns', async ({ page 
   const themeTrigger = triggers.nth(1);
   await expect(languageTrigger).toHaveAccessibleName('Language: English');
   await expect(themeTrigger).toHaveAccessibleName('Color scheme: Dark');
+  await expect(languageTrigger).toHaveText('');
+  await expect(themeTrigger).toHaveText('');
+  await expect(languageTrigger.locator('svg')).toHaveCount(1);
+  await expect(themeTrigger.locator('svg')).toHaveCount(1);
+  await expect(themeTrigger.locator('svg[data-icon]')).toHaveAttribute('data-icon', 'moon');
   for (const trigger of [languageTrigger, themeTrigger]) {
     const box = await trigger.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(43);
@@ -608,6 +613,7 @@ test('switches language and theme directly from touch dropdowns', async ({ page 
   await light.click();
   await expect(theme).not.toBeVisible();
   await expect(themeTrigger).toHaveAccessibleName('Farbschema: Hell');
+  await expect(themeTrigger.locator('svg[data-icon]')).toHaveAttribute('data-icon', 'sun');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
   await themeTrigger.click();
@@ -635,8 +641,19 @@ test('keeps the compact display menu reachable after switching editor tabs on to
   const themeTrigger = triggers.nth(1);
   await expect(languageTrigger).toHaveAccessibleName('Sprache: Deutsch');
   await expect(themeTrigger).toHaveAccessibleName('Farbschema: Dunkel');
+  const viewportWidth = page.viewportSize()?.width ?? 0;
+  const expectDropdownInViewport = async (selector: string) => {
+    const panel = menu.locator(selector);
+    await expect(panel).toBeVisible();
+    const box = await panel.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
+  };
   await languageTrigger.click();
   await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).toBeVisible();
+  await expectDropdownInViewport('#display-language-dropdown');
 
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   await expect(languageTrigger).toBeVisible();
@@ -647,6 +664,7 @@ test('keeps the compact display menu reachable after switching editor tabs on to
   await themeTrigger.click();
   await expect(menu.getByRole('group', { name: 'Farbschema', exact: true })).toBeVisible();
   await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).not.toBeVisible();
+  await expectDropdownInViewport('#display-theme-dropdown');
 
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   await expect(languageTrigger).toBeVisible();

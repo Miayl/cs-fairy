@@ -76,8 +76,6 @@
           onclick={() => toggleMenu('language')}
         >
           <span class="display-selector-flag" aria-hidden="true">{@render flag(currentLocale)}</span>
-          <span>{localeLabel}</span>
-          <Icon name="arrow-down" />
         </button>
         {#if openMenu === 'language'}
           <div class="display-dropdown-panel" id="display-language-dropdown">
@@ -96,11 +94,9 @@
           onclick={() => toggleMenu('theme')}
         >
           <Icon name={currentTheme === 'light' ? 'sun' : 'moon'} />
-          <span>{themeLabel}</span>
-          <Icon name="arrow-down" />
         </button>
         {#if openMenu === 'theme'}
-          <div class="display-dropdown-panel display-dropdown-panel-right" id="display-theme-dropdown">
+          <div class="display-dropdown-panel" id="display-theme-dropdown">
             <ThemeControl variant="list" onSelect={() => (openMenu = null)} />
           </div>
         {/if}
@@ -140,22 +136,22 @@
   }
 
   .display-selector-button {
-    gap: 0.35rem;
-    padding-inline: 0.55rem;
-    white-space: nowrap;
+    width: 2.75rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
   }
 
-  .display-selector-button > :global(svg[data-icon='arrow-down']) {
-    width: 0.85rem;
-    height: 0.85rem;
-    color: var(--color-text-muted);
+  .display-selector-button > :global(svg[data-icon]) {
+    width: 1.2rem;
+    height: 1.2rem;
   }
 
   .display-selector-flag {
     display: inline-flex;
     flex: 0 0 auto;
-    width: 1.35rem;
-    height: 0.95rem;
+    width: 1.6rem;
+    height: 1.1rem;
     overflow: hidden;
     border-radius: 0.15rem;
   }
@@ -179,8 +175,4 @@
     box-shadow: 0 10px 30px rgb(0 0 0 / 30%);
   }
 
-  .display-dropdown-panel-right {
-    right: 0;
-    left: auto;
-  }
 </style>
