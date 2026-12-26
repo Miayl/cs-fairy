@@ -2437,6 +2437,16 @@ test('guides the user through the workflow with contextual next-step actions', a
   await expect(page.locator('.grid-corner-progress .corner-progress-list')).toHaveCount(0);
   const toAssignment = page.getByRole('button', { name: 'Weiter zur Zuordnung', exact: true });
   await expect(toAssignment).toHaveClass(/workflow-next-button/);
+  const rasterHeaderBox = await page.locator('.gridding-header').boundingBox();
+  const controlsPanelBox = await page.locator('.controls-panel').boundingBox();
+  const toAssignmentBox = await toAssignment.boundingBox();
+  expect(rasterHeaderBox).not.toBeNull();
+  expect(controlsPanelBox).not.toBeNull();
+  expect(toAssignmentBox).not.toBeNull();
+  if (rasterHeaderBox && controlsPanelBox && toAssignmentBox) {
+    expect(toAssignmentBox.y).toBeGreaterThanOrEqual(rasterHeaderBox.y - 1);
+    expect(toAssignmentBox.y + toAssignmentBox.height).toBeLessThanOrEqual(controlsPanelBox.y + 1);
+  }
   await toAssignment.click();
   await expect(page.locator('.step-button.active')).toHaveText('Zuordnung');
 

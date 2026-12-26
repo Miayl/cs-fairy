@@ -1298,5 +1298,11 @@
     .assignment-active {
       width: 100%;
     }
+
+    .assignment-next-step {
+      width: 100%;
+      min-height: 2.75rem;
+      margin-left: 0;
+    }
   }
 </style>
