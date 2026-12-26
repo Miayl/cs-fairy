@@ -1,6 +1,5 @@
 import {
   type CompleteGridCorners,
-  getDefaultMajorPositions,
   type ImageGrid,
   isGridComplete,
   mapDeformedGridPoint,
@@ -54,24 +53,16 @@ export function mapRectifiedPointToSource(
 ): NormalizedPoint | null {
   if (!isGridComplete(grid.corners)) return null;
   const corners = grid.corners as CompleteGridCorners;
-  const verticalPositions =
-    grid.verticalMajorIndexes.length > 0
-      ? grid.verticalMajorPositions
-      : getDefaultMajorPositions(grid.columns);
-  const horizontalPositions =
-    grid.horizontalMajorIndexes.length > 0
-      ? grid.horizontalMajorPositions
-      : getDefaultMajorPositions(grid.rows);
   const u = mapGridCellBoundaryToPosition(
     uNominal * grid.columns,
     grid.columns,
-    verticalPositions,
+    grid.verticalMajorPositions,
     grid.verticalMajorIndexes,
   );
   const v = mapGridCellBoundaryToPosition(
     vNominal * grid.rows,
     grid.rows,
-    horizontalPositions,
+    grid.horizontalMajorPositions,
     grid.horizontalMajorIndexes,
   );
   return mapDeformedGridPoint(grid, corners, u, v, grid.warpPoints);
@@ -224,11 +215,8 @@ export async function renderRectifiedImage(
   const sourceHeight = oriented.height;
   const sourceData = oriented.context.getImageData(0, 0, sourceWidth, sourceHeight).data;
 
-  const { width, height } = computeRectifiedSize(
-    grid.corners as CompleteGridCorners,
-    sourceWidth,
-    sourceHeight,
-  );
+  const corners = grid.corners as CompleteGridCorners;
+  const { width, height } = computeRectifiedSize(corners, sourceWidth, sourceHeight);
   const outputCanvas = document.createElement('canvas');
   outputCanvas.width = width;
   outputCanvas.height = height;
@@ -237,16 +225,38 @@ export async function renderRectifiedImage(
   const outputImageData = outputContext.createImageData(width, height);
   const outputData = outputImageData.data;
 
+  // The boundary mapping depends only on one axis, so resolve it once per
+  // output row and column instead of repeating the full grid mapping per pixel.
+  const uByColumn = new Float64Array(width);
+  for (let x = 0; x < width; x += 1) {
+    uByColumn[x] = mapGridCellBoundaryToPosition(
+      ((x + 0.5) / width) * grid.columns,
+      grid.columns,
+      grid.verticalMajorPositions,
+      grid.verticalMajorIndexes,
+    );
+  }
+  const vByRow = new Float64Array(height);
   for (let y = 0; y < height; y += 1) {
-    const v = (y + 0.5) / height;
+    vByRow[y] = mapGridCellBoundaryToPosition(
+      ((y + 0.5) / height) * grid.rows,
+      grid.rows,
+      grid.horizontalMajorPositions,
+      grid.horizontalMajorIndexes,
+    );
+  }
+
+  for (let y = 0; y < height; y += 1) {
+    const v = vByRow[y] ?? 0;
     for (let x = 0; x < width; x += 1) {
-      const u = (x + 0.5) / width;
-      const sourcePoint = mapRectifiedPointToSource(grid, u, v);
+      const sourcePoint = mapDeformedGridPoint(
+        grid,
+        corners,
+        uByColumn[x] ?? 0,
+        v,
+        grid.warpPoints,
+      );
       const targetOffset = (y * width + x) * 4;
-      if (!sourcePoint) {
-        outputData[targetOffset + 3] = 255;
-        continue;
-      }
       const sourceX = Math.min(sourceWidth - 1, Math.max(0, sourcePoint.x * sourceWidth - 0.5));
       const sourceY = Math.min(sourceHeight - 1, Math.max(0, sourcePoint.y * sourceHeight - 0.5));
       const x0 = Math.floor(sourceX);
@@ -255,13 +265,20 @@ export async function renderRectifiedImage(
       const y1 = Math.min(sourceHeight - 1, y0 + 1);
       const fx = sourceX - x0;
       const fy = sourceY - y0;
-      const sample = (px: number, py: number, channel: number): number =>
-        sourceData[(py * sourceWidth + px) * 4 + channel] ?? 0;
-
+      const topLeft = (y0 * sourceWidth + x0) * 4;
+      const topRight = (y0 * sourceWidth + x1) * 4;
+      const bottomLeft = (y1 * sourceWidth + x0) * 4;
+      const bottomRight = (y1 * sourceWidth + x1) * 4;
+      const inverseX = 1 - fx;
+      const inverseY = 1 - fy;
       for (let channel = 0; channel < 4; channel += 1) {
-        const top = sample(x0, y0, channel) * (1 - fx) + sample(x1, y0, channel) * fx;
-        const bottom = sample(x0, y1, channel) * (1 - fx) + sample(x1, y1, channel) * fx;
-        outputData[targetOffset + channel] = Math.round(top * (1 - fy) + bottom * fy);
+        const top =
+          (sourceData[topLeft + channel] ?? 0) * inverseX +
+          (sourceData[topRight + channel] ?? 0) * fx;
+        const bottom =
+          (sourceData[bottomLeft + channel] ?? 0) * inverseX +
+          (sourceData[bottomRight + channel] ?? 0) * fx;
+        outputData[targetOffset + channel] = Math.round(top * inverseY + bottom * fy);
       }
     }
   }

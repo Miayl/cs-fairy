@@ -244,8 +244,24 @@ async function pointOnMajorLine(line: Locator): Promise<{ x: number; y: number }
   });
 }
 
+async function ensurePointInViewport(page: Page, x: number, y: number): Promise<void> {
+  const viewport = page.viewportSize();
+  if (!viewport) return;
+  if (x < 8 || x > viewport.width - 8 || y < 8 || y > viewport.height - 8) {
+    await page.evaluate(async (targetY) => {
+      window.scrollBy(0, targetY - window.innerHeight / 2);
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+    }, y);
+  }
+}
+
 async function clickMajorLine(page: Page, line: Locator): Promise<void> {
-  const point = await pointOnMajorLine(line);
+  let point = await pointOnMajorLine(line);
+  expect(point).not.toBeNull();
+  if (!point) return;
+  await ensurePointInViewport(page, point.x, point.y);
+  point = await pointOnMajorLine(line);
   expect(point).not.toBeNull();
   if (!point) return;
   await page.mouse.click(point.x, point.y);
@@ -253,7 +269,7 @@ async function clickMajorLine(page: Page, line: Locator): Promise<void> {
 
 async function enableMoveMode(page: Page): Promise<void> {
   const button = page.getByRole('button', { name: 'Verschieben', exact: true });
-  await button.click();
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'true');
 }
 
@@ -263,6 +279,33 @@ test.beforeEach(async ({ page }) => {
       localStorage.setItem('cs-fairy.language', 'de');
     }
   });
+});
+
+test('closes the compact display menu when switching from desktop to a narrow layout', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const menu = page.locator('.display-menu');
+  const panel = menu.locator('.display-menu-panel');
+  const selectors = menu.locator('.display-selectors');
+  await expect(panel).toBeVisible();
+  await expect(selectors).not.toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Anzeige', exact: true })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await expect(selectors).toBeVisible();
+  await expect(panel).not.toBeVisible();
+  const languageTrigger = menu.locator('.display-selector-button').first();
+  await expect(languageTrigger).toHaveAccessibleName(/^Sprache: /);
+  await languageTrigger.click();
+  const language = menu.getByRole('group', { name: 'Sprache', exact: true });
+  await expect(language).toBeVisible();
+  await page.locator('.projects-page h1').click();
+  await expect(language).not.toBeVisible();
+
+  await page.setViewportSize({ width: 1400, height: 1000 });
+  await expect(selectors).not.toBeVisible();
+  await expect(panel).toBeVisible();
 });
 
 test('defaults to English and switches between English and German', async ({ page }) => {
@@ -286,7 +329,7 @@ test('defaults to English and switches between English and German', async ({ pag
     'aria-pressed',
     'false',
   );
-  await expect(language.locator('svg.language-flag')).toHaveCount(2);
+  await expect(language.locator('.language-flag svg')).toHaveCount(2);
   const englishColorScheme = page.getByRole('group', { name: 'Color scheme', exact: true });
   await expect(
     englishColorScheme.getByRole('button', { name: 'Dark', exact: true }),
@@ -438,7 +481,7 @@ test('keeps language and theme controls visible across editor step switches', as
     await expect(colorScheme).toBeVisible();
   }
 
-  await page.locator('.import-panel .hint').click();
+  await page.locator('.images-step .step-header-hint').click();
   await expect(language).toBeVisible();
   await expect(colorScheme).toBeVisible();
   await language.getByRole('button', { name: 'English', exact: true }).click();
@@ -895,7 +938,7 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   await createProjectWithChart(page, 'E2E-Raster');
 
   await expect(page.locator('.floss-sidebar')).toHaveCount(0);
-  await expect(page.locator('.import-panel .hint')).not.toContainText('HEIC/HEIF');
+  await expect(page.locator('.images-step .step-header-hint')).not.toContainText('HEIC/HEIF');
 
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   const image = page.locator('.image-stage img');
@@ -930,7 +973,19 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
     [0.78, 0.75],
     [0.22, 0.72],
   ] as Array<[number, number]>) {
-    await page.mouse.click(imageBox.x + imageBox.width * nx, imageBox.y + imageBox.height * ny);
+    let currentBox = await image.boundingBox();
+    expect(currentBox).not.toBeNull();
+    if (!currentBox) return;
+    const targetX = currentBox.x + currentBox.width * nx;
+    const targetY = currentBox.y + currentBox.height * ny;
+    await ensurePointInViewport(page, targetX, targetY);
+    currentBox = await image.boundingBox();
+    expect(currentBox).not.toBeNull();
+    if (!currentBox) return;
+    await page.mouse.click(
+      currentBox.x + currentBox.width * nx,
+      currentBox.y + currentBox.height * ny,
+    );
   }
 
   await expect(page.locator('.corner-marker')).toHaveCount(4);
@@ -942,6 +997,9 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   await expect(page.locator('.canvas-actions-primary > button').nth(1)).toContainText('Horizontal');
   await expect(page.locator('.canvas-actions-primary > button').nth(2)).toContainText('Vertikal');
   const moveButton = page.getByRole('button', { name: 'Verschieben', exact: true });
+  await expect(moveButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.corner-marker.interactive')).toHaveCount(4);
+  await moveButton.click();
   await expect(moveButton).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.corner-marker.interactive')).toHaveCount(0);
 
@@ -1000,9 +1058,18 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   }
 
   const beforeToggleBox = await image.boundingBox();
+  await expect(page.getByRole('button', { name: 'Ausblenden', exact: true })).toHaveAttribute(
+    'title',
+    'Rasterhilfe ausblenden',
+  );
   await page.getByRole('button', { name: 'Ausblenden' }).click();
   await expect(page.locator('.grid-overlay')).toHaveCount(0);
   await expect(page.locator('.corner-marker')).toHaveCount(0);
+  await expect(page.locator('.canvas-hint')).toContainText('Rasterhilfe ist ausgeblendet.');
+  await expect(page.getByRole('button', { name: 'Einblenden', exact: true })).toHaveAttribute(
+    'title',
+    'Rasterhilfe einblenden',
+  );
   await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -1130,6 +1197,10 @@ test('moves thick grid lines, supports undo/redo and persists them', async ({ pa
   const startY = imageBox.y + imageBox.height * startPoint.y;
   const targetX = imageBox.x + imageBox.width * targetPoint.x + grabOffsetX;
   const targetY = imageBox.y + imageBox.height * targetPoint.y;
+  const moveButton = page.getByRole('button', { name: 'Verschieben', exact: true });
+  await expect(moveButton).toHaveAttribute('aria-pressed', 'true');
+  await moveButton.click();
+  await expect(moveButton).toHaveAttribute('aria-pressed', 'false');
 
   // Without move mode, dragging near a thick line does nothing.
   await page.mouse.move(startX, startY);
@@ -1372,16 +1443,12 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
   const initialFirst = await firstLine.getAttribute('points');
   const initialSecond = await secondLine.getAttribute('points');
 
-  await openFineAdjustment(page);
-  await page.getByRole('button', { name: 'Wellenmodus', exact: true }).click();
+  await selectGridPhase(page, '4 Wellenpunkte');
   await expect(page.getByRole('button', { name: 'Wellenmodus', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await expect(page.getByRole('button', { name: 'Kreuzungen', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
+  await expect(page.getByRole('button', { name: 'Kreuzungen', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Kurven (pro Seite)' })).toHaveCount(0);
@@ -1396,23 +1463,8 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
   const waveHandle = page.getByRole('button', {
     name: 'Wellenpunkt vertikal 1 Nr. 1 verschieben',
   });
-  await expect(waveHandle).not.toHaveClass(/selected/);
-  const handleBox = await waveHandle.boundingBox();
-  expect(handleBox).not.toBeNull();
-  if (!handleBox) return;
-  const centerX = handleBox.x + handleBox.width / 2;
-  const centerY = handleBox.y + handleBox.height / 2;
-  // First drag selects the wave point without moving it.
-  await page.mouse.move(centerX, centerY);
-  await page.mouse.down();
-  await expect(page.locator('.corner-loupe')).toBeVisible();
-  const selectedLoupeStyle = await page.locator('.corner-loupe').getAttribute('style');
-  expect(selectedLoupeStyle).not.toContain('NaN');
-  expect(selectedLoupeStyle).toMatch(/background-position: -?\d+(?:\.\d+)?px -?\d+(?:\.\d+)?px/);
-  await page.mouse.move(centerX + 28, centerY, { steps: 5 });
-  await page.mouse.up();
   await expect(waveHandle).toHaveClass(/selected/);
-  await expect(firstLine).toHaveAttribute('points', initialFirst ?? '');
+  await expect(waveHandle).toHaveAttribute('aria-pressed', 'true');
 
   await page.getByRole('button', { name: 'Ausblenden', exact: true }).click();
   await expect(page.locator('.wave-handle')).toHaveCount(0);
@@ -1432,6 +1484,10 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
   const selectedY = selectedBox.y + selectedBox.height / 2;
   await page.mouse.move(selectedX, selectedY);
   await page.mouse.down();
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  const selectedLoupeStyle = await page.locator('.corner-loupe').getAttribute('style');
+  expect(selectedLoupeStyle).not.toContain('NaN');
+  expect(selectedLoupeStyle).toMatch(/background-position: -?\d+(?:\.\d+)?px -?\d+(?:\.\d+)?px/);
   await page.mouse.move(selectedX + 28, selectedY, { steps: 5 });
   await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.up();
@@ -1462,8 +1518,7 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
     'points',
     wavedPoints ?? '',
   );
-  await openFineAdjustment(page);
-  await page.getByRole('button', { name: 'Wellenmodus' }).click();
+  await selectGridPhase(page, '4 Wellenpunkte');
   await expect(page.locator('.wave-handle')).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Zurücksetzen', exact: true }).click();
@@ -1475,10 +1530,12 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
   await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toBeDisabled();
 
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Wellenmodus' })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
+  await expect(
+    page
+      .getByRole('group', { name: 'Raster-Phasen' })
+      .getByRole('button', { name: '4 Wellenpunkte', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Wellenmodus' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toHaveCount(0);
 });
 
@@ -1500,16 +1557,14 @@ test('adds wave points on horizontal lines including the bottommost', async ({ p
   const bottomLine = horizontalLines.nth(1);
   const initialBottom = await bottomLine.getAttribute('points');
 
-  await openFineAdjustment(page);
-  await page.getByRole('button', { name: 'Wellenmodus' }).click();
+  await selectGridPhase(page, '4 Wellenpunkte');
   await clickMajorLine(page, bottomLine);
   await expect(page.locator('.wave-handle')).toHaveCount(1);
   const waveHandle = page.getByRole('button', {
     name: 'Wellenpunkt horizontal 2 Nr. 1 verschieben',
   });
-  await waveHandle.click();
   await expect(waveHandle).toHaveClass(/selected/);
-  await expect(page.locator('.corner-loupe')).toBeVisible();
+  await expect(waveHandle).toHaveAttribute('aria-pressed', 'true');
   const box = await waveHandle.boundingBox();
   expect(box).not.toBeNull();
   if (!box) return;
@@ -1524,10 +1579,7 @@ test('adds wave points on horizontal lines including the bottommost', async ({ p
 
   await page.getByRole('button', { name: 'Zurücksetzen', exact: true }).click();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Wellenmodus' })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
+  await expect(page.getByRole('button', { name: 'Wellenmodus' })).toHaveCount(0);
   await enableMoveMode(page);
   await clickMajorLine(page, bottomLine);
   await bottomLine.focus();
@@ -1535,7 +1587,7 @@ test('adds wave points on horizontal lines including the bottommost', async ({ p
     await page.keyboard.press('Shift+ArrowDown');
   }
   await expect(bottomLine).toHaveAttribute('aria-valuenow', '0.9995');
-  await page.getByRole('button', { name: 'Wellenmodus' }).click();
+  await selectGridPhase(page, '4 Wellenpunkte');
   await clickMajorLine(page, bottomLine);
   await expect(page.locator('.wave-handle')).toHaveCount(1);
 });
@@ -1559,9 +1611,17 @@ test('adds blue wave points on the outer grid boundary and supports undo/redo, d
   const bottomBoundary = page.locator('.grid-line').last();
   const initialBoundary = await bottomBoundary.getAttribute('points');
 
-  await openFineAdjustment(page);
-  await page.getByRole('button', { name: 'Wellenmodus' }).click();
-  const imageBox = await page.locator('.image-stage img').boundingBox();
+  await selectGridPhase(page, '4 Wellenpunkte');
+  const image = page.locator('.image-stage img');
+  let imageBox = await image.boundingBox();
+  expect(imageBox).not.toBeNull();
+  if (!imageBox) return;
+  await ensurePointInViewport(
+    page,
+    imageBox.x + imageBox.width * 0.5,
+    imageBox.y + imageBox.height * 0.735,
+  );
+  imageBox = await image.boundingBox();
   expect(imageBox).not.toBeNull();
   if (!imageBox) return;
   await page.mouse.click(imageBox.x + imageBox.width * 0.5, imageBox.y + imageBox.height * 0.735);
@@ -1570,7 +1630,8 @@ test('adds blue wave points on the outer grid boundary and supports undo/redo, d
     name: 'Wellenpunkt Rahmen unten Nr. 1 verschieben',
   });
   await expect(waveHandle).toBeVisible();
-  await expect(waveHandle).not.toHaveClass(/selected/);
+  await expect(waveHandle).toHaveClass(/selected/);
+  await expect(waveHandle).toHaveAttribute('aria-pressed', 'true');
   const clickedBoundary = await bottomBoundary.getAttribute('points');
 
   const box = await waveHandle.boundingBox();
@@ -1578,25 +1639,10 @@ test('adds blue wave points on the outer grid boundary and supports undo/redo, d
   if (!box) return;
   const centerX = box.x + box.width / 2;
   const centerY = box.y + box.height / 2;
-  // First drag selects the boundary wave point without moving it.
   await page.mouse.move(centerX, centerY);
   await page.mouse.down();
   await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.move(centerX, centerY - 24, { steps: 5 });
-  await page.mouse.up();
-  await expect(waveHandle).toHaveClass(/selected/);
-  await expect(bottomBoundary).toHaveAttribute('points', clickedBoundary ?? '');
-
-  // Dragging the selected point moves it.
-  const selectedBox = await waveHandle.boundingBox();
-  expect(selectedBox).not.toBeNull();
-  if (!selectedBox) return;
-  const selectedX = selectedBox.x + selectedBox.width / 2;
-  const selectedY = selectedBox.y + selectedBox.height / 2;
-  await page.mouse.move(selectedX, selectedY);
-  await page.mouse.down();
-  await page.mouse.move(selectedX, selectedY - 24, { steps: 5 });
-  await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.up();
   await expect(bottomBoundary).not.toHaveAttribute('points', clickedBoundary ?? '');
   const draggedBoundary = await bottomBoundary.getAttribute('points');
@@ -1761,16 +1807,12 @@ test('moves shared thick line intersections and persists them', async ({ page })
   const initialHorizontal = await firstHorizontal.getAttribute('points');
   const initialSecondHorizontal = await secondHorizontal.getAttribute('points');
 
-  await openFineAdjustment(page);
-  await page.getByRole('button', { name: 'Kreuzungen', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Kreuzungen', exact: true })).toHaveAttribute(
+  await selectGridPhase(page, '3 Kreuzungen');
+  await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await expect(page.getByRole('button', { name: 'Wellenmodus', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
+  await expect(page.getByRole('button', { name: 'Wellenmodus', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toHaveCount(0);
   await expect(page.locator('.intersection-handle')).toHaveCount(12);
   await expect(page.locator('.wave-handle')).toHaveCount(0);
@@ -1850,19 +1892,15 @@ test('moves shared thick line intersections and persists them', async ({ page })
     movedHorizontal ?? '',
   );
 
-  await openFineAdjustment(page);
-  await page.getByRole('button', { name: 'Kreuzungen', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Kreuzungen', exact: true })).toHaveAttribute(
+  await selectGridPhase(page, '3 Kreuzungen');
+  await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   await expect(page.locator('.intersection-handle')).toHaveCount(12);
   await expect(page.locator('.wave-handle')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Wellenmodus', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Kreuzungen', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
+  await selectGridPhase(page, '4 Wellenpunkte');
+  await expect(page.getByRole('button', { name: 'Kreuzungen', exact: true })).toHaveCount(0);
   await expect(page.locator('.intersection-handle')).toHaveCount(0);
   await page.getByRole('button', { name: 'Zurücksetzen', exact: true }).click();
   await expect(page.locator('.major-line-handle.vertical').nth(0)).toHaveAttribute(
@@ -1904,8 +1942,7 @@ test('shows and moves boundary intersection handles freely', async ({ page }) =>
   const initialThinVertical = await thinVerticalLine.getAttribute('points');
   const initialThinHorizontal = await thinHorizontalLine.getAttribute('points');
 
-  await openFineAdjustment(page);
-  await page.getByRole('button', { name: 'Kreuzungen', exact: true }).click();
+  await selectGridPhase(page, '3 Kreuzungen');
   await expect(page.locator('.intersection-handle')).toHaveCount(12);
   for (const name of [
     'Kreuzung oben vertikal 1 verschieben',
@@ -1965,16 +2002,19 @@ test('shows hint above buttons when toggling wave mode', async ({ page }) => {
 
   const image = page.locator('.image-stage img');
   const hint = page.locator('.canvas-hint');
+  const phases = page.locator('.grid-phases');
   const actions = page.locator('.canvas-actions');
   const initialHint = await hint.boundingBox();
+  const initialPhases = await phases.boundingBox();
   const initialActions = await actions.boundingBox();
   expect(initialHint).not.toBeNull();
+  expect(initialPhases).not.toBeNull();
   expect(initialActions).not.toBeNull();
-  if (!initialHint || !initialActions) return;
+  if (!initialHint || !initialPhases || !initialActions) return;
+  expect(initialHint.y + initialHint.height).toBeLessThanOrEqual(initialPhases.y + 1);
   expect(initialHint.y + initialHint.height).toBeLessThanOrEqual(initialActions.y + 1);
 
-  await openFineAdjustment(page);
-  await page.getByRole('button', { name: 'Wellenmodus' }).click();
+  await selectGridPhase(page, '4 Wellenpunkte');
   await expect(page.getByRole('button', { name: 'Wellenmodus', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -1988,18 +2028,15 @@ test('shows hint above buttons when toggling wave mode', async ({ page }) => {
   if (!activeHint || !activeActions) return;
   expect(activeHint.y + activeHint.height).toBeLessThanOrEqual(activeActions.y + 1);
 
-  await page.getByRole('button', { name: 'Kreuzungen', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Kreuzungen', exact: true })).toHaveAttribute(
+  await selectGridPhase(page, '3 Kreuzungen');
+  await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await expect(page.getByRole('button', { name: 'Wellenmodus', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
+  await expect(page.getByRole('button', { name: 'Wellenmodus', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toHaveCount(0);
   await expect(image).toBeVisible();
-  await page.getByRole('button', { name: 'Wellenmodus' }).click();
+  await selectGridPhase(page, '4 Wellenpunkte');
   await expect(image).toBeVisible();
 });
 
@@ -2008,8 +2045,11 @@ test('straightens chart image non-destructively and keeps it in later steps', as
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   await expect(page.locator('.image-stage img')).toBeVisible();
 
+  const phases = page.getByRole('group', { name: 'Raster-Phasen' });
   const straightenButton = page.getByRole('button', { name: 'Begradigen', exact: true });
   await expect(straightenButton).toBeDisabled();
+  await expect(straightenButton).toHaveClass(/button-primary/);
+  await expect(straightenButton.locator('svg')).toHaveAttribute('data-icon', 'straighten');
 
   const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
   const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
@@ -2069,10 +2109,32 @@ test('straightens chart image non-destructively and keeps it in later steps', as
   await expect.poll(async () => (await readImageInfo()).src).toBe(rectified.src);
   await expect(page.locator('.major-line-handle')).toHaveCount(0);
 
-  await originalViewButton.click();
+  const linesPhase = phases.getByRole('button', { name: '2 Dicke Linien', exact: true });
+  await linesPhase.click();
+  await expect(linesPhase).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForFunction(() => {
+    const stage = document.querySelector('.image-stage');
+    const svg = document.querySelector('svg.major-line-handles');
+    const line = document.querySelector('.major-line-handle.vertical');
+    if (!(stage instanceof HTMLElement) || !(svg instanceof SVGSVGElement) || !line) return false;
+    const stageRect = stage.getBoundingClientRect();
+    const svgRect = svg.getBoundingClientRect();
+    const viewBox = svg.viewBox.baseVal;
+    const coordinates = (line.getAttribute('points') ?? '').trim().split(/[ ,]+/).map(Number);
+    return (
+      coordinates.length >= 4 &&
+      coordinates.every(Number.isFinite) &&
+      coordinates.every((value, index) => (index % 2 === 0 ? value > 10 : value > 10)) &&
+      Math.abs(stageRect.width - svgRect.width) < 0.5 &&
+      Math.abs(stageRect.height - svgRect.height) < 0.5 &&
+      Math.abs(viewBox.width - svgRect.width) < 0.5 &&
+      Math.abs(viewBox.height - svgRect.height) < 0.5
+    );
+  });
   const firstVerticalLine = page.locator('.major-line-handle.vertical').first();
   await enableMoveMode(page);
   await clickMajorLine(page, firstVerticalLine);
+  await expect(firstVerticalLine).toHaveClass(/selected/);
   await firstVerticalLine.focus();
   await page.keyboard.press('ArrowRight');
   await page.getByRole('button', { name: 'Begradigte Ansicht', exact: true }).click();
@@ -2305,12 +2367,15 @@ test('exports and imports cached rectified images in .csfairy archives', async (
     .toBe(`${rectified.width}x${rectified.height}`);
 });
 
-async function openFineAdjustment(page: Page): Promise<void> {
-  const details = page.locator('details.fine-adjustment');
-  if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) {
-    await details.locator('summary').click();
-  }
-  await expect(details).toHaveAttribute('open', '');
+async function selectGridPhase(
+  page: Page,
+  phase: '1 Ecken setzen' | '2 Dicke Linien' | '3 Kreuzungen' | '4 Wellenpunkte',
+): Promise<void> {
+  const button = page
+    .getByRole('group', { name: 'Raster-Phasen' })
+    .getByRole('button', { name: phase, exact: true });
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
 }
 
 async function placeGridChartCorners(page: Page): Promise<void> {
@@ -2330,6 +2395,172 @@ async function placeGridChartCorners(page: Page): Promise<void> {
   }
   await expect(page.locator('.corner-marker')).toHaveCount(4);
 }
+
+test('shows the same step header layout across all workflow tabs', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-StepHeaders', gridChartFixture);
+  const header = page.locator('.step-content .step-header');
+  const expectHeader = async (title: string) => {
+    await expect(header).toHaveCount(1);
+    await expect(header.locator('h2')).toHaveText(title);
+    await expect(header.locator('.step-header-hint')).toBeVisible();
+  };
+  await expectHeader('Bilder importieren');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expectHeader('Raster');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expectHeader('Zuordnung');
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expectHeader('Markieren');
+  await page.getByRole('button', { name: 'Statistiken', exact: true }).click();
+  await expectHeader('Statistiken');
+  await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  await expectHeader('Export');
+});
+
+test('guides the user through the workflow with contextual next-step actions', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-WorkflowGuide', gridChartFixture);
+  await expect(
+    page.locator('.drop-zone').getByRole('button', { name: 'Weiter zum Raster', exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator('.images-step > .step-header')).toBeVisible();
+  const toGrid = page.getByRole('button', { name: 'Weiter zum Raster', exact: true });
+  const headerBox = await page.locator('.images-step > .step-header').boundingBox();
+  const dropZoneBox = await page.locator('.drop-zone').boundingBox();
+  const toGridBox = await toGrid.boundingBox();
+  expect(headerBox).not.toBeNull();
+  expect(dropZoneBox).not.toBeNull();
+  expect(toGridBox).not.toBeNull();
+  if (headerBox && dropZoneBox && toGridBox) {
+    expect(toGridBox.y).toBeGreaterThanOrEqual(headerBox.y - 1);
+    expect(toGridBox.y + toGridBox.height).toBeLessThanOrEqual(dropZoneBox.y + 1);
+  }
+  await expect(toGrid).toHaveClass(/workflow-next-button/);
+  await toGrid.click();
+  await expect(page.locator('.step-button.active')).toHaveText('Raster');
+
+  await expect(page.locator('.grid-corner-progress .corner-progress-step.current')).toContainText(
+    'Oben links',
+  );
+  await expect(page.locator('.canvas-hint')).toContainText('Nächste Ecke: oben links');
+  const imageBox = await page.locator('.image-stage img').boundingBox();
+  expect(imageBox).not.toBeNull();
+  if (!imageBox) return;
+  await page.mouse.click(imageBox.x + imageBox.width * 0.2, imageBox.y + imageBox.height * 0.25);
+  await expect(page.locator('.grid-corner-progress .corner-progress-step.current')).toContainText(
+    'Oben rechts',
+  );
+  await expect(page.locator('.canvas-hint')).toContainText('Nächste Ecke: oben rechts');
+  await page.getByRole('button', { name: 'Ecken zurücksetzen', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.locator('.grid-corner-progress')).toContainText('Alle 4 Ecken gesetzt');
+  await expect(page.locator('.grid-corner-progress .corner-progress-step')).toHaveCount(0);
+  await expect(page.locator('.grid-corner-progress .corner-progress-list')).toHaveCount(0);
+  const toAssignment = page.getByRole('button', { name: 'Weiter zur Zuordnung', exact: true });
+  await expect(toAssignment).toHaveClass(/workflow-next-button/);
+  const rasterHeaderBox = await page.locator('.gridding-step > .step-header').boundingBox();
+  const controlsPanelBox = await page.locator('.controls-panel').boundingBox();
+  const toAssignmentBox = await toAssignment.boundingBox();
+  expect(rasterHeaderBox).not.toBeNull();
+  expect(controlsPanelBox).not.toBeNull();
+  expect(toAssignmentBox).not.toBeNull();
+  if (rasterHeaderBox && controlsPanelBox && toAssignmentBox) {
+    expect(toAssignmentBox.y).toBeGreaterThanOrEqual(rasterHeaderBox.y - 1);
+    expect(toAssignmentBox.y + toAssignmentBox.height).toBeLessThanOrEqual(controlsPanelBox.y + 1);
+  }
+  await toAssignment.click();
+  await expect(page.locator('.step-button.active')).toHaveText('Zuordnung');
+
+  const toMarking = page.getByRole('button', { name: 'Weiter zum Markieren', exact: true });
+  await expect(toMarking).toHaveClass(/workflow-next-button/);
+  await toMarking.click();
+  await expect(page.locator('.step-button.active')).toHaveText('Markieren');
+
+  await expect(
+    page.getByRole('button', { name: 'Weiter zu Statistiken', exact: true }),
+  ).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Statistiken', exact: true }).click();
+  await expect(page.locator('.step-button.active')).toHaveText('Statistiken');
+  await expect(page.getByRole('button', { name: 'Weiter zum Export', exact: true })).toHaveCount(0);
+});
+
+test('switches freely between the four grid editing phases', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-GridPhases', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const phases = page.getByRole('group', { name: 'Raster-Phasen' });
+  const cornersPhase = phases.getByRole('button', { name: '1 Ecken setzen', exact: true });
+  const linesPhase = phases.getByRole('button', { name: '2 Dicke Linien', exact: true });
+  const intersectionsPhase = phases.getByRole('button', { name: '3 Kreuzungen', exact: true });
+  const wavesPhase = phases.getByRole('button', { name: '4 Wellenpunkte', exact: true });
+  const straightenButton = page.getByRole('button', { name: 'Begradigen', exact: true });
+  await expect(cornersPhase).toHaveAttribute('aria-pressed', 'true');
+  await expect(linesPhase).toBeDisabled();
+  await expect(intersectionsPhase).toBeDisabled();
+  await expect(wavesPhase).toBeDisabled();
+  await expect(cornersPhase.locator('svg[data-icon="corners"]')).toBeVisible();
+  await expect(linesPhase.locator('svg[data-icon="bold-lines"]')).toBeVisible();
+  await expect(intersectionsPhase.locator('svg[data-icon="intersections"]')).toBeVisible();
+  await expect(wavesPhase.locator('svg[data-icon="waves"]')).toBeVisible();
+  await expect(straightenButton).toBeDisabled();
+  await expect(straightenButton).toHaveClass(/button-primary/);
+  const moveButton = page.getByRole('button', { name: 'Verschieben', exact: true });
+  await expect(moveButton).toBeVisible();
+  await expect(moveButton).toBeDisabled();
+
+  await placeGridChartCorners(page);
+  await expect(linesPhase).toHaveAttribute('aria-pressed', 'true');
+  await expect(intersectionsPhase).toBeEnabled();
+  await expect(wavesPhase).toBeEnabled();
+  await expect(straightenButton).toBeEnabled();
+  await expect(moveButton).toBeVisible();
+  await expect(moveButton).toBeEnabled();
+  await expect(moveButton).toHaveAttribute('aria-pressed', 'true');
+
+  await wavesPhase.click();
+  await expect(wavesPhase).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.canvas-hint')).toContainText('Wellenmodus');
+  await expect(moveButton).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Wellenmodus', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('button', { name: 'Kreuzungen', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toBeVisible();
+
+  await intersectionsPhase.click();
+  await expect(intersectionsPhase).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.canvas-hint')).toContainText('Kreuzungen verschieben');
+  await expect(page.locator('.intersection-handle').first()).toBeVisible();
+  await expect(moveButton).toBeVisible();
+  await expect(moveButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Wellenmodus', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toHaveCount(0);
+
+  await cornersPhase.click();
+  await expect(cornersPhase).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.corner-marker.interactive')).toHaveCount(4);
+  await expect(page.locator('.canvas-hint')).toContainText('Ecken verschieben');
+  await expect(page.locator('.intersection-handle')).toHaveCount(0);
+  await expect(moveButton).toBeVisible();
+  await expect(moveButton).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Horizontal', exact: true })).toHaveCount(0);
+
+  await linesPhase.click();
+  await expect(linesPhase).toHaveAttribute('aria-pressed', 'true');
+  await expect(moveButton).toBeVisible();
+  await expect(moveButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.corner-marker.interactive')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'Horizontal', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Vertikal', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Löschen', exact: true })).toBeVisible();
+
+  await wavesPhase.click();
+  await expect(wavesPhase).toHaveAttribute('aria-pressed', 'true');
+  await cornersPhase.click();
+  await expect(cornersPhase).toHaveAttribute('aria-pressed', 'true');
+  await linesPhase.click();
+  await expect(linesPhase).toHaveAttribute('aria-pressed', 'true');
+});
 
 test('suggests grid columns and rows automatically from the chart image', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-GridDetection', gridChartFixture);
@@ -2524,6 +2755,23 @@ test('shows the same active floss details in assignment and marking', async ({ p
   expect(assignmentIconSrc).toMatch(/^data:image\/png;base64,/);
 
   await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expect(page.locator('.marking-toolbar .marking-status-row')).toContainText(
+    'Kästchen markiert',
+  );
+  await expect(
+    page.locator('.marking-toolbar .marking-status-row .marking-active-floss'),
+  ).toContainText('Aktives Garn:');
+  await expect(page.locator('.marking-toolbar > .marking-legend')).toBeVisible();
+  await expect(page.locator('.marking-toolbar .toolbar-meta .marking-legend')).toHaveCount(0);
+  const markingControlsBox = await page.locator('.marking-toolbar .marking-controls').boundingBox();
+  const markingStatusBox = await page.locator('.marking-toolbar .marking-status-row').boundingBox();
+  expect(markingControlsBox).not.toBeNull();
+  expect(markingStatusBox).not.toBeNull();
+  if (markingControlsBox && markingStatusBox) {
+    expect(markingStatusBox.y).toBeGreaterThanOrEqual(
+      markingControlsBox.y + markingControlsBox.height - 1,
+    );
+  }
   const markingActive = page.locator('.marking-active-floss');
   await expect(markingActive).toBeVisible();
   await expect(markingActive).toContainText('Aktives Garn:');
@@ -2653,6 +2901,78 @@ test('detects colored charts, matches candidates by color and strengthens overla
   await expect(page.getByRole('combobox', { name: 'Chartfarben', exact: true })).toHaveValue(
     'colored',
   );
+});
+
+test('does not claim automatic chart color detection before a chart is imported', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-ChartColorEmpty');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.locator('.import-panel')).toBeVisible();
+  await expect(page.locator('.import-panel')).not.toContainText('Automatisch erkannt');
+  await expect(page.locator('.import-panel .chart-color-mode')).toHaveCount(0);
+  await expect(page.locator('.import-panel .chart-color-pending')).toContainText(
+    'Noch keine Stickvorlage',
+  );
+
+  await page.locator('input[type="file"][accept*="image"]').setInputFiles(chartColoredFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+  const status = page.locator('.import-panel .chart-color-mode');
+  await expect(status).toContainText('Automatisch erkannt');
+  await expect(status).toContainText('Bunt');
+});
+
+test('shows chart color mode status and resets manual overrides to automatic', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-ChartColorStatus', chartColoredFixture);
+  const select = page.getByRole('combobox', { name: 'Chartfarben', exact: true });
+  await expect(select).toHaveValue('colored');
+  const status = page.locator('.import-panel .chart-color-mode');
+  await expect(status).toContainText('Automatisch erkannt');
+  await expect(status).toContainText('Bunt');
+  await expect(page.locator('.import-panel .chart-color-hint')).toContainText('Kandidatensuche');
+  await expect(
+    page.getByRole('button', { name: 'Auf Automatik zurücksetzen', exact: true }),
+  ).toHaveCount(0);
+
+  await select.selectOption('monochrome');
+  await expect(select).toHaveValue('monochrome');
+  await expect(status).toContainText('Manuell gewählt');
+  await expect(status).toContainText('Schwarzweiß');
+  const reset = page.getByRole('button', { name: 'Auf Automatik zurücksetzen', exact: true });
+  await expect(reset).toBeVisible();
+  await reset.click();
+  await expect(select).toHaveValue('colored');
+  await expect(status).toContainText('Automatisch erkannt');
+  await expect(status).toContainText('Bunt');
+  await expect(
+    page.getByRole('button', { name: 'Auf Automatik zurücksetzen', exact: true }),
+  ).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentOptions = page.locator('.assignment-toolbar .toolbar-options');
+  await assignmentOptions.locator('summary').click();
+  const assignmentSelect = assignmentOptions.getByRole('combobox', {
+    name: 'Chartfarben',
+    exact: true,
+  });
+  await expect(assignmentSelect).toHaveValue('colored');
+  await assignmentSelect.selectOption('monochrome');
+  await expect(assignmentOptions.locator('.chart-color-mode')).toContainText('Manuell gewählt');
+  await assignmentOptions
+    .getByRole('button', { name: 'Auf Automatik zurücksetzen', exact: true })
+    .click();
+  await expect(assignmentSelect).toHaveValue('colored');
+  await expect(assignmentOptions.locator('.chart-color-mode')).toContainText('Automatisch erkannt');
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingOptions = page.locator('.marking-toolbar .toolbar-options');
+  await markingOptions.locator('summary').click();
+  await expect(
+    markingOptions.getByRole('combobox', { name: 'Chartfarben', exact: true }),
+  ).toHaveValue('colored');
 });
 
 test('assigns symbols to flosses with recognition, candidates and persistence', async ({
@@ -2970,7 +3290,10 @@ test('marks cells, highlights active floss cells and paints in area mode', async
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
 
-  const eraseButton = markingViewer.getByRole('button', { name: 'Entfernen', exact: true });
+  const eraseButton = markingViewer.getByRole('button', {
+    name: 'Markierung entfernen',
+    exact: true,
+  });
   await expect(eraseButton).toHaveAttribute('aria-pressed', 'false');
   await eraseButton.click();
   await expect(eraseButton).toHaveAttribute('aria-pressed', 'true');
@@ -3449,6 +3772,8 @@ test('offers today/all quick ranges, readable chart labels and a non-trapping da
   await page.setViewportSize({ width: 820, height: 1180 });
   await allButton.click();
   await expect(columns).toHaveCount(keys.allColumns);
+  await expect(stats.locator('.chart-scroll-hint')).toBeVisible();
+  await expect(stats.locator('.chart-scroll-hint')).toContainText('horizontal');
   const scrollButtons = stats.locator('.chart-scroll-button');
   await expect(scrollButtons).toHaveCount(2);
   const scrollRight = scrollButtons.nth(1);
@@ -3458,6 +3783,35 @@ test('offers today/all quick ranges, readable chart labels and a non-trapping da
   await expect
     .poll(() => stats.locator('.daily-chart').evaluate((element) => element.scrollLeft))
     .toBeGreaterThan(0);
+});
+
+test('collapses the daily statistics list and keeps range controls sticky on compact screens', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await createProjectWithImage(page, 'E2E-CompactStatistics', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await expect(page.getByRole('spinbutton', { name: 'Spalten' })).toHaveValue('20');
+  await expect(page.getByRole('spinbutton', { name: 'Zeilen' })).toHaveValue('15');
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingImage = page.locator('.chart-overlay-viewer .image-stage img');
+  await expect(markingImage).toBeVisible();
+  const box = await markingImage.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.click(box.x + box.width * (0.5 / 20), box.y + box.height * (0.5 / 15));
+  await expect(page.locator('.chart-overlay-viewer .cell-marked')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Statistiken', exact: true }).click();
+  const stats = page.locator('.statistics-step');
+  const details = stats.locator('details.daily-list-details');
+  await expect(details).not.toHaveAttribute('open', '');
+  await expect(stats.locator('.daily-list')).not.toBeVisible();
+  await expect(stats.locator('.range-controls')).toHaveCSS('position', 'sticky');
+  await details.locator('summary').click();
+  await expect(details).toHaveAttribute('open', '');
+  await expect(stats.locator('.daily-list-item')).toHaveCount(1);
 });
 
 test('allows choosing custom ranges from the first marked stitch without limits', async ({
@@ -3629,7 +3983,15 @@ test('exports all chart images in one PDF and mixes straightened images with gen
   await expect(page.locator('.image-card')).toHaveCount(2);
   await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
   const exportItems = page.locator('.export-item');
+  const preflight = page.locator('.export-preflight');
   await expect(exportItems).toHaveCount(2);
+  await expect(preflight).toContainText('2 Stickvorlagen');
+  await expect(preflight).toContainText('2 ohne vollständiges Raster');
+  await expect(preflight).toContainText('PDF nicht verfügbar');
+  await expect(preflight).toContainText('XSD benötigt mindestens eine Zuordnung');
+  const exportBar = page.locator('.export-action-bar');
+  await expect(exportBar).toBeVisible();
+  expect(await exportBar.evaluate((element) => getComputedStyle(element).position)).toBe('sticky');
   await expect(exportItems.nth(0)).toHaveAttribute('data-mode', 'missing');
   await expect(exportItems.nth(1)).toHaveAttribute('data-mode', 'missing');
   await expect(exportItems.nth(0).locator('.export-badge')).toHaveText('Raster unvollständig');
@@ -3658,6 +4020,8 @@ test('exports all chart images in one PDF and mixes straightened images with gen
   await expect(page.locator('.corner-marker')).toHaveCount(4);
 
   await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  await expect(preflight).toContainText('2 als Bild');
+  await expect(preflight).toContainText('PDF bereit für alle 2 Stickvorlagen');
   await expect(exportItems.nth(0)).toHaveAttribute('data-mode', 'image');
   await expect(exportItems.nth(1)).toHaveAttribute('data-mode', 'image');
   await expect(exportItems.nth(0).locator('.export-badge')).toHaveText('Begradigtes Bild');
@@ -3680,6 +4044,7 @@ test('exports all chart images in one PDF and mixes straightened images with gen
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   const assignmentImage = page.locator('.assignment-viewer .image-stage img');
   await expect(assignmentImage).toBeVisible();
+  await assignmentImage.scrollIntoViewIfNeeded();
   const assignmentBox = await assignmentImage.boundingBox();
   expect(assignmentBox).not.toBeNull();
   if (!assignmentBox) return;
@@ -3712,6 +4077,9 @@ test('exports all chart images in one PDF and mixes straightened images with gen
   );
 
   await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  await expect(preflight).toContainText('1 als Raster');
+  await expect(preflight).toContainText('1 als Bild');
+  await expect(preflight).toContainText('XSD unvollständig – 1 mit offenen Kästchen');
   await expect(exportItems.nth(0)).toHaveAttribute('data-mode', 'grid');
   await expect(exportItems.nth(1)).toHaveAttribute('data-mode', 'image');
   const gridModeButton = exportItems
@@ -3774,6 +4142,7 @@ test('exports the whole project as one XSD and warns when it is incomplete', asy
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   const assignmentImage = page.locator('.assignment-viewer .image-stage img');
   await expect(assignmentImage).toBeVisible();
+  await assignmentImage.scrollIntoViewIfNeeded();
   const assignmentBox = await assignmentImage.boundingBox();
   expect(assignmentBox).not.toBeNull();
   if (!assignmentBox) return;
@@ -4154,7 +4523,7 @@ test('removes assigned cells from the active floss in remove mode', async ({ pag
   await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(candidateDialog).not.toBeVisible();
 
-  const removeButton = page.getByRole('button', { name: 'Entfernen', exact: true });
+  const removeButton = page.getByRole('button', { name: 'Zuordnung entfernen', exact: true });
   await expect(removeButton).toHaveAttribute('aria-pressed', 'false');
   await removeButton.click();
   await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
@@ -4205,10 +4574,22 @@ test('shows symbol candidates in a grid window, marks tiles for dismissal and re
 
   const dialog = page.locator('dialog.candidate-dialog');
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('.candidate-dialog-hint')).toHaveText(
-    'Kandidaten antippen, um sie zum Verwerfen zu markieren. Eingabetaste akzeptiert die Auswahl.',
+  const assignmentToolbar = page.locator('.assignment-toolbar');
+  await expect(assignmentToolbar.locator('.assignment-candidates-row')).toContainText(
+    '79 Kandidaten',
   );
-  await expect(dialog.getByRole('button', { name: 'Akzeptieren', exact: true })).toBeFocused();
+  await expect(
+    assignmentToolbar
+      .locator('.assignment-candidates-row')
+      .getByRole('button', { name: 'Kandidaten ansehen', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('.assignment-toolbar > .assignment-legend')).toBeVisible();
+  await expect(assignmentToolbar.locator('.toolbar-meta .assignment-legend')).toHaveCount(0);
+  await expect(dialog.locator('.candidate-dialog-hint')).toHaveText(
+    'Kandidaten antippen, um sie zum Verwerfen zu markieren. Nicht markierte Kandidaten werden übernommen; Eingabetaste bestätigt.',
+  );
+  await expect(dialog.locator('.candidate-accept-button')).toBeFocused();
+  await expect(dialog.locator('.candidate-accept-button')).toHaveText('Alle übernehmen (79)');
   await expect(dialog.locator('.candidate-selection-info')).toHaveCount(0);
   const tiles = dialog.locator('.candidate-tile');
   await expect(tiles).toHaveCount(79);
@@ -4226,12 +4607,14 @@ test('shows symbol candidates in a grid window, marks tiles for dismissal and re
   await tiles.nth(1).click();
   await expect(tiles.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.locator('.candidate-selection-info')).toHaveText('2 zum Verwerfen markiert');
+  await expect(dialog.locator('.candidate-accept-button')).toHaveText('Restliche übernehmen (77)');
 
   await tiles.nth(0).click();
   await expect(tiles.nth(0)).toHaveAttribute('aria-pressed', 'false');
   await expect(dialog.locator('.candidate-selection-info')).toHaveText('1 zum Verwerfen markiert');
+  await expect(dialog.locator('.candidate-accept-button')).toHaveText('Restliche übernehmen (78)');
 
-  await dialog.getByRole('button', { name: 'Akzeptieren', exact: true }).click();
+  await dialog.locator('.candidate-accept-button').click();
   await expect(dialog).not.toBeVisible();
   await expect(page.locator('.cell-assigned')).toHaveCount(79);
   await expect(page.locator('.cell-candidate')).toHaveCount(0);
@@ -4453,7 +4836,7 @@ test('assigns diagonal 3/4 stitch halves in split mode and removes them per tria
     .poll(async () => (await normalizedCellPoints(page.locator('.cell-assigned'))).sort())
     .toEqual(['0,0 0,1 1,1', '1,0 2,0 1,1']);
 
-  const removeButton = page.getByRole('button', { name: 'Entfernen', exact: true });
+  const removeButton = page.getByRole('button', { name: 'Zuordnung entfernen', exact: true });
   await removeButton.click();
   await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
   await expect(splitButton).toHaveAttribute('aria-pressed', 'false');

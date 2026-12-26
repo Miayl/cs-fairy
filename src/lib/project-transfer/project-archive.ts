@@ -502,6 +502,7 @@ export async function decodeProjectArchive(
   if (manifestImagesById.size !== projectImageIds.size) {
     fail('Die Bildliste im Manifest passt nicht zum Projektzustand.');
   }
+  const projectImagesById = new Map(rawProject.images.map((image) => [image.id, image]));
 
   const images: Array<{ imageId: string; blob: Blob }> = [];
   for (const projectImage of rawProject.images) {
@@ -527,7 +528,7 @@ export async function decodeProjectArchive(
 
   const rectifiedImages: Array<{ imageId: string; gridKey: string; blob: Blob }> = [];
   for (const entry of manifest.entries.rectifiedImages) {
-    const projectImage = rawProject.images.find((image) => image.id === entry.imageId);
+    const projectImage = projectImagesById.get(entry.imageId);
     if (!projectImage) {
       fail('Ein begradigtes Bild gehört zu keinem Bild des Projekts.');
     }

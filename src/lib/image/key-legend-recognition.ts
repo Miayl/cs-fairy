@@ -390,15 +390,19 @@ function cropRowPreviewDataUrl(
   return preview.toDataURL('image/png');
 }
 
+function compositeLuminance(data: Uint8ClampedArray, offset: number): number {
+  const alpha = (data[offset + 3] ?? 255) / 255;
+  const red = (data[offset] ?? 255) * alpha + 255 * (1 - alpha);
+  const green = (data[offset + 1] ?? 255) * alpha + 255 * (1 - alpha);
+  const blue = (data[offset + 2] ?? 255) * alpha + 255 * (1 - alpha);
+  return 0.299 * red + 0.587 * green + 0.114 * blue;
+}
+
 function computeOtsuThreshold(data: Uint8ClampedArray): number {
   const histogram = new Uint32Array(256);
   let total = 0;
   for (let offset = 0; offset < data.length; offset += 4) {
-    const alpha = (data[offset + 3] ?? 255) / 255;
-    const red = (data[offset] ?? 255) * alpha + 255 * (1 - alpha);
-    const green = (data[offset + 1] ?? 255) * alpha + 255 * (1 - alpha);
-    const blue = (data[offset + 2] ?? 255) * alpha + 255 * (1 - alpha);
-    const luminance = Math.round(0.299 * red + 0.587 * green + 0.114 * blue);
+    const luminance = Math.round(compositeLuminance(data, offset));
     histogram[luminance] = (histogram[luminance] ?? 0) + 1;
     total += 1;
   }
@@ -440,13 +444,7 @@ function buildDarkMask(
 ): Uint8Array {
   const mask = new Uint8Array(width * height);
   for (let index = 0; index < width * height; index += 1) {
-    const offset = index * 4;
-    const alpha = (data[offset + 3] ?? 255) / 255;
-    const red = (data[offset] ?? 255) * alpha + 255 * (1 - alpha);
-    const green = (data[offset + 1] ?? 255) * alpha + 255 * (1 - alpha);
-    const blue = (data[offset + 2] ?? 255) * alpha + 255 * (1 - alpha);
-    const luminance = 0.299 * red + 0.587 * green + 0.114 * blue;
-    if (luminance < threshold) mask[index] = 1;
+    if (compositeLuminance(data, index * 4) < threshold) mask[index] = 1;
   }
   return mask;
 }
@@ -2129,16 +2127,15 @@ export async function scanKeyLegendDetailed(
   const initialThreshold = computeOtsuThreshold(baseData);
   const baseMask = buildDarkMask(baseData, canvas.width, canvas.height, initialThreshold);
   const skewAngle = estimateSkewAngleDegrees(baseMask, canvas.width, canvas.height);
-  const workingCanvas = Math.abs(skewAngle) >= 0.5 ? rotateCanvas(canvas, skewAngle) : canvas;
-  const workingContext = workingCanvas.getContext('2d', { willReadFrequently: true });
-  if (!workingContext) throw new Error('Canvas ist nicht verfügbar.');
-  const workingData = workingContext.getImageData(
-    0,
-    0,
-    workingCanvas.width,
-    workingCanvas.height,
-  ).data;
-  const darkThreshold = computeOtsuThreshold(workingData);
+  const rotated = Math.abs(skewAngle) >= 0.5;
+  const workingCanvas = rotated ? rotateCanvas(canvas, skewAngle) : canvas;
+  let workingData = baseData;
+  if (rotated) {
+    const workingContext = workingCanvas.getContext('2d', { willReadFrequently: true });
+    if (!workingContext) throw new Error('Canvas ist nicht verfügbar.');
+    workingData = workingContext.getImageData(0, 0, workingCanvas.width, workingCanvas.height).data;
+  }
+  const darkThreshold = rotated ? computeOtsuThreshold(workingData) : initialThreshold;
   const boxThreshold = Math.max(45, Math.round(darkThreshold * 0.89));
   const boxMask = buildDarkMask(
     workingData,
@@ -2177,12 +2174,9 @@ export async function scanKeyLegendDetailed(
     }
 
     const defaultWorker = await getOcrWorker('default');
-    const darkMask = buildDarkMask(
-      workingData,
-      workingCanvas.width,
-      workingCanvas.height,
-      darkThreshold,
-    );
+    const darkMask = rotated
+      ? buildDarkMask(workingData, workingCanvas.width, workingCanvas.height, darkThreshold)
+      : baseMask;
     const ocrMask = removeTableLines(darkMask, workingCanvas.width, workingCanvas.height);
     const ocrCanvas = maskToCanvas(ocrMask, workingCanvas.width, workingCanvas.height);
     const result = await defaultWorker.recognize(ocrCanvas, {}, { blocks: true, text: false });

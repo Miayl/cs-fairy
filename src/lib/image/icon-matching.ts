@@ -159,33 +159,30 @@ function rotateMask(
   const centerX = width / 2;
   const centerY = height / 2;
   const rotated = new Float32Array(mask.length);
-  const get = (x: number, y: number): number =>
-    x < 0 || y < 0 || x >= width || y >= height ? 0 : (mask[y * width + x] ?? 0);
-  const sample = (x: number, y: number): number => {
-    const gx = x - 0.5;
-    const gy = y - 0.5;
-    const x0 = Math.floor(gx);
-    const y0 = Math.floor(gy);
-    const tx = gx - x0;
-    const ty = gy - y0;
-    return (
-      get(x0, y0) * (1 - tx) * (1 - ty) +
-      get(x0 + 1, y0) * tx * (1 - ty) +
-      get(x0, y0 + 1) * (1 - tx) * ty +
-      get(x0 + 1, y0 + 1) * tx * ty
-    );
-  };
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const dx = x + 0.5 - centerX;
       const dy = y + 0.5 - centerY;
-      rotated[y * width + x] = sample(
+      rotated[y * width + x] = sampleMask(
+        mask,
+        width,
+        height,
         centerX + dx * cosine + dy * sine,
         centerY - dx * sine + dy * cosine,
       );
     }
   }
   return rotated;
+}
+
+function maskValue(
+  mask: Float32Array,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+): number {
+  return x < 0 || y < 0 || x >= width || y >= height ? 0 : (mask[y * width + x] ?? 0);
 }
 
 function sampleMask(
@@ -201,13 +198,11 @@ function sampleMask(
   const y0 = Math.floor(gy);
   const tx = gx - x0;
   const ty = gy - y0;
-  const get = (px: number, py: number): number =>
-    px < 0 || py < 0 || px >= width || py >= height ? 0 : (mask[py * width + px] ?? 0);
   return (
-    get(x0, y0) * (1 - tx) * (1 - ty) +
-    get(x0 + 1, y0) * tx * (1 - ty) +
-    get(x0, y0 + 1) * (1 - tx) * ty +
-    get(x0 + 1, y0 + 1) * tx * ty
+    maskValue(mask, width, height, x0, y0) * (1 - tx) * (1 - ty) +
+    maskValue(mask, width, height, x0 + 1, y0) * tx * (1 - ty) +
+    maskValue(mask, width, height, x0, y0 + 1) * (1 - tx) * ty +
+    maskValue(mask, width, height, x0 + 1, y0 + 1) * tx * ty
   );
 }
 

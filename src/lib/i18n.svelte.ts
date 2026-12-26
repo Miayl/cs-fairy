@@ -50,6 +50,36 @@ const EN: Record<string, string> = {
   'Garn abwählen': 'Deselect floss',
   'Garn hinzufügen': 'Add floss',
   'Garn anlegen': 'Add floss',
+  'Garn wechseln': 'Switch floss',
+  'Aktives Garn wechseln': 'Switch active floss',
+  'Nummer, Stichart oder Marke': 'Number, stitch type or brand',
+  'Keine passenden Garne.': 'No matching flosses.',
+  'Weiter zum Raster': 'Continue to grid',
+  'Weiter zur Zuordnung': 'Continue to assignment',
+  'Weiter zum Markieren': 'Continue to marking',
+  Optionen: 'Options',
+  'Auf Automatik zurücksetzen': 'Reset to automatic',
+  'Automatik wird geprüft …': 'Checking automatic mode …',
+  'Automatisch erkannt': 'Detected automatically',
+  'Noch keine Stickvorlage – Chartfarben werden nach dem ersten Import automatisch erkannt.':
+    'No chart yet – chart colors will be detected automatically after the first import.',
+  'Manuell gewählt': 'Manually selected',
+  'Automatische Erkennung der Chartfarben erneut ausführen':
+    'Run automatic chart color detection again',
+  'Steuert die Kandidatensuche und die farbige Hervorhebung in Zuordnung und Markieren.':
+    'Controls candidate search and colored highlighting in assignment and marking.',
+  'Schritte der Legendenextraktion': 'Legend extraction steps',
+  'Bereich wählen & scannen': 'Select area & scan',
+  'Kandidaten prüfen': 'Review candidates',
+  'Weiter zu Kandidaten prüfen': 'Continue to candidate review',
+  'Zurück zum Scannen': 'Back to scanning',
+  'Gesamte Legende ausgewählt': 'Full legend selected',
+  'Bereich markiert': 'Area marked',
+  'Bereich zurücksetzen': 'Reset area',
+  'Kandidaten-Seiten': 'Candidate pages',
+  'Vorherige Seite': 'Previous page',
+  'Nächste Seite': 'Next page',
+  'Seite {page} von {pages}': 'Page {page} of {pages}',
   'Anzahl Fäden': 'Strand count',
   'Anzahl Fäden (Blend-Nummer)': 'Strand count (blend number)',
   Marke: 'Brand',
@@ -85,6 +115,9 @@ const EN: Record<string, string> = {
   Abbrechen: 'Cancel',
   Schließen: 'Close',
   Entfernen: 'Remove',
+  'Zuordnung entfernen': 'Remove assignment',
+  'Markierung entfernen': 'Remove marking',
+  'Garn entfernen': 'Remove floss',
   'Zurück zu den Projekten': 'Back to projects',
   'Projekt konnte nicht geladen werden.': 'Project could not be loaded.',
   'Projekt konnte nicht angelegt werden.': 'Project could not be created.',
@@ -169,6 +202,10 @@ const EN: Record<string, string> = {
   'Icon bearbeiten': 'Edit icon',
   'Icon-Bearbeitung schließen': 'Close icon editor',
   'Icon-Vorschau': 'Icon preview',
+  'Bereiche der Icon-Bearbeitung': 'Icon editor sections',
+  Symbole: 'Symbols',
+  'Entweder Farbe oder Symbol – die Auswahl des einen entfernt das andere.':
+    'Either color or symbol – choosing one replaces the other.',
   'Extrahiertes Symbol-Icon': 'Extracted symbol icon',
   Vorschau: 'Preview',
   Symbol: 'Symbol',
@@ -414,7 +451,7 @@ const EN: Record<string, string> = {
   'Vollbildansicht: {title}': 'Fullscreen view: {title}',
   'Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben':
     'Double-click to zoom · right-click drag or two fingers to pan',
-  'Overlay ist ausgeblendet.': 'Overlay is hidden.',
+  'Rasterhilfe ist ausgeblendet.': 'Grid overlay is hidden.',
   'Kreuzungen verschieben: Punkt auswählen, dann ziehen (Esc beendet).':
     'Move intersections: select a point, then drag (Esc exits).',
   'Wellenmodus · dicke Linie oder Rahmen anklicken, um einen blauen Punkt zu setzen; Punkt auswählen, dann ziehen (Doppelklick löscht, Esc beendet).':
@@ -431,9 +468,27 @@ const EN: Record<string, string> = {
   'Ecke {index} von 4: {corner} im Bild anklicken.':
     'Corner {index} of 4: click {corner} in the image.',
   'Ecke {index} von 4': 'Corner {index} of 4',
+  'Ecke {index} von 4 · Jetzt: {corner}': 'Corner {index} of 4 · now: {corner}',
+  Jetzt: 'Now',
+  'Nächste Ecke: {corner} · Ecke {index} von 4 im Bild anklicken.':
+    'Next corner: {corner} · click corner {index} of 4 in the image.',
   'Bild und Rastergröße': 'Image and grid size',
   'Ansicht und Begradigung': 'View and straightening',
+  'Raster zurücksetzen': 'Reset grid',
+  'Bild begradigen': 'Straighten image',
   Feinjustierung: 'Fine adjustment',
+  'Raster-Phasen': 'Grid phases',
+  '1 Ecken setzen': '1 Set corners',
+  '2 Dicke Linien': '2 Bold lines',
+  '3 Kreuzungen': '3 Intersections',
+  '4 Wellenpunkte': '4 Wave points',
+  'Ecken setzen oder verschieben': 'Set or move corners',
+  'Dicke Linien verschieben, hinzufügen oder löschen': 'Move, add or remove bold lines',
+  'Zuerst alle 4 Ecken setzen': 'Set all 4 corners first',
+  'Ecken verschieben: Ecke antippen/anklicken, dann ziehen (Esc beendet).':
+    'Move corners: tap/click a corner, then drag (Esc exits).',
+  'Alle 4 Ecken gesetzt – Ecke oder dicke Linie antippen/anklicken, um sie auszuwählen.':
+    'All 4 corners set – tap/click a corner or bold line to select it.',
   'Alle 4 Ecken gesetzt – zum Verschieben „Verschieben“ aktivieren.':
     'All 4 corners set – activate “Move” to move corners or thick lines.',
   Verschieben: 'Move',
@@ -457,8 +512,8 @@ const EN: Record<string, string> = {
   Wellenmodus: 'Wave mode',
   'Kreuzungen verschieben': 'Move intersections',
   'Wellen zurücksetzen': 'Reset waves',
-  'Overlay ausblenden': 'Hide overlay',
-  'Overlay einblenden': 'Show overlay',
+  'Rasterhilfe ausblenden': 'Hide grid overlay',
+  'Rasterhilfe einblenden': 'Show grid overlay',
   Ausblenden: 'Hide',
   Einblenden: 'Show',
   Kreuzungen: 'Intersections',
@@ -467,6 +522,12 @@ const EN: Record<string, string> = {
   '{name} konnte nicht importiert werden.': '{name} could not be imported.',
   'Bilder konnten nicht importiert werden.': 'Images could not be imported.',
   'Bilder importieren': 'Import images',
+  'Stickvorlage auswählen, Kästchen einem Garn zuordnen und Kandidaten prüfen.':
+    'Select a chart image, assign cells to a floss and review candidates.',
+  'Fertige Kästchen markieren, 3/4-Stiche setzen und den Fortschritt im Blick behalten.':
+    'Mark finished cells, place 3/4 stitches and keep track of progress.',
+  'Fortschritt, Aktivität und verbleibende Stiche im Überblick.':
+    'Progress, activity and remaining stitches at a glance.',
   'Stickvorlagen dienen als Grundlage für Raster, Zuordnung und Markieren. Legenden dienen als Referenz und zur Extraktion der Garne.':
     'Chart images are used for Grid, Assignment and Marking. Legends are references and used to extract flosses.',
   'Bilder per Drag and Drop importieren': 'Import images by drag and drop',
@@ -519,8 +580,8 @@ const EN: Record<string, string> = {
     'A complete grid is required in the “Grid” step first for assignment.',
   'Kandidaten ({count})': 'Candidates ({count})',
   'Kandidatenfenster schließen': 'Close candidate window',
-  'Kandidaten antippen, um sie zum Verwerfen zu markieren. Eingabetaste akzeptiert die Auswahl.':
-    'Tap candidates to mark them for dismissal. Enter accepts the selection.',
+  'Kandidaten antippen, um sie zum Verwerfen zu markieren. Nicht markierte Kandidaten werden übernommen; Eingabetaste bestätigt.':
+    'Tap candidates to mark them for dismissal. Unmarked candidates are accepted; Enter confirms.',
   'Keine Kandidaten mehr vorhanden.': 'No candidates left.',
   'Kandidat Zeile {row}, Spalte {column}{part}{marked}':
     'Candidate row {row}, column {column}{part}{marked}',
@@ -535,8 +596,10 @@ const EN: Record<string, string> = {
   '{count} zum Verwerfen markiert': '{count} marked for dismissal',
   'Alle Kandidaten verwerfen': 'Dismiss all candidates',
   'Alle verwerfen': 'Dismiss all',
-  'Akzeptieren (Eingabetaste)': 'Accept (Enter)',
-  Akzeptieren: 'Accept',
+  'Alle übernehmen ({count})': 'Accept all ({count})',
+  'Restliche übernehmen ({count})': 'Accept remaining ({count})',
+  'Alle Kandidaten übernehmen (Eingabetaste)': 'Accept all candidates (Enter)',
+  'Restliche Kandidaten übernehmen (Eingabetaste)': 'Accept remaining candidates (Enter)',
   'Für das Markieren wird zuerst eine Stickvorlage benötigt.':
     'A chart image is required for marking first.',
   'Flächenmodus: mit gedrückter Maustaste über Kästchen ziehen, um sie als fertig zu markieren':
@@ -558,8 +621,8 @@ const EN: Record<string, string> = {
   'fertig markiert': 'finished',
   'Kästchen des aktiven Garns': 'Cells of the active floss',
   'Kein Garn aktiv': 'No active floss',
-  'Kein Garn aktiv – Garn in der Seitenleiste anklicken zum Hervorheben':
-    'No active floss – click a floss in the sidebar to highlight',
+  'Kein Garn aktiv – Garn auswählen, um Kästchen hervorzuheben':
+    'No active floss – select a floss to highlight cells',
   'Für das Markieren wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.':
     'A complete grid is required in the “Grid” step first for marking.',
   'Vier Raster-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten festlegen. Dicke Linien lassen sich im Raster verschieben und bei Bedarf hinzufügen.':
@@ -567,6 +630,7 @@ const EN: Record<string, string> = {
   'Für das Raster wird zuerst eine Stickvorlage benötigt.':
     'A chart image is required for the grid first.',
   'Zu den Bildern': 'Go to Images',
+  'Zum Raster': 'Go to grid',
   'Spalten: Anzahl der senkrechten Reihen': 'Columns: number of vertical lines',
   Spalten: 'Columns',
   'Zeilen: Anzahl der waagerechten Reihen': 'Rows: number of horizontal lines',
@@ -710,6 +774,8 @@ const EN: Record<string, string> = {
   Gesamtfortschritt: 'Overall progress',
   'Fortschritt über alle Stickvorlagen mit vollständigem Raster.':
     'Progress across all charts with a complete grid.',
+  'Diagramm horizontal scrollen oder die Pfeile verwenden, um alle Zeiträume zu sehen.':
+    'Scroll the chart horizontally or use the arrows to see all periods.',
   'Markierte Stiche': 'Marked stitches',
   'Übrige Stiche': 'Remaining stitches',
   Gesamtstiche: 'Total stitches',
@@ -758,6 +824,24 @@ const EN: Record<string, string> = {
   Export: 'Export',
   'Alle Stickvorlagen kommen in eine PDF. Passen Legende und erstes Chart gemeinsam auf Seite 1, teilen sie sich diese; sonst bleibt die Legende allein. Vollständig zugeordnete Charts werden als sauberes Symbolraster exportiert, sonst als begradigtes Bild.':
     'All chart images are combined into one PDF. If the legend and first chart fit together on page 1, they share it; otherwise the legend stays on its own. Fully assigned charts are exported as a clean symbol grid, otherwise as the straightened image.',
+  'Export-Übersicht': 'Export summary',
+  'Alle Stickvorlagen werden als eine PDF exportiert; die XSD fasst alle Charts in einer Datei zusammen.':
+    'All chart images are exported as one PDF; the XSD combines all charts into one file.',
+  'Export-Aktionen': 'Export actions',
+  '1 Stickvorlage': '1 chart',
+  '{count} Stickvorlagen': '{count} charts',
+  '{count} als Raster': '{count} as grid',
+  '{count} als Bild': '{count} as image',
+  '{count} ohne vollständiges Raster': '{count} without a complete grid',
+  'Keine exportierbaren Stickvorlagen': 'No exportable charts',
+  'PDF nicht verfügbar – kein vollständiges Raster': 'PDF unavailable – no complete grid',
+  'PDF bereit für alle {count} Stickvorlagen': 'PDF ready for all {count} charts',
+  'PDF bereit für {ready} von {total} Stickvorlagen': 'PDF ready for {ready} of {total} charts',
+  'XSD benötigt mindestens eine Zuordnung': 'XSD needs at least one assignment',
+  'XSD unvollständig – {count} ohne vollständiges Raster':
+    'XSD incomplete – {count} without a complete grid',
+  'XSD unvollständig – {count} mit offenen Kästchen': 'XSD incomplete – {count} with open cells',
+  'XSD vollständig': 'XSD complete',
   'PDF mit allen Chartbildern exportieren': 'Export PDF with all chart images',
   'Darstellung für {name}': 'Display for {name}',
   'Exportieren als:': 'Export as:',
@@ -846,6 +930,10 @@ function applyDocumentLocale(locale: Locale): void {
 
 export function getLocale(): Locale {
   return currentLocale;
+}
+
+export function getIntlLocale(): string {
+  return getLocale() === 'de' ? 'de-DE' : 'en-US';
 }
 
 function initDocumentLocale(): void {

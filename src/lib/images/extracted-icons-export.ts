@@ -4,6 +4,7 @@ import {
   getFlossNumberLabel,
   getStitchTypeLabel,
 } from '../../domain/project/model';
+import { downloadBlob } from '../download';
 
 export const EXTRACTED_ICONS_EXPORT_FORMAT = 'cs-fairy-extracted-icons';
 
@@ -65,11 +66,6 @@ export function downloadExtractedIconsExport(
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: 'application/json',
   });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'cs-fairy-extracted-icons.json';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  downloadBlob(blob, 'cs-fairy-extracted-icons.json');
   return payload.icons.length;
 }

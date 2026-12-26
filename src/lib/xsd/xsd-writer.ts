@@ -174,9 +174,11 @@ function validatePattern(pattern: XsdPatternData): void {
     if (cell.full !== undefined && !isValidPaletteIndex(cell.full, pattern.palette.length)) {
       throw new Error('XSD cell references an invalid palette entry.');
     }
-    for (const paletteIndex of Object.values(cell.parts ?? {})) {
-      if (!isValidPaletteIndex(paletteIndex, pattern.palette.length)) {
-        throw new Error('XSD cell references an invalid palette entry.');
+    if (cell.parts) {
+      for (const paletteIndex of Object.values(cell.parts)) {
+        if (!isValidPaletteIndex(paletteIndex, pattern.palette.length)) {
+          throw new Error('XSD cell references an invalid palette entry.');
+        }
       }
     }
   }
@@ -354,6 +356,9 @@ const PART_FLAGS: Record<XsdCellPart, { bit: number; slot: number }> = {
   topRight: { bit: 1 << 4, slot: 6 },
   bottomRight: { bit: 1 << 5, slot: 7 },
 };
+const PART_FLAG_ENTRIES = Object.entries(PART_FLAGS) as Array<
+  [XsdCellPart, { bit: number; slot: number }]
+>;
 
 interface EncodedCells {
   values: Int32Array;
@@ -372,16 +377,18 @@ function encodeCells(pattern: XsdPatternData): EncodedCells {
       values[index] = cell.full << 16;
       continue;
     }
-    const buffer = new Uint8Array(10);
+    const parts = cell.parts;
+    if (!parts) continue;
+    let buffer: Uint8Array | null = null;
     let flags = 0;
-    for (const part of Object.keys(PART_FLAGS) as XsdCellPart[]) {
-      const paletteIndex = cell.parts?.[part];
+    for (const [part, flag] of PART_FLAG_ENTRIES) {
+      const paletteIndex = parts[part];
       if (paletteIndex === undefined) continue;
-      const flag = PART_FLAGS[part];
+      if (!buffer) buffer = new Uint8Array(10);
       flags |= flag.bit;
       buffer[flag.slot] = paletteIndex;
     }
-    if (flags === 0) continue;
+    if (!buffer) continue;
     buffer[0] = flags;
     if (smallBuffers.length >= MAX_SMALL_STITCH_BUFFERS) {
       throw new Error('XSD supports at most 16384 small-stitch cells.');

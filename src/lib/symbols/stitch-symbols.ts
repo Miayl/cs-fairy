@@ -248,20 +248,6 @@ const BASE_STITCH_SYMBOLS: readonly StitchSymbol[] = [
     path: 'M6 58V6H58V58Z',
   },
   {
-    id: 'u2580',
-    character: '▀',
-    name: 'Oberer Block',
-    category: 'Geometrie & Formen',
-    path: 'M6 45V19H58V45Z',
-  },
-  {
-    id: 'u2584',
-    character: '▄',
-    name: 'Unterer Block',
-    category: 'Geometrie & Formen',
-    path: 'M6 45V19H58V45Z',
-  },
-  {
     id: 'ue022',
     name: 'Schräge Kapsel gefüllt',
     category: 'Geometrie & Formen',

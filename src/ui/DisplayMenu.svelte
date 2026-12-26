@@ -1,58 +1,106 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
-  import { t } from '../lib/i18n.svelte';
+  import { getLocale, LOCALES, t } from '../lib/i18n.svelte';
+  import { getTheme, THEMES } from '../lib/theme.svelte';
   import Icon from './Icon.svelte';
+  import LocaleFlag from './LocaleFlag.svelte';
   import LanguageControl from '../features/LanguageControl.svelte';
   import ThemeControl from '../features/ThemeControl.svelte';
   import { createMediaQuery } from './media-query.svelte.ts';
 
   const compactQuery = createMediaQuery('(max-width: 900px), (pointer: coarse)');
   const compact = $derived(compactQuery.current);
-  let menu = $state<HTMLDetailsElement>();
-  let open = $state(untrack(() => !compactQuery.current));
+  let container = $state<HTMLDivElement>();
+  let openMenu = $state<'language' | 'theme' | null>(null);
+  const currentLocale = $derived(getLocale());
+  const currentTheme = $derived(getTheme());
+  const localeLabel = $derived(
+    LOCALES.find((option) => option.id === currentLocale)?.label ?? currentLocale,
+  );
+  const themeLabel = $derived(
+    t(THEMES.find((option) => option.id === currentTheme)?.label ?? currentTheme),
+  );
 
   $effect(() => {
-    if (!compact) open = true;
+    if (!compact) openMenu = null;
   });
 
   $effect(() => {
-    if (!compact || !open || !menu) return;
+    if (!openMenu || !container) return;
     const handlePointerDown = (event: PointerEvent): void => {
-      if (!menu?.contains(event.target as Node)) open = false;
+      if (!container?.contains(event.target as Node)) openMenu = null;
+    };
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') openMenu = null;
     };
     document.addEventListener('pointerdown', handlePointerDown);
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   });
+
+  function toggleMenu(menu: 'language' | 'theme'): void {
+    openMenu = openMenu === menu ? null : menu;
+  }
 </script>
 
-<details class="display-menu" bind:this={menu} bind:open>
-  <summary
-    class="button display-menu-toggle"
-    aria-label={t('Sprache und Farbschema')}
-    title={t('Sprache und Farbschema')}
-  >
-    <Icon name="shapes" />
-    <span>{t('Anzeige')}</span>
-  </summary>
-  <div class="display-menu-panel">
-    <LanguageControl />
-    <ThemeControl />
-  </div>
-</details>
+<div class="display-menu" bind:this={container}>
+  {#if compact}
+    <div class="display-selectors">
+      <div class="display-selector">
+        <button
+          class="button button-small display-selector-button"
+          type="button"
+          aria-expanded={openMenu === 'language'}
+          aria-controls="display-language-dropdown"
+          aria-label={`${t('Sprache')}: ${localeLabel}`}
+          title={`${t('Sprache')}: ${localeLabel}`}
+          onclick={() => toggleMenu('language')}
+        >
+          <span class="display-selector-flag" aria-hidden="true">
+            <LocaleFlag locale={currentLocale} />
+          </span>
+        </button>
+        {#if openMenu === 'language'}
+          <div class="display-dropdown-panel" id="display-language-dropdown">
+            <LanguageControl variant="list" onSelect={() => (openMenu = null)} />
+          </div>
+        {/if}
+      </div>
+      <div class="display-selector">
+        <button
+          class="button button-small display-selector-button"
+          type="button"
+          aria-expanded={openMenu === 'theme'}
+          aria-controls="display-theme-dropdown"
+          aria-label={`${t('Farbschema')}: ${themeLabel}`}
+          title={`${t('Farbschema')}: ${themeLabel}`}
+          onclick={() => toggleMenu('theme')}
+        >
+          <Icon name={currentTheme === 'light' ? 'sun' : 'moon'} />
+        </button>
+        {#if openMenu === 'theme'}
+          <div class="display-dropdown-panel" id="display-theme-dropdown">
+            <ThemeControl variant="list" onSelect={() => (openMenu = null)} />
+          </div>
+        {/if}
+      </div>
+    </div>
+  {:else}
+    <div class="display-menu-panel">
+      <LanguageControl />
+      <ThemeControl />
+    </div>
+  {/if}
+</div>
 
 <style>
   .display-menu {
     position: relative;
+    display: inline-flex;
+    align-items: center;
     min-width: 0;
-  }
-
-  .display-menu-toggle {
-    list-style: none;
-    user-select: none;
-  }
-
-  .display-menu-toggle::-webkit-details-marker {
-    display: none;
   }
 
   .display-menu-panel {
@@ -62,27 +110,54 @@
     gap: 0.35rem;
   }
 
-  @media (min-width: 901px) and (pointer: fine) {
-    .display-menu-toggle {
-      display: none;
-    }
+  .display-selectors {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
   }
 
-  @media (max-width: 900px), (pointer: coarse) {
-    .display-menu-panel {
-      position: absolute;
-      top: calc(100% + 0.35rem);
-      right: 0;
-      z-index: 30;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.45rem;
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-sm);
-      background: var(--color-surface);
-      box-shadow: 0 10px 30px rgb(0 0 0 / 30%);
-    }
+  .display-selector {
+    position: relative;
   }
+
+  .display-selector-button {
+    width: 2.75rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+  }
+
+  .display-selector-button > :global(svg[data-icon]) {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+
+  .display-selector-flag {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: 1.6rem;
+    height: 1.1rem;
+    overflow: hidden;
+    border-radius: 0.15rem;
+  }
+
+  .display-selector-flag :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .display-dropdown-panel {
+    position: absolute;
+    top: calc(100% + 0.35rem);
+    left: 0;
+    z-index: 35;
+    min-width: 11rem;
+    padding: 0.4rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 30%);
+  }
+
 </style>

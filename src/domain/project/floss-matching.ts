@@ -58,7 +58,11 @@ export function evaluateFlossMatch(
   const candidateNumbers = getNormalizedFlossNumbers(candidate);
   const bothHaveNumbers = flossNumbers.length > 0 && candidateNumbers.length > 0;
   const brandMatches = resolveFlossBrand(floss.brand) === resolveFlossBrand(candidate.brand);
-  const numberMatch = bothHaveNumbers && brandMatches && flossNumberSetsEqual(floss, candidate);
+  const numberMatch =
+    bothHaveNumbers &&
+    brandMatches &&
+    flossNumbers.length === candidateNumbers.length &&
+    flossNumbers.every((value, index) => value === candidateNumbers[index]);
   const numberPartialMatch =
     bothHaveNumbers &&
     brandMatches &&

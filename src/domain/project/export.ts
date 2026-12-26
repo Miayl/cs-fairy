@@ -1,5 +1,5 @@
 import { type ImageGrid, isGridComplete } from '../gridding/model';
-import { getUnassignedCells } from './assignment';
+import { countUnassignedCells } from './assignment';
 import {
   type Floss,
   type Project,
@@ -44,8 +44,7 @@ export function getChartExportSummaries(project: Project): ChartExportSummary[] 
       const totalCells = grid ? grid.rows * grid.columns : 0;
       const unassignedCells =
         completeGrid && grid
-          ? getUnassignedCells(assignmentsByImage.get(image.id) ?? [], grid.rows, grid.columns)
-              .length
+          ? countUnassignedCells(assignmentsByImage.get(image.id) ?? [], grid.rows, grid.columns)
           : totalCells;
       return {
         image,

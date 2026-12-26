@@ -16,6 +16,7 @@
     extractStitchSymbolFeature,
     findSimilarStitchSymbols,
     findSimilarStitchSymbolsToFeature,
+    hasRecognizedSymbolSuggestion,
     type StitchSymbolSuggestion,
   } from '../../lib/image/stitch-symbol-matching';
   import {
@@ -28,6 +29,7 @@
   import Icon from '../../ui/Icon.svelte';
   import StitchSymbolSvg from '../../ui/StitchSymbolSvg.svelte';
   import { captureFocus, restoreFocus } from '../../ui/focus-return';
+  import { createMediaQuery } from '../../ui/media-query.svelte.ts';
 
   interface Props {
     floss: Floss;
@@ -54,6 +56,16 @@
   let suggestions = $state<StitchSymbolSuggestion[]>([]);
   let suggestionsLoading = $state(false);
   let suggestionsError = $state<string | null>(null);
+
+  const compactQuery = createMediaQuery('(max-width: 900px), (pointer: coarse)');
+  const compact = $derived(compactQuery.current);
+  type EditorTab = 'color' | 'symbols';
+  const EDITOR_TABS: readonly EditorTab[] = ['color', 'symbols'];
+  function initialEditorTab(): EditorTab {
+    return floss.symbolIcon || floss.symbolId ? 'symbols' : 'color';
+  }
+  let activeTab = $state<EditorTab>(untrack(initialEditorTab));
+  let tabTouched = $state(false);
 
   const flossLabel = $derived(
     [getStitchTypeLabel(floss.stitchType), getFlossBrandLabel(floss.brand), getFlossNumberLabel(floss)]
@@ -113,6 +125,15 @@
         if (cancelled) return;
         suggestions = result;
         suggestionsLoading = false;
+        if (
+          compact &&
+          !tabTouched &&
+          floss.symbolIcon &&
+          !floss.symbolId &&
+          !hasRecognizedSymbolSuggestion(result)
+        ) {
+          activeTab = 'color';
+        }
       })
       .catch((error) => {
         console.error('Failed to compare stitch symbols', error);
@@ -120,6 +141,9 @@
         suggestions = [];
         suggestionsError = t('Vorschläge konnten nicht berechnet werden.');
         suggestionsLoading = false;
+        if (compact && !tabTouched && floss.symbolIcon && !floss.symbolId) {
+          activeTab = 'color';
+        }
       });
     return () => {
       cancelled = true;
@@ -185,7 +209,71 @@
   function handleUseExtracted(): void {
     onUseExtracted();
   }
+
+  function selectTab(tab: EditorTab): void {
+    tabTouched = true;
+    activeTab = tab;
+  }
+
+  function handleTabKeydown(event: KeyboardEvent, current: EditorTab): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const index = EDITOR_TABS.indexOf(current);
+    const offset = event.key === 'ArrowRight' ? 1 : -1;
+    const next = EDITOR_TABS[(index + offset + EDITOR_TABS.length) % EDITOR_TABS.length];
+    if (!next) return;
+    selectTab(next);
+    requestAnimationFrame(() => document.getElementById(`icon-tab-${next}`)?.focus());
+  }
 </script>
+
+{#snippet previewPanel()}
+    <section class="preview-panel" aria-label={t('Icon-Vorschau')}>
+    <div class="icon-preview-frame" aria-hidden="true">
+      {#if selectedSymbolId}
+        <StitchSymbolSvg symbolId={selectedSymbolId} class="icon-preview-vector" />
+      {:else if selectedColor}
+        <FlossColorSwatch color={selectedColor} class="icon-preview-color" />
+      {:else if floss.symbolIcon}
+        <img
+          class="icon-preview-image"
+          src={floss.symbolIcon}
+          alt={t('Extrahiertes Symbol-Icon')}
+        />
+      {:else}
+        <span class="icon-preview-text">{getFlossIconText(floss)}</span>
+      {/if}
+    </div>
+    <div class="preview-info">
+      <h3>{t('Vorschau')}</h3>
+      {#if selectedSymbol}
+        <p class="preview-selection">
+          {t('Symbol')} <strong>{selectedSymbol.name}</strong>
+          {#if selectedSymbol.character}
+            <span class="preview-symbol-ref">{selectedSymbol.character}</span>
+          {/if}
+        </p>
+      {:else if selectedColor}
+        <p class="preview-selection">
+          {t('Farbe')} <strong>{selectedColor}</strong>
+        </p>
+      {:else if floss.symbolIcon}
+        <p class="preview-selection">{t('Extrahiertes Icon')}</p>
+      {:else}
+        <p class="preview-selection">{t('Noch kein Icon vorhanden')}</p>
+      {/if}
+      {#if floss.symbolIcon}
+        <div class="extracted-reference">
+          <img src={floss.symbolIcon} alt="" aria-hidden="true" />
+        </div>
+      {:else}
+        <p class="hint">
+          {t('Für dieses Garn ist noch kein extrahiertes Icon gespeichert. Die Vorschläge orientieren sich daher am aktuell gewählten Symbol.')}
+        </p>
+      {/if}
+    </div>
+  </section>
+{/snippet}
 
 <dialog
   bind:this={dialog}
@@ -198,6 +286,9 @@
     <div>
       <h2 id="icon-editor-heading">{t('Icon bearbeiten')}</h2>
       <p class="dialog-subtitle">{flossLabel}</p>
+      <p class="editor-choice-hint" role="note">
+        {t('Entweder Farbe oder Symbol – die Auswahl des einen entfernt das andere.')}
+      </p>
     </div>
     <button
       class="button button-ghost icon-button"
@@ -210,54 +301,53 @@
     </button>
   </div>
 
-  <div class="dialog-body">
-    <section class="preview-panel" aria-label={t('Icon-Vorschau')}>
-      <div class="icon-preview-frame" aria-hidden="true">
-        {#if selectedSymbolId}
-          <StitchSymbolSvg symbolId={selectedSymbolId} class="icon-preview-vector" />
-        {:else if selectedColor}
-          <FlossColorSwatch color={selectedColor} class="icon-preview-color" />
-        {:else if floss.symbolIcon}
-          <img
-            class="icon-preview-image"
-            src={floss.symbolIcon}
-            alt={t('Extrahiertes Symbol-Icon')}
-          />
-        {:else}
-          <span class="icon-preview-text">{getFlossIconText(floss)}</span>
-        {/if}
-      </div>
-      <div class="preview-info">
-        <h3>{t('Vorschau')}</h3>
-        {#if selectedSymbol}
-          <p class="preview-selection">
-            {t('Symbol')} <strong>{selectedSymbol.name}</strong>
-            {#if selectedSymbol.character}
-              <span class="preview-symbol-ref">{selectedSymbol.character}</span>
-            {/if}
-          </p>
-        {:else if selectedColor}
-          <p class="preview-selection">
-            {t('Farbe')} <strong>{selectedColor}</strong>
-          </p>
-        {:else if floss.symbolIcon}
-          <p class="preview-selection">{t('Extrahiertes Icon')}</p>
-        {:else}
-          <p class="preview-selection">{t('Noch kein Icon vorhanden')}</p>
-        {/if}
-        {#if floss.symbolIcon}
-          <div class="extracted-reference">
-            <img src={floss.symbolIcon} alt="" aria-hidden="true" />
-          </div>
-        {:else}
-          <p class="hint">
-            {t('Für dieses Garn ist noch kein extrahiertes Icon gespeichert. Die Vorschläge orientieren sich daher am aktuell gewählten Symbol.')}
-          </p>
-        {/if}
-      </div>
-    </section>
+  {#if compact}
+    <div class="compact-preview-shell">
+      {@render previewPanel()}
+    </div>
+    <div class="editor-tabs" role="tablist" aria-label={t('Bereiche der Icon-Bearbeitung')}>
+      <button
+        class={activeTab === 'color' ? 'editor-tab active' : 'editor-tab'}
+        id="icon-tab-color"
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'color'}
+        aria-controls="icon-panel-color"
+        tabindex={activeTab === 'color' ? 0 : -1}
+        onclick={() => selectTab('color')}
+        onkeydown={(event) => handleTabKeydown(event, 'color')}
+      >
+        {t('Farbe')}
+      </button>
+      <button
+        class={activeTab === 'symbols' ? 'editor-tab active' : 'editor-tab'}
+        id="icon-tab-symbols"
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'symbols'}
+        aria-controls="icon-panel-symbols"
+        tabindex={activeTab === 'symbols' ? 0 : -1}
+        onclick={() => selectTab('symbols')}
+        onkeydown={(event) => handleTabKeydown(event, 'symbols')}
+      >
+        {t('Symbole')}
+        <span class="editor-tab-count">{STITCH_SYMBOLS.length}</span>
+      </button>
+    </div>
+  {/if}
 
-    <section class="color-panel" aria-labelledby="icon-color-heading">
+  <div class="dialog-body">
+    {#if !compact}
+      {@render previewPanel()}
+    {/if}
+
+    {#if !compact || activeTab === 'color'}
+      <section
+        class="color-panel"
+        id="icon-panel-color"
+        role={compact ? 'tabpanel' : undefined}
+        aria-labelledby={compact ? 'icon-color-heading' : 'icon-color-heading'}
+      >
       <div class="section-header">
         <h3 id="icon-color-heading">{t('Farbe als Icon')}</h3>
         {#if selectedColor}
@@ -309,9 +399,17 @@
           </span>
         {/if}
       </div>
-    </section>
+      </section>
+    {/if}
 
-    <section class="suggestions-panel" aria-labelledby="symbol-suggestions-heading">
+    {#if !compact || activeTab === 'symbols'}
+      <div
+        class="symbols-tab-panel"
+        id="icon-panel-symbols"
+        role={compact ? 'tabpanel' : undefined}
+        aria-labelledby={compact ? 'icon-tab-symbols' : 'symbol-suggestions-heading'}
+      >
+      <section class="suggestions-panel" aria-labelledby="symbol-suggestions-heading">
       <div class="section-header">
         <div>
           <h3 id="symbol-suggestions-heading">
@@ -354,9 +452,8 @@
           {/each}
         </div>
       {/if}
-    </section>
-
-    <section class="overview-panel" aria-labelledby="symbol-overview-heading">
+      </section>
+      <section class="overview-panel" aria-labelledby="symbol-overview-heading">
       <div class="overview-header">
         <div>
           <h3 id="symbol-overview-heading">
@@ -404,7 +501,9 @@
           {/each}
         {/if}
       </div>
-    </section>
+      </section>
+      </div>
+    {/if}
   </div>
 
   <div class="dialog-footer">
@@ -454,8 +553,8 @@
   }
 
   .icon-editor-dialog[open] {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    display: flex;
+    flex-direction: column;
   }
 
   .icon-editor-dialog::backdrop {
@@ -464,6 +563,7 @@
 
   .dialog-header {
     display: flex;
+    flex: 0 0 auto;
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-3);
@@ -482,12 +582,113 @@
     font-size: var(--font-size-sm);
   }
 
+  .editor-choice-hint {
+    margin: 0.3rem 0 0;
+    color: var(--color-text);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
   .dialog-body {
     display: grid;
+    flex: 1 1 auto;
     align-content: start;
     gap: var(--space-4);
+    min-height: 0;
     padding: var(--space-4) 1.1rem;
     overflow: auto;
+  }
+
+  .compact-preview-shell {
+    flex: 0 0 auto;
+    padding: 0.55rem 1.1rem;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .compact-preview-shell .preview-panel {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .compact-preview-shell .icon-preview-frame {
+    width: 4.25rem;
+    height: 4.25rem;
+  }
+
+  .compact-preview-shell .icon-preview-frame :global(.icon-preview-vector),
+  .compact-preview-shell .icon-preview-frame :global(.icon-preview-color) {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+
+  .compact-preview-shell .preview-info {
+    gap: 0.2rem;
+  }
+
+  .compact-preview-shell .preview-info h3,
+  .compact-preview-shell .extracted-reference,
+  .compact-preview-shell .preview-info .hint {
+    display: none;
+  }
+
+  .editor-tabs {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 0.35rem;
+    padding: 0.45rem 1.1rem;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .editor-tab {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: 2.5rem;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .editor-tab.active {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface));
+    color: var(--color-text);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 20%, transparent);
+  }
+
+  .editor-tab:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .editor-tab-count {
+    display: inline-grid;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    place-content: center;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: var(--color-surface-muted);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: 700;
   }
 
   .preview-panel,
@@ -500,6 +701,11 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-bg);
+  }
+
+  .symbols-tab-panel {
+    display: grid;
+    gap: var(--space-4);
   }
 
   .preview-panel {
@@ -835,26 +1041,74 @@
     color: var(--color-text-muted);
     font-size: var(--font-size-xs);
     line-height: 1.15;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
 
   .dialog-footer {
     display: flex;
+    flex: 0 0 auto;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     padding: 0.7rem 1.1rem 0.85rem;
     border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
   }
 
   .footer-spacer {
     flex: 1 1 auto;
   }
 
+  @media (max-width: 900px), (pointer: coarse) {
+    .icon-editor-dialog {
+      width: min(98vw, 62rem);
+      max-height: calc(100dvh - 0.75rem);
+    }
+
+    .dialog-body {
+      gap: 0.85rem;
+      padding: 0.85rem 1rem;
+    }
+
+    .symbols-tab-panel {
+      gap: 0.85rem;
+    }
+
+    .preview-panel,
+    .color-panel,
+    .suggestions-panel,
+    .overview-panel {
+      padding: 0.75rem;
+    }
+
+    .editor-tab {
+      min-height: 2.75rem;
+    }
+
+    .dialog-footer {
+      gap: 0.4rem;
+      padding: 0.6rem 0.85rem calc(0.65rem + env(safe-area-inset-bottom));
+    }
+
+    .dialog-footer .button {
+      flex: 1 1 auto;
+      min-height: 2.75rem;
+    }
+
+    .footer-spacer {
+      display: none;
+    }
+  }
+
   @media (max-width: 640px) {
     .preview-panel {
       grid-template-columns: 1fr;
+    }
+
+    .compact-preview-shell .preview-panel {
+      grid-template-columns: auto minmax(0, 1fr);
     }
   }
 </style>

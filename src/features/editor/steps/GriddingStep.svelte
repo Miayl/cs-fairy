@@ -3,6 +3,8 @@
   import {
     DEFAULT_GRID_COLUMNS,
     DEFAULT_GRID_ROWS,
+    GRID_CORNERS,
+    GRID_CORNER_LABELS,
     MAX_GRID_SIZE,
     MIN_GRID_SIZE,
     type GridAxis,
@@ -12,6 +14,7 @@
     type ImageGrid,
     type NormalizedPoint,
     createStraightenedGrid,
+    getNextGridCorner,
     getPlacedCornerCount,
     isDefaultMajorLineBoundaryOffsets,
     isDefaultMajorLineBoundaryWaves,
@@ -29,7 +32,9 @@
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import { readLocalStorage, writeLocalStorage } from '../../../lib/storage/local-storage';
   import Icon from '../../../ui/Icon.svelte';
+  import StepHeader from '../../../ui/StepHeader.svelte';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
+  import type { GridPhase } from './grid-phase';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
   interface Props {
@@ -98,6 +103,7 @@
     onResetGridWarp: (imageId: string) => void;
     onSetGridStraightening: (imageId: string, enabled: boolean) => void;
     onOpenImages: () => void;
+    onContinue?: () => void;
     selectionStorageKey: string;
   }
 
@@ -123,6 +129,7 @@
     onResetGridWarp,
     onSetGridStraightening,
     onOpenImages,
+    onContinue,
   }: Props = $props();
 
   type RasterView = 'straightened' | 'original';
@@ -137,6 +144,8 @@
   }
 
   let rasterView = $state<RasterView>(loadRasterView());
+  let gridPhase = $state<GridPhase>('corners');
+  let phaseImageId: string | null = null;
   let gridSuggestion = $state<GridSizeSuggestion | null>(null);
   let suggestionLoading = $state(false);
   let autoSuggestedKey: string | null = null;
@@ -160,14 +169,45 @@
   const selectedImage = $derived(chartView.selectedImage);
   const grid = $derived(chartView.grid);
   const placedCorners = $derived(grid ? getPlacedCornerCount(grid.corners) : 0);
+  const nextCorner = $derived(getNextGridCorner(grid?.corners ?? {}));
   const cornerProgressText = $derived(
     placedCorners >= 4
       ? t('Alle 4 Ecken gesetzt')
-      : t('Ecke {index} von 4', { index: placedCorners + 1 }),
+      : nextCorner
+        ? t('Ecke {index} von 4 · Jetzt: {corner}', {
+            index: placedCorners + 1,
+            corner: t(GRID_CORNER_LABELS[nextCorner]),
+          })
+        : t('Ecke {index} von 4', { index: placedCorners + 1 }),
+  );
+  const cornerSteps = $derived(
+    GRID_CORNERS.map((cornerId, index) => {
+      const label = t(GRID_CORNER_LABELS[cornerId]);
+      return {
+        cornerId,
+        number: index + 1,
+        label: label.charAt(0).toUpperCase() + label.slice(1),
+        placed: Boolean(grid?.corners[cornerId]),
+        current: nextCorner === cornerId,
+      };
+    }),
   );
   const isStraightenedView = $derived(
     chartView.currentRectifyKey !== null && rasterView === 'straightened',
   );
+  $effect(() => {
+    const imageId = selectedImage?.id ?? null;
+    if (!imageId) return;
+    if (!grid || !isGridComplete(grid.corners)) {
+      phaseImageId = imageId;
+      if (gridPhase !== 'corners') gridPhase = 'corners';
+      return;
+    }
+    if (phaseImageId !== imageId) {
+      phaseImageId = imageId;
+      gridPhase = 'lines';
+    }
+  });
   const cornerSignature = $derived.by(() => {
     const corners = grid?.corners;
     if (!corners || !isGridComplete(corners)) return '';
@@ -357,6 +397,11 @@
     saveRasterView(rasterView);
   }
 
+  function handleRequestEditPhase(next: GridPhase): void {
+    gridPhase = next;
+    if (isStraightenedView) handleToggleRasterView();
+  }
+
   function handleMoveMajorLine(axis: GridAxis, lineIndex: number, position: number): void {
     if (selectedImage) onMoveGridMajorLine(selectedImage.id, axis, lineIndex, position);
   }
@@ -460,12 +505,24 @@
 </script>
 
 <section class="gridding-step" aria-labelledby="gridding-heading">
-  <div class="section-title">
-    <h2 id="gridding-heading">{t('Raster')}</h2>
-    <p class="hint">
-      {t('Vier Raster-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten festlegen. Dicke Linien lassen sich im Raster verschieben und bei Bedarf hinzufügen.')}
-    </p>
-  </div>
+  <StepHeader
+    headingId="gridding-heading"
+    title={t('Raster')}
+    hint={t('Vier Raster-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten festlegen. Dicke Linien lassen sich im Raster verschieben und bei Bedarf hinzufügen.')}
+  >
+    {#snippet actions()}
+      {#if onContinue && grid && isGridComplete(grid.corners)}
+        <button
+          class="button workflow-next-button"
+          type="button"
+          onclick={onContinue}
+        >
+          <Icon name="arrow-right" />
+          {t('Weiter zur Zuordnung')}
+        </button>
+      {/if}
+    {/snippet}
+  </StepHeader>
 
   {#if chartImages.length === 0}
     <div class="empty-state">
@@ -491,71 +548,45 @@
             </select>
           </label>
 
-          <label
-            class="field-label size-field"
-            title={t('Spalten: Anzahl der senkrechten Reihen')}
-          >
-            <span class="size-label"><Icon name="columns" /> {t('Spalten')}</span>
-            <input
-              class="input"
-              type="number"
-              min={MIN_GRID_SIZE}
-              max={MAX_GRID_SIZE}
-              step="1"
-              value={columnsDraft ?? grid?.columns ?? DEFAULT_GRID_COLUMNS}
-              oninput={(event) => handleGridSizeInput('columns', event)}
-              onchange={(event) => updateGridSize('columns', event)}
-            />
-          </label>
+          <div class="size-fields">
+            <label
+              class="field-label size-field"
+              title={t('Spalten: Anzahl der senkrechten Reihen')}
+            >
+              <span class="size-label"><Icon name="columns" /> {t('Spalten')}</span>
+              <input
+                class="input"
+                type="number"
+                min={MIN_GRID_SIZE}
+                max={MAX_GRID_SIZE}
+                step="1"
+                value={columnsDraft ?? grid?.columns ?? DEFAULT_GRID_COLUMNS}
+                oninput={(event) => handleGridSizeInput('columns', event)}
+                onchange={(event) => updateGridSize('columns', event)}
+              />
+            </label>
 
-          <label
-            class="field-label size-field"
-            title={t('Zeilen: Anzahl der waagerechten Reihen')}
-          >
-            <span class="size-label"><Icon name="rows" /> {t('Zeilen')}</span>
-            <input
-              class="input"
-              type="number"
-              min={MIN_GRID_SIZE}
-              max={MAX_GRID_SIZE}
-              step="1"
-              value={rowsDraft ?? grid?.rows ?? DEFAULT_GRID_ROWS}
-              oninput={(event) => handleGridSizeInput('rows', event)}
-              onchange={(event) => updateGridSize('rows', event)}
-            />
-          </label>
+            <label
+              class="field-label size-field"
+              title={t('Zeilen: Anzahl der waagerechten Reihen')}
+            >
+              <span class="size-label"><Icon name="rows" /> {t('Zeilen')}</span>
+              <input
+                class="input"
+                type="number"
+                min={MIN_GRID_SIZE}
+                max={MAX_GRID_SIZE}
+                step="1"
+                value={rowsDraft ?? grid?.rows ?? DEFAULT_GRID_ROWS}
+                oninput={(event) => handleGridSizeInput('rows', event)}
+                onchange={(event) => updateGridSize('rows', event)}
+              />
+            </label>
+          </div>
         </div>
 
-        <div class="control-group view-group" role="group" aria-label={t('Ansicht und Begradigung')}>
+        <div class="control-group view-group" role="group" aria-label={t('Raster zurücksetzen')}>
           <div class="reset-field">
-            <button
-              class={grid?.straighteningEnabled ? 'button active-toggle' : 'button'}
-              type="button"
-              onclick={handleToggleStraightening}
-              disabled={placedCorners < 4}
-              aria-pressed={grid?.straighteningEnabled ?? false}
-              title={
-                grid?.straighteningEnabled
-                  ? t('Begradigung zurücksetzen (Originalbild bleibt erhalten)')
-                  : t('Bild anhand des Rasters nicht-destruktiv begradigen')
-              }
-            >
-              <Icon name={grid?.straighteningEnabled ? 'rotate-ccw' : 'straighten'} />
-              {grid?.straighteningEnabled ? t('Begradigung zurücksetzen') : t('Begradigen')}
-            </button>
-            {#if grid?.straighteningEnabled && isGridComplete(grid.corners)}
-              <button
-                class="button"
-                type="button"
-                onclick={handleToggleRasterView}
-                title={isStraightenedView
-                  ? t('Zur bearbeitbaren Originalansicht wechseln (Begradigung bleibt erhalten)')
-                  : t('Bereits berechnete begradigte Ansicht anzeigen')}
-              >
-                <Icon name={isStraightenedView ? 'pencil' : 'straighten'} />
-                {isStraightenedView ? t('Originalansicht') : t('Begradigte Ansicht')}
-              </button>
-            {/if}
             <button
               class="button"
               type="button"
@@ -570,18 +601,30 @@
       </div>
 
       <div class="grid-corner-progress" role="status" aria-live="polite">
-        <span class="corner-progress-dots" aria-hidden="true">
-          {#each [0, 1, 2, 3] as index (index)}
-            <span
-              class={index < placedCorners
-                ? 'corner-progress-dot filled'
-                : index === placedCorners
-                  ? 'corner-progress-dot current'
-                  : 'corner-progress-dot'}
-            ></span>
-          {/each}
-        </span>
-        <span>{cornerProgressText}</span>
+        <span class="corner-progress-text">{cornerProgressText}</span>
+        {#if nextCorner}
+          <ol class="corner-progress-list" aria-hidden="true">
+            {#each cornerSteps as step (step.cornerId)}
+              <li
+                class={`corner-progress-step${step.placed ? ' done' : ''}${
+                  step.current ? ' current' : ''
+                }`}
+              >
+                <span class="corner-progress-index">
+                  {#if step.placed}
+                    <Icon name="check" />
+                  {:else}
+                    {step.number}
+                  {/if}
+                </span>
+                <span class="corner-progress-label">{step.label}</span>
+                {#if step.current}
+                  <span class="corner-progress-now">{t('Jetzt')}</span>
+                {/if}
+              </li>
+            {/each}
+          </ol>
+        {/if}
       </div>
     </div>
 
@@ -624,8 +667,15 @@
           <GriddingCanvas
             src={chartView.displayedRectifiedUrl}
             fileName={getImageDisplayName(selectedImage)}
-            grid={createStraightenedGrid(grid)}
+            grid={grid ? createStraightenedGrid(grid) : undefined}
             readOnly
+            showPhases
+            bind:phase={gridPhase}
+            straighteningEnabled={grid?.straighteningEnabled ?? false}
+            straightenedView
+            onToggleStraightening={handleToggleStraightening}
+            onToggleStraightenedView={handleToggleRasterView}
+            onRequestEditPhase={handleRequestEditPhase}
           />
         {/if}
       {:else}
@@ -647,6 +697,10 @@
           onSetMajorLineWavePoint={handleSetMajorLineWavePoint}
           onRemoveMajorLineWavePoint={handleRemoveMajorLineWavePoint}
           onResetWarp={handleResetWarp}
+          bind:phase={gridPhase}
+          straighteningEnabled={grid?.straighteningEnabled ?? false}
+          onToggleStraightening={handleToggleStraightening}
+          onToggleStraightenedView={handleToggleRasterView}
         />
       {/if}
     {/if}
@@ -657,11 +711,6 @@
   .gridding-step {
     display: grid;
     gap: var(--space-4);
-  }
-
-  .section-title h2 {
-    margin: 0;
-    font-size: var(--font-size-xl);
   }
 
   .hint {
@@ -712,8 +761,22 @@
     min-width: 0;
   }
 
+  .size-fields {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-end;
+    gap: 0.6rem;
+  }
+
   .size-field {
-    flex: 0 1 7rem;
+    flex: 0 0 auto;
+    width: 6.75rem;
+    min-width: 0;
+  }
+
+  .size-field .input {
+    width: 100%;
+    min-width: 0;
   }
 
   .size-label {
@@ -731,37 +794,95 @@
 
   .grid-corner-progress {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
-    padding-top: 0.4rem;
+    gap: 0.3rem 0.65rem;
+    padding-top: 0.35rem;
     border-top: 1px solid var(--color-border);
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
     font-weight: 600;
   }
 
-  .corner-progress-dots {
-    display: inline-flex;
-    flex: 0 0 auto;
-    gap: var(--space-1);
+  .corner-progress-text {
+    color: var(--color-text);
   }
 
-  .corner-progress-dot {
-    width: 0.55rem;
-    height: 0.55rem;
+  .corner-progress-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .corner-progress-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-width: 0;
+    padding: 0.1rem 0.45rem 0.1rem 0.16rem;
     border: 1px solid var(--color-border);
     border-radius: 999px;
-    background: transparent;
+    background: var(--color-bg);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    line-height: 1.2;
   }
 
-  .corner-progress-dot.filled {
+  .corner-progress-step.done {
+    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg));
+    color: var(--color-text);
+  }
+
+  .corner-progress-step.current {
     border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface));
+    color: var(--color-text);
+    font-weight: 700;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
+
+  .corner-progress-index {
+    display: inline-grid;
+    flex: 0 0 auto;
+    width: 1.25rem;
+    height: 1.25rem;
+    place-content: center;
+    border-radius: 999px;
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .corner-progress-index :global(svg) {
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+
+  .corner-progress-step.done .corner-progress-index,
+  .corner-progress-step.current .corner-progress-index {
     background: var(--color-accent);
+    color: var(--color-accent-contrast);
   }
 
-  .corner-progress-dot.current {
-    border-color: var(--color-accent);
+  .corner-progress-step.current .corner-progress-index {
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 30%, transparent);
+  }
+
+  .corner-progress-now {
+    padding: 0.05rem 0.35rem;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
   }
 
   .grid-suggestion {

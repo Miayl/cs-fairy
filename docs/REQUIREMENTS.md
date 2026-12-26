@@ -53,11 +53,11 @@ initially on Firefox and Chromium-based browsers.
   **Corner 2 of 4**), image/size and view controls are grouped, and advanced
   warp tools (waves, intersections, reset) live in a collapsible **Fine
   adjustment** panel; the detection suggestion uses a clear primary **Apply
-  suggestion** action. Language and theme controls are bundled in a
-  touch-friendly **Anzeige** menu with 44 px targets on coarse/narrow layouts;
-  on desktop they stay inline in the editor header and remain visible across
-  all workflow step switches, while the compact menu toggle also stays
-  reachable after switching steps. On touch devices floss actions and secondary
+  suggestion** action. On coarse/narrow layouts the language flag and theme
+  icon are shown directly as 44 px dropdown buttons in the header; tapping
+  each opens its selection list. On desktop the controls stay inline in the
+  editor header and remain visible across all workflow step switches, while
+  the compact touch controls also stay reachable after switching steps. On touch devices floss actions and secondary
   image-card actions (move, delete) are available through an always-visible
   **…** menu while primary actions
   (select floss, edit, fullscreen) stay visible; deleting a floss uses an
@@ -520,13 +520,23 @@ step 2).
     (also for mixed block sizes such as
     3 rows followed by 10 rows; small systematic drift is
     rounded to multiples of 10) and clipped at the deformed frame.
+  - Guided four-phase toolbar: **1 Set corners**, **2 Bold lines**,
+    **3 Intersections**, **4 Wave points**. Phases 2–4 and straightening are
+    enabled after all four corners are set; the active phase's hint is shown
+    on its own line above the buttons, followed by phase-specific actions.
+    The highlighted **Straighten** action (including reset and original /
+    straightened view toggle once active) sits with the image-view controls
+    on the right side of the canvas toolbar and stays available in every phase.
   - Two layers in colorblind-friendly Okabe-Ito colors: blue local
     wave points on thick lines and frame blocks (double-click deletes)
-    as well as vermilion intersections and free border nodes; local reset.
+    as well as vermilion intersections and free border nodes; newly created
+    wave points are selected immediately, and local reset is available.
   - Non-destructive image straightening via canvas from corners/perspective,
     moved thick lines, local waves/curves, intersections,
     border shifts/waves and warp mesh. Toggleable editable
-    original view and read-only straightened view; the straightened
+    original view and read-only straightened view; phase tabs remain
+    available in the straightened view to return to editing, and the
+    straightened
     PNG is stored in IndexedDB (`rectifiedImages`) matching the grid geometry,
     kept in memory (LRU) and reused in Grid,
     Assignment and Marking without recalculation. Assignment and Marking

@@ -351,7 +351,7 @@ export function normalizeMajorWaves(
   }
 
   const source = Array.isArray(waves) ? waves : [];
-  let changed = source.length !== lineCount;
+  let changed = !Array.isArray(waves) || source.length !== lineCount;
   const normalized = Array.from({ length: lineCount }, (_, lineIndex) => {
     const existing = source[lineIndex];
     if (!Array.isArray(existing)) {
@@ -926,36 +926,30 @@ export function mapGridCellBoundaryToPosition(
 }
 
 export function createImageGrid(imageId: string): ImageGrid {
+  const verticalMajorPositions = getDefaultMajorPositions(DEFAULT_GRID_COLUMNS);
+  const horizontalMajorPositions = getDefaultMajorPositions(DEFAULT_GRID_ROWS);
+  const verticalLineCount = verticalMajorPositions.length;
+  const horizontalLineCount = horizontalMajorPositions.length;
   return {
     imageId,
     corners: {},
     rows: DEFAULT_GRID_ROWS,
     columns: DEFAULT_GRID_COLUMNS,
-    verticalMajorPositions: getDefaultMajorPositions(DEFAULT_GRID_COLUMNS),
-    horizontalMajorPositions: getDefaultMajorPositions(DEFAULT_GRID_ROWS),
+    verticalMajorPositions,
+    horizontalMajorPositions,
     verticalMajorIndexes: getDefaultMajorLineIndexes(DEFAULT_GRID_COLUMNS),
     horizontalMajorIndexes: getDefaultMajorLineIndexes(DEFAULT_GRID_ROWS),
-    verticalMajorCurves: createDefaultMajorCurves(
-      getDefaultMajorPositions(DEFAULT_GRID_COLUMNS).length,
-      getDefaultMajorPositions(DEFAULT_GRID_ROWS).length + 1,
-    ),
-    horizontalMajorCurves: createDefaultMajorCurves(
-      getDefaultMajorPositions(DEFAULT_GRID_ROWS).length,
-      getDefaultMajorPositions(DEFAULT_GRID_COLUMNS).length + 1,
-    ),
-    verticalMajorWaves: createDefaultMajorWaves(
-      getDefaultMajorPositions(DEFAULT_GRID_COLUMNS).length,
-    ),
-    horizontalMajorWaves: createDefaultMajorWaves(
-      getDefaultMajorPositions(DEFAULT_GRID_ROWS).length,
-    ),
+    verticalMajorCurves: createDefaultMajorCurves(verticalLineCount, horizontalLineCount + 1),
+    horizontalMajorCurves: createDefaultMajorCurves(horizontalLineCount, verticalLineCount + 1),
+    verticalMajorWaves: createDefaultMajorWaves(verticalLineCount),
+    horizontalMajorWaves: createDefaultMajorWaves(horizontalLineCount),
     majorLineIntersectionOffsets: createDefaultMajorLineIntersections(
-      getDefaultMajorPositions(DEFAULT_GRID_COLUMNS).length,
-      getDefaultMajorPositions(DEFAULT_GRID_ROWS).length,
+      verticalLineCount,
+      horizontalLineCount,
     ),
     majorLineBoundaryOffsets: createDefaultMajorLineBoundaryOffsets(
-      getDefaultMajorPositions(DEFAULT_GRID_COLUMNS).length,
-      getDefaultMajorPositions(DEFAULT_GRID_ROWS).length,
+      verticalLineCount,
+      horizontalLineCount,
     ),
     majorLineBoundaryWaves: createDefaultMajorLineBoundaryWaves(),
     warpPoints: createDefaultWarpPoints(),
@@ -1389,19 +1383,18 @@ export function getMajorLineSegments(
   return segments;
 }
 
-export type GridDisplacementGeometry = Pick<
-  ImageGrid,
-  | 'verticalMajorPositions'
-  | 'horizontalMajorPositions'
-  | 'verticalMajorCurves'
-  | 'horizontalMajorCurves'
-  | 'verticalMajorWaves'
-  | 'horizontalMajorWaves'
-  | 'majorLineIntersectionOffsets'
-  | 'majorLineBoundaryOffsets'
-  | 'majorLineBoundaryWaves'
-  | 'warpPoints'
->;
+export interface GridDisplacementGeometry {
+  verticalMajorPositions: readonly number[];
+  horizontalMajorPositions: readonly number[];
+  verticalMajorCurves: readonly (readonly number[])[];
+  horizontalMajorCurves: readonly (readonly number[])[];
+  verticalMajorWaves: readonly (readonly MajorLineWavePoint[])[];
+  horizontalMajorWaves: readonly (readonly MajorLineWavePoint[])[];
+  majorLineIntersectionOffsets: readonly (readonly GridCoordinate[])[];
+  majorLineBoundaryOffsets: MajorLineBoundaryOffsets;
+  majorLineBoundaryWaves: MajorLineBoundaryWaves;
+  warpPoints: readonly NormalizedPoint[];
+}
 
 export interface GridLineGeometry {
   verticalMajorCurves?: readonly (readonly number[])[];

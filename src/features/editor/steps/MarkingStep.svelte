@@ -18,10 +18,16 @@
     markings: ImageMarking[];
     activeFlossId: string | null;
     coloredCharts: boolean;
+    coloredChartsManual?: boolean;
+    onSetColoredCharts?: (colored: boolean) => void;
+    onResetColoredCharts?: () => Promise<void> | void;
     repository: ProjectRepository;
     onToggleMarkedCell: (imageId: string, cell: GridCellRef) => void;
     onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
     onUnmarkCells: (imageId: string, cells: GridCellRef[]) => void;
+    onActivateFloss?: (flossId: string) => void;
+    onOpenImages?: () => void;
+    onOpenGridding?: () => void;
     selectionStorageKey: string;
   }
 
@@ -33,10 +39,16 @@
     markings,
     activeFlossId,
     coloredCharts,
+    coloredChartsManual = false,
+    onSetColoredCharts,
+    onResetColoredCharts,
     repository,
     onToggleMarkedCell,
     onMarkCells,
     onUnmarkCells,
+    onActivateFloss,
+    onOpenImages,
+    onOpenGridding,
     selectionStorageKey,
   }: Props = $props();
 </script>
@@ -50,10 +62,16 @@
     {markings}
     {activeFlossId}
     {coloredCharts}
+    {coloredChartsManual}
+    {onSetColoredCharts}
+    {onResetColoredCharts}
     {repository}
     {onToggleMarkedCell}
     {onMarkCells}
     {onUnmarkCells}
+    {onActivateFloss}
+    {onOpenImages}
+    {onOpenGridding}
     {selectionStorageKey}
   />
 </div>

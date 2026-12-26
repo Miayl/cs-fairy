@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getUnassignedCells } from './assignment';
+import { countUnassignedCells, getUnassignedCells } from './assignment';
 import type { FlossAssignment, GridCellRef } from './model';
 
 function assignments(...cellsPerAssignment: GridCellRef[][]): FlossAssignment[] {
@@ -59,6 +59,21 @@ describe('getUnassignedCells', () => {
     ).toEqual([]);
     expect(getUnassignedCells(assignments([{ row: 0, column: 0, part: 'topLeft' }]), 1, 1)).toEqual(
       [{ row: 0, column: 0, part: 'bottomRight' }],
+    );
+  });
+
+  it('counts missing cells without allocating the full result list', () => {
+    expect(countUnassignedCells([], 2, 3)).toBe(6);
+    expect(countUnassignedCells([], 0, 5)).toBe(0);
+    const assignmentList = assignments(
+      [
+        { row: 0, column: 0 },
+        { row: 1, column: 1, part: 'topLeft' },
+      ],
+      [{ row: 0, column: 0, part: 'topLeft' }],
+    );
+    expect(countUnassignedCells(assignmentList, 2, 2)).toBe(
+      getUnassignedCells(assignmentList, 2, 2).length,
     );
   });
 

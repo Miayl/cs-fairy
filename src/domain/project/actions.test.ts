@@ -99,6 +99,19 @@ describe('transitionProject', () => {
     });
     expect(manualImportIgnored.project.coloredCharts).toBe(false);
     expect(manualImportIgnored.project.coloredChartsManual).toBe(true);
+
+    const resetToAuto = transitionProject(manualMonochrome.project, {
+      type: 'resetColoredCharts',
+      colored: true,
+    });
+    expect(resetToAuto.project.coloredCharts).toBe(true);
+    expect(resetToAuto.project.coloredChartsManual).toBe(false);
+
+    const resetUnchanged = transitionProject(resetToAuto.project, {
+      type: 'resetColoredCharts',
+      colored: true,
+    });
+    expect(resetUnchanged.patches).toHaveLength(0);
   });
 
   it('changes the active step', () => {

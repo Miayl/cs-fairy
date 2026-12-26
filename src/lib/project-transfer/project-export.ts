@@ -1,6 +1,7 @@
 import { isGridComplete } from '../../domain/gridding/model';
 import { getImageRotation } from '../../domain/project/image-rotation';
 import type { Project } from '../../domain/project/model';
+import { downloadBlob } from '../download';
 import { getRectificationKey } from '../image/rectify';
 import type { ProjectRepository } from '../storage/project-repository';
 import { buildProjectArchive, buildProjectArchiveFileName } from './project-archive';
@@ -49,11 +50,5 @@ export async function exportProjectToArchive(
 }
 
 export function downloadProjectArchive(bytes: Uint8Array, fileName: string): void {
-  const blob = new Blob([bytes as BlobPart], { type: 'application/zip' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  downloadBlob(new Blob([bytes as BlobPart], { type: 'application/zip' }), fileName);
 }

@@ -46,7 +46,7 @@ jobs:
       - name: Install dependencies
         run: yarn install --frozen-lockfile
       - name: Type check
-        run: yarn check
+        run: yarn typecheck
       - name: Lint
         run: yarn lint
       - name: Unit tests

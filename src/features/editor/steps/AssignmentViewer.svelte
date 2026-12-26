@@ -20,7 +20,10 @@
     gridCellRefsConflict,
     isPointInCellPart,
   } from '../../../domain/project/model';
-  import { getUnassignedCells } from '../../../domain/project/assignment';
+  import {
+    countUnassignedCells,
+    getUnassignedCells,
+  } from '../../../domain/project/assignment';
   import {
     analyzeRectifiedImage,
     createCellIconDataUrl,
@@ -33,8 +36,11 @@
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
   import { captureFocus, restoreFocus } from '../../../ui/focus-return';
+  import StepHeader from '../../../ui/StepHeader.svelte';
   import ActiveFlossBadge from '../ActiveFlossBadge.svelte';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
+  import ActiveFlossPicker from '../ActiveFlossPicker.svelte';
+  import ChartColorSetting from '../ChartColorSetting.svelte';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
   interface AssignCellsInput {
@@ -53,6 +59,9 @@
     activeFlossId: string | null;
     symbolThreshold: number;
     coloredCharts: boolean;
+    coloredChartsManual?: boolean;
+    onSetColoredCharts?: (colored: boolean) => void;
+    onResetColoredCharts?: () => Promise<void> | void;
     repository: ProjectRepository;
     onAssignCells: (input: AssignCellsInput) => void;
     onRemoveCells: (
@@ -68,6 +77,9 @@
     ) => void;
     onSetSymbolThreshold: (threshold: number) => void;
     onActivateFloss: (flossId: string) => void;
+    onContinue?: () => void;
+    onOpenImages?: () => void;
+    onOpenGridding?: () => void;
     selectionStorageKey: string;
   }
 
@@ -79,12 +91,18 @@
     activeFlossId,
     symbolThreshold,
     coloredCharts,
+    coloredChartsManual = false,
+    onSetColoredCharts,
+    onResetColoredCharts,
     repository,
     onAssignCells,
     onRemoveCells,
     onResolveCandidates,
     onSetSymbolThreshold,
     onActivateFloss,
+    onContinue,
+    onOpenImages,
+    onOpenGridding,
     selectionStorageKey,
   }: Props = $props();
 
@@ -192,12 +210,20 @@
       .flatMap((assignment) => assignment.cells),
   );
   const totalCells = $derived(grid ? grid.rows * grid.columns : 0);
-  const unassignedCells = $derived(
+  const unassignedCount = $derived(
     grid && isGridComplete(grid.corners)
+      ? countUnassignedCells(imageAssignments, grid.rows, grid.columns)
+      : 0,
+  );
+  const unassignedCells = $derived(
+    highlightUnassigned &&
+      unassignedCount > 0 &&
+      grid &&
+      isGridComplete(grid.corners)
       ? getUnassignedCells(imageAssignments, grid.rows, grid.columns)
       : [],
   );
-  const showUnassignedHighlight = $derived(highlightUnassigned && unassignedCells.length > 0);
+  const showUnassignedHighlight = $derived(highlightUnassigned && unassignedCount > 0);
   const recognitionReferences = $derived.by<GridCellRef[]>(() => {
     if (!activeAssignment) return [];
     if (activeAssignment.referenceCells.length > 0) return activeAssignment.referenceCells;
@@ -227,6 +253,15 @@
     );
   });
   const candidateCells = $derived(candidateList.map((candidate) => copyCellRef(candidate)));
+  const markedCandidateCount = $derived(markedCandidates.size);
+  const remainingCandidateCount = $derived(
+    Math.max(0, candidateList.length - markedCandidateCount),
+  );
+  const candidateAcceptLabel = $derived(
+    markedCandidateCount > 0
+      ? t('Restliche übernehmen ({count})', { count: remainingCandidateCount })
+      : t('Alle übernehmen ({count})', { count: candidateList.length }),
+  );
   const candidateItems = $derived(
     candidateList.map((candidate) => {
       const cell = copyCellRef(candidate);
@@ -313,7 +348,7 @@
   }
 
   function toggleUnassignedHighlight(): void {
-    if (unassignedCells.length === 0) return;
+    if (unassignedCount === 0) return;
     highlightUnassigned = !highlightUnassigned;
   }
 
@@ -519,12 +554,56 @@
   }
 </script>
 
+{#snippet thresholdField()}
+  <label class="field-label threshold-field">
+    {t('Erkennungsschwelle')}
+    <span class="threshold-input">
+      <input
+        class="input"
+        type="range"
+        min="0"
+        max="100"
+        step="1"
+        value={thresholdPercent}
+        oninput={handleThresholdInput}
+        onchange={handleThresholdChange}
+      />
+      <span class="threshold-value">{thresholdPercent} %</span>
+    </span>
+  </label>
+{/snippet}
+
 <div class="chart-overlay-viewer assignment-viewer">
+  <StepHeader
+    headingId="assignment-heading"
+    title={t('Zuordnung')}
+    hint={t('Stickvorlage auswählen, Kästchen einem Garn zuordnen und Kandidaten prüfen.')}
+  >
+    {#snippet actions()}
+      {#if grid && isGridComplete(grid.corners) && onContinue}
+        <button
+          class="button workflow-next-button assignment-next-step"
+          type="button"
+          onclick={onContinue}
+        >
+          <Icon name="arrow-right" />
+          {t('Weiter zum Markieren')}
+        </button>
+      {/if}
+    {/snippet}
+  </StepHeader>
+
   {#if chartImages.length === 0}
-    <p class="empty-hint">{t('Für die Zuordnung wird zuerst eine Stickvorlage benötigt.')}</p>
+    <div class="empty-actions">
+      <p class="empty-hint">{t('Für die Zuordnung wird zuerst eine Stickvorlage benötigt.')}</p>
+      {#if onOpenImages}
+        <button class="button button-primary button-small" type="button" onclick={onOpenImages}>
+          {t('Zu den Bildern')}
+        </button>
+      {/if}
+    </div>
   {:else}
     <div class="assignment-toolbar">
-    <div class="assignment-controls">
       <label class="field-label image-field">
         {t('Stickvorlage')}
         <select class="input" value={selectedImage?.id ?? ''} onchange={handleImageSelect}>
@@ -534,128 +613,134 @@
         </select>
       </label>
 
-      <label class="field-label threshold-field">
-        {t('Erkennungsschwelle')}
-        <span class="threshold-input">
-          <input
-            class="input"
-            type="range"
-            min="0"
-            max="100"
-            step="1"
-            value={thresholdPercent}
-            oninput={handleThresholdInput}
-            onchange={handleThresholdChange}
-          />
-          <span class="threshold-value">{thresholdPercent} %</span>
-        </span>
-      </label>
-
-      <div class="assignment-active">
-        {#if activeFloss}
-          <ActiveFlossBadge floss={activeFloss} />
-        {:else}
-          {#if splitMode}{t('Noch kein Garn ausgewählt – bereits zugeordnete Kästchen oder Dreiecke aktivieren ihr Garn, andere Klicks in eine Ecke legen ein neues Garn an.')}{:else}{t('Noch kein Garn ausgewählt – bereits zugeordnete Kästchen aktivieren ihr Garn, andere Klicks legen ein neues Garn an.')}{/if}
-        {/if}
+      <div class="assignment-controls">
+        <div class="candidate-actions">
+          {#if grid && isGridComplete(grid.corners)}
+            <button
+              class={showUnassignedHighlight
+                ? 'button button-small active-toggle'
+                : 'button button-small'}
+              type="button"
+              aria-pressed={showUnassignedHighlight}
+              disabled={unassignedCount === 0}
+              onclick={toggleUnassignedHighlight}
+              title={t('Kästchen ohne Zuordnung im Bild hervorheben')}
+            >
+              <Icon name={showUnassignedHighlight ? 'eye-off' : 'eye'} />
+              {showUnassignedHighlight
+                ? t('Hervorhebung ausblenden')
+                : t('Nicht zugeordnete hervorheben')}
+            </button>
+          {/if}
+          <div class="assignment-mode" role="group" aria-label={t('Zuordnungsmodus')}>
+            <button
+              class={splitMode ? 'button button-small active-toggle' : 'button button-small'}
+              type="button"
+              aria-pressed={splitMode}
+              onclick={toggleSplitMode}
+              title={t('3/4-Stiche als geteilte Dreiecke an der angeklickten Kästchenecke zuordnen')}
+            >
+              <Icon name="split-cell" />
+              {t('3/4-Stich')}
+            </button>
+          </div>
+          {#if activeFloss && activeCells.length > 0}
+            <button
+              class={removeMode ? 'button button-small active-toggle' : 'button button-small'}
+              type="button"
+              aria-pressed={removeMode}
+              onclick={toggleRemoveMode}
+              title={t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen')}
+            >
+              <Icon name="minus" />
+              {t('Zuordnung entfernen')}
+            </button>
+          {/if}
+        </div>
       </div>
-    </div>
 
-    {#if grid && isGridComplete(grid.corners)}
-      <div class="assignment-progress">
-        <span class="unassigned-count" role="status" aria-live="polite">
-          {t('Noch nicht zugeordnet: {count} von {total} Kästchen', {
-            count: unassignedCells.length,
-            total: totalCells,
-          })}
-        </span>
-      </div>
-    {/if}
-
-    <div class="assignment-hint-row">
-      <div class="candidate-actions">
+      <div class="assignment-status-row">
         {#if grid && isGridComplete(grid.corners)}
-          <button
-            class={showUnassignedHighlight
-              ? 'button button-small active-toggle'
-              : 'button button-small'}
-            type="button"
-            aria-pressed={showUnassignedHighlight}
-            disabled={unassignedCells.length === 0}
-            onclick={toggleUnassignedHighlight}
-            title={t('Kästchen ohne Zuordnung im Bild hervorheben')}
-          >
-            <Icon name={showUnassignedHighlight ? 'eye-off' : 'eye'} />
-            {showUnassignedHighlight
-              ? t('Hervorhebung ausblenden')
-              : t('Nicht zugeordnete hervorheben')}
-          </button>
+          <span class="unassigned-count" role="status" aria-live="polite">
+            {t('Noch nicht zugeordnet: {count} von {total} Kästchen', {
+              count: unassignedCount,
+              total: totalCells,
+            })}
+          </span>
         {/if}
-        {#if activeFloss && candidateList.length > 0}
+        <div class="assignment-active">
+          {#if activeFloss}
+            <ActiveFlossBadge floss={activeFloss} />
+          {:else}
+            {#if splitMode}{t('Noch kein Garn ausgewählt – bereits zugeordnete Kästchen oder Dreiecke aktivieren ihr Garn, andere Klicks in eine Ecke legen ein neues Garn an.')}{:else}{t('Noch kein Garn ausgewählt – bereits zugeordnete Kästchen aktivieren ihr Garn, andere Klicks legen ein neues Garn an.')}{/if}
+          {/if}
+          <ActiveFlossPicker {flosses} {activeFlossId} onSelect={onActivateFloss} />
+        </div>
+      </div>
+
+      {#if activeFloss && candidateList.length > 0}
+        <div class="assignment-candidates-row">
           <span class="candidate-count">{t('{count} Kandidaten', { count: candidateList.length })}</span>
           <button class="button button-small" type="button" onclick={openCandidateWindow}>
             <Icon name="eye" />
             {t('Kandidaten ansehen')}
           </button>
-        {:else if activeFloss && candidateEvaluationReady && activeCells.length > 0}
-          <span class="candidate-empty-message" role="status" aria-live="polite">{t('Keine Kandidaten gefunden.')}</span>
-        {/if}
-        {#if activeFloss && activeCells.length > 0}
-          <button
-            class={removeMode ? 'button button-small active-toggle' : 'button button-small'}
-            type="button"
-            aria-pressed={removeMode}
-            onclick={toggleRemoveMode}
-            title={t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen')}
-          >
-            <Icon name="minus" />
-            {t('Entfernen')}
-          </button>
-        {/if}
-        <div class="assignment-mode" role="group" aria-label={t('Zuordnungsmodus')}>
-          <button
-            class={splitMode ? 'button button-small active-toggle' : 'button button-small'}
-            type="button"
-            aria-pressed={splitMode}
-            onclick={toggleSplitMode}
-            title={t('3/4-Stiche als geteilte Dreiecke an der angeklickten Kästchenecke zuordnen')}
-          >
-            <Icon name="split-cell" />
-            {t('3/4-Stich')}
-          </button>
         </div>
-      </div>
-      <details class="toolbar-help">
-        <summary>{t('Hinweis')}</summary>
-        <p class="assignment-hint">
-          {#if removeMode && activeFloss}
-            {t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen. Rechtsklick entfernt eine Zuordnung.')}
-          {:else if splitMode}
-            {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
-          {:else}
-            {t('Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
-          {/if}
-        </p>
-      </details>
-    </div>
+      {:else if activeFloss && candidateEvaluationReady && activeCells.length > 0}
+        <div class="assignment-candidates-row">
+          <span class="candidate-empty-message" role="status" aria-live="polite">{t('Keine Kandidaten gefunden.')}</span>
+        </div>
+      {/if}
 
-    <div class="assignment-legend" aria-label={t('Farblegende')}>
-      <span class="legend-item">
-        <span class="legend-swatch legend-active" aria-hidden="true"></span>
-        {t('Aktives Garn')}
-      </span>
-      <span class="legend-item">
-        <span class="legend-swatch legend-other" aria-hidden="true"></span>
-        {t('Andere Garne')}
-      </span>
-      <span class="legend-item">
-        <span class="legend-swatch legend-candidate" aria-hidden="true"></span>
-        {t('Kandidaten')}
-      </span>
-      <span class="legend-item">
-        <span class="legend-swatch legend-unassigned" aria-hidden="true"></span>
-        {t('Nicht zugeordnet')}
-      </span>
-    </div>
+      <div class="toolbar-meta">
+        <details class="toolbar-options">
+          <summary>{t('Optionen')}</summary>
+          <div class="toolbar-options-body">
+            {@render thresholdField()}
+            {#if onSetColoredCharts}
+              <ChartColorSetting
+                variant="compact"
+                {coloredCharts}
+                manual={coloredChartsManual}
+                hasImages={images.some((image) => image.kind === 'chart')}
+                {onSetColoredCharts}
+                {onResetColoredCharts}
+              />
+            {/if}
+          </div>
+        </details>
+        <details class="toolbar-help">
+          <summary>{t('Hinweis')}</summary>
+          <p class="assignment-hint">
+            {#if removeMode && activeFloss}
+              {t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen. Rechtsklick entfernt eine Zuordnung.')}
+            {:else if splitMode}
+              {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
+            {:else}
+              {t('Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.')}
+            {/if}
+          </p>
+        </details>
+      </div>
+
+      <div class="assignment-legend" aria-label={t('Farblegende')}>
+        <span class="legend-item">
+          <span class="legend-swatch legend-active" aria-hidden="true"></span>
+          {t('Aktives Garn')}
+        </span>
+        <span class="legend-item">
+          <span class="legend-swatch legend-other" aria-hidden="true"></span>
+          {t('Andere Garne')}
+        </span>
+        <span class="legend-item">
+          <span class="legend-swatch legend-candidate" aria-hidden="true"></span>
+          {t('Kandidaten')}
+        </span>
+        <span class="legend-item">
+          <span class="legend-swatch legend-unassigned" aria-hidden="true"></span>
+          {t('Nicht zugeordnet')}
+        </span>
+      </div>
     </div>
 
     {#if chartView.imageLoading}
@@ -690,9 +775,16 @@
           />
         {/if}
       {:else}
-        <p class="status-text">
-          {t('Für die Zuordnung wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
-        </p>
+        <div class="empty-actions">
+          <p class="status-text">
+            {t('Für die Zuordnung wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
+          </p>
+          {#if onOpenGridding}
+            <button class="button button-primary button-small" type="button" onclick={onOpenGridding}>
+              {t('Zum Raster')}
+            </button>
+          {/if}
+        </div>
         <GriddingCanvas
           src={chartView.imageUrl}
           fileName={getImageDisplayName(selectedImage)}
@@ -734,7 +826,7 @@
     </div>
 
     <p class="candidate-dialog-hint">
-      {t('Kandidaten antippen, um sie zum Verwerfen zu markieren. Eingabetaste akzeptiert die Auswahl.')}
+      {t('Kandidaten antippen, um sie zum Verwerfen zu markieren. Nicht markierte Kandidaten werden übernommen; Eingabetaste bestätigt.')}
     </p>
 
     {#if candidateList.length === 0}
@@ -805,12 +897,14 @@
         bind:this={acceptCandidatesButton}
         class="button button-primary button-small candidate-accept-button"
         type="button"
-        title={t('Akzeptieren (Eingabetaste)')}
+        title={markedCandidateCount > 0
+          ? t('Restliche Kandidaten übernehmen (Eingabetaste)')
+          : t('Alle Kandidaten übernehmen (Eingabetaste)')}
         onclick={handleAcceptReviewedCandidates}
         disabled={candidateList.length === 0}
       >
         <Icon name="check" />
-        {t('Akzeptieren')}
+        {candidateAcceptLabel}
       </button>
     </div>
   </dialog>
@@ -838,8 +932,8 @@
   .assignment-controls {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--space-3);
+    align-items: center;
+    gap: 0.6rem;
   }
 
   .toolbar-help {
@@ -869,6 +963,7 @@
 
   .image-field {
     flex: 1 1 14rem;
+    max-width: 22rem;
     min-width: 0;
   }
 
@@ -902,36 +997,68 @@
     gap: 0.35rem;
   }
 
+  .assignment-status-row,
+  .assignment-candidates-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.9rem;
+    min-width: 0;
+  }
+
   .assignment-active {
     display: flex;
-    flex: 1 1 16rem;
+    flex: 1 1 14rem;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 0.45rem 0.65rem;
     min-width: 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
   }
 
-  .assignment-hint-row {
+  .toolbar-meta {
     display: flex;
+    flex: 1 1 auto;
     flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 0.45rem 0.6rem;
+    align-items: flex-start;
+    gap: 0.35rem 0.8rem;
+    min-width: 0;
   }
 
-  .assignment-progress {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-start;
+  .toolbar-options {
+    font-size: var(--font-size-sm);
+  }
+
+  .toolbar-options summary {
+    width: fit-content;
+    cursor: pointer;
+    color: var(--color-text-muted);
+    font-weight: 600;
+    user-select: none;
+  }
+
+  .toolbar-options[open] summary {
+    margin-bottom: 0.3rem;
+    color: var(--color-text);
+  }
+
+  .toolbar-options-body {
+    display: grid;
+    gap: var(--space-3);
+    max-width: 20rem;
+  }
+
+  .empty-actions {
+    display: grid;
+    justify-items: start;
     gap: var(--space-2);
   }
 
   .unassigned-count {
-    color: var(--color-text);
+    color: var(--color-text-muted);
     font-size: var(--font-size-sm);
     font-variant-numeric: tabular-nums;
-    font-weight: 600;
   }
 
   .assignment-hint {
@@ -1164,5 +1291,16 @@
     margin-right: auto;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+  }
+
+  @media (max-width: 1100px), (pointer: coarse) {
+    .assignment-status-row {
+      display: grid;
+      gap: 0.35rem;
+    }
+
+    .assignment-active {
+      width: 100%;
+    }
   }
 </style>
