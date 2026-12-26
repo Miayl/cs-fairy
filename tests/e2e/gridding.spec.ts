@@ -2399,6 +2399,10 @@ async function placeGridChartCorners(page: Page): Promise<void> {
 
 test('guides the user through the workflow with contextual next-step actions', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-WorkflowGuide', gridChartFixture);
+  await expect(
+    page.locator('.import-panel').getByRole('button', { name: 'Weiter zum Raster', exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator('.images-next-step')).toBeVisible();
   const toGrid = page.getByRole('button', { name: 'Weiter zum Raster', exact: true });
   await expect(toGrid).toHaveClass(/workflow-next-button/);
   await toGrid.click();

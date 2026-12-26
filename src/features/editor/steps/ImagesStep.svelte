@@ -196,12 +196,6 @@
           <option value="key">{t('Legende')}</option>
         </select>
       </label>
-      {#if chartImages.length > 0 && onContinue}
-        <button class="button workflow-next-button" type="button" onclick={onContinue}>
-          <Icon name="arrow-right" />
-          {t('Weiter zum Raster')}
-        </button>
-      {/if}
       <button
         class={chartImages.length > 0 ? 'button' : 'button button-primary'}
         type="button"
@@ -332,6 +326,19 @@
       </ul>
     {/if}
   </section>
+
+  {#if chartImages.length > 0 && onContinue}
+    <div class="images-next-step">
+      <button
+        class="button workflow-next-button images-next-button"
+        type="button"
+        onclick={onContinue}
+      >
+        <Icon name="arrow-right" />
+        {t('Weiter zum Raster')}
+      </button>
+    </div>
+  {/if}
 {/if}
 
 {#if viewingImage && viewingUrl}
@@ -521,5 +528,29 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .images-next-step {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .images-next-button {
+    min-width: 12rem;
+  }
+
+  @media (max-width: 1100px), (pointer: coarse) {
+    .images-next-step {
+      margin-top: var(--space-3);
+      padding-top: var(--space-3);
+    }
+
+    .images-next-button {
+      width: 100%;
+      min-height: 2.75rem;
+    }
   }
 </style>
