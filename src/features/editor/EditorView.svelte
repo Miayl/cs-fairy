@@ -37,6 +37,7 @@
   import GitHubLink from '../../ui/GitHubLink.svelte';
   import Icon from '../../ui/Icon.svelte';
   import DisplayMenu from '../../ui/DisplayMenu.svelte';
+  import UserGuideLink from '../../ui/UserGuideLink.svelte';
   import SyncControl from '../sync/SyncControl.svelte';
   import { ProjectEditorController } from './ProjectEditorController.svelte.ts';
   import { chartSelectionStorageKey } from './chart-selection-storage';
@@ -797,6 +798,7 @@
           {/if}
         </div>
 
+        <UserGuideLink section={activeStep} />
         <DisplayMenu />
         <SyncControl {syncService} />
 

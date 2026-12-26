@@ -244,6 +244,8 @@ const EN: Record<string, string> = {
   Hinweis: 'Hint',
   Anzeige: 'Display',
   'Sprache und Farbschema': 'Language and color scheme',
+  'Benutzerhandbuch öffnen': 'Open user guide',
+  'Benutzerhandbuch zu {section} öffnen': 'Open user guide for {section}',
   Anlegen: 'Create',
   'Wird angelegt …': 'Creating …',
   'Projekt {name} öffnen': 'Open project {name}',

@@ -508,6 +508,68 @@ test('links to the GitHub repository from projects and editor views', async ({ p
   await expect(editorLink).toHaveAttribute('target', '_blank');
 });
 
+test('links context-aware user guides from projects and every editor step', async ({ page }) => {
+  await page.goto('/');
+  const startGuide = page.getByRole('link', { name: 'Benutzerhandbuch öffnen', exact: true });
+  await expect(startGuide).toHaveAttribute(
+    'href',
+    'https://github.com/Miayl/cs-fairy/wiki/User-de',
+  );
+  await expect(startGuide).toHaveAttribute('title', 'Benutzerhandbuch öffnen');
+  await expect(startGuide).toHaveAttribute('target', '_blank');
+  await expect(startGuide).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(startGuide.locator('svg[data-icon="help"]')).toBeVisible();
+  await expect(startGuide).toHaveText('');
+
+  await page
+    .getByRole('group', { name: 'Sprache', exact: true })
+    .getByRole('button', { name: 'English', exact: true })
+    .click();
+  const englishStartGuide = page.getByRole('link', { name: 'Open user guide', exact: true });
+  await expect(englishStartGuide).toHaveAttribute(
+    'href',
+    'https://github.com/Miayl/cs-fairy/wiki/User',
+  );
+  await expect(englishStartGuide).toHaveAttribute('title', 'Open user guide');
+  await page
+    .getByRole('group', { name: 'Language', exact: true })
+    .getByRole('button', { name: 'Deutsch', exact: true })
+    .click();
+
+  await createProjectWithChart(page, 'E2E-UserGuideLinks');
+  const editorGuide = page.locator('.editor-header a.guide-link');
+  const steps = [
+    ['Bilder', 'Benutzerhandbuch zu Bilder öffnen', 'User-Images-de'],
+    ['Raster', 'Benutzerhandbuch zu Raster öffnen', 'User-Grid-de'],
+    ['Zuordnung', 'Benutzerhandbuch zu Zuordnung öffnen', 'User-Assignment-de'],
+    ['Markieren', 'Benutzerhandbuch zu Markieren öffnen', 'User-Marking-de'],
+    ['Statistiken', 'Benutzerhandbuch zu Statistiken öffnen', 'User-Statistics-de'],
+    ['Exportieren', 'Benutzerhandbuch zu Exportieren öffnen', 'User-Export-de'],
+  ] as const;
+  for (const [step, label, pageName] of steps) {
+    if (step !== 'Bilder') {
+      await page.getByRole('button', { name: step, exact: true }).click();
+    }
+    await expect(editorGuide).toHaveAttribute(
+      'href',
+      `https://github.com/Miayl/cs-fairy/wiki/${pageName}`,
+    );
+    await expect(editorGuide).toHaveAccessibleName(label);
+    await expect(editorGuide).toHaveAttribute('title', label);
+  }
+
+  await page
+    .locator('.editor-header')
+    .getByRole('group', { name: 'Sprache', exact: true })
+    .getByRole('button', { name: 'English', exact: true })
+    .click();
+  await expect(editorGuide).toHaveAttribute(
+    'href',
+    'https://github.com/Miayl/cs-fairy/wiki/User-Export',
+  );
+  await expect(editorGuide).toHaveAccessibleName('Open user guide for Export');
+});
+
 test('renames an image and stores a description with undo and persistence', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-ImageDetails', chartFixture);
   const imageCard = page.locator('.image-card').first();
