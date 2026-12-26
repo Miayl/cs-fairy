@@ -643,7 +643,6 @@ test('rotates images from the card and lightbox with undo, persistence and grid 
   const original = await readStageImageInfo(page);
   expect(original).toMatchObject({ width: 320, height: 240 });
   await placeFourCorners(page);
-  await selectStraightenPhase(page);
   await page.getByRole('button', { name: 'Begradigen', exact: true }).click();
   await expect(
     page.getByRole('button', { name: 'Begradigung zurücksetzen', exact: true }),
@@ -2047,8 +2046,10 @@ test('straightens chart image non-destructively and keeps it in later steps', as
   await expect(page.locator('.image-stage img')).toBeVisible();
 
   const phases = page.getByRole('group', { name: 'Raster-Phasen' });
-  const straightenPhase = phases.getByRole('button', { name: '5 Begradigen', exact: true });
-  await expect(straightenPhase).toBeDisabled();
+  const straightenButton = page.getByRole('button', { name: 'Begradigen', exact: true });
+  await expect(straightenButton).toBeDisabled();
+  await expect(straightenButton).toHaveClass(/button-primary/);
+  await expect(straightenButton.locator('svg')).toHaveAttribute('data-icon', 'straighten');
 
   const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
   const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
@@ -2057,9 +2058,6 @@ test('straightens chart image non-destructively and keeps it in later steps', as
   await rowsInput.fill('25');
   await rowsInput.press('Tab');
   await placeFourCorners(page);
-  await expect(straightenPhase).toBeEnabled();
-  await straightenPhase.click();
-  const straightenButton = page.getByRole('button', { name: 'Begradigen', exact: true });
   await expect(straightenButton).toBeEnabled();
 
   const readImageInfo = () =>
@@ -2092,7 +2090,7 @@ test('straightens chart image non-destructively and keeps it in later steps', as
   expect(rectified.height).toBeLessThan(original.height);
   await expect(page.locator('.major-line-handle')).toHaveCount(0);
   await expect(page.locator('.grid-line')).toHaveCount(48);
-  await expect(page.locator('.canvas-hint')).toContainText('Bild ist begradigt');
+  await expect(page.locator('.canvas-hint')).toContainText('Raster: 25 Spalten × 25 Zeilen.');
 
   const originalViewButton = page.getByRole('button', { name: 'Originalansicht', exact: true });
   await expect(originalViewButton).toBeVisible();
@@ -2139,7 +2137,6 @@ test('straightens chart image non-destructively and keeps it in later steps', as
   await expect(firstVerticalLine).toHaveClass(/selected/);
   await firstVerticalLine.focus();
   await page.keyboard.press('ArrowRight');
-  await selectStraightenPhase(page);
   await page.getByRole('button', { name: 'Begradigte Ansicht', exact: true }).click();
   await page.waitForFunction((previousSource) => {
     const image = document.querySelector('.image-stage img');
@@ -2203,7 +2200,6 @@ test('persists rectified images and reuses them in Raster, Zuordnung and Markier
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   await placeFourCorners(page);
   const original = await readStageImageInfo(page);
-  await selectStraightenPhase(page);
   await page.getByRole('button', { name: 'Begradigen', exact: true }).click();
   await expect(
     page.getByRole('button', { name: 'Begradigung zurücksetzen', exact: true }),
@@ -2259,7 +2255,6 @@ test('uses the straightened chart image for marking even when straightening is o
   await createProjectWithImage(page, 'E2E-MarkingStraightened', gridChartFixture);
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   await placeGridChartCorners(page);
-  await selectStraightenPhase(page);
   await expect(page.getByRole('button', { name: 'Begradigen', exact: true })).toHaveAttribute(
     'aria-pressed',
     'false',
@@ -2306,7 +2301,6 @@ test('exports and imports cached rectified images in .csfairy archives', async (
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   await placeFourCorners(page);
   const original = await readStageImageInfo(page);
-  await selectStraightenPhase(page);
   await page.getByRole('button', { name: 'Begradigen', exact: true }).click();
   await expect(
     page.getByRole('button', { name: 'Begradigung zurücksetzen', exact: true }),
@@ -2375,17 +2369,13 @@ test('exports and imports cached rectified images in .csfairy archives', async (
 
 async function selectGridPhase(
   page: Page,
-  phase: '1 Ecken setzen' | '2 Dicke Linien' | '3 Kreuzungen' | '4 Wellenpunkte' | '5 Begradigen',
+  phase: '1 Ecken setzen' | '2 Dicke Linien' | '3 Kreuzungen' | '4 Wellenpunkte',
 ): Promise<void> {
   const button = page
     .getByRole('group', { name: 'Raster-Phasen' })
     .getByRole('button', { name: phase, exact: true });
   await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'true');
-}
-
-async function selectStraightenPhase(page: Page): Promise<void> {
-  await selectGridPhase(page, '5 Begradigen');
 }
 
 async function placeGridChartCorners(page: Page): Promise<void> {
@@ -2494,7 +2484,7 @@ test('guides the user through the workflow with contextual next-step actions', a
   await expect(page.getByRole('button', { name: 'Weiter zum Export', exact: true })).toHaveCount(0);
 });
 
-test('switches freely between the five grid editing phases', async ({ page }) => {
+test('switches freely between the four grid editing phases', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-GridPhases', gridChartFixture);
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   const phases = page.getByRole('group', { name: 'Raster-Phasen' });
@@ -2502,17 +2492,17 @@ test('switches freely between the five grid editing phases', async ({ page }) =>
   const linesPhase = phases.getByRole('button', { name: '2 Dicke Linien', exact: true });
   const intersectionsPhase = phases.getByRole('button', { name: '3 Kreuzungen', exact: true });
   const wavesPhase = phases.getByRole('button', { name: '4 Wellenpunkte', exact: true });
-  const straightenPhase = phases.getByRole('button', { name: '5 Begradigen', exact: true });
+  const straightenButton = page.getByRole('button', { name: 'Begradigen', exact: true });
   await expect(cornersPhase).toHaveAttribute('aria-pressed', 'true');
   await expect(linesPhase).toBeDisabled();
   await expect(intersectionsPhase).toBeDisabled();
   await expect(wavesPhase).toBeDisabled();
-  await expect(straightenPhase).toBeDisabled();
   await expect(cornersPhase.locator('svg[data-icon="corners"]')).toBeVisible();
   await expect(linesPhase.locator('svg[data-icon="bold-lines"]')).toBeVisible();
   await expect(intersectionsPhase.locator('svg[data-icon="intersections"]')).toBeVisible();
   await expect(wavesPhase.locator('svg[data-icon="waves"]')).toBeVisible();
-  await expect(straightenPhase.locator('svg[data-icon="straighten"]')).toBeVisible();
+  await expect(straightenButton).toBeDisabled();
+  await expect(straightenButton).toHaveClass(/button-primary/);
   const moveButton = page.getByRole('button', { name: 'Verschieben', exact: true });
   await expect(moveButton).toBeVisible();
   await expect(moveButton).toBeDisabled();
@@ -2521,7 +2511,7 @@ test('switches freely between the five grid editing phases', async ({ page }) =>
   await expect(linesPhase).toHaveAttribute('aria-pressed', 'true');
   await expect(intersectionsPhase).toBeEnabled();
   await expect(wavesPhase).toBeEnabled();
-  await expect(straightenPhase).toBeEnabled();
+  await expect(straightenButton).toBeEnabled();
   await expect(moveButton).toBeVisible();
   await expect(moveButton).toBeEnabled();
   await expect(moveButton).toHaveAttribute('aria-pressed', 'true');
@@ -2545,12 +2535,6 @@ test('switches freely between the five grid editing phases', async ({ page }) =>
   await expect(moveButton).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Wellenmodus', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toHaveCount(0);
-
-  await straightenPhase.click();
-  await expect(straightenPhase).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.canvas-hint')).toContainText('Mit „Begradigen“');
-  await expect(page.getByRole('button', { name: 'Begradigen', exact: true })).toBeVisible();
-  await expect(moveButton).toHaveCount(0);
 
   await cornersPhase.click();
   await expect(cornersPhase).toHaveAttribute('aria-pressed', 'true');

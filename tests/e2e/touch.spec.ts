@@ -896,10 +896,14 @@ test('shows guided grid progress and phase tools on touch', async ({ page }) => 
     'aria-pressed',
     'true',
   );
-  const straightenPhase = phases.getByRole('button', { name: '5 Begradigen', exact: true });
-  await expect(straightenPhase).toBeEnabled();
-  const straightenPhaseBox = await straightenPhase.boundingBox();
-  expect(straightenPhaseBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  const straightenButton = page
+    .getByRole('group', { name: 'Bild begradigen' })
+    .getByRole('button', { name: 'Begradigen', exact: true });
+  await expect(straightenButton).toBeVisible();
+  await expect(straightenButton).toBeEnabled();
+  await expect(straightenButton).toHaveClass(/button-primary/);
+  const straightenBox = await straightenButton.boundingBox();
+  expect(straightenBox?.height ?? 0).toBeGreaterThanOrEqual(43);
   await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',

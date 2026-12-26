@@ -1128,14 +1128,6 @@
   );
   const hintText = $derived.by(() => {
     if (!showOverlay) return t('Rasterhilfe ist ausgeblendet.');
-    if (phase === 'straighten') {
-      if (!straighteningEnabled) {
-        return t('Mit „Begradigen“ wird das Bild anhand des Rasters nicht-destruktiv ausgerichtet; das Originalbild bleibt erhalten.');
-      }
-      return straightenedView
-        ? t('Bild ist begradigt. „Originalansicht“ zeigt das bearbeitbare Rasterbild; „Begradigung zurücksetzen“ stellt das Original wieder her.')
-        : t('Bild ist begradigt. „Begradigte Ansicht“ zeigt das Ergebnis; „Begradigung zurücksetzen“ stellt das Original wieder her.');
-    }
     if (intersectionMode) {
       return t('Kreuzungen verschieben: Punkt auswählen, dann ziehen (Esc beendet).');
     }
@@ -1635,15 +1627,15 @@
   }
 
   function selectPhase(next: GridPhase): void {
-    if (phase === next) return;
-    if (next !== 'corners' && placedCount < 4) return;
     if (readOnly) {
-      if (next !== 'straighten') onRequestEditPhase?.(next);
+      if (next !== 'corners' && placedCount < 4) return;
+      onRequestEditPhase?.(next);
       return;
     }
+    if (phase === next) return;
+    if (next !== 'corners' && placedCount < 4) return;
     if (next === 'intersections' && !canIntersectionMode) return;
     if (next === 'waves' && !canWaveMode) return;
-    if (next === 'straighten' && !onToggleStraightening) return;
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
@@ -1663,13 +1655,6 @@
       lineAdjustMode = null;
       editMode = canEditElements;
       phase = 'lines';
-      setStageCursor('');
-      return;
-    }
-    if (next === 'straighten') {
-      lineAdjustMode = null;
-      editMode = false;
-      phase = 'straighten';
       setStageCursor('');
       return;
     }
@@ -3014,19 +2999,6 @@
           <Icon name="waves" />
           {t('4 Wellenpunkte')}
         </button>
-        <button
-          class={phase === 'straighten' ? 'button button-small phase-button active' : 'button button-small phase-button'}
-          type="button"
-          aria-pressed={phase === 'straighten'}
-          disabled={placedCount < 4 || !onToggleStraightening}
-          onclick={() => selectPhase('straighten')}
-          title={placedCount < 4 || !onToggleStraightening
-            ? t('Zuerst alle 4 Ecken setzen')
-            : t('Bild anhand des Rasters nicht-destruktiv begradigen')}
-        >
-          <Icon name="straighten" />
-          {t('5 Begradigen')}
-        </button>
       </div>
     {/if}
     <div class="canvas-actions">
@@ -3134,37 +3106,43 @@
               {t('Zurücksetzen')}
             </button>
           {/if}
-        {:else if phase === 'straighten' && onToggleStraightening}
-          <button
-            class={straighteningEnabled
-              ? 'button button-small active-toggle'
-              : 'button button-small button-primary'}
-            type="button"
-            onclick={toggleStraightening}
-            aria-pressed={straighteningEnabled}
-            title={straighteningEnabled
-              ? t('Begradigung zurücksetzen (Originalbild bleibt erhalten)')
-              : t('Bild anhand des Rasters nicht-destruktiv begradigen')}
-          >
-            <Icon name={straighteningEnabled ? 'rotate-ccw' : 'straighten'} />
-            {straighteningEnabled ? t('Begradigung zurücksetzen') : t('Begradigen')}
-          </button>
-          {#if straighteningEnabled && onToggleStraightenedView}
-            <button
-              class="button button-small"
-              type="button"
-              onclick={toggleStraightenedView}
-              title={straightenedView
-                ? t('Zur bearbeitbaren Originalansicht wechseln (Begradigung bleibt erhalten)')
-                : t('Bereits berechnete begradigte Ansicht anzeigen')}
-            >
-              <Icon name={straightenedView ? 'pencil' : 'straighten'} />
-              {straightenedView ? t('Originalansicht') : t('Begradigte Ansicht')}
-            </button>
-          {/if}
         {/if}
       </div>
       <div class="canvas-actions-secondary">
+        {#if onToggleStraightening}
+          <div class="straighten-controls" role="group" aria-label={t('Bild begradigen')}>
+            <button
+              class={straighteningEnabled
+                ? 'button button-small active-toggle straighten-button'
+                : 'button button-small button-primary straighten-button'}
+              type="button"
+              onclick={toggleStraightening}
+              disabled={placedCount < 4}
+              aria-pressed={straighteningEnabled}
+              title={placedCount < 4
+                ? t('Zuerst alle 4 Ecken setzen')
+                : straighteningEnabled
+                  ? t('Begradigung zurücksetzen (Originalbild bleibt erhalten)')
+                  : t('Bild anhand des Rasters nicht-destruktiv begradigen')}
+            >
+              <Icon name={straighteningEnabled ? 'rotate-ccw' : 'straighten'} />
+              {straighteningEnabled ? t('Begradigung zurücksetzen') : t('Begradigen')}
+            </button>
+            {#if straighteningEnabled && onToggleStraightenedView}
+              <button
+                class="button button-small"
+                type="button"
+                onclick={toggleStraightenedView}
+                title={straightenedView
+                  ? t('Zur bearbeitbaren Originalansicht wechseln (Begradigung bleibt erhalten)')
+                  : t('Bereits berechnete begradigte Ansicht anzeigen')}
+              >
+                <Icon name={straightenedView ? 'pencil' : 'straighten'} />
+                {straightenedView ? t('Originalansicht') : t('Begradigte Ansicht')}
+              </button>
+            {/if}
+          </div>
+        {/if}
         <button
           class="button button-small"
           type="button"
@@ -3270,6 +3248,21 @@
 
   .canvas-actions-secondary {
     margin-left: auto;
+  }
+
+  .straighten-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .straighten-button {
+    font-weight: 700;
+  }
+
+  .straighten-button:not(.active-toggle):not(:disabled) {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 22%, transparent);
   }
 
     .canvas-hint {

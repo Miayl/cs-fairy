@@ -475,19 +475,13 @@ const EN: Record<string, string> = {
   'Bild und Rastergröße': 'Image and grid size',
   'Ansicht und Begradigung': 'View and straightening',
   'Raster zurücksetzen': 'Reset grid',
-  'Mit „Begradigen“ wird das Bild anhand des Rasters nicht-destruktiv ausgerichtet; das Originalbild bleibt erhalten.':
-    '“Straighten” aligns the image non-destructively using the grid; the original image is preserved.',
-  'Bild ist begradigt. „Originalansicht“ zeigt das bearbeitbare Rasterbild; „Begradigung zurücksetzen“ stellt das Original wieder her.':
-    'Image is straightened. “Original view” shows the editable grid image; “Reset straightening” restores the original.',
-  'Bild ist begradigt. „Begradigte Ansicht“ zeigt das Ergebnis; „Begradigung zurücksetzen“ stellt das Original wieder her.':
-    'Image is straightened. “Straightened view” shows the result; “Reset straightening” restores the original.',
+  'Bild begradigen': 'Straighten image',
   Feinjustierung: 'Fine adjustment',
   'Raster-Phasen': 'Grid phases',
   '1 Ecken setzen': '1 Set corners',
   '2 Dicke Linien': '2 Bold lines',
   '3 Kreuzungen': '3 Intersections',
   '4 Wellenpunkte': '4 Wave points',
-  '5 Begradigen': '5 Straighten',
   'Ecken setzen oder verschieben': 'Set or move corners',
   'Dicke Linien verschieben, hinzufügen oder löschen': 'Move, add or remove bold lines',
   'Zuerst alle 4 Ecken setzen': 'Set all 4 corners first',

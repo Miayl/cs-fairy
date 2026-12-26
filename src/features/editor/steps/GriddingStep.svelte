@@ -198,11 +198,6 @@
   $effect(() => {
     const imageId = selectedImage?.id ?? null;
     if (!imageId) return;
-    if (isStraightenedView) {
-      phaseImageId = imageId;
-      if (gridPhase !== 'straighten') gridPhase = 'straighten';
-      return;
-    }
     if (!grid || !isGridComplete(grid.corners)) {
       phaseImageId = imageId;
       if (gridPhase !== 'corners') gridPhase = 'corners';
@@ -393,7 +388,6 @@
     if (nextEnabled) {
       rasterView = 'straightened';
       saveRasterView(rasterView);
-      gridPhase = 'straighten';
     }
     onSetGridStraightening(selectedImage.id, nextEnabled);
   }
@@ -404,7 +398,6 @@
   }
 
   function handleRequestEditPhase(next: GridPhase): void {
-    if (next === 'straighten') return;
     gridPhase = next;
     if (isStraightenedView) handleToggleRasterView();
   }

@@ -1,1 +1,1 @@
-export type GridPhase = 'corners' | 'lines' | 'intersections' | 'waves' | 'straighten';
+export type GridPhase = 'corners' | 'lines' | 'intersections' | 'waves';

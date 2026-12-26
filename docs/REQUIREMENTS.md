@@ -520,10 +520,13 @@ step 2).
     (also for mixed block sizes such as
     3 rows followed by 10 rows; small systematic drift is
     rounded to multiples of 10) and clipped at the deformed frame.
-  - Guided five-phase toolbar: **1 Set corners**, **2 Bold lines**,
-    **3 Intersections**, **4 Wave points**, **5 Straighten**. Phases 2–5 are
+  - Guided four-phase toolbar: **1 Set corners**, **2 Bold lines**,
+    **3 Intersections**, **4 Wave points**. Phases 2–4 and straightening are
     enabled after all four corners are set; the active phase's hint is shown
     on its own line above the buttons, followed by phase-specific actions.
+    The highlighted **Straighten** action (including reset and original /
+    straightened view toggle once active) sits with the image-view controls
+    on the right side of the canvas toolbar and stays available in every phase.
   - Two layers in colorblind-friendly Okabe-Ito colors: blue local
     wave points on thick lines and frame blocks (double-click deletes)
     as well as vermilion intersections and free border nodes; newly created
@@ -531,9 +534,9 @@ step 2).
   - Non-destructive image straightening via canvas from corners/perspective,
     moved thick lines, local waves/curves, intersections,
     border shifts/waves and warp mesh. Toggleable editable
-    original view and read-only straightened view; the straightening action
-    and view toggle live in phase **5 Straighten**, and phase tabs remain
-    available in the straightened view to return to editing; the straightened
+    original view and read-only straightened view; phase tabs remain
+    available in the straightened view to return to editing, and the
+    straightened
     PNG is stored in IndexedDB (`rectifiedImages`) matching the grid geometry,
     kept in memory (LRU) and reused in Grid,
     Assignment and Marking without recalculation. Assignment and Marking
