@@ -2044,8 +2044,21 @@
         const position = Math.min(0.95, Math.max(0.05, side.localT));
         event.preventDefault();
         event.stopPropagation();
-        clearWarpSelection();
+        const lineWaves =
+          side.axis === 'vertical'
+            ? verticalMajorWaves[side.lineIndex]
+            : horizontalMajorWaves[side.lineIndex];
+        const waveIndex = lineWaves?.length ?? 0;
         onAddMajorLineWavePoint?.(side.axis, side.lineIndex, side.segmentIndex, position);
+        if (lineWaves && onAddMajorLineWavePoint) {
+          selectedWarpTarget = {
+            kind: 'wave',
+            axis: side.axis,
+            lineIndex: side.lineIndex,
+            waveIndex,
+          };
+          hoveredMajorLine = null;
+        }
         return;
       }
       if (onAddGridBoundaryWavePoint) {
@@ -2059,8 +2072,10 @@
           );
           event.preventDefault();
           event.stopPropagation();
-          clearWarpSelection();
+          const waveIndex = boundaryWaves[boundary.edge].length;
           onAddGridBoundaryWavePoint(boundary.edge, position);
+          selectedWarpTarget = { kind: 'boundaryWave', edge: boundary.edge, waveIndex };
+          hoveredMajorLine = null;
         }
       }
       return;

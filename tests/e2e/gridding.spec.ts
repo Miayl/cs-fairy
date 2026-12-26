@@ -1451,23 +1451,8 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
   const waveHandle = page.getByRole('button', {
     name: 'Wellenpunkt vertikal 1 Nr. 1 verschieben',
   });
-  await expect(waveHandle).not.toHaveClass(/selected/);
-  const handleBox = await waveHandle.boundingBox();
-  expect(handleBox).not.toBeNull();
-  if (!handleBox) return;
-  const centerX = handleBox.x + handleBox.width / 2;
-  const centerY = handleBox.y + handleBox.height / 2;
-  // First drag selects the wave point without moving it.
-  await page.mouse.move(centerX, centerY);
-  await page.mouse.down();
-  await expect(page.locator('.corner-loupe')).toBeVisible();
-  const selectedLoupeStyle = await page.locator('.corner-loupe').getAttribute('style');
-  expect(selectedLoupeStyle).not.toContain('NaN');
-  expect(selectedLoupeStyle).toMatch(/background-position: -?\d+(?:\.\d+)?px -?\d+(?:\.\d+)?px/);
-  await page.mouse.move(centerX + 28, centerY, { steps: 5 });
-  await page.mouse.up();
   await expect(waveHandle).toHaveClass(/selected/);
-  await expect(firstLine).toHaveAttribute('points', initialFirst ?? '');
+  await expect(waveHandle).toHaveAttribute('aria-pressed', 'true');
 
   await page.getByRole('button', { name: 'Ausblenden', exact: true }).click();
   await expect(page.locator('.wave-handle')).toHaveCount(0);
@@ -1487,6 +1472,10 @@ test('adds local wave points on thick lines and supports undo/redo, reset and pe
   const selectedY = selectedBox.y + selectedBox.height / 2;
   await page.mouse.move(selectedX, selectedY);
   await page.mouse.down();
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  const selectedLoupeStyle = await page.locator('.corner-loupe').getAttribute('style');
+  expect(selectedLoupeStyle).not.toContain('NaN');
+  expect(selectedLoupeStyle).toMatch(/background-position: -?\d+(?:\.\d+)?px -?\d+(?:\.\d+)?px/);
   await page.mouse.move(selectedX + 28, selectedY, { steps: 5 });
   await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.up();
@@ -1562,9 +1551,8 @@ test('adds wave points on horizontal lines including the bottommost', async ({ p
   const waveHandle = page.getByRole('button', {
     name: 'Wellenpunkt horizontal 2 Nr. 1 verschieben',
   });
-  await waveHandle.click();
   await expect(waveHandle).toHaveClass(/selected/);
-  await expect(page.locator('.corner-loupe')).toBeVisible();
+  await expect(waveHandle).toHaveAttribute('aria-pressed', 'true');
   const box = await waveHandle.boundingBox();
   expect(box).not.toBeNull();
   if (!box) return;
@@ -1630,7 +1618,8 @@ test('adds blue wave points on the outer grid boundary and supports undo/redo, d
     name: 'Wellenpunkt Rahmen unten Nr. 1 verschieben',
   });
   await expect(waveHandle).toBeVisible();
-  await expect(waveHandle).not.toHaveClass(/selected/);
+  await expect(waveHandle).toHaveClass(/selected/);
+  await expect(waveHandle).toHaveAttribute('aria-pressed', 'true');
   const clickedBoundary = await bottomBoundary.getAttribute('points');
 
   const box = await waveHandle.boundingBox();
@@ -1638,25 +1627,10 @@ test('adds blue wave points on the outer grid boundary and supports undo/redo, d
   if (!box) return;
   const centerX = box.x + box.width / 2;
   const centerY = box.y + box.height / 2;
-  // First drag selects the boundary wave point without moving it.
   await page.mouse.move(centerX, centerY);
   await page.mouse.down();
   await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.move(centerX, centerY - 24, { steps: 5 });
-  await page.mouse.up();
-  await expect(waveHandle).toHaveClass(/selected/);
-  await expect(bottomBoundary).toHaveAttribute('points', clickedBoundary ?? '');
-
-  // Dragging the selected point moves it.
-  const selectedBox = await waveHandle.boundingBox();
-  expect(selectedBox).not.toBeNull();
-  if (!selectedBox) return;
-  const selectedX = selectedBox.x + selectedBox.width / 2;
-  const selectedY = selectedBox.y + selectedBox.height / 2;
-  await page.mouse.move(selectedX, selectedY);
-  await page.mouse.down();
-  await page.mouse.move(selectedX, selectedY - 24, { steps: 5 });
-  await expect(page.locator('.corner-loupe')).toBeVisible();
   await page.mouse.up();
   await expect(bottomBoundary).not.toHaveAttribute('points', clickedBoundary ?? '');
   const draggedBoundary = await bottomBoundary.getAttribute('points');
