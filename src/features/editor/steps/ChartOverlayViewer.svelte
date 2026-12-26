@@ -336,16 +336,18 @@
             })}
           </span>
         {/if}
-        {#if activeFloss}
-          <span class="marking-active-floss">
-            <ActiveFlossBadge floss={activeFloss} />
-          </span>
-        {:else}
-          <span class="marking-active-floss muted">{t('Kein Garn aktiv')}</span>
-        {/if}
-        {#if onActivateFloss}
-          <ActiveFlossPicker {flosses} {activeFlossId} onSelect={onActivateFloss} />
-        {/if}
+        <div class="marking-active">
+          {#if activeFloss}
+            <span class="marking-active-floss">
+              <ActiveFlossBadge floss={activeFloss} />
+            </span>
+          {:else}
+            <span class="marking-active-floss muted">{t('Kein Garn aktiv')}</span>
+          {/if}
+          {#if onActivateFloss}
+            <ActiveFlossPicker {flosses} {activeFlossId} onSelect={onActivateFloss} />
+          {/if}
+        </div>
       </div>
 
       <div class="toolbar-meta">
@@ -464,6 +466,14 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.45rem 0.9rem;
+    min-width: 0;
+  }
+
+  .marking-active {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.65rem;
     min-width: 0;
   }
 
@@ -604,5 +614,16 @@
   .status-text {
     margin: 0;
     color: var(--color-text-muted);
+  }
+
+  @media (max-width: 1100px), (pointer: coarse) {
+    .marking-status-row {
+      display: grid;
+      gap: 0.35rem;
+    }
+
+    .marking-active {
+      width: 100%;
+    }
   }
 </style>

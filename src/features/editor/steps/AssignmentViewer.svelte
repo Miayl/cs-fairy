@@ -1288,4 +1288,15 @@
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
   }
+
+  @media (max-width: 1100px), (pointer: coarse) {
+    .assignment-status-row {
+      display: grid;
+      gap: 0.35rem;
+    }
+
+    .assignment-active {
+      width: 100%;
+    }
+  }
 </style>

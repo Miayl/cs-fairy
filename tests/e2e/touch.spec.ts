@@ -990,9 +990,55 @@ test('switches the active floss from the sticky touch toolbar', async ({ page })
   await pickerDialog.getByRole('button', { name: /111/ }).click();
   await expect(pickerDialog).not.toBeVisible();
   await expect(page.locator('.assignment-active')).toContainText('111');
+  const assignmentStatusRow = page.locator('.assignment-toolbar .assignment-status-row');
+  const assignmentCountBox = await assignmentStatusRow.locator('.unassigned-count').boundingBox();
+  const assignmentActiveBox = await assignmentStatusRow.locator('.assignment-active').boundingBox();
+  const assignmentBadgeBox = await assignmentStatusRow.locator('.active-floss-badge').boundingBox();
+  const assignmentPickerBox = await assignmentStatusRow
+    .locator('.active-floss-picker button')
+    .boundingBox();
+  expect(assignmentCountBox).not.toBeNull();
+  expect(assignmentActiveBox).not.toBeNull();
+  expect(assignmentBadgeBox).not.toBeNull();
+  expect(assignmentPickerBox).not.toBeNull();
+  if (assignmentCountBox && assignmentActiveBox && assignmentBadgeBox && assignmentPickerBox) {
+    expect(assignmentActiveBox.y).toBeGreaterThanOrEqual(
+      assignmentCountBox.y + assignmentCountBox.height - 1,
+    );
+    expect(
+      Math.abs(
+        assignmentBadgeBox.y +
+          assignmentBadgeBox.height / 2 -
+          (assignmentPickerBox.y + assignmentPickerBox.height / 2),
+      ),
+    ).toBeLessThan(16);
+  }
 
   await page.getByRole('button', { name: 'Markieren', exact: true }).click();
   await expect(page.locator('.marking-active-floss')).toContainText('111');
+  const markingStatusRow = page.locator('.marking-toolbar .marking-status-row');
+  const markingCountBox = await markingStatusRow.locator('.marking-count').boundingBox();
+  const markingActiveBox = await markingStatusRow.locator('.marking-active').boundingBox();
+  const markingBadgeBox = await markingStatusRow.locator('.active-floss-badge').boundingBox();
+  const markingPickerBox = await markingStatusRow
+    .locator('.active-floss-picker button')
+    .boundingBox();
+  expect(markingCountBox).not.toBeNull();
+  expect(markingActiveBox).not.toBeNull();
+  expect(markingBadgeBox).not.toBeNull();
+  expect(markingPickerBox).not.toBeNull();
+  if (markingCountBox && markingActiveBox && markingBadgeBox && markingPickerBox) {
+    expect(markingActiveBox.y).toBeGreaterThanOrEqual(
+      markingCountBox.y + markingCountBox.height - 1,
+    );
+    expect(
+      Math.abs(
+        markingBadgeBox.y +
+          markingBadgeBox.height / 2 -
+          (markingPickerBox.y + markingPickerBox.height / 2),
+      ),
+    ).toBeLessThan(16);
+  }
   await page.locator('.marking-toolbar .active-floss-picker button').click();
   const markingPicker = page.getByRole('dialog', { name: 'Garn wechseln', exact: true });
   await markingPicker.getByRole('searchbox').fill('222');
