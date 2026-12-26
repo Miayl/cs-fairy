@@ -937,8 +937,7 @@ const EN: Record<string, string> = {
     'Symbol of dismissed candidate number {number}',
   'Symbol weicht ab ({percent} %)': 'Symbol differs ({percent} %)',
   'Symbol ähnlich {percent} %': 'Symbol similar {percent} %',
-  'Verworfenen Kandidaten groß ansehen: {label}':
-    'View dismissed candidate enlarged: {label}',
+  'Verworfenen Kandidaten groß ansehen: {label}': 'View dismissed candidate enlarged: {label}',
   'Verworfenen Kandidaten {label} entfernen': 'Remove dismissed candidate {label}',
   'Vorhandenes Symbol-Icon durch das Legenden-Icon ersetzen':
     'Replace existing symbol icon with the legend icon',
