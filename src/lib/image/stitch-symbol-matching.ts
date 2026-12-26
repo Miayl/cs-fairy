@@ -13,7 +13,7 @@ export interface StitchSymbolSuggestion {
   similarity: number;
 }
 
-export const RECOGNIZED_SYMBOL_SIMILARITY_THRESHOLD = 0.5;
+export const RECOGNIZED_SYMBOL_SIMILARITY_THRESHOLD = 0.3;
 
 export function hasRecognizedSymbolSuggestion(
   suggestions: readonly Pick<StitchSymbolSuggestion, 'similarity'>[],
