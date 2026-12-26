@@ -187,7 +187,7 @@
   <StepHeader
     headingId="export-heading"
     title={t('Export')}
-    hint={`${t('Alle Stickvorlagen kommen in eine PDF. Passen Legende und erstes Chart gemeinsam auf Seite 1, teilen sie sich diese; sonst bleibt die Legende allein. Vollständig zugeordnete Charts werden als sauberes Symbolraster exportiert, sonst als begradigtes Bild.')} ${t('Die XSD fasst alle Chartbilder des Projekts in einer Datei zusammen.')}`}
+    hint={t('Alle Stickvorlagen werden als eine PDF exportiert; die XSD fasst alle Charts in einer Datei zusammen.')}
     hintClass="export-hint"
   />
   <section class="export-panel" aria-labelledby="export-heading">

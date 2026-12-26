@@ -823,6 +823,8 @@ const EN: Record<string, string> = {
   'Alle Stickvorlagen kommen in eine PDF. Passen Legende und erstes Chart gemeinsam auf Seite 1, teilen sie sich diese; sonst bleibt die Legende allein. Vollständig zugeordnete Charts werden als sauberes Symbolraster exportiert, sonst als begradigtes Bild.':
     'All chart images are combined into one PDF. If the legend and first chart fit together on page 1, they share it; otherwise the legend stays on its own. Fully assigned charts are exported as a clean symbol grid, otherwise as the straightened image.',
   'Export-Übersicht': 'Export summary',
+  'Alle Stickvorlagen werden als eine PDF exportiert; die XSD fasst alle Charts in einer Datei zusammen.':
+    'All chart images are exported as one PDF; the XSD combines all charts into one file.',
   'Export-Aktionen': 'Export actions',
   '1 Stickvorlage': '1 chart',
   '{count} Stickvorlagen': '{count} charts',
