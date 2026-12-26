@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n.svelte';
 import { getStitchSymbolById } from '../../lib/symbols/stitch-symbols';
 import {
   type Floss,
@@ -49,6 +50,7 @@ function matchesSearch(floss: Floss, tokens: readonly string[]): boolean {
     floss.number ?? '',
     floss.number2 ?? '',
     getStitchSymbolById(floss.symbolId)?.name ?? '',
+    t(getStitchSymbolById(floss.symbolId)?.name ?? ''),
   ]
     .join(' ')
     .toLowerCase();

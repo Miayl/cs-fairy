@@ -180,7 +180,7 @@
   );
   const keyImage = createImageBlobResource(() => repository, () => selectedKeyImage?.id, {
     notFoundError: 'Legendendatei wurde nicht gefunden.',
-    loadError: 'Legende konnte nicht geladen werden.',
+    loadError: t('Legende konnte nicht geladen werden.'),
     logLabel: 'key image',
   });
   const regionCoversLegend = $derived(
@@ -228,12 +228,12 @@
     const candidate = dismissedCandidates.find((entry) => entry.id === target.id);
     if (!candidate) return null;
     const details = [
-      { label: 'Marke', value: getFlossBrandLabel(candidate.brand) },
-      { label: 'Stichart', value: getStitchTypeLabel(candidate.stitchType) },
-      { label: 'Nummer', value: candidate.number ?? '–' },
-      { label: 'Blend-Nummer', value: candidate.number2 ?? '–' },
-      { label: 'Anzahl Fäden', value: String(candidate.count) },
-      { label: 'Anzahl Fäden (Blend-Nummer)', value: candidate.count2 !== undefined ? String(candidate.count2) : '–' },
+      { label: t('Marke'), value: getFlossBrandLabel(candidate.brand) },
+      { label: t('Stichart'), value: getStitchTypeLabel(candidate.stitchType) },
+      { label: t('Nummer'), value: candidate.number ?? '–' },
+      { label: t('Blend-Nummer'), value: candidate.number2 ?? '–' },
+      { label: t('Anzahl Fäden'), value: String(candidate.count) },
+      { label: t('Anzahl Fäden (Blend-Nummer)'), value: candidate.count2 !== undefined ? String(candidate.count2) : '–' },
     ];
     if (candidate.ocrConfidence !== undefined) {
       details.push({
@@ -248,8 +248,8 @@
         t('Dieser Kandidat wurde verworfen und bleibt bei erneutem Scan ausgeblendet.'),
       ...(candidate.symbolIcon ? { image: candidate.symbolIcon } : {}),
       imageAlt: candidate.number
-        ? `Symbol des verworfenen Kandidaten Nummer ${candidate.number}`
-        : 'Symbol des verworfenen Kandidaten',
+        ? t('Symbol des verworfenen Kandidaten Nummer {number}', { number: candidate.number })
+        : t('Symbol des verworfenen Kandidaten'),
       details,
       dismissedCandidateId: candidate.id,
     };
@@ -523,9 +523,9 @@
   function handleScanProgress(progress: number, status: string): void {
     scanProgress = progress;
     if (status.includes('recogn')) {
-      scanStatus = 'Nummern werden erkannt';
+      scanStatus = t('Nummern werden erkannt');
     } else if (status.includes('load') || status.includes('init')) {
-      scanStatus = 'OCR wird vorbereitet';
+      scanStatus = t('OCR wird vorbereitet');
     } else {
       scanStatus = t('OCR läuft');
     }
@@ -534,14 +534,14 @@
   async function handleScan(): Promise<void> {
     if (!selectedKeyImageId || !keyImage.url || scanning) return;
     if (region.width < 0.03 || region.height < 0.03) {
-      scanError = 'Bitte zuerst den Legendenbereich in der Legende aufziehen.';
+      scanError = t('Bitte zuerst den Legendenbereich in der Legende aufziehen.');
       return;
     }
     scanning = true;
     scanError = null;
     scanProgress = 0;
     candidatePage = 1;
-    scanStatus = 'OCR wird vorbereitet';
+    scanStatus = t('OCR wird vorbereitet');
 
     try {
       const result = await scanKeyLegendDetailed(keyImage.url, region, {
@@ -561,11 +561,13 @@
           onSetCandidates(selectedKeyImageId, pendingCandidates, scannedDiscards);
           candidatePage = 1;
           if (compactFlow) extractionStep = 'review';
-          scanError =
-            'Keine Garnnummern erkannt. Automatisch verworfene Symbolkästen werden unten angezeigt.';
+          scanError = t(
+            'Keine Garnnummern erkannt. Automatisch verworfene Symbolkästen werden unten angezeigt.',
+          );
         } else {
-          scanError =
-            'Keine Garnnummern erkannt. Bitte den Bereich enger um die Legende wählen, die Symbolspalte prüfen und erneut scannen.';
+          scanError = t(
+            'Keine Garnnummern erkannt. Bitte den Bereich enger um die Legende wählen, die Symbolspalte prüfen und erneut scannen.',
+          );
         }
         scanStatus = '';
         return;
@@ -589,8 +591,9 @@
       scanStatus = '';
     } catch (error) {
       console.error('Failed to scan key legend', error);
-      scanError =
-        'Legende konnte nicht gelesen werden. Bitte Bereich prüfen und erneut versuchen.';
+      scanError = t(
+        'Legende konnte nicht gelesen werden. Bitte Bereich prüfen und erneut versuchen.',
+      );
     } finally {
       scanning = false;
       scanProgress = null;
@@ -653,16 +656,16 @@
     const floss = review.match.floss;
     const labels: string[] = [];
     if (plan.number !== undefined && !floss.number) {
-      labels.push(`Nummer: ${plan.number}`);
+      labels.push(`${t('Nummer')}: ${plan.number}`);
     }
     if (plan.number2 !== undefined && !floss.number2) {
-      labels.push(`Blend-Nummer: ${plan.number2}`);
+      labels.push(`${t('Blend-Nummer')}: ${plan.number2}`);
     }
     if (
       plan.brand !== undefined &&
       resolveFlossBrand(floss.brand) !== resolveFlossBrand(plan.brand)
     ) {
-      labels.push(`Marke: ${getFlossBrandLabel(plan.brand)}`);
+      labels.push(`${t('Marke')}: ${getFlossBrandLabel(plan.brand)}`);
     }
     return labels;
   }
@@ -763,8 +766,7 @@
     <div>
       <h2 id="key-extraction-heading">{t('Garne aus Legende extrahieren')}</h2>
       <p class="dialog-subtitle">
-        Legendenbereich markieren, Nummern und Symbole im Browser erkennen und mit bestehenden
-        Garnen abgleichen.
+        {t('Legendenbereich markieren, Nummern und Symbole im Browser erkennen und mit bestehenden Garnen abgleichen.')}
       </p>
     </div>
     <button
@@ -807,7 +809,7 @@
   <div class="dialog-body">
     {#if keyImages.length === 0}
       <p class="empty-state">
-        Noch keine Legende vorhanden. Importiere zuerst eine Legende im Schritt „Bilder“.
+        {t('Noch keine Legende vorhanden. Importiere zuerst eine Legende im Schritt „Bilder“.')}
       </p>
     {:else}
       {#if !compactFlow || extractionStep === 'scan'}
@@ -815,7 +817,7 @@
         <h3 id="key-scan-heading">{t('Legende scannen')}</h3>
         <div class="scan-controls">
           <label class="field-label">
-            Legende
+            {t('Legende')}
             <select
               class="input"
               value={selectedKeyImage?.id ?? ''}
@@ -829,7 +831,7 @@
           </label>
 
           <label class="field-label">
-            Marke
+            {t('Marke')}
             <select class="input" bind:value={scanBrand} disabled={scanning}>
               {#each FLOSS_BRANDS as brand (brand.id)}
                 <option value={brand.id}>{brand.label}</option>
@@ -838,7 +840,7 @@
           </label>
 
           <label class="field-label">
-            Stichart (Standard)
+            {t('Stichart (Standard)')}
             <select class="input" bind:value={scanStitchType} disabled={scanning}>
               {#each STITCH_TYPES as stitchType (stitchType.id)}
                 <option value={stitchType.id}>{t(stitchType.label)}</option>
@@ -847,7 +849,7 @@
           </label>
 
           <label class="field-label">
-            Symbolspalte
+            {t('Symbolspalte')}
             <select class="input" bind:value={symbolSide} disabled={scanning}>
               <option value="left">{t('Links (Nummern rechts)')}</option>
               <option value="right">{t('Rechts (Nummern links)')}</option>
@@ -924,7 +926,7 @@
               {/if}
             </div>
             <p class={compactFlow ? 'region-readout sr-only' : 'region-readout'}>
-              Bereich: {Math.round(region.x * 100)} % / {Math.round(region.y * 100)} % ·
+              {t('Bereich')}: {Math.round(region.x * 100)} % / {Math.round(region.y * 100)} % ·
               {Math.round(region.width * 100)} % × {Math.round(region.height * 100)} %
             </p>
             <button
@@ -934,7 +936,7 @@
               disabled={scanning || !keyImage.url}
             >
               <Icon name="scan" />
-              {scanning ? 'Legende wird gescannt …' : 'Legende scannen'}
+              {scanning ? t('Legende wird gescannt …') : t('Legende scannen')}
             </button>
             {#if scanning}
               <p class="status-text" role="status" aria-live="polite">
@@ -962,9 +964,9 @@
           <h3 id="key-review-heading">{t('Erkannte Garne')}</h3>
           <div class="review-heading-actions">
             <span class="review-summary">
-              {pendingCandidates.length} offen{#if dismissedCount > 0}
-                · {dismissedCount} verworfen{/if}{#if currentDiscards.length > 0}
-                · {currentDiscards.length} automatisch verworfen{/if}
+              {t('{count} offen', { count: pendingCandidates.length })}{#if dismissedCount > 0}
+                · {t('{count} verworfen', { count: dismissedCount })}{/if}{#if currentDiscards.length > 0}
+                · {t('{count} automatisch verworfen', { count: currentDiscards.length })}{/if}
             </span>
             {#if pendingCandidates.length > 0 && !compactFlow}
               <button
@@ -1073,7 +1075,9 @@
                       class="discarded-preview-button"
                       type="button"
                       onclick={() => openDiscardViewer('automatic', discard.id)}
-                      aria-label={`Automatisch verworfenen Eintrag groß ansehen: ${discardReasonLabel(discard.reason)}`}
+                      aria-label={t('Automatisch verworfenen Eintrag groß ansehen: {reason}', {
+                        reason: discardReasonLabel(discard.reason),
+                      })}
                       title={t('Groß ansehen')}
                     >
                       {#if discard.previewImage}
@@ -1133,11 +1137,12 @@
                       class="discarded-preview-button"
                       type="button"
                       onclick={() => openDiscardViewer('dismissed', candidate.id)}
-                      aria-label={`Verworfenen Kandidaten groß ansehen: ${
-                        candidate.number || candidate.number2
-                          ? `Nummer ${getFlossNumberLabel(candidate)}`
-                          : 'ohne Nummer'
-                      }`}
+                      aria-label={t('Verworfenen Kandidaten groß ansehen: {label}', {
+                        label:
+                          candidate.number || candidate.number2
+                            ? `${t('Nummer')} ${getFlossNumberLabel(candidate)}`
+                            : t('ohne Nummer'),
+                      })}
                       title={t('Groß ansehen')}
                     >
                       {#if candidate.symbolIcon}
@@ -1152,7 +1157,7 @@
                     </button>
                     <div class="discarded-card-body">
                       <p class="dismissed-title">
-                        {getFlossNumberLabel(candidate) || 'Ohne Nummer'}
+                        {getFlossNumberLabel(candidate) || t('Ohne Nummer')}
                       </p>
                       <p class="discarded-reason">
                         {getStitchTypeLabel(candidate.stitchType)} · {getFlossBrandLabel(
@@ -1166,11 +1171,12 @@
                         class="button button-small dismissed-remove-button"
                         type="button"
                         onclick={() => handleRemoveDismissedCandidate(candidate.id)}
-                        aria-label={`Verworfenen Kandidaten ${
-                          candidate.number || candidate.number2
-                            ? `Nummer ${getFlossNumberLabel(candidate)}`
-                            : 'ohne Nummer'
-                        } entfernen`}
+                        aria-label={t('Verworfenen Kandidaten {label} entfernen', {
+                          label:
+                            candidate.number || candidate.number2
+                              ? `${t('Nummer')} ${getFlossNumberLabel(candidate)}`
+                              : t('ohne Nummer'),
+                        })}
                         title={t('Aus der Liste der verworfenen Kandidaten entfernen; bei erneutem Scan wieder berücksichtigen')}
                       >
                         <Icon name="trash" />
@@ -1194,9 +1200,9 @@
         {#if extractionStep === 'scan'}
           {regionCoversLegend ? t('Gesamte Legende ausgewählt') : t('Bereich markiert')}
         {:else}
-          {pendingCandidates.length} offen{#if dismissedCount > 0}
-            · {dismissedCount} verworfen{/if}{#if currentDiscards.length > 0}
-            · {currentDiscards.length} automatisch verworfen{/if}
+          {t('{count} offen', { count: pendingCandidates.length })}{#if dismissedCount > 0}
+            · {t('{count} verworfen', { count: dismissedCount })}{/if}{#if currentDiscards.length > 0}
+            · {t('{count} automatisch verworfen', { count: currentDiscards.length })}{/if}
         {/if}
       </span>
       {#if extractionStep === 'review'}
@@ -1249,7 +1255,7 @@
       {/if}
     {:else}
       <span class="footer-info">
-        {pendingCandidates.length} Kandidaten offen
+        {t('{count} Kandidaten offen', { count: pendingCandidates.length })}
       </span>
     {/if}
     <button class="button" type="button" onclick={closeDialog}>{t('Schließen')}</button>
@@ -1375,7 +1381,9 @@
       <img
         class="key-symbol-icon"
         src={candidate.symbolIcon}
-        alt={`${altPrefix}${candidate.number ? ` für Nummer ${candidate.number}` : ''}`}
+        alt={candidate.number
+          ? t('{prefix} für Nummer {number}', { prefix: altPrefix, number: candidate.number })
+          : altPrefix}
       />
     {:else}
       <span class="symbol-placeholder">{t('Kein Symbol')}</span>
@@ -1386,7 +1394,7 @@
 {#snippet candidateFields(candidate: KeyFlossCandidate, showStitch: boolean)}
   <div class="candidate-fields">
     <label class="field-label compact-field">
-      Nummer
+      {t('Nummer')}
       <input
         class="input compact-input"
         type="text"
@@ -1415,7 +1423,7 @@
       </label>
     {/if}
     <label class="field-label compact-field">
-      Blend-Nummer
+      {t('Blend-Nummer')}
       <input
         class="input compact-input"
         type="text"
@@ -1443,7 +1451,7 @@
         />
       </label>
       <label class="field-label compact-field">
-        Stichart
+        {t('Stichart')}
         <select
           class="input compact-input"
           value={candidate.stitchType}
@@ -1461,7 +1469,7 @@
 {#snippet candidateCard(candidate: KeyFlossCandidate, review: ExistingReview | null)}
   <article class={review ? 'key-candidate-card existing' : 'key-candidate-card new'}>
     <div class="candidate-header">
-      {@render candidateSymbol(candidate, 'Erkanntes Symbol')}
+      {@render candidateSymbol(candidate, t('Erkanntes Symbol'))}
       <div class="candidate-summary">
         <div class="candidate-meta">
           <span class="meta-badge">{getFlossBrandLabel(candidate.brand)}</span>
@@ -1477,17 +1485,17 @@
       <div class="existing-match">
         <div class="symbol-pair">
           <div class="symbol-pair-item">
-            <span class="pair-label">Legende</span>
-            {@render candidateSymbol(candidate, 'Legenden-Symbol')}
+            <span class="pair-label">{t('Legende')}</span>
+            {@render candidateSymbol(candidate, t('Legenden-Symbol'))}
           </div>
           <div class="symbol-pair-item">
-            <span class="pair-label">Bestehendes Garn</span>
+            <span class="pair-label">{t('Bestehendes Garn')}</span>
             <span class="key-symbol-frame">
               {#if review.match.floss.symbolIcon}
                 <img
                   class="key-symbol-icon"
                   src={review.match.floss.symbolIcon}
-                  alt="Symbol des bestehenden Garns"
+                  alt={t('Symbol des bestehenden Garns')}
                 />
               {:else}
                 <span class="symbol-placeholder">{getFlossIconText(review.match.floss)}</span>
@@ -1503,7 +1511,7 @@
                 review.match.floss.brand,
               )}
             </strong>
-            · {getFlossNumberLabel(review.match.floss) || 'ohne Nummer'} ·
+            · {getFlossNumberLabel(review.match.floss) || t('ohne Nummer')} ·
             {formatFlossStrandCounts(review.match.floss)}
           </p>
           <div class="match-badges">
@@ -1515,14 +1523,16 @@
             {/if}
             {#if review.match.evaluation.iconMatch}
               <span class="match-badge">
-                Symbol ähnlich {Math.round((review.match.evaluation.iconSimilarity ?? 0) * 100)} %
+                {t('Symbol ähnlich {percent} %', {
+                  percent: Math.round((review.match.evaluation.iconSimilarity ?? 0) * 100),
+                })}
               </span>
             {/if}
             {#if review.match.evaluation.iconConflict}
               <span class="match-badge warning">
-                Symbol weicht ab ({Math.round(
-                  (review.match.evaluation.iconSimilarity ?? 0) * 100,
-                )} %)
+                {t('Symbol weicht ab ({percent} %)', {
+                  percent: Math.round((review.match.evaluation.iconSimilarity ?? 0) * 100),
+                })}
               </span>
             {/if}
           </div>
@@ -1538,8 +1548,7 @@
             </div>
           {:else if !review.iconAction}
             <p class="review-hint">
-              Keine fehlenden Angaben. Kandidat kann verworfen oder als neues Garn angelegt
-              werden.
+              {t('Keine fehlenden Angaben. Kandidat kann verworfen oder als neues Garn angelegt werden.')}
             </p>
           {:else}
             <p class="review-hint">{t('Keine fehlenden Nummern oder Marke.')}</p>
@@ -1554,9 +1563,9 @@
               />
               <span>
                 {#if review.iconAction === 'add'}
-                  Fehlendes Symbol-Icon aus der Legende ergänzen
+                  {t('Fehlendes Symbol-Icon aus der Legende ergänzen')}
                 {:else}
-                  Vorhandenes Symbol-Icon durch das Legenden-Icon ersetzen
+                  {t('Vorhandenes Symbol-Icon durch das Legenden-Icon ersetzen')}
                 {/if}
               </span>
             </label>
@@ -1601,7 +1610,7 @@
           onclick={() => onAcceptCandidates([candidate.id])}
         >
           <Icon name="check" />
-          Übernehmen
+          {t('Übernehmen')}
         </button>
         <button
           class="button button-small"
@@ -1609,7 +1618,7 @@
           onclick={() => onDismissCandidates([candidate.id])}
         >
           <Icon name="close" />
-          Verwerfen
+          {t('Verwerfen')}
         </button>
       </div>
     {/if}
