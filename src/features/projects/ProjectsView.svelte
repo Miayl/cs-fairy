@@ -31,6 +31,7 @@
   import { captureFocus, restoreFocus } from '../../ui/focus-return';
   import ModalDialog from '../../ui/ModalDialog.svelte';
   import DisplayMenu from '../../ui/DisplayMenu.svelte';
+  import UserGuideLink from '../../ui/UserGuideLink.svelte';
   import SyncControl from '../sync/SyncControl.svelte';
 
   interface Props {
@@ -326,6 +327,7 @@
       <p class="subtitle">{t('Kreuzstichvorlagen digitalisieren')}</p>
     </div>
     <div class="header-actions">
+      <UserGuideLink />
       <DisplayMenu />
       <SyncControl {syncService} />
       <button class="button" type="button" onclick={openImportPicker} disabled={importing}>

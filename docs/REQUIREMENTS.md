@@ -33,6 +33,10 @@ initially on Firefox and Chromium-based browsers.
   via sun/moon buttons in the header of the project overview and the editor.
   The selection is stored locally under `cs-fairy.theme` and restored on the
   next launch.
+- **User guide:** A `?` icon in the header opens the matching English or German
+  wiki user guide in a new tab: the general overview guide on the project page,
+  or the guide for the active editor step (Images, Grid, Assignment, Marking,
+  Statistics or Export).
 - **Touch & iPad:** All controls are operable by touch. Tapping works for
   workflow steps, dialog buttons, grid corners, assignment cells and marking
   cells; image views support one-finger pan and two-finger pinch zoom. Grid
