@@ -1,7 +1,7 @@
 {
   "name": "cs-fairy",
   "private": true,
-  "version": "1.2.2",
+  "version": "1.2.1",
   "type": "module",
   "packageManager": "yarn@1.22.22",
   "engines": {
