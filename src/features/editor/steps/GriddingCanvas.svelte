@@ -1649,7 +1649,6 @@
     clearWarpSelection();
     loupe = null;
     clearDragState();
-    phase = 'lines';
     setStageCursor('');
   }
 
@@ -2903,6 +2902,7 @@
           onclick={() => selectPhase('corners')}
           title={t('Ecken setzen oder verschieben')}
         >
+          <Icon name="corners" />
           {t('1 Ecken setzen')}
         </button>
         <button
@@ -2912,6 +2912,7 @@
           onclick={() => selectPhase('lines')}
           title={t('Dicke Linien verschieben, hinzufügen oder löschen')}
         >
+          <Icon name="bold-lines" />
           {t('2 Dicke Linien')}
         </button>
         <button
@@ -2924,6 +2925,7 @@
             ? t('Zuerst alle 4 Ecken setzen')
             : t('Kreuzungen verschieben')}
         >
+          <Icon name="intersections" />
           {t('3 Kreuzungen')}
         </button>
         <button
@@ -2934,6 +2936,7 @@
           onclick={() => selectPhase('waves')}
           title={!canWaveMode ? t('Zuerst alle 4 Ecken setzen') : t('Linien wellen')}
         >
+          <Icon name="waves" />
           {t('4 Wellenpunkte')}
         </button>
       </div>
@@ -2947,7 +2950,21 @@
     </div>
     <div class="canvas-actions">
       <div class="canvas-actions-primary">
-        {#if !readOnly && phase === 'lines'}
+        {#if !readOnly && phase === 'corners'}
+          <button
+            class={editMode ? 'button button-small active-toggle' : 'button button-small'}
+            type="button"
+            onclick={toggleEditMode}
+            disabled={placedCount < 4 || (!canEditElements && !editMode)}
+            aria-pressed={editMode}
+            title={placedCount < 4
+              ? t('Zuerst alle 4 Ecken setzen')
+              : t('Ecken und dicke Linien auswählen und verschieben')}
+          >
+            <Icon name="pencil" />
+            {t('Verschieben')}
+          </button>
+        {:else if !readOnly && phase === 'lines'}
           <button
             class={editMode ? 'button button-small active-toggle' : 'button button-small'}
             type="button"
@@ -2998,56 +3015,46 @@
             <Icon name="trash-line" />
             {t('Löschen')}
           </button>
+        {:else if !readOnly && phase === 'intersections'}
+          <button
+            class={intersectionMode
+              ? 'button button-small active-toggle'
+              : 'button button-small'}
+            type="button"
+            onclick={() => toggleLineAdjustMode('intersections')}
+            disabled={!canIntersectionMode && !intersectionMode}
+            aria-pressed={intersectionMode}
+            title={t('Kreuzungen verschieben')}
+          >
+            <Icon name="intersections" />
+            {t('Kreuzungen')}
+          </button>
+        {:else if !readOnly && phase === 'waves'}
+          <button
+            class={warpMode ? 'button button-small active-toggle' : 'button button-small'}
+            type="button"
+            onclick={() => toggleLineAdjustMode('waves')}
+            disabled={!canWaveMode && !warpMode}
+            aria-pressed={warpMode}
+            title={t('Linien wellen')}
+          >
+            <Icon name="waves" />
+            {t('Wellenmodus')}
+          </button>
+          {#if warpMode}
+            <button
+              class="button button-small"
+              type="button"
+              onclick={resetWarp}
+              disabled={!canResetWarp}
+              title={t('Wellen zurücksetzen')}
+            >
+              <Icon name="reset-waves" />
+              {t('Zurücksetzen')}
+            </button>
+          {/if}
         {/if}
       </div>
-      {#if !readOnly}
-        <details class="fine-adjustment">
-          <summary class="button button-small fine-adjustment-toggle">
-            <Icon name="waves" />
-            {t('Feinjustierung')}
-          </summary>
-          <div class="fine-adjustment-body">
-            <div class="fine-adjustment-actions">
-              <button
-                class={warpMode ? 'button button-small active-toggle' : 'button button-small'}
-                type="button"
-                onclick={() => toggleLineAdjustMode('waves')}
-                disabled={!canWaveMode && !warpMode}
-                aria-pressed={warpMode}
-                title={t('Linien wellen')}
-              >
-                <Icon name="waves" />
-                {t('Wellenmodus')}
-              </button>
-              <button
-                class={intersectionMode
-                  ? 'button button-small active-toggle'
-                  : 'button button-small'}
-                type="button"
-                onclick={() => toggleLineAdjustMode('intersections')}
-                disabled={!canIntersectionMode && !intersectionMode}
-                aria-pressed={intersectionMode}
-                title={t('Kreuzungen verschieben')}
-              >
-                <Icon name="intersections" />
-                {t('Kreuzungen')}
-              </button>
-              {#if warpMode}
-                <button
-                  class="button button-small"
-                  type="button"
-                  onclick={resetWarp}
-                  disabled={!canResetWarp}
-                  title={t('Wellen zurücksetzen')}
-                >
-                  <Icon name="reset-waves" />
-                  {t('Zurücksetzen')}
-                </button>
-              {/if}
-            </div>
-          </div>
-        </details>
-      {/if}
       <div class="canvas-actions-secondary">
         <button
           class="button button-small"
@@ -3164,47 +3171,7 @@
     margin-left: auto;
   }
 
-  .fine-adjustment {
-    position: relative;
-  }
-
-  .fine-adjustment > summary {
-    list-style: none;
-    cursor: pointer;
-  }
-
-  .fine-adjustment > summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .fine-adjustment[open] > summary {
-    border-color: var(--color-accent);
-    background: var(--color-surface-muted);
-  }
-
-  .fine-adjustment-body {
-    position: absolute;
-    top: calc(100% + 0.35rem);
-    left: 0;
-    z-index: 35;
-    display: grid;
-    gap: 0.55rem;
-    width: max-content;
-    max-width: min(26rem, calc(100vw - 2rem));
-    padding: 0.6rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 35%));
-  }
-
-  .fine-adjustment-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-
-  .canvas-hint {
+    .canvas-hint {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;

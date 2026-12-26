@@ -766,9 +766,7 @@ test('offers floss actions in a touch menu and warns about assigned cells before
   await expect(page.locator('.floss-status')).toContainText('wurde gelöscht');
 });
 
-test('shows guided grid progress and keeps fine adjustment collapsed on touch', async ({
-  page,
-}) => {
+test('shows guided grid progress and phase tools on touch', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
   await page.goto('/');
   await page.getByLabel('Projektname').fill('E2E-TouchGridGuide');
@@ -801,13 +799,11 @@ test('shows guided grid progress and keeps fine adjustment collapsed on touch', 
   const cornersPhaseBox = await cornersPhase.boundingBox();
   expect(cornersPhaseBox?.height ?? 0).toBeGreaterThanOrEqual(43);
 
-  const fineAdjustment = page.locator('details.fine-adjustment');
-  await expect(fineAdjustment).not.toHaveAttribute('open', '');
-  const summary = fineAdjustment.locator('summary');
-  await expect(summary).toContainText('Feinjustierung');
-  const summaryBox = await summary.boundingBox();
-  expect(summaryBox?.height ?? 0).toBeGreaterThanOrEqual(43);
-  await expect(page.getByRole('button', { name: 'Wellenmodus', exact: true })).toBeHidden();
+  const cornersTool = page.getByRole('button', { name: 'Verschieben', exact: true });
+  await expect(cornersTool).toBeVisible();
+  await expect(cornersTool).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Wellenmodus', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Kreuzungen', exact: true })).toHaveCount(0);
 
   const gridImage = page.locator('.image-stage img');
   await expect(gridImage).toBeVisible();
@@ -832,14 +828,18 @@ test('shows guided grid progress and keeps fine adjustment collapsed on touch', 
   );
   await expect(page.locator('.grid-suggestion')).toContainText('übernommen');
 
-  await summary.click();
-  await expect(fineAdjustment).toHaveAttribute('open', '');
+  await phases.getByRole('button', { name: '4 Wellenpunkte', exact: true }).click();
   const waveButton = page.getByRole('button', { name: 'Wellenmodus', exact: true });
   await expect(waveButton).toBeVisible();
+  await expect(waveButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(waveButton.locator('svg[data-icon="waves"]')).toBeVisible();
   const waveBox = await waveButton.boundingBox();
   expect(waveBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  await phases.getByRole('button', { name: '3 Kreuzungen', exact: true }).click();
   const intersectionButton = page.getByRole('button', { name: 'Kreuzungen', exact: true });
   await expect(intersectionButton).toBeVisible();
+  await expect(intersectionButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(intersectionButton.locator('svg[data-icon="intersections"]')).toBeVisible();
   const intersectionBox = await intersectionButton.boundingBox();
   expect(intersectionBox?.height ?? 0).toBeGreaterThanOrEqual(43);
   await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toHaveCount(0);

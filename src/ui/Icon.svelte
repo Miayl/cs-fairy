@@ -5,7 +5,9 @@
       | 'arrow-left'
       | 'arrow-right'
       | 'arrow-up'
+      | 'bold-lines'
       | 'check'
+      | 'corners'
       | 'close'
       | 'expand'
       | 'eye'
@@ -59,6 +61,15 @@
   {#if name === 'pencil'}
     <path d="M12 20h9" />
     <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+  {:else if name === 'bold-lines'}
+    <path d="M4 7h16" stroke-width="3" />
+    <path d="M4 12h16" />
+    <path d="M4 17h16" stroke-width="3" />
+  {:else if name === 'corners'}
+    <path d="M4 9V5a1 1 0 0 1 1-1h4" />
+    <path d="M15 4h4a1 1 0 0 1 1 1v4" />
+    <path d="M20 15v4a1 1 0 0 1-1 1h-4" />
+    <path d="M9 20H5a1 1 0 0 1-1-1v-4" />
   {:else if name === 'check'}
     <path d="m5 12 4 4L19 6" />
   {:else if name === 'close'}
