@@ -23,6 +23,7 @@ import {
   type Project,
   type ProjectImage,
 } from '../../domain/project/model';
+import { downloadBlob } from '../download';
 import { t } from '../i18n.svelte';
 import { loadImageFromBlob, loadImageFromUrl } from '../image/image-loading';
 import {
@@ -1321,11 +1322,5 @@ export async function buildProjectPdf(input: BuildProjectPdfInput): Promise<Buil
 }
 
 export function downloadProjectPdf(bytes: Uint8Array, fileName: string): void {
-  const blob = new Blob([bytes as BlobPart], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), fileName);
 }

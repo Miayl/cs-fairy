@@ -299,7 +299,6 @@
   const verticalMajorPositions = $derived(grid?.verticalMajorPositions ?? []);
   const horizontalMajorPositions = $derived(grid?.horizontalMajorPositions ?? []);
   const warpPoints = $derived(grid?.warpPoints ?? DEFAULT_GRID_WARP_POINTS);
-  const displayedWarpPoints = $derived(warpPoints);
   const verticalMajorCurves = $derived(grid?.verticalMajorCurves ?? []);
   const horizontalMajorCurves = $derived(grid?.horizontalMajorCurves ?? []);
   const verticalMajorWaves = $derived(grid?.verticalMajorWaves ?? []);
@@ -497,7 +496,7 @@
         displayedBoundaryWaves,
       );
       if (!base) return;
-      const point = mapGridPoint(grid.corners, base.u, base.v, displayedWarpPoints);
+      const point = mapGridPoint(grid.corners, base.u, base.v, warpPoints);
       const majorIndex = displayedVerticalMajorIndexes[lineIndex];
       const text = formatGridCellCount(
         majorIndex === undefined ? position : majorIndex / grid.columns,
@@ -525,7 +524,7 @@
         displayedBoundaryWaves,
       );
       if (!base) return;
-      const point = mapGridPoint(grid.corners, base.u, base.v, displayedWarpPoints);
+      const point = mapGridPoint(grid.corners, base.u, base.v, warpPoints);
       const majorIndex = displayedHorizontalMajorIndexes[lineIndex];
       const text = formatGridCellCount(
         majorIndex === undefined ? position : majorIndex / grid.rows,
@@ -554,7 +553,7 @@
       grid.corners,
       grid.rows,
       grid.columns,
-      displayedWarpPoints,
+      warpPoints,
       displayedVerticalMajorLines,
       displayedHorizontalMajorLines,
       displayedVerticalMajorIndexes,
@@ -583,7 +582,7 @@
           displayedBoundaryOffsets,
           displayedBoundaryWaves,
         );
-        return mapGridPoint(grid.corners, gridPoint.u, gridPoint.v, displayedWarpPoints);
+        return mapGridPoint(grid.corners, gridPoint.u, gridPoint.v, warpPoints);
       });
     };
     const hasBoundaryShape = (edge: GridBoundaryEdge): boolean => {
@@ -651,7 +650,7 @@
           grid.corners,
           displayedVerticalMajorLines,
           displayedHorizontalMajorLines,
-          displayedWarpPoints,
+          warpPoints,
           verticalMajorCurves,
           horizontalMajorCurves,
           displayedIntersectionOffsets,
@@ -659,6 +658,23 @@
           displayedHorizontalMajorWaves,
           displayedBoundaryOffsets,
           displayedBoundaryWaves,
+        )
+      : [],
+  );
+  const hitTestMajorLineSegments = $derived(
+    grid && isGridComplete(grid.corners)
+      ? getMajorLineSegments(
+          grid.corners,
+          verticalMajorPositions,
+          horizontalMajorPositions,
+          warpPoints,
+          grid.verticalMajorCurves,
+          grid.horizontalMajorCurves,
+          grid.majorLineIntersectionOffsets,
+          grid.verticalMajorWaves,
+          grid.horizontalMajorWaves,
+          boundaryOffsets,
+          grid.majorLineBoundaryWaves,
         )
       : [],
   );
@@ -748,7 +764,7 @@
             grid.corners,
             gridPoint.u,
             gridPoint.v,
-            displayedWarpPoints,
+            warpPoints,
           );
           handles.push({
             axis,
@@ -798,7 +814,7 @@
           grid.corners,
           gridPoint.u,
           gridPoint.v,
-          displayedWarpPoints,
+          warpPoints,
         );
         handles.push({
           edge,
@@ -840,7 +856,7 @@
           grid.corners,
           verticalPosition + offset.u,
           horizontalPosition + offset.v,
-          displayedWarpPoints,
+          warpPoints,
         );
         handles.push({
           verticalLineIndex,
@@ -892,7 +908,7 @@
           grid.corners,
           verticalPosition + offset.u,
           offset.v,
-          displayedWarpPoints,
+          warpPoints,
         );
         handles.push({
           edge: 'top',
@@ -908,7 +924,7 @@
           grid.corners,
           verticalPosition + offset.u,
           1 + offset.v,
-          displayedWarpPoints,
+          warpPoints,
         );
         handles.push({
           edge: 'bottom',
@@ -927,7 +943,7 @@
           grid.corners,
           offset.u,
           horizontalPosition + offset.v,
-          displayedWarpPoints,
+          warpPoints,
         );
         handles.push({
           edge: 'left',
@@ -943,7 +959,7 @@
           grid.corners,
           1 + offset.u,
           horizontalPosition + offset.v,
-          displayedWarpPoints,
+          warpPoints,
         );
         handles.push({
           edge: 'right',
@@ -1403,19 +1419,7 @@
     const pointX = point.x * rect.width;
     const pointY = point.y * rect.height;
     const hitTolerance = event.pointerType === 'touch' ? 22 : 12;
-    const segments = getMajorLineSegments(
-      grid.corners,
-      verticalMajorPositions,
-      horizontalMajorPositions,
-      grid.warpPoints,
-      grid.verticalMajorCurves,
-      grid.horizontalMajorCurves,
-      grid.majorLineIntersectionOffsets,
-      grid.verticalMajorWaves,
-      grid.horizontalMajorWaves,
-      boundaryOffsets,
-      grid.majorLineBoundaryWaves,
-    );
+    const segments = hitTestMajorLineSegments;
 
     let bestSegment: (typeof segments)[number] | null = null;
     let bestDistance = Number.POSITIVE_INFINITY;
@@ -1527,19 +1531,18 @@
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const edge of BOUNDARY_EDGES) {
       const sampleCount = getBoundarySampleCount(edge, boundaryWaves);
+      const startGridPoint = getGridBoundaryGridPoint(
+        edge,
+        0,
+        verticalMajorPositions,
+        horizontalMajorPositions,
+        boundaryOffsets,
+        boundaryWaves,
+      );
       let previous = mapGridPoint(
         grid.corners,
-        ...(() => {
-          const gridPoint = getGridBoundaryGridPoint(
-            edge,
-            0,
-            verticalMajorPositions,
-            horizontalMajorPositions,
-            boundaryOffsets,
-            boundaryWaves,
-          );
-          return [gridPoint.u, gridPoint.v] as const;
-        })(),
+        startGridPoint.u,
+        startGridPoint.v,
         grid.warpPoints,
       );
       for (let step = 1; step <= sampleCount; step += 1) {

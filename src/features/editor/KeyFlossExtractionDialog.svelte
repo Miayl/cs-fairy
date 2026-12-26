@@ -134,8 +134,11 @@
 
   let dialog: HTMLDialogElement | undefined = $state();
   let returnFocus: HTMLElement | null = null;
-  let selectedKeyImageId = $state(pickInitialKeyImageId());
-  let extractionStep = $state<ExtractionStep>(initialExtractionStep(pickInitialKeyImageId()));
+  const initialKeyImageId = untrack(() => pickInitialKeyImageId());
+  let selectedKeyImageId = $state(initialKeyImageId);
+  let extractionStep = $state<ExtractionStep>(
+    untrack(() => initialExtractionStep(initialKeyImageId)),
+  );
   let candidatePage = $state(1);
   let scanBrand = $state<FlossBrandId>(DEFAULT_FLOSS_BRAND);
   let scanStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);

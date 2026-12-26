@@ -930,6 +930,10 @@ export function getLocale(): Locale {
   return currentLocale;
 }
 
+export function getIntlLocale(): string {
+  return getLocale() === 'de' ? 'de-DE' : 'en-US';
+}
+
 function initDocumentLocale(): void {
   applyDocumentLocale(getLocale());
 }

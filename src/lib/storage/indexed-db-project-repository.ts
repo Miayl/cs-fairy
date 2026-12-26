@@ -133,11 +133,13 @@ export class IndexedDbProjectRepository implements ProjectRepository {
     const rectified = transaction.objectStore('rectifiedImages');
     const trash = transaction.objectStore('projectTrash');
 
+    let imageIds: string[] | null = null;
     if (options.archive !== false) {
       const storedProject = await projects.get(projectId);
       if (storedProject) {
         const history = (await histories.get(projectId)) ?? createEmptyHistory(projectId);
         const imageRecords = await blobs.index('by-projectId').getAll(projectId);
+        imageIds = imageRecords.map((record) => record.imageId);
         const deletedAt = new Date().toISOString();
         await trash.put({
           id: projectId,
@@ -161,7 +163,7 @@ export class IndexedDbProjectRepository implements ProjectRepository {
       }
     }
 
-    const imageIds = (await blobs.index('by-projectId').getAllKeys(projectId)) as string[];
+    imageIds ??= (await blobs.index('by-projectId').getAllKeys(projectId)) as string[];
     projects.delete(projectId);
     histories.delete(projectId);
     for (const imageId of imageIds) {

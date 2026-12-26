@@ -2,7 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { isProjectNameTaken, makeUniqueProjectName } from '../../domain/project/project-name';
   import type { ImageRotationDirection } from '../../domain/project/image-rotation';
-  import type { Project } from '../../domain/project/model';
+  import type { FlossAssignment, Project, ProjectImage } from '../../domain/project/model';
   import type {
     GridAxis,
     GridBoundaryEdge,
@@ -123,7 +123,13 @@
     readLocalStorage(FLOSS_SIDEBAR_VISIBILITY_STORAGE_KEY) !== 'false',
   );
 
-  const keyImages = $derived((project?.images ?? []).filter((image) => image.kind === 'key'));
+  const EMPTY_IMAGES: ProjectImage[] = [];
+  const EMPTY_ASSIGNMENTS: FlossAssignment[] = [];
+  const EMPTY_KEY_CANDIDATES: KeyFlossCandidate[] = [];
+  const projectImages = $derived(project?.images ?? EMPTY_IMAGES);
+  const projectAssignments = $derived(project?.assignments ?? EMPTY_ASSIGNMENTS);
+  const projectKeyFlossCandidates = $derived(project?.keyFlossCandidates ?? EMPTY_KEY_CANDIDATES);
+  const keyImages = $derived(projectImages.filter((image) => image.kind === 'key'));
   const canShowLegendImages = $derived(
     activeStep === 'tracing' || activeStep === 'marking',
   );
@@ -131,11 +137,11 @@
     canShowLegendImages && showLegendImages && keyImages.length > 0,
   );
   const pendingKeyFlossCount = $derived(
-    (project?.keyFlossCandidates ?? []).filter((candidate) => !candidate.dismissed).length,
+    projectKeyFlossCandidates.filter((candidate) => !candidate.dismissed).length,
   );
   const assignedCellCounts = $derived.by<Record<string, number>>(() => {
     const counts: Record<string, number> = {};
-    for (const assignment of project?.assignments ?? []) {
+    for (const assignment of projectAssignments) {
       counts[assignment.flossId] = (counts[assignment.flossId] ?? 0) + assignment.cells.length;
     }
     return counts;

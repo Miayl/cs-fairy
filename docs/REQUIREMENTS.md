@@ -53,11 +53,11 @@ initially on Firefox and Chromium-based browsers.
   **Corner 2 of 4**), image/size and view controls are grouped, and advanced
   warp tools (waves, intersections, reset) live in a collapsible **Fine
   adjustment** panel; the detection suggestion uses a clear primary **Apply
-  suggestion** action. Language and theme controls are bundled in a
-  touch-friendly **Anzeige** menu with 44 px targets on coarse/narrow layouts;
-  on desktop they stay inline in the editor header and remain visible across
-  all workflow step switches, while the compact menu toggle also stays
-  reachable after switching steps. On touch devices floss actions and secondary
+  suggestion** action. On coarse/narrow layouts the language flag and theme
+  icon are shown directly as 44 px dropdown buttons in the header; tapping
+  each opens its selection list. On desktop the controls stay inline in the
+  editor header and remain visible across all workflow step switches, while
+  the compact touch controls also stay reachable after switching steps. On touch devices floss actions and secondary
   image-card actions (move, delete) are available through an always-visible
   **…** menu while primary actions
   (select floss, edit, fullscreen) stay visible; deleting a floss uses an

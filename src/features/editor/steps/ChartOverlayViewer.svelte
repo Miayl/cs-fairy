@@ -99,16 +99,20 @@
       ? (markings.find((marking) => marking.imageId === view.selectedImage?.id)?.cells ?? [])
       : [],
   );
+  const baseMarkedCellMap = $derived.by(() => {
+    const map = new Map<string, GridCellRef>();
+    for (const cell of currentMarkingCells) map.set(gridCellKey(cell), cell);
+    return map;
+  });
   const displayedMarkedCells = $derived.by(() => {
-    const merged = new Map<string, GridCellRef>();
-    for (const cell of currentMarkingCells) merged.set(gridCellKey(cell), cell);
+    const merged = new Map(baseMarkedCellMap);
     const sweepBaseKeys = new Set(sweepCells.map((cell) => gridCellBaseKey(cell)));
     if (sweepMode === 'erase') {
-      for (const [key, cell] of [...merged]) {
+      for (const [key, cell] of merged) {
         if (sweepBaseKeys.has(gridCellBaseKey(cell))) merged.delete(key);
       }
     } else if (sweepMode === 'area') {
-      for (const [key, cell] of [...merged]) {
+      for (const [key, cell] of merged) {
         if (cell.part && sweepBaseKeys.has(gridCellBaseKey(cell))) merged.delete(key);
       }
       for (const cell of sweepCells) merged.set(gridCellKey(cell), cell);
@@ -186,12 +190,16 @@
     onUnmarkCells(image.id, [markingCellAt(cell, localPoint)]);
   }
 
-  function addSweepCell(cell: GridCellRef): void {
-    const normalized: GridCellRef = { row: cell.row, column: cell.column };
-    const key = gridCellKey(normalized);
-    if (sweepKeys.has(key)) return;
-    sweepKeys.add(key);
-    sweepCells = [...sweepCells, normalized];
+  function appendSweepCells(cells: readonly GridCellRef[]): void {
+    const additions: GridCellRef[] = [];
+    for (const cell of cells) {
+      const normalized: GridCellRef = { row: cell.row, column: cell.column };
+      const key = gridCellKey(normalized);
+      if (sweepKeys.has(key)) continue;
+      sweepKeys.add(key);
+      additions.push(normalized);
+    }
+    if (additions.length > 0) sweepCells = [...sweepCells, ...additions];
   }
 
   function cellsAlongLine(from: GridCellRef, to: GridCellRef): GridCellRef[] {
@@ -227,14 +235,14 @@
     sweepMode = toolMode === 'erase' ? 'erase' : 'area';
     const start: GridCellRef = { row: cell.row, column: cell.column };
     lastSweepCell = start;
-    addSweepCell(start);
+    appendSweepCells([start]);
   }
 
   function handleSweepMove(cell: GridCellRef): void {
     if (!sweepImageId) return;
     const target: GridCellRef = { row: cell.row, column: cell.column };
     const from = lastSweepCell ?? target;
-    for (const lineCell of cellsAlongLine(from, target)) addSweepCell(lineCell);
+    appendSweepCells(cellsAlongLine(from, target));
     lastSweepCell = target;
   }
 

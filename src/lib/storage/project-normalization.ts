@@ -25,6 +25,7 @@ import {
   type Floss,
   type FlossAssignment,
   type GridCellRef,
+  gridCellBaseKey,
   gridCellKey,
   gridCellRefsConflict,
   type ImageMarking,
@@ -93,6 +94,14 @@ function normalizeMajorPositions(
   return getDefaultMajorPositions(total);
 }
 
+function sameNumberArray(left: readonly number[] | undefined, right: readonly number[]): boolean {
+  return (
+    Array.isArray(left) &&
+    left.length === right.length &&
+    left.every((value, index) => value === right[index])
+  );
+}
+
 function normalizeGrid(grid: StoredGrid): ImageGrid {
   const verticalMajorPositions = normalizeMajorPositions(
     grid.verticalMajorPositions,
@@ -105,16 +114,28 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     grid.rows,
   );
 
-  const verticalMajorIndexes = normalizeMajorLineIndexes(
+  const normalizedVerticalMajorIndexes = normalizeMajorLineIndexes(
     grid.verticalMajorIndexes,
     verticalMajorPositions,
     grid.columns,
   );
-  const horizontalMajorIndexes = normalizeMajorLineIndexes(
+  const normalizedHorizontalMajorIndexes = normalizeMajorLineIndexes(
     grid.horizontalMajorIndexes,
     horizontalMajorPositions,
     grid.rows,
   );
+  const verticalMajorIndexes = sameNumberArray(
+    grid.verticalMajorIndexes,
+    normalizedVerticalMajorIndexes,
+  )
+    ? (grid.verticalMajorIndexes as number[])
+    : normalizedVerticalMajorIndexes;
+  const horizontalMajorIndexes = sameNumberArray(
+    grid.horizontalMajorIndexes,
+    normalizedHorizontalMajorIndexes,
+  )
+    ? (grid.horizontalMajorIndexes as number[])
+    : normalizedHorizontalMajorIndexes;
   const warpPoints =
     Array.isArray(grid.warpPoints) && grid.warpPoints.length === GRID_WARP_POINT_COUNT
       ? grid.warpPoints
@@ -152,7 +173,7 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
   const majorLineBoundaryWaves = normalizeMajorLineBoundaryWaves(grid.majorLineBoundaryWaves);
   const straighteningEnabled = grid.straighteningEnabled === true;
 
-  return {
+  const normalized: ImageGrid = {
     imageId: grid.imageId,
     corners: grid.corners,
     rows: grid.rows,
@@ -171,6 +192,30 @@ function normalizeGrid(grid: StoredGrid): ImageGrid {
     warpPoints,
     straighteningEnabled,
   };
+  if (
+    !('verticalMajorLines' in grid) &&
+    !('horizontalMajorLines' in grid) &&
+    normalized.imageId === grid.imageId &&
+    normalized.corners === grid.corners &&
+    normalized.rows === grid.rows &&
+    normalized.columns === grid.columns &&
+    normalized.verticalMajorPositions === grid.verticalMajorPositions &&
+    normalized.horizontalMajorPositions === grid.horizontalMajorPositions &&
+    normalized.verticalMajorIndexes === grid.verticalMajorIndexes &&
+    normalized.horizontalMajorIndexes === grid.horizontalMajorIndexes &&
+    normalized.verticalMajorCurves === grid.verticalMajorCurves &&
+    normalized.horizontalMajorCurves === grid.horizontalMajorCurves &&
+    normalized.verticalMajorWaves === grid.verticalMajorWaves &&
+    normalized.horizontalMajorWaves === grid.horizontalMajorWaves &&
+    normalized.majorLineIntersectionOffsets === grid.majorLineIntersectionOffsets &&
+    normalized.majorLineBoundaryOffsets === grid.majorLineBoundaryOffsets &&
+    normalized.majorLineBoundaryWaves === grid.majorLineBoundaryWaves &&
+    normalized.warpPoints === grid.warpPoints &&
+    normalized.straighteningEnabled === grid.straighteningEnabled
+  ) {
+    return grid as ImageGrid;
+  }
+  return normalized;
 }
 
 function isValidGridCell(value: unknown): value is GridCellRef {
@@ -260,6 +305,7 @@ function normalizeAssignments(value: unknown): FlossAssignment[] {
 function normalizeMarkedCellList(value: unknown): GridCellRef[] | null {
   if (!Array.isArray(value)) return null;
   const result: GridCellRef[] = [];
+  const byBase = new Map<string, GridCellRef[]>();
   let changed = false;
   for (const candidate of value) {
     if (!isValidGridCell(candidate)) {
@@ -269,11 +315,15 @@ function normalizeMarkedCellList(value: unknown): GridCellRef[] | null {
     const cell: GridCellRef = candidate.part
       ? { row: candidate.row, column: candidate.column, part: candidate.part }
       : { row: candidate.row, column: candidate.column };
-    if (result.some((existing) => gridCellRefsConflict(existing, cell))) {
+    const baseKey = gridCellBaseKey(cell);
+    const sameBase = byBase.get(baseKey);
+    if (sameBase?.some((existing) => gridCellRefsConflict(existing, cell))) {
       changed = true;
       continue;
     }
     result.push(cell);
+    if (sameBase) sameBase.push(cell);
+    else byBase.set(baseKey, [cell]);
   }
   return changed ? result : (value as GridCellRef[]);
 }
@@ -604,26 +654,7 @@ export function normalizeProject(project: Project): Project {
   }
   const normalizedGrids = grids.map(normalizeGrid);
   const gridsChanged =
-    gridsFiltered ||
-    normalizedGrids.some(
-      (grid, index) =>
-        grid !== grids[index] ||
-        'verticalMajorLines' in (grids[index] as object) ||
-        'horizontalMajorLines' in (grids[index] as object) ||
-        !Array.isArray((grids[index] as StoredGrid).verticalMajorPositions) ||
-        !Array.isArray((grids[index] as StoredGrid).horizontalMajorPositions) ||
-        !Array.isArray((grids[index] as StoredGrid).verticalMajorIndexes) ||
-        !Array.isArray((grids[index] as StoredGrid).horizontalMajorIndexes) ||
-        !Array.isArray((grids[index] as StoredGrid).verticalMajorCurves) ||
-        !Array.isArray((grids[index] as StoredGrid).horizontalMajorCurves) ||
-        !Array.isArray((grids[index] as StoredGrid).verticalMajorWaves) ||
-        !Array.isArray((grids[index] as StoredGrid).horizontalMajorWaves) ||
-        !Array.isArray((grids[index] as StoredGrid).majorLineIntersectionOffsets) ||
-        !(grids[index] as StoredGrid).majorLineBoundaryOffsets ||
-        !(grids[index] as StoredGrid).majorLineBoundaryWaves ||
-        !Array.isArray((grids[index] as StoredGrid).warpPoints) ||
-        typeof (grids[index] as StoredGrid).straighteningEnabled !== 'boolean',
-    );
+    gridsFiltered || normalizedGrids.some((grid, index) => grid !== grids[index]);
 
   const storedAssignments = (stored as Partial<Project>).assignments;
   const assignments = normalizeAssignments(storedAssignments);

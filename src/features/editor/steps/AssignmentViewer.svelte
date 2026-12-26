@@ -20,7 +20,10 @@
     gridCellRefsConflict,
     isPointInCellPart,
   } from '../../../domain/project/model';
-  import { getUnassignedCells } from '../../../domain/project/assignment';
+  import {
+    countUnassignedCells,
+    getUnassignedCells,
+  } from '../../../domain/project/assignment';
   import {
     analyzeRectifiedImage,
     createCellIconDataUrl,
@@ -35,7 +38,6 @@
   import { captureFocus, restoreFocus } from '../../../ui/focus-return';
   import StepHeader from '../../../ui/StepHeader.svelte';
   import ActiveFlossBadge from '../ActiveFlossBadge.svelte';
-  import { createMediaQuery } from '../../../ui/media-query.svelte.ts';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
   import ActiveFlossPicker from '../ActiveFlossPicker.svelte';
   import ChartColorSetting from '../ChartColorSetting.svelte';
@@ -177,8 +179,6 @@
   let candidateReturnFocus: HTMLElement | null = null;
   let acceptCandidatesButton = $state<HTMLButtonElement>();
   let markedCandidates = $state<Set<string>>(new Set());
-  const compactToolbarQuery = createMediaQuery('(max-width: 1100px), (pointer: coarse)');
-  const compactToolbar = $derived(compactToolbarQuery.current);
 
   const chartView = createChartImageView(
     () => images,
@@ -210,12 +210,20 @@
       .flatMap((assignment) => assignment.cells),
   );
   const totalCells = $derived(grid ? grid.rows * grid.columns : 0);
-  const unassignedCells = $derived(
+  const unassignedCount = $derived(
     grid && isGridComplete(grid.corners)
+      ? countUnassignedCells(imageAssignments, grid.rows, grid.columns)
+      : 0,
+  );
+  const unassignedCells = $derived(
+    highlightUnassigned &&
+      unassignedCount > 0 &&
+      grid &&
+      isGridComplete(grid.corners)
       ? getUnassignedCells(imageAssignments, grid.rows, grid.columns)
       : [],
   );
-  const showUnassignedHighlight = $derived(highlightUnassigned && unassignedCells.length > 0);
+  const showUnassignedHighlight = $derived(highlightUnassigned && unassignedCount > 0);
   const recognitionReferences = $derived.by<GridCellRef[]>(() => {
     if (!activeAssignment) return [];
     if (activeAssignment.referenceCells.length > 0) return activeAssignment.referenceCells;
@@ -340,7 +348,7 @@
   }
 
   function toggleUnassignedHighlight(): void {
-    if (unassignedCells.length === 0) return;
+    if (unassignedCount === 0) return;
     highlightUnassigned = !highlightUnassigned;
   }
 
@@ -614,7 +622,7 @@
                 : 'button button-small'}
               type="button"
               aria-pressed={showUnassignedHighlight}
-              disabled={unassignedCells.length === 0}
+              disabled={unassignedCount === 0}
               onclick={toggleUnassignedHighlight}
               title={t('Kästchen ohne Zuordnung im Bild hervorheben')}
             >
@@ -655,7 +663,7 @@
         {#if grid && isGridComplete(grid.corners)}
           <span class="unassigned-count" role="status" aria-live="polite">
             {t('Noch nicht zugeordnet: {count} von {total} Kästchen', {
-              count: unassignedCells.length,
+              count: unassignedCount,
               total: totalCells,
             })}
           </span>

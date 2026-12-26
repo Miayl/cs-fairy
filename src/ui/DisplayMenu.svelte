@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { getLocale, LOCALES, t, type Locale } from '../lib/i18n.svelte';
+  import { getLocale, LOCALES, t } from '../lib/i18n.svelte';
   import { getTheme, THEMES, type Theme } from '../lib/theme.svelte';
   import Icon from './Icon.svelte';
+  import LocaleFlag from './LocaleFlag.svelte';
   import LanguageControl from '../features/LanguageControl.svelte';
   import ThemeControl from '../features/ThemeControl.svelte';
   import { createMediaQuery } from './media-query.svelte.ts';
@@ -44,24 +45,6 @@
   }
 </script>
 
-{#snippet flag(locale: Locale)}
-  {#if locale === 'de'}
-    <svg viewBox="0 0 24 16" aria-hidden="true">
-      <rect width="24" height="16" rx="2" fill="#000000" />
-      <rect y="5.33" width="24" height="5.34" fill="#dd0000" />
-      <rect y="10.67" width="24" height="5.33" rx="1" fill="#ffce00" />
-    </svg>
-  {:else}
-    <svg viewBox="0 0 24 16" aria-hidden="true">
-      <rect width="24" height="16" rx="2" fill="#012169" />
-      <path d="M0 0 L24 16 M24 0 L0 16" stroke="#ffffff" stroke-width="3" />
-      <path d="M0 0 L24 16 M24 0 L0 16" stroke="#c8102e" stroke-width="1.2" />
-      <path d="M12 0 V16 M0 8 H24" stroke="#ffffff" stroke-width="5" />
-      <path d="M12 0 V16 M0 8 H24" stroke="#c8102e" stroke-width="3" />
-    </svg>
-  {/if}
-{/snippet}
-
 <div class="display-menu" bind:this={container}>
   {#if compact}
     <div class="display-selectors">
@@ -75,7 +58,9 @@
           title={`${t('Sprache')}: ${localeLabel}`}
           onclick={() => toggleMenu('language')}
         >
-          <span class="display-selector-flag" aria-hidden="true">{@render flag(currentLocale)}</span>
+          <span class="display-selector-flag" aria-hidden="true">
+            <LocaleFlag locale={currentLocale} />
+          </span>
         </button>
         {#if openMenu === 'language'}
           <div class="display-dropdown-panel" id="display-language-dropdown">

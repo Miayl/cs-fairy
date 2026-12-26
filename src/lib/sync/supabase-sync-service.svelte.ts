@@ -353,6 +353,7 @@ export class SupabaseSyncService {
   private syncQueued = false;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private configGeneration = 0;
+  private disposed = false;
   private lifecycleCleanup: Array<() => void> = [];
 
   constructor(
@@ -552,6 +553,8 @@ export class SupabaseSyncService {
   }
 
   dispose(): void {
+    this.disposed = true;
+    this.configGeneration += 1;
     this.disposeClient();
     this.clearRetry();
     this.clearSyncDebounce();
@@ -566,6 +569,7 @@ export class SupabaseSyncService {
 
   private async initialize(): Promise<void> {
     await this.refreshPendingCount();
+    if (this.disposed) return;
     if (typeof window !== 'undefined') {
       const listen = (target: EventTarget, type: string, listener: EventListener): void => {
         target.addEventListener(type, listener);
@@ -589,10 +593,12 @@ export class SupabaseSyncService {
         this.requestSync();
       });
     }
-    this.pollTimer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      if (this.config && this.userId) this.requestSync();
-    }, POLL_INTERVAL_MS);
+    if (this.config) {
+      this.pollTimer = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+        if (this.userId) this.requestSync();
+      }, POLL_INTERVAL_MS);
+    }
     await this.configureClient();
   }
 
@@ -602,6 +608,7 @@ export class SupabaseSyncService {
   }
 
   private async configureClient(): Promise<void> {
+    if (this.disposed) return;
     const generation = ++this.configGeneration;
     this.disposeClient();
     this.applySession(null);

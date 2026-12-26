@@ -6,7 +6,7 @@
     ImageTransfer,
     SupabaseSyncService,
   } from '../../lib/sync/supabase-sync-service.svelte.ts';
-  import { getLocale, t } from '../../lib/i18n.svelte';
+  import { getIntlLocale, t } from '../../lib/i18n.svelte';
   import Icon from '../../ui/Icon.svelte';
   import { captureFocus, restoreFocus } from '../../ui/focus-return';
 
@@ -71,7 +71,7 @@
   );
 
   const dateFormatter = $derived(
-    new Intl.DateTimeFormat(getLocale() === 'de' ? 'de-DE' : 'en-US', {
+    new Intl.DateTimeFormat(getIntlLocale(), {
       dateStyle: 'medium',
       timeStyle: 'short',
     }),

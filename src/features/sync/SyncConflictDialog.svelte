@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getLocale, t } from '../../lib/i18n.svelte';
+  import { getIntlLocale, t } from '../../lib/i18n.svelte';
   import type {
     SupabaseSyncService,
     SyncConflictResolution,
@@ -30,7 +30,7 @@
       .join('|'),
   );
   const dateFormatter = $derived(
-    new Intl.DateTimeFormat(getLocale() === 'de' ? 'de-DE' : 'en-US', {
+    new Intl.DateTimeFormat(getIntlLocale(), {
       dateStyle: 'medium',
       timeStyle: 'short',
     }),

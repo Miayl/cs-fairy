@@ -219,6 +219,7 @@ describe('major grid lines', () => {
     expect(evaluateMajorLineWaves(lineWaves, 0, 0.6)).toBe(0);
 
     expect(normalizeMajorWaves(undefined, 1, 2)).toEqual([[]]);
+    expect(normalizeMajorWaves(undefined, 0, 2)).toEqual([]);
     const stored = [[wave]];
     expect(normalizeMajorWaves(stored, 1, 2)).toBe(stored);
     expect(normalizeMajorWaves([[{ segmentIndex: 4, position: 0.25, offset: 0.1 }]], 1, 2)).toEqual(

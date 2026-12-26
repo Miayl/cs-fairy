@@ -16,7 +16,7 @@
     type MarkingChartRange,
     normalizeMarkingChartRange,
   } from '../../../domain/project/statistics';
-  import { getLocale, t } from '../../../lib/i18n.svelte';
+  import { getIntlLocale, t } from '../../../lib/i18n.svelte';
   import Icon from '../../../ui/Icon.svelte';
   import StepHeader from '../../../ui/StepHeader.svelte';
   import { createMediaQuery } from '../../../ui/media-query.svelte.ts';
@@ -72,15 +72,13 @@
       end: chartBounds.max,
     }).map((bucket) => bucket.key);
   });
-  const startPeriodOptions = $derived.by(() => {
-    if (chartScale === 'day') return [];
-    return buildMarkingChartBuckets([], chartScale, {
-      start: chartBounds.min,
-      end: chartBounds.latest,
-    }).map((bucket) => bucket.key);
-  });
+  const startPeriodOptions = $derived(
+    chartScale === 'day'
+      ? []
+      : periodOptions.filter((key) => key <= chartBounds.latest),
+  );
   const progressPercent = $derived(Math.min(100, Math.max(0, stats.completionPercent)));
-  const locale = $derived(getLocale() === 'de' ? 'de-DE' : 'en-US');
+  const locale = $derived(getIntlLocale());
   const numberFormatter = $derived(new Intl.NumberFormat(locale));
   const decimalFormatter = $derived(new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }));
   const dateFormatter = $derived(new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }));
@@ -134,14 +132,17 @@
   );
 
   $effect(() => {
-    chartBuckets.length;
-    chartScale;
-    void tick().then(updateChartScrollState);
     const element = chartScrollElement;
     if (!element) return;
     const observer = new ResizeObserver(updateChartScrollState);
     observer.observe(element);
     return () => observer.disconnect();
+  });
+
+  $effect(() => {
+    chartBuckets.length;
+    chartScale;
+    void tick().then(updateChartScrollState);
   });
 
   function updateChartScrollState(): void {

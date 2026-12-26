@@ -117,13 +117,6 @@ function normalizeCellRefs(
   return result;
 }
 
-function normalizeMarkedCells(
-  cells: readonly GridCellRef[],
-  grid: ImageGrid | undefined,
-): GridCellRef[] {
-  return normalizeCellRefs(cells, grid);
-}
-
 function ensureMarking(draft: Draft<Project>, imageId: string): Draft<ImageMarking> | undefined {
   const image = draft.images.find((candidate) => candidate.id === imageId);
   if (image?.kind !== 'chart') return undefined;
@@ -758,7 +751,7 @@ export function applyProjectAction(
     }
     case 'toggleMarkedCell': {
       const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
-      const normalized = normalizeMarkedCells([action.cell], grid);
+      const normalized = normalizeCellRefs([action.cell], grid);
       const cell = normalized[0];
       if (!cell) return;
       const marking = ensureMarking(draft, action.imageId);
@@ -783,7 +776,7 @@ export function applyProjectAction(
     }
     case 'markGridCells': {
       const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
-      const cells = normalizeMarkedCells(action.cells, grid);
+      const cells = normalizeCellRefs(action.cells, grid);
       if (cells.length === 0) return;
       const existingImage = draft.images.find((image) => image.id === action.imageId);
       if (existingImage?.kind !== 'chart') return;
@@ -791,14 +784,28 @@ export function applyProjectAction(
       const existing = marking?.cells ?? [];
       const beforeCount = countMarkedBaseCells(existing);
       const existingKeys = new Set(existing.map((cell) => gridCellKey(cell)));
-      const newCells = cells.filter((cell) => !existingKeys.has(gridCellKey(cell)));
-      const kept = existing.filter((existingCell) =>
-        cells.every(
-          (cell) =>
-            gridCellKey(existingCell) === gridCellKey(cell) ||
-            !gridCellRefsConflict(existingCell, cell),
-        ),
-      );
+      const incoming = cells.map((cell) => ({
+        cell,
+        key: gridCellKey(cell),
+        baseKey: gridCellBaseKey(cell),
+      }));
+      const newCells = incoming
+        .filter((entry) => !existingKeys.has(entry.key))
+        .map((entry) => entry.cell);
+      const incomingByBase = new Map<string, typeof incoming>();
+      for (const entry of incoming) {
+        const group = incomingByBase.get(entry.baseKey);
+        if (group) group.push(entry);
+        else incomingByBase.set(entry.baseKey, [entry]);
+      }
+      const kept = existing.filter((existingCell) => {
+        const group = incomingByBase.get(gridCellBaseKey(existingCell));
+        if (!group) return true;
+        const existingKey = gridCellKey(existingCell);
+        return group.every(
+          (entry) => existingKey === entry.key || !gridCellRefsConflict(existingCell, entry.cell),
+        );
+      });
       if (newCells.length === 0 && kept.length === existing.length) return;
       if (!marking) {
         draft.markings.push({ imageId: action.imageId, cells: [] });
@@ -812,7 +819,7 @@ export function applyProjectAction(
     }
     case 'unmarkGridCells': {
       const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
-      const cells = normalizeMarkedCells(action.cells, grid);
+      const cells = normalizeCellRefs(action.cells, grid);
       if (cells.length === 0) return;
       const marking = draft.markings.find((candidate) => candidate.imageId === action.imageId);
       if (!marking) return;
@@ -991,6 +998,7 @@ export function applyProjectAction(
         (candidate) => !candidate.dismissed && ids.has(candidate.id),
       );
       if (accepted.length === 0) return;
+      const existingKeys = new Set(draft.flosses.map((entry) => flossIdentityKey(entry)));
       for (const candidate of accepted) {
         const floss = createFloss({
           stitchType: candidate.stitchType,
@@ -1002,8 +1010,9 @@ export function applyProjectAction(
           symbolIcon: candidate.symbolIcon,
         });
         const key = flossIdentityKey(floss);
-        if (!draft.flosses.some((entry) => flossIdentityKey(entry) === key)) {
+        if (!existingKeys.has(key)) {
           draft.flosses.push(floss);
+          existingKeys.add(key);
         }
       }
       draft.keyFlossCandidates = draft.keyFlossCandidates.filter(

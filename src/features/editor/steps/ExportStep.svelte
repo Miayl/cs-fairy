@@ -6,7 +6,7 @@
     resolveChartExportMode,
   } from '../../../domain/project/export';
   import { getImageDisplayName, type Project } from '../../../domain/project/model';
-  import { getLocale, t } from '../../../lib/i18n.svelte';
+  import { getIntlLocale, t } from '../../../lib/i18n.svelte';
   import { buildProjectPdf, downloadProjectPdf } from '../../../lib/pdf/chart-pdf';
   import { buildProjectXsd, downloadProjectXsd } from '../../../lib/xsd/chart-xsd';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
@@ -22,7 +22,7 @@
   let { project, repository, onOpenImages }: Props = $props();
 
   const summaries = $derived(getChartExportSummaries(project));
-  const locale = $derived(getLocale() === 'de' ? 'de-DE' : 'en-US');
+  const locale = $derived(getIntlLocale());
   const numberFormatter = $derived(new Intl.NumberFormat(locale));
 
   let exporting = $state(false);
@@ -30,7 +30,6 @@
   let statusMessage = $state<string | null>(null);
   let errorMessage = $state<string | null>(null);
   let imageModes = $state<Record<string, ChartExportMode>>({});
-  const exportableCount = $derived(summaries.filter((summary) => summary.completeGrid).length);
   const hasAssignments = $derived(
     project.assignments.some((assignment) => assignment.cells.length > 0),
   );
@@ -47,16 +46,29 @@
     imageModes = { ...imageModes, [imageId]: mode };
   }
 
-  const incompleteGridCount = $derived(summaries.filter((summary) => !summary.completeGrid).length);
-  const openCellsChartCount = $derived(
-    summaries.filter((summary) => summary.completeGrid && !summary.fullyAssigned).length,
-  );
-  const gridExportCount = $derived(
-    summaries.filter((summary) => summary.completeGrid && imageMode(summary) === 'grid').length,
-  );
-  const imageExportCount = $derived(
-    summaries.filter((summary) => summary.completeGrid && imageMode(summary) === 'image').length,
-  );
+  const summaryCounts = $derived.by(() => {
+    let exportable = 0;
+    let incomplete = 0;
+    let openCells = 0;
+    let grid = 0;
+    let image = 0;
+    for (const summary of summaries) {
+      if (!summary.completeGrid) {
+        incomplete += 1;
+        continue;
+      }
+      exportable += 1;
+      if (!summary.fullyAssigned) openCells += 1;
+      if (imageMode(summary) === 'grid') grid += 1;
+      else image += 1;
+    }
+    return { exportable, incomplete, openCells, grid, image };
+  });
+  const exportableCount = $derived(summaryCounts.exportable);
+  const incompleteGridCount = $derived(summaryCounts.incomplete);
+  const openCellsChartCount = $derived(summaryCounts.openCells);
+  const gridExportCount = $derived(summaryCounts.grid);
+  const imageExportCount = $derived(summaryCounts.image);
   const summaryCountLabel = $derived(
     summaries.length === 1
       ? t('1 Stickvorlage')

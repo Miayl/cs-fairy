@@ -329,7 +329,7 @@ test('defaults to English and switches between English and German', async ({ pag
     'aria-pressed',
     'false',
   );
-  await expect(language.locator('svg.language-flag')).toHaveCount(2);
+  await expect(language.locator('.language-flag svg')).toHaveCount(2);
   const englishColorScheme = page.getByRole('group', { name: 'Color scheme', exact: true });
   await expect(
     englishColorScheme.getByRole('button', { name: 'Dark', exact: true }),
