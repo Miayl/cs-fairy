@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getLocale, LOCALES, t } from '../lib/i18n.svelte';
-  import { getTheme, THEMES, type Theme } from '../lib/theme.svelte';
+  import { getTheme, THEMES } from '../lib/theme.svelte';
   import Icon from './Icon.svelte';
   import LocaleFlag from './LocaleFlag.svelte';
   import LanguageControl from '../features/LanguageControl.svelte';

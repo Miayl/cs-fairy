@@ -161,7 +161,7 @@ Import validates versions, paths, sizes and checksums; existing projects offer
 ## Development
 
 ```bash
-yarn check       # TypeScript/Svelte checks
+yarn typecheck   # TypeScript/Svelte checks
 yarn lint        # Biome check
 yarn format      # Biome auto-format
 yarn test        # unit tests

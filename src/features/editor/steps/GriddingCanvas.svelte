@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import {
+    type CompleteGridCorners,
     GRID_CORNERS,
     GRID_CORNER_LABELS,
     type GridAxis,
@@ -496,7 +497,7 @@
         displayedBoundaryWaves,
       );
       if (!base) return;
-      const point = mapGridPoint(grid.corners, base.u, base.v, warpPoints);
+      const point = mapGridPoint(grid.corners as CompleteGridCorners, base.u, base.v, warpPoints);
       const majorIndex = displayedVerticalMajorIndexes[lineIndex];
       const text = formatGridCellCount(
         majorIndex === undefined ? position : majorIndex / grid.columns,
@@ -524,7 +525,7 @@
         displayedBoundaryWaves,
       );
       if (!base) return;
-      const point = mapGridPoint(grid.corners, base.u, base.v, warpPoints);
+      const point = mapGridPoint(grid.corners as CompleteGridCorners, base.u, base.v, warpPoints);
       const majorIndex = displayedHorizontalMajorIndexes[lineIndex];
       const text = formatGridCellCount(
         majorIndex === undefined ? position : majorIndex / grid.rows,
@@ -582,7 +583,7 @@
           displayedBoundaryOffsets,
           displayedBoundaryWaves,
         );
-        return mapGridPoint(grid.corners, gridPoint.u, gridPoint.v, warpPoints);
+        return mapGridPoint(grid.corners as CompleteGridCorners, gridPoint.u, gridPoint.v, warpPoints);
       });
     };
     const hasBoundaryShape = (edge: GridBoundaryEdge): boolean => {
@@ -761,7 +762,7 @@
           );
           if (!gridPoint) return;
           const imagePoint = mapGridPoint(
-            grid.corners,
+            grid.corners as CompleteGridCorners,
             gridPoint.u,
             gridPoint.v,
             warpPoints,
@@ -811,7 +812,7 @@
           displayedBoundaryWaves,
         );
         const imagePoint = mapGridPoint(
-          grid.corners,
+          grid.corners as CompleteGridCorners,
           gridPoint.u,
           gridPoint.v,
           warpPoints,
@@ -853,7 +854,7 @@
           v: 0,
         };
         const imagePoint = mapGridPoint(
-          grid.corners,
+          grid.corners as CompleteGridCorners,
           verticalPosition + offset.u,
           horizontalPosition + offset.v,
           warpPoints,
@@ -905,7 +906,7 @@
       if (!nearTopBoundary) {
         const offset = displayedBoundaryOffsets.verticalTop[lineIndex] ?? { u: 0, v: 0 };
         const point = mapGridPoint(
-          grid.corners,
+          grid.corners as CompleteGridCorners,
           verticalPosition + offset.u,
           offset.v,
           warpPoints,
@@ -921,7 +922,7 @@
       if (!nearBottomBoundary) {
         const offset = displayedBoundaryOffsets.verticalBottom[lineIndex] ?? { u: 0, v: 0 };
         const point = mapGridPoint(
-          grid.corners,
+          grid.corners as CompleteGridCorners,
           verticalPosition + offset.u,
           1 + offset.v,
           warpPoints,
@@ -940,7 +941,7 @@
       if (!nearLeftBoundary) {
         const offset = displayedBoundaryOffsets.horizontalLeft[lineIndex] ?? { u: 0, v: 0 };
         const point = mapGridPoint(
-          grid.corners,
+          grid.corners as CompleteGridCorners,
           offset.u,
           horizontalPosition + offset.v,
           warpPoints,
@@ -956,7 +957,7 @@
       if (!nearRightBoundary) {
         const offset = displayedBoundaryOffsets.horizontalRight[lineIndex] ?? { u: 0, v: 0 };
         const point = mapGridPoint(
-          grid.corners,
+          grid.corners as CompleteGridCorners,
           1 + offset.u,
           horizontalPosition + offset.v,
           warpPoints,

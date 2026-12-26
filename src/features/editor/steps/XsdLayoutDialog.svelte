@@ -369,6 +369,7 @@
     font-size: var(--font-size-xs);
     line-height: 1.25;
     overflow-wrap: anywhere;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }

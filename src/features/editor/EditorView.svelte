@@ -25,7 +25,6 @@
     flossIdentityKey,
     getImageDisplayName,
     getProjectStepLabel,
-    getFlossBrandLabel,
   } from '../../domain/project/model';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
   import {

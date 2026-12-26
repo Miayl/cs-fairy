@@ -674,7 +674,7 @@
           <GriddingCanvas
             src={chartView.displayedRectifiedUrl}
             fileName={getImageDisplayName(selectedImage)}
-            grid={createStraightenedGrid(grid)}
+            grid={grid ? createStraightenedGrid(grid) : undefined}
             readOnly
           />
         {/if}
