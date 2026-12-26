@@ -2397,6 +2397,58 @@ test('guides the user through the workflow with contextual next-step actions', a
   await expect(page.getByRole('button', { name: 'Weiter zum Export', exact: true })).toHaveCount(0);
 });
 
+test('switches freely between the four grid editing phases', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-GridPhases', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  const phases = page.getByRole('group', { name: 'Raster-Phasen' });
+  const cornersPhase = phases.getByRole('button', { name: '1 Ecken setzen', exact: true });
+  const linesPhase = phases.getByRole('button', { name: '2 Dicke Linien', exact: true });
+  const intersectionsPhase = phases.getByRole('button', { name: '3 Kreuzungen', exact: true });
+  const wavesPhase = phases.getByRole('button', { name: '4 Wellenpunkte', exact: true });
+  await expect(cornersPhase).toHaveAttribute('aria-pressed', 'true');
+  await expect(intersectionsPhase).toBeDisabled();
+  await expect(wavesPhase).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toHaveCount(0);
+
+  await placeGridChartCorners(page);
+  await expect(linesPhase).toHaveAttribute('aria-pressed', 'true');
+  await expect(intersectionsPhase).toBeEnabled();
+  await expect(wavesPhase).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toBeVisible();
+
+  await wavesPhase.click();
+  await expect(wavesPhase).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.canvas-hint')).toContainText('Wellenmodus');
+  await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toHaveCount(0);
+
+  await intersectionsPhase.click();
+  await expect(intersectionsPhase).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.canvas-hint')).toContainText('Kreuzungen verschieben');
+  await expect(page.locator('.intersection-handle').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toHaveCount(0);
+
+  await cornersPhase.click();
+  await expect(cornersPhase).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.corner-marker.interactive')).toHaveCount(4);
+  await expect(page.locator('.canvas-hint')).toContainText('Ecken verschieben');
+  await expect(page.locator('.intersection-handle')).toHaveCount(0);
+
+  await linesPhase.click();
+  await expect(linesPhase).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.corner-marker.interactive')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Horizontal', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Vertikal', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Löschen', exact: true })).toBeVisible();
+
+  await wavesPhase.click();
+  await expect(wavesPhase).toHaveAttribute('aria-pressed', 'true');
+  await cornersPhase.click();
+  await expect(cornersPhase).toHaveAttribute('aria-pressed', 'true');
+  await linesPhase.click();
+  await expect(linesPhase).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('suggests grid columns and rows automatically from the chart image', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-GridDetection', gridChartFixture);
   await page.getByRole('button', { name: 'Raster', exact: true }).click();

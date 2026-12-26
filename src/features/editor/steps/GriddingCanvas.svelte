@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import {
     GRID_CORNERS,
     GRID_CORNER_LABELS,
@@ -166,6 +167,7 @@
   }
 
   type LineAdjustmentMode = 'waves' | 'intersections';
+  type GridPhase = 'corners' | 'lines' | 'intersections' | 'waves';
 
   const LOUPE_SIZE = 144;
   const LOUPE_MAGNIFICATION = 6;
@@ -290,6 +292,8 @@
   const corners = $derived(grid?.corners ?? {});
   const nextCorner = $derived(getNextGridCorner(corners));
   const placedCount = $derived(getPlacedCornerCount(corners));
+  let phase = $state<GridPhase>(untrack(() => (nextCorner ? 'corners' : 'lines')));
+  let lastObservedNextCorner = untrack(() => nextCorner);
   const verticalMajorPositions = $derived(grid?.verticalMajorPositions ?? []);
   const horizontalMajorPositions = $derived(grid?.horizontalMajorPositions ?? []);
   const warpPoints = $derived(grid?.warpPoints ?? DEFAULT_GRID_WARP_POINTS);
@@ -1029,6 +1033,27 @@
     }
     clearSelection();
   });
+  $effect(() => {
+    const current = nextCorner;
+    if (current === lastObservedNextCorner) return;
+    lastObservedNextCorner = current;
+    if (current) {
+      phase = 'corners';
+      editMode = false;
+      addLineMode = null;
+      deleteLineMode = false;
+      lineAdjustMode = null;
+      addLinePreview = null;
+      hoveredMajorLine = null;
+      clearSelection();
+      clearWarpSelection();
+      clearDragState();
+      loupe = null;
+    } else if (untrack(() => phase) === 'corners') {
+      phase = 'lines';
+    }
+  });
+
   const canAddLine = $derived(canEditLines && !!onAddMajorLine);
   const canDeleteLine = $derived(
     canEditLines &&
@@ -1097,6 +1122,9 @@
       }
       if (selectedCornerId) {
         return t('Ecke ausgewählt – ziehen zum Verschieben (Esc beendet).');
+      }
+      if (phase === 'corners') {
+        return t('Ecken verschieben: Ecke antippen/anklicken, dann ziehen (Esc beendet).');
       }
       return t('Ecke oder dicke Linie antippen/anklicken, um sie auszuwählen.');
     }
@@ -1577,6 +1605,38 @@
     if (image) image.style.cursor = cursor;
   }
 
+  function selectPhase(next: GridPhase): void {
+    if (readOnly || phase === next) return;
+    if (next === 'intersections' && !canIntersectionMode) return;
+    if (next === 'waves' && !canWaveMode) return;
+    addLineMode = null;
+    deleteLineMode = false;
+    addLinePreview = null;
+    hoveredMajorLine = null;
+    clearWarpSelection();
+    clearDragState();
+    loupe = null;
+    clearSelection();
+    if (next === 'corners') {
+      lineAdjustMode = null;
+      phase = 'corners';
+      editMode = !nextCorner && canEditElements;
+      setStageCursor('');
+      return;
+    }
+    if (next === 'lines') {
+      lineAdjustMode = null;
+      editMode = false;
+      phase = 'lines';
+      setStageCursor('');
+      return;
+    }
+    editMode = false;
+    lineAdjustMode = next === 'intersections' ? 'intersections' : 'waves';
+    phase = next;
+    setStageCursor('');
+  }
+
   function toggleEditMode(): void {
     if (!canEditElements && !editMode) return;
     editMode = !editMode;
@@ -1589,6 +1649,7 @@
     clearWarpSelection();
     loupe = null;
     clearDragState();
+    phase = 'lines';
     setStageCursor('');
   }
 
@@ -1607,6 +1668,7 @@
     hoveredMajorLine = null;
     loupe = null;
     clearDragState();
+    phase = 'lines';
     setStageCursor(addLineMode ? 'crosshair' : '');
   }
 
@@ -1624,6 +1686,7 @@
     hoveredMajorLine = null;
     loupe = null;
     clearDragState();
+    phase = 'lines';
     setStageCursor(deleteLineMode ? 'pointer' : '');
   }
 
@@ -1642,6 +1705,11 @@
     hoveredMajorLine = null;
     loupe = null;
     clearDragState();
+    if (lineAdjustMode) {
+      phase = mode === 'waves' ? 'waves' : 'intersections';
+    } else {
+      phase = untrack(() => nextCorner) ? 'corners' : 'lines';
+    }
     setStageCursor('');
   }
 
@@ -1951,6 +2019,7 @@
       hoveredMajorLine = null;
       clearDragState();
       loupe = null;
+      phase = nextCorner ? 'corners' : 'lines';
       setStageCursor('');
     }
   }
@@ -2824,15 +2893,61 @@
 
 <div class="gridding-canvas" style={overlayStrokeStyle}>
   <div class="canvas-toolbar">
+    <div class="canvas-toolbar-head">
+    {#if !readOnly}
+      <div class="grid-phases" role="group" aria-label={t('Raster-Phasen')}>
+        <button
+          class={phase === 'corners' ? 'button button-small phase-button active' : 'button button-small phase-button'}
+          type="button"
+          aria-pressed={phase === 'corners'}
+          onclick={() => selectPhase('corners')}
+          title={t('Ecken setzen oder verschieben')}
+        >
+          {t('1 Ecken setzen')}
+        </button>
+        <button
+          class={phase === 'lines' ? 'button button-small phase-button active' : 'button button-small phase-button'}
+          type="button"
+          aria-pressed={phase === 'lines'}
+          onclick={() => selectPhase('lines')}
+          title={t('Dicke Linien verschieben, hinzufügen oder löschen')}
+        >
+          {t('2 Dicke Linien')}
+        </button>
+        <button
+          class={phase === 'intersections' ? 'button button-small phase-button active' : 'button button-small phase-button'}
+          type="button"
+          aria-pressed={phase === 'intersections'}
+          disabled={!canIntersectionMode}
+          onclick={() => selectPhase('intersections')}
+          title={!canIntersectionMode
+            ? t('Zuerst alle 4 Ecken setzen')
+            : t('Kreuzungen verschieben')}
+        >
+          {t('3 Kreuzungen')}
+        </button>
+        <button
+          class={phase === 'waves' ? 'button button-small phase-button active' : 'button button-small phase-button'}
+          type="button"
+          aria-pressed={phase === 'waves'}
+          disabled={!canWaveMode}
+          onclick={() => selectPhase('waves')}
+          title={!canWaveMode ? t('Zuerst alle 4 Ecken setzen') : t('Linien wellen')}
+        >
+          {t('4 Wellenpunkte')}
+        </button>
+      </div>
+    {/if}
     <p class={placingCorners ? 'canvas-hint corner-next' : 'canvas-hint'}>
       {#if placingCorners}
         <span class="next-corner-badge" aria-hidden="true">{placedCount + 1}</span>
       {/if}
       <span>{hintText}</span>
     </p>
+    </div>
     <div class="canvas-actions">
       <div class="canvas-actions-primary">
-        {#if !readOnly}
+        {#if !readOnly && phase === 'lines'}
           <button
             class={editMode ? 'button button-small active-toggle' : 'button button-small'}
             type="button"
@@ -3000,6 +3115,34 @@
   .canvas-toolbar {
     display: grid;
     gap: var(--space-2);
+  }
+
+  .canvas-toolbar-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.65rem;
+    min-width: 0;
+  }
+
+  .grid-phases {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.16rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+  }
+
+  .phase-button.active {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface));
+    color: var(--color-text);
+    font-weight: 700;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 22%, transparent);
   }
 
   .canvas-actions {

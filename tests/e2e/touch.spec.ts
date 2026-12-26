@@ -696,6 +696,7 @@ test('offers floss actions in a touch menu and warns about assigned cells before
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   const gridImage = page.locator('.image-stage img');
   await expect(gridImage).toBeVisible();
+  await gridImage.scrollIntoViewIfNeeded();
   const gridBox = await gridImage.boundingBox();
   expect(gridBox).not.toBeNull();
   if (!gridBox) return;
@@ -794,6 +795,12 @@ test('shows guided grid progress and keeps fine adjustment collapsed on touch', 
   expect(Math.abs(columnsBox.y - rowsBox.y)).toBeLessThanOrEqual(2);
   expect(rowsBox.x).toBeGreaterThan(columnsBox.x);
 
+  const phases = page.getByRole('group', { name: 'Raster-Phasen' });
+  const cornersPhase = phases.getByRole('button', { name: '1 Ecken setzen', exact: true });
+  await expect(cornersPhase).toHaveAttribute('aria-pressed', 'true');
+  const cornersPhaseBox = await cornersPhase.boundingBox();
+  expect(cornersPhaseBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+
   const fineAdjustment = page.locator('details.fine-adjustment');
   await expect(fineAdjustment).not.toHaveAttribute('open', '');
   const summary = fineAdjustment.locator('summary');
@@ -819,6 +826,10 @@ test('shows guided grid progress and keeps fine adjustment collapsed on touch', 
   }
   await expect(page.locator('.corner-marker')).toHaveCount(4);
   await expect(progress).toContainText('Alle 4 Ecken gesetzt');
+  await expect(phases.getByRole('button', { name: '2 Dicke Linien', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.locator('.grid-suggestion')).toContainText('übernommen');
 
   await summary.click();
@@ -936,6 +947,7 @@ test('switches the active floss from the sticky touch toolbar', async ({ page })
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   const gridImage = page.locator('.image-stage img');
   await expect(gridImage).toBeVisible();
+  await gridImage.scrollIntoViewIfNeeded();
   const gridBox = await gridImage.boundingBox();
   expect(gridBox).not.toBeNull();
   if (!gridBox) return;

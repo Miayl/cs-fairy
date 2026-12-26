@@ -472,6 +472,16 @@ const EN: Record<string, string> = {
   'Bild und Rastergröße': 'Image and grid size',
   'Ansicht und Begradigung': 'View and straightening',
   Feinjustierung: 'Fine adjustment',
+  'Raster-Phasen': 'Grid phases',
+  '1 Ecken setzen': '1 Set corners',
+  '2 Dicke Linien': '2 Bold lines',
+  '3 Kreuzungen': '3 Intersections',
+  '4 Wellenpunkte': '4 Wave points',
+  'Ecken setzen oder verschieben': 'Set or move corners',
+  'Dicke Linien verschieben, hinzufügen oder löschen': 'Move, add or remove bold lines',
+  'Zuerst alle 4 Ecken setzen': 'Set all 4 corners first',
+  'Ecken verschieben: Ecke antippen/anklicken, dann ziehen (Esc beendet).':
+    'Move corners: tap/click a corner, then drag (Esc exits).',
   'Alle 4 Ecken gesetzt – zum Verschieben „Verschieben“ aktivieren.':
     'All 4 corners set – activate “Move” to move corners or thick lines.',
   Verschieben: 'Move',
