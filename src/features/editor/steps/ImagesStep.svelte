@@ -172,11 +172,23 @@
 </script>
 
 <section class="import-panel" aria-labelledby="import-heading">
-  <div class="section-title">
-    <h2 id="import-heading">{t('Bilder importieren')}</h2>
-    <p class="hint">
-      {t('Stickvorlagen dienen als Grundlage für Raster, Zuordnung und Markieren. Legenden dienen als Referenz und zur Extraktion der Garne.')}
-    </p>
+  <div class="import-panel-header">
+    <div class="section-title">
+      <h2 id="import-heading">{t('Bilder importieren')}</h2>
+      <p class="hint">
+        {t('Stickvorlagen dienen als Grundlage für Raster, Zuordnung und Markieren. Legenden dienen als Referenz und zur Extraktion der Garne.')}
+      </p>
+    </div>
+    {#if chartImages.length > 0 && onContinue}
+      <button
+        class="button workflow-next-button images-next-button"
+        type="button"
+        onclick={onContinue}
+      >
+        <Icon name="arrow-right" />
+        {t('Weiter zum Raster')}
+      </button>
+    {/if}
   </div>
 
   <div
@@ -326,19 +338,6 @@
       </ul>
     {/if}
   </section>
-
-  {#if chartImages.length > 0 && onContinue}
-    <div class="images-next-step">
-      <button
-        class="button workflow-next-button images-next-button"
-        type="button"
-        onclick={onContinue}
-      >
-        <Icon name="arrow-right" />
-        {t('Weiter zum Raster')}
-      </button>
-    </div>
-  {/if}
 {/if}
 
 {#if viewingImage && viewingUrl}
@@ -530,24 +529,25 @@
     list-style: none;
   }
 
-  .images-next-step {
+  .import-panel-header {
     display: flex;
-    justify-content: flex-end;
-    margin-top: var(--space-4);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--color-border);
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .import-panel-header .section-title {
+    flex: 1 1 18rem;
+    min-width: 0;
   }
 
   .images-next-button {
+    flex: 0 0 auto;
     min-width: 12rem;
   }
 
   @media (max-width: 1100px), (pointer: coarse) {
-    .images-next-step {
-      margin-top: var(--space-3);
-      padding-top: var(--space-3);
-    }
-
     .images-next-button {
       width: 100%;
       min-height: 2.75rem;

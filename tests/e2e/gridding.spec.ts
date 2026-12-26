@@ -2400,10 +2400,20 @@ async function placeGridChartCorners(page: Page): Promise<void> {
 test('guides the user through the workflow with contextual next-step actions', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-WorkflowGuide', gridChartFixture);
   await expect(
-    page.locator('.import-panel').getByRole('button', { name: 'Weiter zum Raster', exact: true }),
+    page.locator('.drop-zone').getByRole('button', { name: 'Weiter zum Raster', exact: true }),
   ).toHaveCount(0);
-  await expect(page.locator('.images-next-step')).toBeVisible();
+  await expect(page.locator('.import-panel-header')).toBeVisible();
   const toGrid = page.getByRole('button', { name: 'Weiter zum Raster', exact: true });
+  const headerBox = await page.locator('.import-panel-header').boundingBox();
+  const dropZoneBox = await page.locator('.drop-zone').boundingBox();
+  const toGridBox = await toGrid.boundingBox();
+  expect(headerBox).not.toBeNull();
+  expect(dropZoneBox).not.toBeNull();
+  expect(toGridBox).not.toBeNull();
+  if (headerBox && dropZoneBox && toGridBox) {
+    expect(toGridBox.y).toBeGreaterThanOrEqual(headerBox.y - 1);
+    expect(toGridBox.y + toGridBox.height).toBeLessThanOrEqual(dropZoneBox.y + 1);
+  }
   await expect(toGrid).toHaveClass(/workflow-next-button/);
   await toGrid.click();
   await expect(page.locator('.step-button.active')).toHaveText('Raster');
