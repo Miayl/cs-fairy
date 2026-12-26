@@ -1082,6 +1082,18 @@
       <ShortcutHelpDialog onClose={() => (showShortcutHelp = false)} />
     {/if}
 
+    {#if editor.saveStatus === 'saving' || editor.saveStatus === 'error'}
+      <div
+        class={`touch-save-toast ${editor.saveStatus}`}
+        role="status"
+        aria-live="polite"
+        data-status={editor.saveStatus}
+      >
+        <span class="touch-save-dot" aria-hidden="true"></span>
+        {editor.saveStatus === 'saving' ? t('Speichert …') : t('Speichern fehlgeschlagen')}
+      </div>
+    {/if}
+
     <footer class="editor-footer">
       <GitHubLink />
     </footer>
@@ -1116,6 +1128,53 @@
     margin-top: var(--space-6);
     padding-top: var(--space-4);
     border-top: 1px solid var(--color-border);
+  }
+
+  .touch-save-toast {
+    display: none;
+  }
+
+  @media (max-width: 1100px), (pointer: coarse) {
+    .touch-save-toast {
+      position: fixed;
+      right: 1rem;
+      bottom: calc(1rem + env(safe-area-inset-bottom));
+      left: 1rem;
+      z-index: 70;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      width: fit-content;
+      max-width: calc(100vw - 2rem);
+      margin: 0 auto;
+      padding: 0.55rem 0.85rem;
+      border: 1px solid var(--color-border);
+      border-radius: 999px;
+      background: var(--color-surface);
+      color: var(--color-text);
+      box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+      pointer-events: none;
+    }
+
+    .touch-save-dot {
+      width: 0.6rem;
+      height: 0.6rem;
+      flex: 0 0 auto;
+      border-radius: 999px;
+      background: var(--color-accent);
+    }
+
+    .touch-save-toast.error {
+      border-color: var(--color-danger);
+      color: var(--color-danger);
+    }
+
+    .touch-save-toast.error .touch-save-dot {
+      background: var(--color-danger);
+    }
   }
 
   .editor-header {
@@ -1464,6 +1523,12 @@
 
     .step-nav-row {
       gap: 0.45rem;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .step-button {
+      min-height: 2.75rem;
     }
   }
 </style>

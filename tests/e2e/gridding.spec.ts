@@ -1042,9 +1042,18 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   }
 
   const beforeToggleBox = await image.boundingBox();
+  await expect(page.getByRole('button', { name: 'Ausblenden', exact: true })).toHaveAttribute(
+    'title',
+    'Rasterhilfe ausblenden',
+  );
   await page.getByRole('button', { name: 'Ausblenden' }).click();
   await expect(page.locator('.grid-overlay')).toHaveCount(0);
   await expect(page.locator('.corner-marker')).toHaveCount(0);
+  await expect(page.locator('.canvas-hint')).toContainText('Rasterhilfe ist ausgeblendet.');
+  await expect(page.getByRole('button', { name: 'Einblenden', exact: true })).toHaveAttribute(
+    'title',
+    'Rasterhilfe einblenden',
+  );
   await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -2104,9 +2113,29 @@ test('straightens chart image non-destructively and keeps it in later steps', as
   await expect(page.locator('.major-line-handle')).toHaveCount(0);
 
   await originalViewButton.click();
+  await page.waitForFunction(() => {
+    const stage = document.querySelector('.image-stage');
+    const svg = document.querySelector('svg.major-line-handles');
+    const line = document.querySelector('.major-line-handle.vertical');
+    if (!(stage instanceof HTMLElement) || !(svg instanceof SVGSVGElement) || !line) return false;
+    const stageRect = stage.getBoundingClientRect();
+    const svgRect = svg.getBoundingClientRect();
+    const viewBox = svg.viewBox.baseVal;
+    const coordinates = (line.getAttribute('points') ?? '').trim().split(/[ ,]+/).map(Number);
+    return (
+      coordinates.length >= 4 &&
+      coordinates.every(Number.isFinite) &&
+      coordinates.every((value, index) => (index % 2 === 0 ? value > 10 : value > 10)) &&
+      Math.abs(stageRect.width - svgRect.width) < 0.5 &&
+      Math.abs(stageRect.height - svgRect.height) < 0.5 &&
+      Math.abs(viewBox.width - svgRect.width) < 0.5 &&
+      Math.abs(viewBox.height - svgRect.height) < 0.5
+    );
+  });
   const firstVerticalLine = page.locator('.major-line-handle.vertical').first();
   await enableMoveMode(page);
   await clickMajorLine(page, firstVerticalLine);
+  await expect(firstVerticalLine).toHaveClass(/selected/);
   await firstVerticalLine.focus();
   await page.keyboard.press('ArrowRight');
   await page.getByRole('button', { name: 'Begradigte Ansicht', exact: true }).click();
@@ -3196,7 +3225,10 @@ test('marks cells, highlights active floss cells and paints in area mode', async
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
 
-  const eraseButton = markingViewer.getByRole('button', { name: 'Entfernen', exact: true });
+  const eraseButton = markingViewer.getByRole('button', {
+    name: 'Markierung entfernen',
+    exact: true,
+  });
   await expect(eraseButton).toHaveAttribute('aria-pressed', 'false');
   await eraseButton.click();
   await expect(eraseButton).toHaveAttribute('aria-pressed', 'true');
@@ -4424,7 +4456,7 @@ test('removes assigned cells from the active floss in remove mode', async ({ pag
   await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(candidateDialog).not.toBeVisible();
 
-  const removeButton = page.getByRole('button', { name: 'Entfernen', exact: true });
+  const removeButton = page.getByRole('button', { name: 'Zuordnung entfernen', exact: true });
   await expect(removeButton).toHaveAttribute('aria-pressed', 'false');
   await removeButton.click();
   await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
@@ -4726,7 +4758,7 @@ test('assigns diagonal 3/4 stitch halves in split mode and removes them per tria
     .poll(async () => (await normalizedCellPoints(page.locator('.cell-assigned'))).sort())
     .toEqual(['0,0 0,1 1,1', '1,0 2,0 1,1']);
 
-  const removeButton = page.getByRole('button', { name: 'Entfernen', exact: true });
+  const removeButton = page.getByRole('button', { name: 'Zuordnung entfernen', exact: true });
   await removeButton.click();
   await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
   await expect(splitButton).toHaveAttribute('aria-pressed', 'false');

@@ -1096,7 +1096,7 @@
       !intersectionMode,
   );
   const hintText = $derived.by(() => {
-    if (!showOverlay) return t('Overlay ist ausgeblendet.');
+    if (!showOverlay) return t('Rasterhilfe ist ausgeblendet.');
     if (intersectionMode) {
       return t('Kreuzungen verschieben: Punkt auswählen, dann ziehen (Esc beendet).');
     }
@@ -3068,7 +3068,7 @@
           type="button"
           onclick={toggleOverlay}
           aria-pressed={showOverlay}
-          title={showOverlay ? t('Overlay ausblenden') : t('Overlay einblenden')}
+          title={showOverlay ? t('Rasterhilfe ausblenden') : t('Rasterhilfe einblenden')}
         >
           <Icon name={showOverlay ? 'eye-off' : 'eye'} />
           {showOverlay ? t('Ausblenden') : t('Einblenden')}

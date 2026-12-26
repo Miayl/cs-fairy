@@ -115,6 +115,9 @@ const EN: Record<string, string> = {
   Abbrechen: 'Cancel',
   Schließen: 'Close',
   Entfernen: 'Remove',
+  'Zuordnung entfernen': 'Remove assignment',
+  'Markierung entfernen': 'Remove marking',
+  'Garn entfernen': 'Remove floss',
   'Zurück zu den Projekten': 'Back to projects',
   'Projekt konnte nicht geladen werden.': 'Project could not be loaded.',
   'Projekt konnte nicht angelegt werden.': 'Project could not be created.',
@@ -448,7 +451,7 @@ const EN: Record<string, string> = {
   'Vollbildansicht: {title}': 'Fullscreen view: {title}',
   'Doppelklick zum Zoomen · Rechtsklick-Ziehen oder zwei Finger zum Verschieben':
     'Double-click to zoom · right-click drag or two fingers to pan',
-  'Overlay ist ausgeblendet.': 'Overlay is hidden.',
+  'Rasterhilfe ist ausgeblendet.': 'Grid overlay is hidden.',
   'Kreuzungen verschieben: Punkt auswählen, dann ziehen (Esc beendet).':
     'Move intersections: select a point, then drag (Esc exits).',
   'Wellenmodus · dicke Linie oder Rahmen anklicken, um einen blauen Punkt zu setzen; Punkt auswählen, dann ziehen (Doppelklick löscht, Esc beendet).':
@@ -507,8 +510,8 @@ const EN: Record<string, string> = {
   Wellenmodus: 'Wave mode',
   'Kreuzungen verschieben': 'Move intersections',
   'Wellen zurücksetzen': 'Reset waves',
-  'Overlay ausblenden': 'Hide overlay',
-  'Overlay einblenden': 'Show overlay',
+  'Rasterhilfe ausblenden': 'Hide grid overlay',
+  'Rasterhilfe einblenden': 'Show grid overlay',
   Ausblenden: 'Hide',
   Einblenden: 'Show',
   Kreuzungen: 'Intersections',
@@ -610,8 +613,8 @@ const EN: Record<string, string> = {
   'fertig markiert': 'finished',
   'Kästchen des aktiven Garns': 'Cells of the active floss',
   'Kein Garn aktiv': 'No active floss',
-  'Kein Garn aktiv – Garn in der Seitenleiste anklicken zum Hervorheben':
-    'No active floss – click a floss in the sidebar to highlight',
+  'Kein Garn aktiv – Garn auswählen, um Kästchen hervorzuheben':
+    'No active floss – select a floss to highlight cells',
   'Für das Markieren wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.':
     'A complete grid is required in the “Grid” step first for marking.',
   'Vier Raster-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten festlegen. Dicke Linien lassen sich im Raster verschieben und bei Bedarf hinzufügen.':

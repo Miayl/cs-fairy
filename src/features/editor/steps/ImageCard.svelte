@@ -124,10 +124,10 @@
     type="button"
     onclick={() => onRemove(image.id)}
     aria-label={t('{name} entfernen', { name: displayName })}
-    title={t('Entfernen')}
+    title={t('Bild entfernen')}
   >
     <Icon name="trash" />
-    {#if labelled}{t('Entfernen')}{/if}
+    {#if labelled}{t('Bild entfernen')}{/if}
   </button>
 {/snippet}
 

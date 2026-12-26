@@ -658,7 +658,7 @@
             title={t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen')}
           >
             <Icon name="minus" />
-            {t('Entfernen')}
+            {t('Zuordnung entfernen')}
           </button>
         {/if}
         <div class="assignment-mode" role="group" aria-label={t('Zuordnungsmodus')}>

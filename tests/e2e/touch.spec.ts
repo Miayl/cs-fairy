@@ -538,12 +538,20 @@ test('keeps all workflow steps visible without horizontal scrolling on iPad', as
   };
 
   await assertStepsFit();
+  const stepBoxes = await page
+    .locator('.step-button')
+    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
+  expect(stepBoxes.every((height) => height >= 43)).toBe(true);
   const headerBox = await page.locator('.editor-header').boundingBox();
   expect(headerBox).not.toBeNull();
   if (headerBox) expect(headerBox.height).toBeLessThan(130);
 
   await page.setViewportSize({ width: 744, height: 1133 });
   await assertStepsFit();
+  const smallStepBoxes = await page
+    .locator('.step-button')
+    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
+  expect(smallStepBoxes.every((height) => height >= 43)).toBe(true);
 });
 
 test('bundles language and theme controls in a touch-friendly menu', async ({ page }) => {
@@ -990,6 +998,73 @@ test('switches the active floss from the sticky touch toolbar', async ({ page })
   await markingPicker.getByRole('searchbox').fill('222');
   await markingPicker.getByRole('button', { name: /222/ }).click();
   await expect(page.locator('.marking-active-floss')).toContainText('222');
+});
+
+test('shows a touch save toast while saving and removes it when done', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchSaveToast');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await page.locator('.editor-header').waitFor();
+  await page.evaluate(() => {
+    const records: Array<{ status: string | null; display: string; height: number }> = [];
+    (window as unknown as { __saveToastRecords: typeof records }).__saveToastRecords = records;
+    const observer = new MutationObserver(() => {
+      const toast = document.querySelector('.touch-save-toast');
+      if (!(toast instanceof HTMLElement)) return;
+      const rect = toast.getBoundingClientRect();
+      const entry = {
+        status: toast.getAttribute('data-status'),
+        display: getComputedStyle(toast).display,
+        height: rect.height,
+      };
+      if (
+        !records.some(
+          (existing) => existing.status === entry.status && existing.display === entry.display,
+        )
+      ) {
+        records.push(entry);
+      }
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-status'],
+    });
+  });
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await page
+    .locator('.add-form')
+    .getByRole('textbox', { name: 'Nummer (optional)', exact: true })
+    .fill('310');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              __saveToastRecords: Array<{ status: string | null; display: string; height: number }>;
+            }
+          ).__saveToastRecords.length,
+      ),
+    )
+    .toBeGreaterThan(0);
+  const records = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __saveToastRecords: Array<{ status: string | null; display: string; height: number }>;
+        }
+      ).__saveToastRecords,
+  );
+  expect(
+    records.some(
+      (record) => record.status === 'saving' && record.display !== 'none' && record.height > 0,
+    ),
+  ).toBe(true);
+  await expect(page.locator('.touch-save-toast')).toHaveCount(0);
 });
 
 test('organizes the icon editor into touch tabs with a compact preview and fixed footer', async ({

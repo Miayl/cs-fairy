@@ -323,7 +323,7 @@
           title={t('Markierungen entfernen: Kästchen anklicken oder mit gedrückter Maustaste überstreichen; Rechtsklick entfernt eine Markierung')}
         >
           <Icon name="minus" />
-          {t('Entfernen')}
+          {t('Markierung entfernen')}
         </button>
         {#if selectedGrid && gridComplete}
           <span class="marking-count" role="status" aria-live="polite">
@@ -388,7 +388,7 @@
           </span>
         {:else}
           <span class="legend-item legend-muted">
-            {t('Kein Garn aktiv – Garn in der Seitenleiste anklicken zum Hervorheben')}
+            {t('Kein Garn aktiv – Garn auswählen, um Kästchen hervorzuheben')}
           </span>
         {/if}
         </div>

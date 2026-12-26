@@ -61,8 +61,8 @@
       class="button button-small"
       type="button"
       onclick={openPicker}
-      aria-label={t('Aktives Garn wechseln')}
-      title={t('Aktives Garn wechseln')}
+      aria-label={activeFlossId ? t('Aktives Garn wechseln') : t('Garn auswählen')}
+      title={activeFlossId ? t('Aktives Garn wechseln') : t('Garn auswählen')}
     >
       <Icon name="shapes" />
       {activeFlossId ? t('Garn wechseln') : t('Garn auswählen')}
