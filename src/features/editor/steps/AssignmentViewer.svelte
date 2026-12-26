@@ -640,15 +640,6 @@
               {t('Zuordnung entfernen')}
             </button>
           {/if}
-          {#if activeFloss && candidateList.length > 0}
-            <span class="candidate-count">{t('{count} Kandidaten', { count: candidateList.length })}</span>
-            <button class="button button-small" type="button" onclick={openCandidateWindow}>
-              <Icon name="eye" />
-              {t('Kandidaten ansehen')}
-            </button>
-          {:else if activeFloss && candidateEvaluationReady && activeCells.length > 0}
-            <span class="candidate-empty-message" role="status" aria-live="polite">{t('Keine Kandidaten gefunden.')}</span>
-          {/if}
         </div>
       </div>
 
@@ -670,6 +661,20 @@
           <ActiveFlossPicker {flosses} {activeFlossId} onSelect={onActivateFloss} />
         </div>
       </div>
+
+      {#if activeFloss && candidateList.length > 0}
+        <div class="assignment-candidates-row">
+          <span class="candidate-count">{t('{count} Kandidaten', { count: candidateList.length })}</span>
+          <button class="button button-small" type="button" onclick={openCandidateWindow}>
+            <Icon name="eye" />
+            {t('Kandidaten ansehen')}
+          </button>
+        </div>
+      {:else if activeFloss && candidateEvaluationReady && activeCells.length > 0}
+        <div class="assignment-candidates-row">
+          <span class="candidate-empty-message" role="status" aria-live="polite">{t('Keine Kandidaten gefunden.')}</span>
+        </div>
+      {/if}
 
       <div class="toolbar-meta">
         <details class="toolbar-options">
@@ -700,25 +705,25 @@
             {/if}
           </p>
         </details>
+      </div>
 
-        <div class="assignment-legend" aria-label={t('Farblegende')}>
-          <span class="legend-item">
-            <span class="legend-swatch legend-active" aria-hidden="true"></span>
-            {t('Aktives Garn')}
-          </span>
-          <span class="legend-item">
-            <span class="legend-swatch legend-other" aria-hidden="true"></span>
-            {t('Andere Garne')}
-          </span>
-          <span class="legend-item">
-            <span class="legend-swatch legend-candidate" aria-hidden="true"></span>
-            {t('Kandidaten')}
-          </span>
-          <span class="legend-item">
-            <span class="legend-swatch legend-unassigned" aria-hidden="true"></span>
-            {t('Nicht zugeordnet')}
-          </span>
-        </div>
+      <div class="assignment-legend" aria-label={t('Farblegende')}>
+        <span class="legend-item">
+          <span class="legend-swatch legend-active" aria-hidden="true"></span>
+          {t('Aktives Garn')}
+        </span>
+        <span class="legend-item">
+          <span class="legend-swatch legend-other" aria-hidden="true"></span>
+          {t('Andere Garne')}
+        </span>
+        <span class="legend-item">
+          <span class="legend-swatch legend-candidate" aria-hidden="true"></span>
+          {t('Kandidaten')}
+        </span>
+        <span class="legend-item">
+          <span class="legend-swatch legend-unassigned" aria-hidden="true"></span>
+          {t('Nicht zugeordnet')}
+        </span>
       </div>
     </div>
 
@@ -984,7 +989,8 @@
     gap: 0.35rem;
   }
 
-  .assignment-status-row {
+  .assignment-status-row,
+  .assignment-candidates-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

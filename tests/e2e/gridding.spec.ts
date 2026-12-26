@@ -2707,6 +2707,23 @@ test('shows the same active floss details in assignment and marking', async ({ p
   expect(assignmentIconSrc).toMatch(/^data:image\/png;base64,/);
 
   await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expect(page.locator('.marking-toolbar .marking-status-row')).toContainText(
+    'Kästchen markiert',
+  );
+  await expect(
+    page.locator('.marking-toolbar .marking-status-row .marking-active-floss'),
+  ).toContainText('Aktives Garn:');
+  await expect(page.locator('.marking-toolbar > .marking-legend')).toBeVisible();
+  await expect(page.locator('.marking-toolbar .toolbar-meta .marking-legend')).toHaveCount(0);
+  const markingControlsBox = await page.locator('.marking-toolbar .marking-controls').boundingBox();
+  const markingStatusBox = await page.locator('.marking-toolbar .marking-status-row').boundingBox();
+  expect(markingControlsBox).not.toBeNull();
+  expect(markingStatusBox).not.toBeNull();
+  if (markingControlsBox && markingStatusBox) {
+    expect(markingStatusBox.y).toBeGreaterThanOrEqual(
+      markingControlsBox.y + markingControlsBox.height - 1,
+    );
+  }
   const markingActive = page.locator('.marking-active-floss');
   await expect(markingActive).toBeVisible();
   await expect(markingActive).toContainText('Aktives Garn:');
@@ -4507,6 +4524,17 @@ test('shows symbol candidates in a grid window, marks tiles for dismissal and re
 
   const dialog = page.locator('dialog.candidate-dialog');
   await expect(dialog).toBeVisible();
+  const assignmentToolbar = page.locator('.assignment-toolbar');
+  await expect(assignmentToolbar.locator('.assignment-candidates-row')).toContainText(
+    '79 Kandidaten',
+  );
+  await expect(
+    assignmentToolbar
+      .locator('.assignment-candidates-row')
+      .getByRole('button', { name: 'Kandidaten ansehen', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('.assignment-toolbar > .assignment-legend')).toBeVisible();
+  await expect(assignmentToolbar.locator('.toolbar-meta .assignment-legend')).toHaveCount(0);
   await expect(dialog.locator('.candidate-dialog-hint')).toHaveText(
     'Kandidaten antippen, um sie zum Verwerfen zu markieren. Nicht markierte Kandidaten werden übernommen; Eingabetaste bestätigt.',
   );

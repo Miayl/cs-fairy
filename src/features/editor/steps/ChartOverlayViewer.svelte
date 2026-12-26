@@ -325,6 +325,9 @@
           <Icon name="minus" />
           {t('Markierung entfernen')}
         </button>
+      </div>
+
+      <div class="marking-status-row">
         {#if selectedGrid && gridComplete}
           <span class="marking-count" role="status" aria-live="polite">
             {t('{marked} von {total} Kästchen markiert', {
@@ -375,8 +378,9 @@
             {/if}
           </p>
         </details>
+      </div>
 
-        <div class="marking-legend" aria-label={t('Farblegende')}>
+      <div class="marking-legend" aria-label={t('Farblegende')}>
         <span class="legend-item">
           <span class="legend-swatch legend-marked" aria-hidden="true"></span>
           {t('fertig markiert')}
@@ -391,7 +395,6 @@
             {t('Kein Garn aktiv – Garn auswählen, um Kästchen hervorzuheben')}
           </span>
         {/if}
-        </div>
       </div>
     </div>
 
@@ -454,6 +457,14 @@
     border-radius: var(--radius-md);
     background: var(--color-surface);
     box-shadow: var(--shadow-sm);
+  }
+
+  .marking-status-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.9rem;
+    min-width: 0;
   }
 
   .marking-active-floss {
