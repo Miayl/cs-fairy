@@ -853,7 +853,7 @@ test('shows guided grid progress and phase tools on touch', async ({ page }) => 
     page.locator('.controls-panel').getByRole('group', { name: 'Bild und Rastergröße' }),
   ).toBeVisible();
   await expect(
-    page.locator('.controls-panel').getByRole('group', { name: 'Ansicht und Begradigung' }),
+    page.locator('.controls-panel').getByRole('group', { name: 'Raster zurücksetzen' }),
   ).toBeVisible();
   const columnsBox = await page.getByRole('spinbutton', { name: 'Spalten' }).boundingBox();
   const rowsBox = await page.getByRole('spinbutton', { name: 'Zeilen' }).boundingBox();
@@ -896,6 +896,10 @@ test('shows guided grid progress and phase tools on touch', async ({ page }) => 
     'aria-pressed',
     'true',
   );
+  const straightenPhase = phases.getByRole('button', { name: '5 Begradigen', exact: true });
+  await expect(straightenPhase).toBeEnabled();
+  const straightenPhaseBox = await straightenPhase.boundingBox();
+  expect(straightenPhaseBox?.height ?? 0).toBeGreaterThanOrEqual(43);
   await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',

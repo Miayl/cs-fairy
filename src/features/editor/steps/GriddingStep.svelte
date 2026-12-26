@@ -34,6 +34,7 @@
   import Icon from '../../../ui/Icon.svelte';
   import StepHeader from '../../../ui/StepHeader.svelte';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
+  import type { GridPhase } from './grid-phase';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
   interface Props {
@@ -143,6 +144,8 @@
   }
 
   let rasterView = $state<RasterView>(loadRasterView());
+  let gridPhase = $state<GridPhase>('corners');
+  let phaseImageId: string | null = null;
   let gridSuggestion = $state<GridSizeSuggestion | null>(null);
   let suggestionLoading = $state(false);
   let autoSuggestedKey: string | null = null;
@@ -192,6 +195,24 @@
   const isStraightenedView = $derived(
     chartView.currentRectifyKey !== null && rasterView === 'straightened',
   );
+  $effect(() => {
+    const imageId = selectedImage?.id ?? null;
+    if (!imageId) return;
+    if (isStraightenedView) {
+      phaseImageId = imageId;
+      if (gridPhase !== 'straighten') gridPhase = 'straighten';
+      return;
+    }
+    if (!grid || !isGridComplete(grid.corners)) {
+      phaseImageId = imageId;
+      if (gridPhase !== 'corners') gridPhase = 'corners';
+      return;
+    }
+    if (phaseImageId !== imageId) {
+      phaseImageId = imageId;
+      gridPhase = 'lines';
+    }
+  });
   const cornerSignature = $derived.by(() => {
     const corners = grid?.corners;
     if (!corners || !isGridComplete(corners)) return '';
@@ -372,6 +393,7 @@
     if (nextEnabled) {
       rasterView = 'straightened';
       saveRasterView(rasterView);
+      gridPhase = 'straighten';
     }
     onSetGridStraightening(selectedImage.id, nextEnabled);
   }
@@ -379,6 +401,12 @@
   function handleToggleRasterView(): void {
     rasterView = rasterView === 'straightened' ? 'original' : 'straightened';
     saveRasterView(rasterView);
+  }
+
+  function handleRequestEditPhase(next: GridPhase): void {
+    if (next === 'straighten') return;
+    gridPhase = next;
+    if (isStraightenedView) handleToggleRasterView();
   }
 
   function handleMoveMajorLine(axis: GridAxis, lineIndex: number, position: number): void {
@@ -564,36 +592,8 @@
           </div>
         </div>
 
-        <div class="control-group view-group" role="group" aria-label={t('Ansicht und Begradigung')}>
+        <div class="control-group view-group" role="group" aria-label={t('Raster zurücksetzen')}>
           <div class="reset-field">
-            <button
-              class={grid?.straighteningEnabled ? 'button active-toggle' : 'button'}
-              type="button"
-              onclick={handleToggleStraightening}
-              disabled={placedCorners < 4}
-              aria-pressed={grid?.straighteningEnabled ?? false}
-              title={
-                grid?.straighteningEnabled
-                  ? t('Begradigung zurücksetzen (Originalbild bleibt erhalten)')
-                  : t('Bild anhand des Rasters nicht-destruktiv begradigen')
-              }
-            >
-              <Icon name={grid?.straighteningEnabled ? 'rotate-ccw' : 'straighten'} />
-              {grid?.straighteningEnabled ? t('Begradigung zurücksetzen') : t('Begradigen')}
-            </button>
-            {#if grid?.straighteningEnabled && isGridComplete(grid.corners)}
-              <button
-                class="button"
-                type="button"
-                onclick={handleToggleRasterView}
-                title={isStraightenedView
-                  ? t('Zur bearbeitbaren Originalansicht wechseln (Begradigung bleibt erhalten)')
-                  : t('Bereits berechnete begradigte Ansicht anzeigen')}
-              >
-                <Icon name={isStraightenedView ? 'pencil' : 'straighten'} />
-                {isStraightenedView ? t('Originalansicht') : t('Begradigte Ansicht')}
-              </button>
-            {/if}
             <button
               class="button"
               type="button"
@@ -676,6 +676,13 @@
             fileName={getImageDisplayName(selectedImage)}
             grid={grid ? createStraightenedGrid(grid) : undefined}
             readOnly
+            showPhases
+            bind:phase={gridPhase}
+            straighteningEnabled={grid?.straighteningEnabled ?? false}
+            straightenedView
+            onToggleStraightening={handleToggleStraightening}
+            onToggleStraightenedView={handleToggleRasterView}
+            onRequestEditPhase={handleRequestEditPhase}
           />
         {/if}
       {:else}
@@ -697,6 +704,10 @@
           onSetMajorLineWavePoint={handleSetMajorLineWavePoint}
           onRemoveMajorLineWavePoint={handleRemoveMajorLineWavePoint}
           onResetWarp={handleResetWarp}
+          bind:phase={gridPhase}
+          straighteningEnabled={grid?.straighteningEnabled ?? false}
+          onToggleStraightening={handleToggleStraightening}
+          onToggleStraightenedView={handleToggleRasterView}
         />
       {/if}
     {/if}

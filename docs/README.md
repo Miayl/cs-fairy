@@ -24,8 +24,9 @@ yarn preview   # serve dist/ locally
 - **Trash:** the last 3 deleted projects (local or remote deletion) keep
   images and history and can be restored below the project list.
 - **Images & Grid:** import charts/legends (HEIC/HEIF converts to PNG);
-  rename images and add descriptions/comments; edit corners, columns/rows,
-  thick lines, waves and intersections; automatic grid suggestion. Corners
+  rename images and add descriptions/comments; guided grid workflow with five
+  phases (corners, bold lines, intersections, wave points, straighten),
+  automatic grid suggestion. Corners
   and thick lines move only in explicit **Move** mode after selecting them by
   tap/click; wave and intersection points also require selection before
   dragging. Selecting any target shows the magnifier right away.

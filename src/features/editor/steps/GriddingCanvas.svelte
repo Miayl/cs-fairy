@@ -45,6 +45,7 @@
     gridCellKey,
   } from '../../../domain/project/model';
   import { t } from '../../../lib/i18n.svelte';
+  import type { GridPhase } from './grid-phase';
   import Icon from '../../../ui/Icon.svelte';
   import ImageViewport from '../../../ui/ImageViewport.svelte';
   import ZoomControls from '../../../ui/ZoomControls.svelte';
@@ -85,6 +86,13 @@
     ) => void;
     onRemoveMajorLineWavePoint?: (axis: GridAxis, lineIndex: number, waveIndex: number) => void;
     onResetWarp?: () => void;
+    phase?: GridPhase;
+    showPhases?: boolean;
+    straighteningEnabled?: boolean;
+    straightenedView?: boolean;
+    onToggleStraightening?: () => void;
+    onToggleStraightenedView?: () => void;
+    onRequestEditPhase?: (phase: GridPhase) => void;
     assignmentRows?: number;
     assignmentColumns?: number;
     coloredCharts?: boolean;
@@ -128,6 +136,13 @@
     onSetMajorLineWavePoint,
     onRemoveMajorLineWavePoint,
     onResetWarp,
+    phase = $bindable<GridPhase>('corners'),
+    showPhases,
+    straighteningEnabled = false,
+    straightenedView = false,
+    onToggleStraightening,
+    onToggleStraightenedView,
+    onRequestEditPhase,
     assignmentRows,
     assignmentColumns,
     coloredCharts = false,
@@ -168,7 +183,7 @@
   }
 
   type LineAdjustmentMode = 'waves' | 'intersections';
-  type GridPhase = 'corners' | 'lines' | 'intersections' | 'waves';
+  const phasesVisible = $derived(showPhases ?? !readOnly);
 
   const LOUPE_SIZE = 144;
   const LOUPE_MAGNIFICATION = 6;
@@ -295,7 +310,6 @@
   const corners = $derived(grid?.corners ?? {});
   const nextCorner = $derived(getNextGridCorner(corners));
   const placedCount = $derived(getPlacedCornerCount(corners));
-  let phase = $state<GridPhase>(untrack(() => (nextCorner ? 'corners' : 'lines')));
   let lastObservedNextCorner = untrack(() => nextCorner);
   const verticalMajorPositions = $derived(grid?.verticalMajorPositions ?? []);
   const horizontalMajorPositions = $derived(grid?.horizontalMajorPositions ?? []);
@@ -1114,6 +1128,14 @@
   );
   const hintText = $derived.by(() => {
     if (!showOverlay) return t('Rasterhilfe ist ausgeblendet.');
+    if (phase === 'straighten') {
+      if (!straighteningEnabled) {
+        return t('Mit „Begradigen“ wird das Bild anhand des Rasters nicht-destruktiv ausgerichtet; das Originalbild bleibt erhalten.');
+      }
+      return straightenedView
+        ? t('Bild ist begradigt. „Originalansicht“ zeigt das bearbeitbare Rasterbild; „Begradigung zurücksetzen“ stellt das Original wieder her.')
+        : t('Bild ist begradigt. „Begradigte Ansicht“ zeigt das Ergebnis; „Begradigung zurücksetzen“ stellt das Original wieder her.');
+    }
     if (intersectionMode) {
       return t('Kreuzungen verschieben: Punkt auswählen, dann ziehen (Esc beendet).');
     }
@@ -1613,10 +1635,15 @@
   }
 
   function selectPhase(next: GridPhase): void {
-    if (readOnly || phase === next) return;
-    if (next === 'lines' && placedCount < 4) return;
+    if (phase === next) return;
+    if (next !== 'corners' && placedCount < 4) return;
+    if (readOnly) {
+      if (next !== 'straighten') onRequestEditPhase?.(next);
+      return;
+    }
     if (next === 'intersections' && !canIntersectionMode) return;
     if (next === 'waves' && !canWaveMode) return;
+    if (next === 'straighten' && !onToggleStraightening) return;
     addLineMode = null;
     deleteLineMode = false;
     addLinePreview = null;
@@ -1639,10 +1666,25 @@
       setStageCursor('');
       return;
     }
+    if (next === 'straighten') {
+      lineAdjustMode = null;
+      editMode = false;
+      phase = 'straighten';
+      setStageCursor('');
+      return;
+    }
     editMode = false;
     lineAdjustMode = next === 'intersections' ? 'intersections' : 'waves';
     phase = next;
     setStageCursor('');
+  }
+
+  function toggleStraightening(): void {
+    onToggleStraightening?.();
+  }
+
+  function toggleStraightenedView(): void {
+    onToggleStraightenedView?.();
   }
 
   function toggleEditMode(): void {
@@ -2915,8 +2957,13 @@
 
 <div class="gridding-canvas" style={overlayStrokeStyle}>
   <div class="canvas-toolbar">
-    <div class="canvas-toolbar-head">
-    {#if !readOnly}
+    <p class={placingCorners ? 'canvas-hint corner-next' : 'canvas-hint'}>
+      {#if placingCorners}
+        <span class="next-corner-badge" aria-hidden="true">{placedCount + 1}</span>
+      {/if}
+      <span>{hintText}</span>
+    </p>
+    {#if phasesVisible}
       <div class="grid-phases" role="group" aria-label={t('Raster-Phasen')}>
         <button
           class={phase === 'corners' ? 'button button-small phase-button active' : 'button button-small phase-button'}
@@ -2945,9 +2992,9 @@
           class={phase === 'intersections' ? 'button button-small phase-button active' : 'button button-small phase-button'}
           type="button"
           aria-pressed={phase === 'intersections'}
-          disabled={!canIntersectionMode}
+          disabled={placedCount < 4 || (!readOnly && !canIntersectionMode)}
           onclick={() => selectPhase('intersections')}
-          title={!canIntersectionMode
+          title={placedCount < 4 || (!readOnly && !canIntersectionMode)
             ? t('Zuerst alle 4 Ecken setzen')
             : t('Kreuzungen verschieben')}
         >
@@ -2958,22 +3005,30 @@
           class={phase === 'waves' ? 'button button-small phase-button active' : 'button button-small phase-button'}
           type="button"
           aria-pressed={phase === 'waves'}
-          disabled={!canWaveMode}
+          disabled={placedCount < 4 || (!readOnly && !canWaveMode)}
           onclick={() => selectPhase('waves')}
-          title={!canWaveMode ? t('Zuerst alle 4 Ecken setzen') : t('Linien wellen')}
+          title={placedCount < 4 || (!readOnly && !canWaveMode)
+            ? t('Zuerst alle 4 Ecken setzen')
+            : t('Linien wellen')}
         >
           <Icon name="waves" />
           {t('4 Wellenpunkte')}
         </button>
+        <button
+          class={phase === 'straighten' ? 'button button-small phase-button active' : 'button button-small phase-button'}
+          type="button"
+          aria-pressed={phase === 'straighten'}
+          disabled={placedCount < 4 || !onToggleStraightening}
+          onclick={() => selectPhase('straighten')}
+          title={placedCount < 4 || !onToggleStraightening
+            ? t('Zuerst alle 4 Ecken setzen')
+            : t('Bild anhand des Rasters nicht-destruktiv begradigen')}
+        >
+          <Icon name="straighten" />
+          {t('5 Begradigen')}
+        </button>
       </div>
     {/if}
-    <p class={placingCorners ? 'canvas-hint corner-next' : 'canvas-hint'}>
-      {#if placingCorners}
-        <span class="next-corner-badge" aria-hidden="true">{placedCount + 1}</span>
-      {/if}
-      <span>{hintText}</span>
-    </p>
-    </div>
     <div class="canvas-actions">
       <div class="canvas-actions-primary">
         {#if !readOnly && phase === 'corners'}
@@ -3079,6 +3134,34 @@
               {t('Zurücksetzen')}
             </button>
           {/if}
+        {:else if phase === 'straighten' && onToggleStraightening}
+          <button
+            class={straighteningEnabled
+              ? 'button button-small active-toggle'
+              : 'button button-small button-primary'}
+            type="button"
+            onclick={toggleStraightening}
+            aria-pressed={straighteningEnabled}
+            title={straighteningEnabled
+              ? t('Begradigung zurücksetzen (Originalbild bleibt erhalten)')
+              : t('Bild anhand des Rasters nicht-destruktiv begradigen')}
+          >
+            <Icon name={straighteningEnabled ? 'rotate-ccw' : 'straighten'} />
+            {straighteningEnabled ? t('Begradigung zurücksetzen') : t('Begradigen')}
+          </button>
+          {#if straighteningEnabled && onToggleStraightenedView}
+            <button
+              class="button button-small"
+              type="button"
+              onclick={toggleStraightenedView}
+              title={straightenedView
+                ? t('Zur bearbeitbaren Originalansicht wechseln (Begradigung bleibt erhalten)')
+                : t('Bereits berechnete begradigte Ansicht anzeigen')}
+            >
+              <Icon name={straightenedView ? 'pencil' : 'straighten'} />
+              {straightenedView ? t('Originalansicht') : t('Begradigte Ansicht')}
+            </button>
+          {/if}
         {/if}
       </div>
       <div class="canvas-actions-secondary">
@@ -3148,14 +3231,6 @@
   .canvas-toolbar {
     display: grid;
     gap: var(--space-2);
-  }
-
-  .canvas-toolbar-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem 0.65rem;
-    min-width: 0;
   }
 
   .grid-phases {
