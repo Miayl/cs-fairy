@@ -18,6 +18,7 @@
   import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
+  import StepHeader from '../../../ui/StepHeader.svelte';
   import ActiveFlossBadge from '../ActiveFlossBadge.svelte';
   import ActiveFlossPicker from '../ActiveFlossPicker.svelte';
   import ChartColorSetting from '../ChartColorSetting.svelte';
@@ -274,6 +275,12 @@
 {/snippet}
 
 <div class="chart-overlay-viewer">
+  <StepHeader
+    headingId="marking-heading"
+    title={t('Markieren')}
+    hint={t('Fertige Kästchen markieren, 3/4-Stiche setzen und den Fortschritt im Blick behalten.')}
+  />
+
   {#if view.chartImages.length === 0}
     <div class="empty-actions">
       <p class="empty-hint">{t('Für das Markieren wird zuerst eine Stickvorlage benötigt.')}</p>

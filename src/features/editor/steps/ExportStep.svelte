@@ -11,6 +11,7 @@
   import { buildProjectXsd, downloadProjectXsd } from '../../../lib/xsd/chart-xsd';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
+  import StepHeader from '../../../ui/StepHeader.svelte';
 
   interface Props {
     project: Project;
@@ -183,18 +184,13 @@
 {/snippet}
 
 <div class="export-step">
+  <StepHeader
+    headingId="export-heading"
+    title={t('Export')}
+    hint={`${t('Alle Stickvorlagen kommen in eine PDF. Passen Legende und erstes Chart gemeinsam auf Seite 1, teilen sie sich diese; sonst bleibt die Legende allein. Vollständig zugeordnete Charts werden als sauberes Symbolraster exportiert, sonst als begradigtes Bild.')} ${t('Die XSD fasst alle Chartbilder des Projekts in einer Datei zusammen.')}`}
+    hintClass="export-hint"
+  />
   <section class="export-panel" aria-labelledby="export-heading">
-    <div class="export-panel-header">
-      <div>
-        <h2 id="export-heading">{t('Export')}</h2>
-        <p class="export-hint">
-          {t('Alle Stickvorlagen kommen in eine PDF. Passen Legende und erstes Chart gemeinsam auf Seite 1, teilen sie sich diese; sonst bleibt die Legende allein. Vollständig zugeordnete Charts werden als sauberes Symbolraster exportiert, sonst als begradigtes Bild.')}
-        </p>
-        <p class="export-hint">
-          {t('Die XSD fasst alle Chartbilder des Projekts in einer Datei zusammen.')}
-        </p>
-      </div>
-    </div>
 
     {#if summaries.length > 0}
       <section
@@ -337,27 +333,9 @@
     box-shadow: var(--shadow-sm);
   }
 
-  .export-panel-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  .export-panel-header > div:first-child {
-    flex: 1 1 20rem;
-    min-width: 0;
-  }
-
   .export-all-button {
     flex: 0 0 auto;
     min-height: 2.5rem;
-  }
-
-  .export-panel h2 {
-    margin: 0;
-    font-size: var(--font-size-lg);
   }
 
   .export-action-hint {
@@ -445,7 +423,6 @@
     margin-left: auto;
   }
 
-  .export-hint,
   .export-item-hint,
   .export-xsd-warning,
   .export-empty,

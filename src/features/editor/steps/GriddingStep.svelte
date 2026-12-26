@@ -32,6 +32,7 @@
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import { readLocalStorage, writeLocalStorage } from '../../../lib/storage/local-storage';
   import Icon from '../../../ui/Icon.svelte';
+  import StepHeader from '../../../ui/StepHeader.svelte';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
   import GriddingCanvas from './GriddingCanvas.svelte';
 
@@ -483,24 +484,24 @@
 </script>
 
 <section class="gridding-step" aria-labelledby="gridding-heading">
-  <div class="section-title gridding-header">
-    <div>
-      <h2 id="gridding-heading">{t('Raster')}</h2>
-      <p class="hint">
-        {t('Vier Raster-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten festlegen. Dicke Linien lassen sich im Raster verschieben und bei Bedarf hinzufügen.')}
-      </p>
-    </div>
-    {#if onContinue && grid && isGridComplete(grid.corners)}
-      <button
-        class="button workflow-next-button gridding-next-button"
-        type="button"
-        onclick={onContinue}
-      >
-        <Icon name="arrow-right" />
-        {t('Weiter zur Zuordnung')}
-      </button>
-    {/if}
-  </div>
+  <StepHeader
+    headingId="gridding-heading"
+    title={t('Raster')}
+    hint={t('Vier Raster-Ecken im Uhrzeigersinn ab oben links setzen und Zeilen sowie Spalten festlegen. Dicke Linien lassen sich im Raster verschieben und bei Bedarf hinzufügen.')}
+  >
+    {#snippet actions()}
+      {#if onContinue && grid && isGridComplete(grid.corners)}
+        <button
+          class="button workflow-next-button"
+          type="button"
+          onclick={onContinue}
+        >
+          <Icon name="arrow-right" />
+          {t('Weiter zur Zuordnung')}
+        </button>
+      {/if}
+    {/snippet}
+  </StepHeader>
 
   {#if chartImages.length === 0}
     <div class="empty-state">
@@ -706,29 +707,6 @@
   .gridding-step {
     display: grid;
     gap: var(--space-4);
-  }
-
-  .gridding-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-3);
-  }
-
-  .gridding-header > div {
-    flex: 1 1 18rem;
-    min-width: 0;
-  }
-
-  .gridding-next-button {
-    flex: 0 0 auto;
-    min-width: 12rem;
-  }
-
-  .section-title h2 {
-    margin: 0;
-    font-size: var(--font-size-xl);
   }
 
   .hint {
@@ -945,12 +923,5 @@
   .status-text {
     margin: 0;
     color: var(--color-text-muted);
-  }
-
-  @media (max-width: 1100px), (pointer: coarse) {
-    .gridding-next-button {
-      width: 100%;
-      min-height: 2.75rem;
-    }
   }
 </style>

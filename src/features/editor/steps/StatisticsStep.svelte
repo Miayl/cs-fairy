@@ -18,6 +18,7 @@
   } from '../../../domain/project/statistics';
   import { getLocale, t } from '../../../lib/i18n.svelte';
   import Icon from '../../../ui/Icon.svelte';
+  import StepHeader from '../../../ui/StepHeader.svelte';
   import { createMediaQuery } from '../../../ui/media-query.svelte.ts';
 
   const CHART_SCALES: ReadonlyArray<{
@@ -304,20 +305,24 @@
   });
 </script>
 
-{#if stats.totalStitches === 0}
-  <section class="statistics-panel empty-panel" aria-labelledby="statistics-empty-heading">
-    <h2 id="statistics-empty-heading">{t('Statistiken')}</h2>
-    <p class="statistics-empty">
-      {t('Für die Statistiken wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
-    </p>
-    {#if onOpenGridding}
-      <button class="button button-primary button-small statistics-empty-action" type="button" onclick={onOpenGridding}>
-        {t('Zum Raster')}
-      </button>
-    {/if}
-  </section>
-{:else}
-  <div class="statistics-step">
+<div class="statistics-step">
+  <StepHeader
+    headingId="statistics-heading"
+    title={t('Statistiken')}
+    hint={t('Fortschritt, Aktivität und verbleibende Stiche im Überblick.')}
+  />
+  {#if stats.totalStitches === 0}
+    <section class="statistics-panel empty-panel" aria-labelledby="statistics-heading">
+      <p class="statistics-empty">
+        {t('Für die Statistiken wird zuerst im Schritt „Raster“ ein vollständiges Raster benötigt.')}
+      </p>
+      {#if onOpenGridding}
+        <button class="button button-primary button-small statistics-empty-action" type="button" onclick={onOpenGridding}>
+          {t('Zum Raster')}
+        </button>
+      {/if}
+    </section>
+  {:else}
     <section class="statistics-panel" aria-labelledby="statistics-progress-heading">
       <div class="panel-header">
         <div>
@@ -636,8 +641,8 @@
         </section>
       {/if}
     </div>
-  </div>
-{/if}
+  {/if}
+</div>
 
 <style>
   .statistics-step {
@@ -687,6 +692,10 @@
   .statistics-empty {
     margin: var(--space-2) 0 0;
     color: var(--color-text-muted);
+  }
+
+  .empty-panel .statistics-empty {
+    margin-top: 0;
   }
 
   .progress-track {

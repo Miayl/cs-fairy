@@ -520,6 +520,12 @@ const EN: Record<string, string> = {
   '{name} konnte nicht importiert werden.': '{name} could not be imported.',
   'Bilder konnten nicht importiert werden.': 'Images could not be imported.',
   'Bilder importieren': 'Import images',
+  'Stickvorlage auswählen, Kästchen einem Garn zuordnen und Kandidaten prüfen.':
+    'Select a chart image, assign cells to a floss and review candidates.',
+  'Fertige Kästchen markieren, 3/4-Stiche setzen und den Fortschritt im Blick behalten.':
+    'Mark finished cells, place 3/4 stitches and keep track of progress.',
+  'Fortschritt, Aktivität und verbleibende Stiche im Überblick.':
+    'Progress, activity and remaining stitches at a glance.',
   'Stickvorlagen dienen als Grundlage für Raster, Zuordnung und Markieren. Legenden dienen als Referenz und zur Extraktion der Garne.':
     'Chart images are used for Grid, Assignment and Marking. Legends are references and used to extract flosses.',
   'Bilder per Drag and Drop importieren': 'Import images by drag and drop',

@@ -477,7 +477,7 @@ test('keeps language and theme controls visible across editor step switches', as
     await expect(colorScheme).toBeVisible();
   }
 
-  await page.locator('.import-panel .hint').click();
+  await page.locator('.images-step .step-header-hint').click();
   await expect(language).toBeVisible();
   await expect(colorScheme).toBeVisible();
   await language.getByRole('button', { name: 'English', exact: true }).click();
@@ -934,7 +934,7 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
   await createProjectWithChart(page, 'E2E-Raster');
 
   await expect(page.locator('.floss-sidebar')).toHaveCount(0);
-  await expect(page.locator('.import-panel .hint')).not.toContainText('HEIC/HEIF');
+  await expect(page.locator('.images-step .step-header-hint')).not.toContainText('HEIC/HEIF');
 
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   const image = page.locator('.image-stage img');
@@ -2397,14 +2397,35 @@ async function placeGridChartCorners(page: Page): Promise<void> {
   await expect(page.locator('.corner-marker')).toHaveCount(4);
 }
 
+test('shows the same step header layout across all workflow tabs', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-StepHeaders', gridChartFixture);
+  const header = page.locator('.step-content .step-header');
+  const expectHeader = async (title: string) => {
+    await expect(header).toHaveCount(1);
+    await expect(header.locator('h2')).toHaveText(title);
+    await expect(header.locator('.step-header-hint')).toBeVisible();
+  };
+  await expectHeader('Bilder importieren');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expectHeader('Raster');
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expectHeader('Zuordnung');
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  await expectHeader('Markieren');
+  await page.getByRole('button', { name: 'Statistiken', exact: true }).click();
+  await expectHeader('Statistiken');
+  await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
+  await expectHeader('Export');
+});
+
 test('guides the user through the workflow with contextual next-step actions', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-WorkflowGuide', gridChartFixture);
   await expect(
     page.locator('.drop-zone').getByRole('button', { name: 'Weiter zum Raster', exact: true }),
   ).toHaveCount(0);
-  await expect(page.locator('.import-panel-header')).toBeVisible();
+  await expect(page.locator('.images-step > .step-header')).toBeVisible();
   const toGrid = page.getByRole('button', { name: 'Weiter zum Raster', exact: true });
-  const headerBox = await page.locator('.import-panel-header').boundingBox();
+  const headerBox = await page.locator('.images-step > .step-header').boundingBox();
   const dropZoneBox = await page.locator('.drop-zone').boundingBox();
   const toGridBox = await toGrid.boundingBox();
   expect(headerBox).not.toBeNull();
@@ -2437,7 +2458,7 @@ test('guides the user through the workflow with contextual next-step actions', a
   await expect(page.locator('.grid-corner-progress .corner-progress-list')).toHaveCount(0);
   const toAssignment = page.getByRole('button', { name: 'Weiter zur Zuordnung', exact: true });
   await expect(toAssignment).toHaveClass(/workflow-next-button/);
-  const rasterHeaderBox = await page.locator('.gridding-header').boundingBox();
+  const rasterHeaderBox = await page.locator('.gridding-step > .step-header').boundingBox();
   const controlsPanelBox = await page.locator('.controls-panel').boundingBox();
   const toAssignmentBox = await toAssignment.boundingBox();
   expect(rasterHeaderBox).not.toBeNull();
@@ -4020,6 +4041,7 @@ test('exports all chart images in one PDF and mixes straightened images with gen
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   const assignmentImage = page.locator('.assignment-viewer .image-stage img');
   await expect(assignmentImage).toBeVisible();
+  await assignmentImage.scrollIntoViewIfNeeded();
   const assignmentBox = await assignmentImage.boundingBox();
   expect(assignmentBox).not.toBeNull();
   if (!assignmentBox) return;
@@ -4117,6 +4139,7 @@ test('exports the whole project as one XSD and warns when it is incomplete', asy
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   const assignmentImage = page.locator('.assignment-viewer .image-stage img');
   await expect(assignmentImage).toBeVisible();
+  await assignmentImage.scrollIntoViewIfNeeded();
   const assignmentBox = await assignmentImage.boundingBox();
   expect(assignmentBox).not.toBeNull();
   if (!assignmentBox) return;

@@ -33,6 +33,7 @@
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
   import { captureFocus, restoreFocus } from '../../../ui/focus-return';
+  import StepHeader from '../../../ui/StepHeader.svelte';
   import ActiveFlossBadge from '../ActiveFlossBadge.svelte';
   import { createMediaQuery } from '../../../ui/media-query.svelte.ts';
   import { createChartImageView } from '../chart-image-view.svelte.ts';
@@ -565,6 +566,25 @@
 {/snippet}
 
 <div class="chart-overlay-viewer assignment-viewer">
+  <StepHeader
+    headingId="assignment-heading"
+    title={t('Zuordnung')}
+    hint={t('Stickvorlage auswählen, Kästchen einem Garn zuordnen und Kandidaten prüfen.')}
+  >
+    {#snippet actions()}
+      {#if grid && isGridComplete(grid.corners) && onContinue}
+        <button
+          class="button workflow-next-button assignment-next-step"
+          type="button"
+          onclick={onContinue}
+        >
+          <Icon name="arrow-right" />
+          {t('Weiter zum Markieren')}
+        </button>
+      {/if}
+    {/snippet}
+  </StepHeader>
+
   {#if chartImages.length === 0}
     <div class="empty-actions">
       <p class="empty-hint">{t('Für die Zuordnung wird zuerst eine Stickvorlage benötigt.')}</p>
@@ -576,26 +596,14 @@
     </div>
   {:else}
     <div class="assignment-toolbar">
-      <div class="assignment-top-row">
-        <label class="field-label image-field">
-          {t('Stickvorlage')}
-          <select class="input" value={selectedImage?.id ?? ''} onchange={handleImageSelect}>
-            {#each chartImages as image (image.id)}
-              <option value={image.id}>{getImageDisplayName(image)}</option>
-            {/each}
-          </select>
-        </label>
-        {#if grid && isGridComplete(grid.corners) && onContinue}
-          <button
-            class="button workflow-next-button assignment-next-step"
-            type="button"
-            onclick={onContinue}
-          >
-            <Icon name="arrow-right" />
-            {t('Weiter zum Markieren')}
-          </button>
-        {/if}
-      </div>
+      <label class="field-label image-field">
+        {t('Stickvorlage')}
+        <select class="input" value={selectedImage?.id ?? ''} onchange={handleImageSelect}>
+          {#each chartImages as image (image.id)}
+            <option value={image.id}>{getImageDisplayName(image)}</option>
+          {/each}
+        </select>
+      </label>
 
       <div class="assignment-controls">
         <div class="candidate-actions">
@@ -913,14 +921,6 @@
     box-shadow: var(--shadow-sm);
   }
 
-  .assignment-top-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-3);
-  }
-
   .assignment-controls {
     display: flex;
     flex-wrap: wrap;
@@ -1045,10 +1045,6 @@
     display: grid;
     justify-items: start;
     gap: var(--space-2);
-  }
-
-  .assignment-next-step {
-    margin-left: auto;
   }
 
   .unassigned-count {
@@ -1297,12 +1293,6 @@
 
     .assignment-active {
       width: 100%;
-    }
-
-    .assignment-next-step {
-      width: 100%;
-      min-height: 2.75rem;
-      margin-left: 0;
     }
   }
 </style>

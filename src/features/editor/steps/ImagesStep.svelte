@@ -14,6 +14,7 @@
   import { t } from '../../../lib/i18n.svelte';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
+  import StepHeader from '../../../ui/StepHeader.svelte';
   import { readChartSelection, writeChartSelection } from '../chart-selection-storage';
   import ImageCard from './ImageCard.svelte';
   import ChartColorSetting from '../ChartColorSetting.svelte';
@@ -171,25 +172,27 @@
   }
 </script>
 
-<section class="import-panel" aria-labelledby="import-heading">
-  <div class="import-panel-header">
-    <div class="section-title">
-      <h2 id="import-heading">{t('Bilder importieren')}</h2>
-      <p class="hint">
-        {t('Stickvorlagen dienen als Grundlage für Raster, Zuordnung und Markieren. Legenden dienen als Referenz und zur Extraktion der Garne.')}
-      </p>
-    </div>
-    {#if chartImages.length > 0 && onContinue}
-      <button
-        class="button workflow-next-button images-next-button"
-        type="button"
-        onclick={onContinue}
-      >
-        <Icon name="arrow-right" />
-        {t('Weiter zum Raster')}
-      </button>
-    {/if}
-  </div>
+<div class="images-step">
+  <StepHeader
+    headingId="import-heading"
+    title={t('Bilder importieren')}
+    hint={t('Stickvorlagen dienen als Grundlage für Raster, Zuordnung und Markieren. Legenden dienen als Referenz und zur Extraktion der Garne.')}
+  >
+    {#snippet actions()}
+      {#if chartImages.length > 0 && onContinue}
+        <button
+          class="button workflow-next-button images-next-button"
+          type="button"
+          onclick={onContinue}
+        >
+          <Icon name="arrow-right" />
+          {t('Weiter zum Raster')}
+        </button>
+      {/if}
+    {/snippet}
+  </StepHeader>
+
+  <section class="import-panel" aria-labelledby="import-heading">
 
   <div
     class={dragActive ? 'drop-zone drag-active' : 'drop-zone'}
@@ -351,17 +354,23 @@
   />
 {/if}
 
-{#if layoutDialogOpen}
-  <XsdLayoutDialog
-    images={chartImages}
-    {repository}
-    positions={xsdImagePositions}
-    onApply={onSetXsdImagePositions}
-    onClose={() => (layoutDialogOpen = false)}
-  />
-{/if}
+  {#if layoutDialogOpen}
+    <XsdLayoutDialog
+      images={chartImages}
+      {repository}
+      positions={xsdImagePositions}
+      onApply={onSetXsdImagePositions}
+      onClose={() => (layoutDialogOpen = false)}
+    />
+  {/if}
+</div>
 
 <style>
+  .images-step {
+    display: grid;
+    gap: var(--space-4);
+  }
+
   .import-panel {
     display: grid;
     gap: 0.85rem;
@@ -500,13 +509,13 @@
   }
 
   .empty-state {
-    margin-top: 1.1rem;
+    margin-top: 0;
   }
 
   .image-section {
     display: grid;
     gap: var(--space-3);
-    margin-top: 1.1rem;
+    margin-top: 0;
   }
 
   .count-badge {
@@ -529,28 +538,4 @@
     list-style: none;
   }
 
-  .import-panel-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-3);
-  }
-
-  .import-panel-header .section-title {
-    flex: 1 1 18rem;
-    min-width: 0;
-  }
-
-  .images-next-button {
-    flex: 0 0 auto;
-    min-width: 12rem;
-  }
-
-  @media (max-width: 1100px), (pointer: coarse) {
-    .images-next-button {
-      width: 100%;
-      min-height: 2.75rem;
-    }
-  }
 </style>
