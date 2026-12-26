@@ -482,6 +482,8 @@ const EN: Record<string, string> = {
   'Zuerst alle 4 Ecken setzen': 'Set all 4 corners first',
   'Ecken verschieben: Ecke antippen/anklicken, dann ziehen (Esc beendet).':
     'Move corners: tap/click a corner, then drag (Esc exits).',
+  'Alle 4 Ecken gesetzt – Ecke oder dicke Linie antippen/anklicken, um sie auszuwählen.':
+    'All 4 corners set – tap/click a corner or bold line to select it.',
   'Alle 4 Ecken gesetzt – zum Verschieben „Verschieben“ aktivieren.':
     'All 4 corners set – activate “Move” to move corners or thick lines.',
   Verschieben: 'Move',

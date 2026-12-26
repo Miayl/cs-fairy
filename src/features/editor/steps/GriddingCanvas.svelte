@@ -236,7 +236,9 @@
   let addLineMode = $state<GridAxis | null>(null);
   let deleteLineMode = $state(false);
   let lineAdjustMode = $state<LineAdjustmentMode | null>(null);
-  let editMode = $state(false);
+  let editMode = $state(
+    untrack(() => !readOnly && showOverlay && !!grid && isGridComplete(grid.corners)),
+  );
   const warpMode = $derived(lineAdjustMode === 'waves');
   const intersectionMode = $derived(lineAdjustMode === 'intersections');
   let selectedCornerId = $state<GridCornerId | null>(null);
@@ -1051,6 +1053,7 @@
       loupe = null;
     } else if (untrack(() => phase) === 'corners') {
       phase = 'lines';
+      editMode = untrack(() => canEditElements);
     }
   });
 
@@ -1126,7 +1129,7 @@
       if (phase === 'corners') {
         return t('Ecken verschieben: Ecke antippen/anklicken, dann ziehen (Esc beendet).');
       }
-      return t('Ecke oder dicke Linie antippen/anklicken, um sie auszuwählen.');
+      return t('Alle 4 Ecken gesetzt – Ecke oder dicke Linie antippen/anklicken, um sie auszuwählen.');
     }
     if (nextCorner) {
       return t('Nächste Ecke: {corner} · Ecke {index} von 4 im Bild anklicken.', {
@@ -1607,6 +1610,7 @@
 
   function selectPhase(next: GridPhase): void {
     if (readOnly || phase === next) return;
+    if (next === 'lines' && placedCount < 4) return;
     if (next === 'intersections' && !canIntersectionMode) return;
     if (next === 'waves' && !canWaveMode) return;
     addLineMode = null;
@@ -1626,7 +1630,7 @@
     }
     if (next === 'lines') {
       lineAdjustMode = null;
-      editMode = false;
+      editMode = canEditElements;
       phase = 'lines';
       setStageCursor('');
       return;
@@ -2909,8 +2913,11 @@
           class={phase === 'lines' ? 'button button-small phase-button active' : 'button button-small phase-button'}
           type="button"
           aria-pressed={phase === 'lines'}
+          disabled={placedCount < 4}
           onclick={() => selectPhase('lines')}
-          title={t('Dicke Linien verschieben, hinzufügen oder löschen')}
+          title={placedCount < 4
+            ? t('Zuerst alle 4 Ecken setzen')
+            : t('Dicke Linien verschieben, hinzufügen oder löschen')}
         >
           <Icon name="bold-lines" />
           {t('2 Dicke Linien')}
@@ -3026,8 +3033,8 @@
             aria-pressed={intersectionMode}
             title={t('Kreuzungen verschieben')}
           >
-            <Icon name="intersections" />
-            {t('Kreuzungen')}
+            <Icon name="pencil" />
+            {t('Verschieben')}
           </button>
         {:else if !readOnly && phase === 'waves'}
           <button

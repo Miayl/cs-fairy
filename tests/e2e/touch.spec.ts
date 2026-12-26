@@ -826,6 +826,10 @@ test('shows guided grid progress and phase tools on touch', async ({ page }) => 
     'aria-pressed',
     'true',
   );
+  await expect(page.getByRole('button', { name: 'Verschieben', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.locator('.grid-suggestion')).toContainText('übernommen');
 
   await phases.getByRole('button', { name: '4 Wellenpunkte', exact: true }).click();
@@ -836,10 +840,10 @@ test('shows guided grid progress and phase tools on touch', async ({ page }) => 
   const waveBox = await waveButton.boundingBox();
   expect(waveBox?.height ?? 0).toBeGreaterThanOrEqual(43);
   await phases.getByRole('button', { name: '3 Kreuzungen', exact: true }).click();
-  const intersectionButton = page.getByRole('button', { name: 'Kreuzungen', exact: true });
+  const intersectionButton = page.getByRole('button', { name: 'Verschieben', exact: true });
   await expect(intersectionButton).toBeVisible();
   await expect(intersectionButton).toHaveAttribute('aria-pressed', 'true');
-  await expect(intersectionButton.locator('svg[data-icon="intersections"]')).toBeVisible();
+  await expect(intersectionButton.locator('svg[data-icon="pencil"]')).toBeVisible();
   const intersectionBox = await intersectionButton.boundingBox();
   expect(intersectionBox?.height ?? 0).toBeGreaterThanOrEqual(43);
   await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toHaveCount(0);
