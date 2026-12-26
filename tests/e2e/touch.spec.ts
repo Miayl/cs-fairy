@@ -557,6 +557,11 @@ test('keeps all workflow steps visible without horizontal scrolling on iPad', as
 test('switches language and theme directly from touch dropdowns', async ({ page }) => {
   await page.goto('/');
   const menu = page.locator('.display-menu');
+  const guide = page.getByRole('link', { name: 'Open user guide', exact: true });
+  await expect(guide).toHaveAttribute('href', 'https://github.com/Miayl/cs-fairy/wiki/User');
+  const guideBox = await guide.boundingBox();
+  expect(guideBox?.width ?? 0).toBeGreaterThanOrEqual(43);
+  expect(guideBox?.height ?? 0).toBeGreaterThanOrEqual(43);
   await expect(menu.locator('.display-menu-panel')).not.toBeVisible();
   await expect(menu.locator('summary')).toHaveCount(0);
   await expect(menu.getByRole('button', { name: 'Display', exact: true })).toHaveCount(0);
@@ -600,6 +605,9 @@ test('switches language and theme directly from touch dropdowns', async ({ page 
   await expect(language).not.toBeVisible();
   await expect(languageTrigger).toHaveAccessibleName('Sprache: Deutsch');
   await expect(themeTrigger).toHaveAccessibleName('Farbschema: Dunkel');
+  await expect(
+    page.getByRole('link', { name: 'Benutzerhandbuch öffnen', exact: true }),
+  ).toHaveAttribute('href', 'https://github.com/Miayl/cs-fairy/wiki/User-de');
 
   await themeTrigger.click();
   const theme = menu.getByRole('group', { name: 'Farbschema', exact: true });
@@ -635,6 +643,14 @@ test('keeps the compact display menu reachable after switching editor tabs on to
   await page.locator('.editor-header').waitFor();
 
   const menu = page.locator('.editor-header .display-menu');
+  const guide = page.locator('.editor-header a.guide-link');
+  await expect(guide).toHaveAttribute(
+    'href',
+    'https://github.com/Miayl/cs-fairy/wiki/User-Images-de',
+  );
+  const guideBox = await guide.boundingBox();
+  expect(guideBox?.width ?? 0).toBeGreaterThanOrEqual(43);
+  expect(guideBox?.height ?? 0).toBeGreaterThanOrEqual(43);
   const triggers = menu.locator('.display-selector-button');
   await expect(triggers).toHaveCount(2);
   const languageTrigger = triggers.nth(0);
@@ -658,6 +674,10 @@ test('keeps the compact display menu reachable after switching editor tabs on to
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
   await expect(languageTrigger).toBeVisible();
   await expect(themeTrigger).toBeVisible();
+  await expect(guide).toHaveAttribute(
+    'href',
+    'https://github.com/Miayl/cs-fairy/wiki/User-Grid-de',
+  );
   await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).not.toBeVisible();
   await languageTrigger.click();
   await expect(menu.getByRole('group', { name: 'Sprache', exact: true })).toBeVisible();
@@ -669,6 +689,10 @@ test('keeps the compact display menu reachable after switching editor tabs on to
   await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
   await expect(languageTrigger).toBeVisible();
   await expect(themeTrigger).toBeVisible();
+  await expect(guide).toHaveAttribute(
+    'href',
+    'https://github.com/Miayl/cs-fairy/wiki/User-Assignment-de',
+  );
   await expect(menu.getByRole('group', { name: 'Farbschema', exact: true })).not.toBeVisible();
 });
 
