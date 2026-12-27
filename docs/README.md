@@ -88,34 +88,18 @@ Supabase/Vault, never in the app bundle or repository.
 
 Behavior:
 
-- IndexedDB is the source of truth; saves enter a persistent outbox with
-  exponential backoff and never block local editing.
-- Project JSON is gzip-compressed; inline assets go to content-addressed
-  compressed Storage blobs. Undo/redo history is never synced.
-- Sync runs on start, login, focus, visibility changes, `pageshow`, manual
-  **Sync now**, Supabase Realtime hints, and a 60 s visible-tab poll. Disable
-  Realtime with `VITE_SUPABASE_REALTIME=off`; polling remains.
-- Project cards show sync badges (**Synchronized**, **N pending**, **Error**,
-  **Conflict**). Image uploads/downloads show file, progress and errors; the
-  editor header has a direct **Sync now** button.
-- Remote changes or deletions that collide with local edits pause the project
-  and offer **Cloud version**, **Local version**, or **Keep both** (local copy).
-  Remote deletions are archived in trash; restoring revives the cloud row.
-- An open editor locks when a newer remote version arrives and offers
-  **Reload** or **Save as copy** — no extra cloud requests.
-- GitHub Pages runs local-only: Cloud sync is unsupported on `*.github.io`,
-  Supabase configuration is ignored, and the Sync dialog explains this instead
-  of offering sign-in.
-- Supabase Free limits: 50 MB per file, 1 GB Storage, 500 MB database and
-  projects pause after ~7 days of inactivity; keep `.csfairy` exports as
-  backups. Deleted projects keep their cloud tombstone and files for 30 days;
-  the cleanup function then removes database rows and Storage objects.
-- Security model: HTTPS/TLS in transit, provider-managed encryption at rest,
-  private buckets and per-user RLS. This is not client-side/E2E encryption:
-  Supabase admins, `service_role` access and the project owner can technically
-  read synced data.
-- Local builds without Supabase configuration restrict CSP `connect-src` to
-  `'self'`; only the configured Supabase origin is added.
+- Local-first: IndexedDB is the source of truth; saves enter a persistent
+  outbox and never block editing. Undo/redo history stays local.
+- Compressed project JSON and compressed inline assets sync separately; cloud
+  tombstones and Storage files are cleaned after 30 days.
+- Conflicts pause the project with **Cloud version**, **Local version**, or
+  **Keep both**; remote deletions go to trash and can be restored. Details:
+  [`REQUIREMENTS.md`](./REQUIREMENTS.md).
+- GitHub Pages runs local-only. Supabase Free pauses projects after ~7 days of
+  inactivity; keep `.csfairy` exports as independent backups.
+- Security: TLS, provider-managed encryption at rest, private buckets and RLS;
+  not end-to-end encrypted (admins/`service_role` can read synced data). CSP
+  allows only the configured Supabase origin.
 
 ## Hosting
 
