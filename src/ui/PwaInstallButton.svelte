@@ -20,7 +20,7 @@
 
 {#if isProductionBuild && !pwaInstallService.installed}
   <button
-    class="button button-small install-app-button"
+    class="button button-primary install-app-button"
     type="button"
     onclick={() => void handleInstall()}
   >
@@ -62,5 +62,8 @@
 <style>
   .install-app-button {
     min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    font-weight: 700;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--color-accent) 35%, transparent);
   }
 </style>

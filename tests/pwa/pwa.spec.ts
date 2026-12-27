@@ -70,7 +70,9 @@ test('serves the local manifest, registers the service worker, and works offline
     '/icons/local/apple-touch-icon.png',
   );
 
-  await page.getByRole('button', { name: 'Install app', exact: true }).click();
+  const installButton = page.getByRole('button', { name: 'Install app', exact: true });
+  await expect(installButton).toHaveClass(/button-primary/);
+  await installButton.click();
   const installDialog = page.getByRole('dialog', { name: 'Install app', exact: true });
   await expect(installDialog).toBeVisible();
   if (browserName === 'firefox') {
