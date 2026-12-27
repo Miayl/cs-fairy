@@ -66,6 +66,8 @@
   let touchFrame: number | null = null;
   let zoomFrame: number | null = null;
   let pendingZoom: { zoom: number; pointer?: { clientX: number; clientY: number } } | null = null;
+  let lastPointerType: string | null = null;
+  let lastTouchInteractionAt = -Infinity;
 
   const orientedNatural = $derived(getOrientedImageSize(naturalWidth, naturalHeight, rotation));
   const fitScale = $derived.by(() => {
@@ -270,6 +272,14 @@
   }
 
   function handleDoubleClick(event: MouseEvent): void {
+    // Touch double taps may synthesize dblclick events; keep pinch zoom and
+    // tap interactions on touch devices from resetting the zoom level.
+    if (
+      lastPointerType === 'touch' ||
+      (lastPointerType !== 'mouse' && performance.now() - lastTouchInteractionAt < 800)
+    ) {
+      return;
+    }
     cancelPendingZoom();
     void setZoom(zoom > MIN_ZOOM ? MIN_ZOOM : 2, { clientX: event.clientX, clientY: event.clientY });
   }
@@ -317,6 +327,8 @@
   function handlePointerDown(event: PointerEvent): void {
     suppressClick = false;
     panMoved = false;
+    lastPointerType = event.pointerType;
+    if (event.pointerType === 'touch') lastTouchInteractionAt = performance.now();
 
     if (event.pointerType === 'touch' && disableTouchPan) {
       if (!event.isPrimary) return;
