@@ -288,7 +288,9 @@ must then be selected by tap/click before dragging (keyboard arrow movement
 also requires Move mode and a selected line). The magnifier appears as soon as
 a corner, thick line, wave point or intersection point is selected. Hiding the
 overlay keeps the selected mode and selection, so showing it again resumes the
-same state.
+same state. When zoomed in, the numbers of visible thick lines stay pinned to
+the top and left edges of the image viewport so orientation is preserved
+without covering cells.
 
 Straightening: Depending on image quality, straightening the image in several
 steps is necessary. After steps 1, 3 and 4 the image is straightened (not after

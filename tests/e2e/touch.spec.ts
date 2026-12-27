@@ -261,6 +261,84 @@ test('supports touch taps for workflow controls, grid corners, assignment and ma
   ).toBe(true);
 });
 
+test('keeps pinned line numbers visible while zoomed on touch', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 950 });
+  await page.goto('/');
+  await page.getByLabel('Project name', { exact: true }).fill('E2E-TouchZoomGuides');
+  await page.getByRole('button', { name: 'Create project', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles(gridChartFixture);
+  await expect(page.getByText('1 image imported.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Grid', exact: true }).click();
+  const gridImage = page.locator('.image-stage img');
+  await expect(gridImage).toBeVisible();
+  await gridImage.scrollIntoViewIfNeeded();
+  const gridBox = await gridImage.boundingBox();
+  expect(gridBox).not.toBeNull();
+  if (!gridBox) return;
+  for (const [nx, ny] of [
+    [0.1, 0.125],
+    [0.9, 0.125],
+    [0.9, 0.875],
+    [0.1, 0.875],
+  ]) {
+    await touchTap(page, gridBox.x + gridBox.width * nx, gridBox.y + gridBox.height * ny);
+  }
+
+  const zoomValue = page.locator('.zoom-value');
+  const zoomIn = page
+    .locator('.zoom-controls')
+    .getByRole('button', { name: 'Zoom in', exact: true });
+  for (const expected of ['150 %', '200 %', '250 %']) {
+    await zoomIn.click();
+    await expect(zoomValue).toHaveText(expected);
+  }
+
+  const labels = page.locator('.viewport-line-label');
+  await expect(labels.first()).toBeVisible();
+  const grouped = await page.evaluate(() => {
+    const viewport = document.querySelector('.image-viewport')?.getBoundingClientRect();
+    if (!viewport) return null;
+    return {
+      width: viewport.width,
+      height: viewport.height,
+      vertical: [...document.querySelectorAll('.viewport-line-label.vertical')].map((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          top: rect.top - viewport.top,
+          left: rect.left - viewport.left,
+          right: rect.right - viewport.left,
+        };
+      }),
+      horizontal: [...document.querySelectorAll('.viewport-line-label.horizontal')].map(
+        (element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            left: rect.left - viewport.left,
+            top: rect.top - viewport.top,
+            bottom: rect.bottom - viewport.top,
+          };
+        },
+      ),
+    };
+  });
+  expect(grouped).not.toBeNull();
+  if (!grouped) return;
+  expect(grouped.vertical.length + grouped.horizontal.length).toBeGreaterThan(0);
+  for (const label of grouped.vertical) {
+    expect(label.top).toBeLessThanOrEqual(8);
+    expect(label.left).toBeGreaterThanOrEqual(0);
+    expect(label.right).toBeLessThanOrEqual(grouped.width);
+  }
+  for (const label of grouped.horizontal) {
+    expect(label.left).toBeLessThanOrEqual(8);
+    expect(label.top).toBeGreaterThanOrEqual(0);
+    expect(label.bottom).toBeLessThanOrEqual(grouped.height);
+  }
+});
+
 test('does not reset zoom when double tapping cells on touch', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 950 });
   await page.goto('/');

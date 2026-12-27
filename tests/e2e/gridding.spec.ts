@@ -1935,6 +1935,96 @@ test('shows cell counts above vertical and left of horizontal thick lines', asyn
   await expect(page.locator('.major-line-count')).toHaveCount(4);
 });
 
+test('keeps thick line numbers pinned to the viewport while zoomed', async ({ page }) => {
+  await createProjectWithChart(page, 'E2E-ZoomGuides');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await expect(page.locator('.image-stage img')).toBeVisible();
+
+  const columnsInput = page.getByRole('spinbutton', { name: 'Spalten' });
+  const rowsInput = page.getByRole('spinbutton', { name: 'Zeilen' });
+  await columnsInput.fill('30');
+  await columnsInput.press('Tab');
+  await rowsInput.fill('30');
+  await rowsInput.press('Tab');
+  await placeFourCorners(page);
+
+  await expect(page.locator('.major-line-count.vertical')).toHaveText(['10', '20']);
+
+  const zoomValue = page.locator('.zoom-value');
+  const zoomIn = page
+    .locator('.zoom-controls')
+    .getByRole('button', { name: 'Vergrößern', exact: true });
+  for (const expected of ['150 %', '200 %', '250 %', '300 %', '350 %', '400 %']) {
+    await zoomIn.click();
+    await expect(zoomValue).toHaveText(expected);
+  }
+
+  await expect(page.locator('.major-line-count')).toHaveCount(0);
+  const verticalLabels = page.locator('.viewport-line-label.vertical');
+  const horizontalLabels = page.locator('.viewport-line-label.horizontal');
+  await expect(verticalLabels).toHaveText(['10', '20']);
+  await expect(horizontalLabels).toHaveText(['10', '20']);
+
+  const readLayout = () =>
+    page.evaluate(() => {
+      const viewport = document.querySelector('.image-viewport')?.getBoundingClientRect();
+      if (!viewport) return null;
+      const collect = (selector: string) =>
+        [...document.querySelectorAll(selector)].map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            left: rect.left - viewport.left,
+            top: rect.top - viewport.top,
+            right: rect.right - viewport.left,
+            bottom: rect.bottom - viewport.top,
+            text: element.textContent?.trim(),
+          };
+        });
+      return {
+        width: viewport.width,
+        height: viewport.height,
+        vertical: collect('.viewport-line-label.vertical'),
+        horizontal: collect('.viewport-line-label.horizontal'),
+      };
+    });
+
+  const initial = await readLayout();
+  expect(initial).not.toBeNull();
+  if (!initial) return;
+  expect(initial.vertical).toHaveLength(2);
+  expect(initial.horizontal).toHaveLength(2);
+  for (const label of initial.vertical) {
+    expect(label.top).toBeLessThanOrEqual(8);
+    expect(label.left).toBeGreaterThanOrEqual(0);
+    expect(label.right).toBeLessThanOrEqual(initial.width);
+  }
+  for (const label of initial.horizontal) {
+    expect(label.left).toBeLessThanOrEqual(8);
+    expect(label.top).toBeGreaterThanOrEqual(0);
+    expect(label.bottom).toBeLessThanOrEqual(initial.height);
+  }
+  await page.evaluate(() => {
+    const viewport = document.querySelector('.image-viewport');
+    if (!viewport) return;
+    viewport.scrollLeft += 180;
+    viewport.scrollTop += 120;
+  });
+  await expect
+    .poll(async () => (await readLayout())?.vertical[0]?.left ?? Number.POSITIVE_INFINITY)
+    .toBeLessThan(initial.vertical[0]?.left ?? Number.POSITIVE_INFINITY);
+  const moved = await readLayout();
+  expect(moved).not.toBeNull();
+  if (!moved) return;
+  for (const label of moved.vertical) expect(label.top).toBeLessThanOrEqual(8);
+  for (const label of moved.horizontal) expect(label.left).toBeLessThanOrEqual(8);
+  expect(moved.vertical[0]?.left).toBeLessThan(
+    initial.vertical[0]?.left ?? Number.POSITIVE_INFINITY,
+  );
+  expect(moved.horizontal[0]?.top).toBeLessThan(
+    initial.horizontal[0]?.top ?? Number.POSITIVE_INFINITY,
+  );
+});
+
 test('moves shared thick line intersections and persists them', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Intersections');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
