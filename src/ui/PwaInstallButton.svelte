@@ -7,7 +7,6 @@
 
   let instructionsOpen = $state(false);
   const platform = getPwaPlatform();
-  const isProductionBuild = import.meta.env.PROD;
 
   async function handleInstall(): Promise<void> {
     if (pwaInstallService.canPrompt) {
@@ -18,7 +17,7 @@
   }
 </script>
 
-{#if isProductionBuild && !pwaInstallService.installed}
+{#if !pwaInstallService.installed}
   <button
     class="button button-primary install-app-button"
     type="button"

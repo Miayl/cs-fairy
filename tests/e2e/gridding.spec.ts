@@ -320,6 +320,7 @@ test('defaults to English and switches between English and German', async ({ pag
   await expect(page).toHaveTitle('Cross Stitch Fairy');
   await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create project', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Install app', exact: true })).toBeVisible();
   const language = page.getByRole('group', { name: 'Language', exact: true });
   await expect(language.getByRole('button', { name: 'English', exact: true })).toHaveAttribute(
     'aria-pressed',
