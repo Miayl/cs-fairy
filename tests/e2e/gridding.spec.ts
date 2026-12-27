@@ -495,17 +495,47 @@ test('keeps language and theme controls visible across editor step switches', as
   ).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('links to the GitHub repository from projects and editor views', async ({ page }) => {
+test('links to the GitHub repository and shows the build version in projects and editor views', async ({
+  page,
+}) => {
+  const packageVersion = (
+    JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
+      version: string;
+    }
+  ).version;
+  const escapedVersion = packageVersion.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const versionPattern = new RegExp(`^v${escapedVersion} · (?:[0-9a-f]{7}(?:-dirty)?|local)$`);
+
   await page.goto('/');
   const projectLink = page.getByRole('link', { name: 'Quellcode auf GitHub', exact: true });
   await expect(projectLink).toHaveAttribute('href', 'https://github.com/Miayl/cs-fairy/');
   await expect(projectLink).toHaveAttribute('target', '_blank');
   await expect(projectLink).toHaveAttribute('rel', 'noopener noreferrer');
+  const projectVersion = page.locator('.page-footer .app-version');
+  await expect(projectVersion).toHaveText(versionPattern);
+  await expect(projectVersion).toHaveAttribute(
+    'title',
+    new RegExp(`^Version ${escapedVersion} · Commit `),
+  );
+  const projectVersionText = (await projectVersion.textContent()) ?? '';
+  const projectVersionHref = await projectVersion.getAttribute('href');
+  if (projectVersionHref) {
+    await expect(projectVersion).toHaveAttribute(
+      'href',
+      /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/commit\/[0-9a-f]{40}$/,
+    );
+    await expect(projectVersion).toHaveAttribute('target', '_blank');
+    await expect(projectVersion).toHaveAttribute('rel', 'noopener noreferrer');
+  }
 
   await createProjectWithChart(page, 'E2E-GitHubLink');
   const editorLink = page.getByRole('link', { name: 'Quellcode auf GitHub', exact: true });
   await expect(editorLink).toHaveAttribute('href', 'https://github.com/Miayl/cs-fairy/');
   await expect(editorLink).toHaveAttribute('target', '_blank');
+  const editorVersion = page.locator('.editor-footer .app-version');
+  await expect(editorVersion).toHaveText(versionPattern);
+  await expect(editorVersion).toHaveText(projectVersionText);
+  expect(await editorVersion.getAttribute('href')).toBe(projectVersionHref);
 });
 
 test('links context-aware user guides from projects and every editor step', async ({ page }) => {
