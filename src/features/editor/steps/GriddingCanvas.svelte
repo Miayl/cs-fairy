@@ -11,6 +11,7 @@
     type GridLine,
     type ImageGrid,
     type MajorLineBoundaryOffsets,
+    type MajorLineSegment,
     type MajorLineBoundaryWaves,
     type MajorLineWavePoint,
     type NormalizedPoint,
@@ -49,6 +50,7 @@
   import Icon from '../../../ui/Icon.svelte';
   import ImageViewport from '../../../ui/ImageViewport.svelte';
   import ZoomControls from '../../../ui/ZoomControls.svelte';
+  import { MIN_ZOOM } from '../../../ui/zoom';
 
   interface Props {
     src: string;
@@ -175,6 +177,44 @@
     height: number;
   }
 
+  interface ViewportMetrics {
+    stageLeft: number;
+    stageTop: number;
+    stageWidth: number;
+    stageHeight: number;
+    viewportWidth: number;
+    viewportHeight: number;
+  }
+
+  interface VisibleViewport extends ViewportMetrics {
+    visibleLeft: number;
+    visibleTop: number;
+    visibleRight: number;
+    visibleBottom: number;
+    clipLeft: number;
+    clipTop: number;
+    clipRight: number;
+    clipBottom: number;
+  }
+
+  interface MajorLineCountLabel {
+    axis: GridAxis;
+    lineIndex: number;
+    x: number;
+    y: number;
+    text: string;
+    title: string;
+  }
+
+  interface StickyLineLabel {
+    axis: GridAxis;
+    lineIndex: number;
+    text: string;
+    title: string;
+    left: number;
+    top: number;
+  }
+
   interface MajorLineSideLocation {
     axis: GridAxis;
     lineIndex: number;
@@ -188,6 +228,13 @@
   const LOUPE_SIZE = 144;
   const LOUPE_MAGNIFICATION = 6;
   const CORNER_BRACKET_ARM_PX = 28;
+  const STICKY_LABEL_SIDE_PADDING = 16;
+  const STICKY_LABEL_RAIL_OFFSET = 4;
+  const STICKY_LABEL_HORIZONTAL_HALF_HEIGHT = 10;
+  const STICKY_LABEL_HORIZONTAL_WIDTH = 34;
+  const STICKY_LABEL_BOTTOM_PADDING = 8;
+  const STICKY_LABEL_CLIP_MARGIN = 12;
+  const STICKY_LABEL_TOLERANCE = 0.002;
   const EMPTY_MAJOR_LINE_BOUNDARY_OFFSETS: MajorLineBoundaryOffsets = {
     verticalTop: [],
     verticalBottom: [],
@@ -306,6 +353,7 @@
   let addLinePreview = $state<{ axis: GridAxis; points: NormalizedPoint[] } | null>(null);
   let stageWidth = $state(0);
   let stageHeight = $state(0);
+  let viewportMetrics = $state<ViewportMetrics | null>(null);
 
   const corners = $derived(grid?.corners ?? {});
   const nextCorner = $derived(getNextGridCorner(corners));
@@ -490,14 +538,7 @@
   });
   const majorLineCountLabels = $derived.by(() => {
     if (!grid || !showOverlay || !isGridComplete(grid.corners)) return [];
-    const labels: Array<{
-      axis: GridAxis;
-      lineIndex: number;
-      x: number;
-      y: number;
-      text: string;
-      title: string;
-    }> = [];
+    const labels: MajorLineCountLabel[] = [];
     displayedVerticalMajorLines.forEach((position, lineIndex) => {
       const base = getMajorLineSideBasePoint(
         'vertical',
@@ -732,6 +773,45 @@
   const cellPatternStroke = $derived(
     Math.max(0.75, Math.min(cellPixelWidth, cellPixelHeight) * 0.08),
   );
+  const majorLineCountLabelByKey = $derived(
+    new Map(majorLineCountLabels.map((label) => [`${label.axis}-${label.lineIndex}`, label])),
+  );
+  const stickyLineLabels = $derived.by(() => {
+    const metrics = viewportMetrics;
+    if (
+      zoom <= MIN_ZOOM ||
+      !showOverlay ||
+      !metrics ||
+      majorLineSegments.length === 0 ||
+      majorLineCountLabels.length === 0
+    ) {
+      return [];
+    }
+    const clipLeft = Math.max(0, metrics.stageLeft);
+    const clipTop = Math.max(0, metrics.stageTop);
+    const clipRight = Math.min(metrics.viewportWidth, metrics.stageLeft + metrics.stageWidth);
+    const clipBottom = Math.min(metrics.viewportHeight, metrics.stageTop + metrics.stageHeight);
+    if (clipRight <= clipLeft || clipBottom <= clipTop) return [];
+    const view: VisibleViewport = {
+      ...metrics,
+      clipLeft,
+      clipTop,
+      clipRight,
+      clipBottom,
+      visibleLeft: (clipLeft - metrics.stageLeft) / metrics.stageWidth,
+      visibleTop: (clipTop - metrics.stageTop) / metrics.stageHeight,
+      visibleRight: (clipRight - metrics.stageLeft) / metrics.stageWidth,
+      visibleBottom: (clipBottom - metrics.stageTop) / metrics.stageHeight,
+    };
+    const labels: StickyLineLabel[] = [];
+    for (const segment of majorLineSegments) {
+      const base = majorLineCountLabelByKey.get(`${segment.axis}-${segment.lineIndex}`);
+      if (!base) continue;
+      const label = createStickyLineLabel(segment, base, view);
+      if (label) labels.push(label);
+    }
+    return labels;
+  });
   const waveHandles = $derived.by(() => {
     if (
       !warpMode ||
@@ -1256,6 +1336,133 @@
 
   function formatGridCellCount(position: number, total: number): string {
     return String(Math.max(0, Math.round(position * total)));
+  }
+
+  function clampValue(value: number, minimum: number, maximum: number): number {
+    return Math.min(maximum, Math.max(minimum, value));
+  }
+
+  function clampLabelCenter(value: number, viewportLength: number, padding: number): number {
+    const center = viewportLength / 2;
+    return clampValue(value, Math.min(padding, center), Math.max(viewportLength - padding, center));
+  }
+
+  function createStickyLineLabel(
+    segment: MajorLineSegment,
+    base: MajorLineCountLabel,
+    view: VisibleViewport,
+  ): StickyLineLabel | null {
+    const points = segment.points;
+    if (points.length < 2) return null;
+    if (segment.axis === 'vertical') {
+      let minimumY = Number.POSITIVE_INFINITY;
+      let maximumY = Number.NEGATIVE_INFINITY;
+      for (const point of points) {
+        minimumY = Math.min(minimumY, point.y);
+        maximumY = Math.max(maximumY, point.y);
+      }
+      if (maximumY < view.visibleTop || minimumY > view.visibleBottom) return null;
+      const anchorY = clampValue(minimumY, view.visibleTop, view.visibleBottom);
+      const lineX = polylineXAtY(points, anchorY);
+      if (lineX === null) return null;
+      if (
+        lineX < view.visibleLeft - STICKY_LABEL_TOLERANCE ||
+        lineX > view.visibleRight + STICKY_LABEL_TOLERANCE
+      ) {
+        return null;
+      }
+      const rawLeft = view.stageLeft + lineX * view.stageWidth;
+      if (
+        rawLeft < view.clipLeft - STICKY_LABEL_CLIP_MARGIN ||
+        rawLeft > view.clipRight + STICKY_LABEL_CLIP_MARGIN
+      ) {
+        return null;
+      }
+      const rawTop = view.stageTop + anchorY * view.stageHeight + STICKY_LABEL_RAIL_OFFSET;
+      return {
+        axis: 'vertical',
+        lineIndex: segment.lineIndex,
+        text: base.text,
+        title: base.title,
+        left: clampLabelCenter(rawLeft, view.viewportWidth, STICKY_LABEL_SIDE_PADDING),
+        top: clampValue(
+          rawTop,
+          view.clipTop + STICKY_LABEL_RAIL_OFFSET,
+          Math.max(
+            view.clipTop + STICKY_LABEL_RAIL_OFFSET,
+            view.clipBottom - STICKY_LABEL_BOTTOM_PADDING,
+          ),
+        ),
+      };
+    }
+
+    let minimumX = Number.POSITIVE_INFINITY;
+    let maximumX = Number.NEGATIVE_INFINITY;
+    for (const point of points) {
+      minimumX = Math.min(minimumX, point.x);
+      maximumX = Math.max(maximumX, point.x);
+    }
+    if (maximumX < view.visibleLeft || minimumX > view.visibleRight) return null;
+    const anchorX = clampValue(minimumX, view.visibleLeft, view.visibleRight);
+    const lineY = polylineYAtX(points, anchorX);
+    if (lineY === null) return null;
+    if (
+      lineY < view.visibleTop - STICKY_LABEL_TOLERANCE ||
+      lineY > view.visibleBottom + STICKY_LABEL_TOLERANCE
+    ) {
+      return null;
+    }
+    const rawTop = view.stageTop + lineY * view.stageHeight;
+    if (
+      rawTop < view.clipTop - STICKY_LABEL_CLIP_MARGIN ||
+      rawTop > view.clipBottom + STICKY_LABEL_CLIP_MARGIN
+    ) {
+      return null;
+    }
+    const rawLeft = view.stageLeft + anchorX * view.stageWidth + STICKY_LABEL_RAIL_OFFSET;
+    return {
+      axis: 'horizontal',
+      lineIndex: segment.lineIndex,
+      text: base.text,
+      title: base.title,
+      left: clampValue(
+        rawLeft,
+        view.clipLeft + STICKY_LABEL_RAIL_OFFSET,
+        Math.max(
+          view.clipLeft + STICKY_LABEL_RAIL_OFFSET,
+          view.viewportWidth - STICKY_LABEL_HORIZONTAL_WIDTH,
+        ),
+      ),
+      top: clampLabelCenter(rawTop, view.viewportHeight, STICKY_LABEL_HORIZONTAL_HALF_HEIGHT),
+    };
+  }
+
+  function polylineXAtY(points: readonly NormalizedPoint[], y: number): number | null {
+    for (let index = 0; index < points.length - 1; index += 1) {
+      const start = points[index];
+      const end = points[index + 1];
+      if (!start || !end) continue;
+      const minimumY = Math.min(start.y, end.y);
+      const maximumY = Math.max(start.y, end.y);
+      if (y < minimumY - 1e-9 || y > maximumY + 1e-9) continue;
+      if (Math.abs(end.y - start.y) < 1e-9) return start.x;
+      return start.x + ((y - start.y) / (end.y - start.y)) * (end.x - start.x);
+    }
+    return null;
+  }
+
+  function polylineYAtX(points: readonly NormalizedPoint[], x: number): number | null {
+    for (let index = 0; index < points.length - 1; index += 1) {
+      const start = points[index];
+      const end = points[index + 1];
+      if (!start || !end) continue;
+      const minimumX = Math.min(start.x, end.x);
+      const maximumX = Math.max(start.x, end.x);
+      if (x < minimumX - 1e-9 || x > maximumX + 1e-9) continue;
+      if (Math.abs(end.x - start.x) < 1e-9) return start.y;
+      return start.y + ((x - start.x) / (end.x - start.x)) * (end.y - start.y);
+    }
+    return null;
   }
 
   function distanceToPolyline(
@@ -2260,16 +2467,59 @@
 
   $effect(() => {
     const stage = overlayElement?.parentElement;
-    if (!stage) return;
+    const viewportElement = stage?.parentElement;
+    if (!stage || !viewportElement) return;
 
+    let frame: number | null = null;
     const updateStageSize = () => {
       stageWidth = stage.offsetWidth;
       stageHeight = stage.offsetHeight;
     };
-    updateStageSize();
-    const resizeObserver = new ResizeObserver(updateStageSize);
+    const updateViewportMetrics = () => {
+      const stageRect = stage.getBoundingClientRect();
+      const viewportRect = viewportElement.getBoundingClientRect();
+      const viewportWidth = viewportElement.clientWidth;
+      const viewportHeight = viewportElement.clientHeight;
+      if (
+        stageRect.width <= 0 ||
+        stageRect.height <= 0 ||
+        viewportWidth <= 0 ||
+        viewportHeight <= 0
+      ) {
+        viewportMetrics = null;
+        return;
+      }
+      viewportMetrics = {
+        stageLeft: stageRect.left - viewportRect.left,
+        stageTop: stageRect.top - viewportRect.top,
+        stageWidth: stageRect.width,
+        stageHeight: stageRect.height,
+        viewportWidth,
+        viewportHeight,
+      };
+    };
+    const updateLayout = () => {
+      updateStageSize();
+      updateViewportMetrics();
+    };
+    const scheduleViewportMetrics = () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        updateViewportMetrics();
+      });
+    };
+
+    updateLayout();
+    viewportElement.addEventListener('scroll', scheduleViewportMetrics, { passive: true });
+    const resizeObserver = new ResizeObserver(updateLayout);
+    resizeObserver.observe(viewportElement);
     resizeObserver.observe(stage);
-    return () => resizeObserver.disconnect();
+    return () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      viewportElement.removeEventListener('scroll', scheduleViewportMetrics);
+      resizeObserver.disconnect();
+    };
   });
 
   $effect(() => {
@@ -2830,7 +3080,7 @@
         </button>
       {/if}
     {/each}
-    {#if majorLineCountLabels.length > 0}
+    {#if zoom <= MIN_ZOOM && majorLineCountLabels.length > 0}
       {#each majorLineCountLabels as label (`${label.axis}-${label.lineIndex}`)}
         <span
           class={`major-line-count ${label.axis}`}
@@ -3180,6 +3430,19 @@
       onstagepointermove={handleStagePointerMove}
       onstagepointerleave={handleStagePointerLeave}
     />
+    {#if stickyLineLabels.length > 0}
+      <div class="viewport-overlay" aria-hidden="true">
+        {#each stickyLineLabels as label (`${label.axis}-${label.lineIndex}`)}
+          <span
+            class={`viewport-line-label ${label.axis}`}
+            style={`left: ${label.left.toFixed(1)}px; top: ${label.top.toFixed(1)}px;`}
+            title={label.title}
+          >
+            {label.text}
+          </span>
+        {/each}
+      </div>
+    {/if}
   </div>
 </div>
 
@@ -3303,6 +3566,7 @@
   }
 
   .canvas-viewport {
+    position: relative;
     display: flex;
     height: min(70dvh, 44rem);
     min-height: 22rem;
@@ -3310,6 +3574,14 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
+  }
+
+  .viewport-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    overflow: hidden;
+    pointer-events: none;
   }
 
   .canvas-viewport :global(.image-viewport) {
@@ -3345,7 +3617,8 @@
     stroke-width: var(--grid-thick-stroke, 2px);
   }
 
-  .major-line-count {
+  .major-line-count,
+  .viewport-line-label {
     position: absolute;
     z-index: 30;
     display: grid;
@@ -3370,6 +3643,14 @@
 
   .major-line-count.horizontal {
     transform: translate(calc(-100% - 6px), -50%);
+  }
+
+  .viewport-line-label.vertical {
+    transform: translate(-50%, 0);
+  }
+
+  .viewport-line-label.horizontal {
+    transform: translate(0, -50%);
   }
 
   .major-line-handles {

@@ -291,7 +291,12 @@
     thresholdPercent = Math.round(symbolThreshold * 100);
   });
 
+  let removeModeFlossId: string | null = null;
   $effect(() => {
+    if (activeFlossId !== removeModeFlossId) {
+      removeModeFlossId = activeFlossId;
+      removeMode = false;
+    }
     if (activeCells.length === 0) removeMode = false;
   });
 

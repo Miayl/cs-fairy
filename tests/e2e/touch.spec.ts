@@ -261,6 +261,151 @@ test('supports touch taps for workflow controls, grid corners, assignment and ma
   ).toBe(true);
 });
 
+test('keeps pinned line numbers visible while zoomed on touch', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 950 });
+  await page.goto('/');
+  await page.getByLabel('Project name', { exact: true }).fill('E2E-TouchZoomGuides');
+  await page.getByRole('button', { name: 'Create project', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles(gridChartFixture);
+  await expect(page.getByText('1 image imported.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Grid', exact: true }).click();
+  const gridImage = page.locator('.image-stage img');
+  await expect(gridImage).toBeVisible();
+  await gridImage.scrollIntoViewIfNeeded();
+  const gridBox = await gridImage.boundingBox();
+  expect(gridBox).not.toBeNull();
+  if (!gridBox) return;
+  for (const [nx, ny] of [
+    [0.1, 0.125],
+    [0.9, 0.125],
+    [0.9, 0.875],
+    [0.1, 0.875],
+  ]) {
+    await touchTap(page, gridBox.x + gridBox.width * nx, gridBox.y + gridBox.height * ny);
+  }
+
+  const zoomValue = page.locator('.zoom-value');
+  const zoomIn = page
+    .locator('.zoom-controls')
+    .getByRole('button', { name: 'Zoom in', exact: true });
+  for (const expected of ['150 %', '200 %', '250 %']) {
+    await zoomIn.click();
+    await expect(zoomValue).toHaveText(expected);
+  }
+
+  const labels = page.locator('.viewport-line-label');
+  await expect(labels.first()).toBeVisible();
+  const grouped = await page.evaluate(() => {
+    const viewport = document.querySelector('.image-viewport')?.getBoundingClientRect();
+    if (!viewport) return null;
+    return {
+      width: viewport.width,
+      height: viewport.height,
+      vertical: [...document.querySelectorAll('.viewport-line-label.vertical')].map((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          top: rect.top - viewport.top,
+          left: rect.left - viewport.left,
+          right: rect.right - viewport.left,
+        };
+      }),
+      horizontal: [...document.querySelectorAll('.viewport-line-label.horizontal')].map(
+        (element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            left: rect.left - viewport.left,
+            top: rect.top - viewport.top,
+            bottom: rect.bottom - viewport.top,
+          };
+        },
+      ),
+    };
+  });
+  expect(grouped).not.toBeNull();
+  if (!grouped) return;
+  expect(grouped.vertical.length + grouped.horizontal.length).toBeGreaterThan(0);
+  for (const label of grouped.vertical) {
+    expect(label.top).toBeLessThanOrEqual(8);
+    expect(label.left).toBeGreaterThanOrEqual(0);
+    expect(label.right).toBeLessThanOrEqual(grouped.width);
+  }
+  for (const label of grouped.horizontal) {
+    expect(label.left).toBeLessThanOrEqual(8);
+    expect(label.top).toBeGreaterThanOrEqual(0);
+    expect(label.bottom).toBeLessThanOrEqual(grouped.height);
+  }
+});
+
+test('does not reset zoom when double tapping cells on touch', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 950 });
+  await page.goto('/');
+  await page.getByLabel('Project name', { exact: true }).fill('E2E-TouchMarkingZoom');
+  await page.getByRole('button', { name: 'Create project', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles(gridChartFixture);
+  await expect(page.getByText('1 image imported.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Grid', exact: true }).click();
+  const gridImage = page.locator('.image-stage img');
+  await expect(gridImage).toBeVisible();
+  await gridImage.scrollIntoViewIfNeeded();
+  const gridBox = await gridImage.boundingBox();
+  expect(gridBox).not.toBeNull();
+  if (!gridBox) return;
+  for (const [nx, ny] of [
+    [0.1, 0.125],
+    [0.9, 0.125],
+    [0.9, 0.875],
+    [0.1, 0.875],
+  ]) {
+    await touchTap(page, gridBox.x + gridBox.width * nx, gridBox.y + gridBox.height * ny);
+  }
+
+  await page.getByRole('button', { name: 'Marking', exact: true }).click();
+  await expect(page.locator('.chart-overlay-viewer .image-stage img')).toBeVisible();
+  const zoomValue = page.locator('.chart-overlay-viewer .zoom-value');
+  await expect(zoomValue).toHaveText('100 %');
+  const zoomIn = page
+    .locator('.chart-overlay-viewer .zoom-controls')
+    .getByRole('button', { name: 'Zoom in', exact: true });
+  for (const expected of ['150 %', '200 %', '250 %']) {
+    await zoomIn.click();
+    await expect(zoomValue).toHaveText(expected);
+  }
+
+  await page.evaluate(() => {
+    const viewport = document.querySelector('.chart-overlay-viewer .image-viewport');
+    if (!viewport) return;
+    viewport.scrollLeft = 200;
+    viewport.scrollTop = 150;
+  });
+  const viewport = page.locator('.chart-overlay-viewer .image-viewport');
+  const viewportBox = await viewport.boundingBox();
+  expect(viewportBox).not.toBeNull();
+  if (!viewportBox) return;
+  const x = viewportBox.x + viewportBox.width / 2;
+  const y = viewportBox.y + viewportBox.height / 2;
+
+  await touchTap(page, x, y);
+  await touchTap(page, x, y);
+  await expect(zoomValue).toHaveText('250 %');
+  await expect(page.locator('.cell-marked')).toHaveCount(0);
+  expect(
+    await viewport.evaluate((element) => ({
+      left: element.scrollLeft,
+      top: element.scrollTop,
+    })),
+  ).toEqual({ left: 200, top: 150 });
+
+  await touchTap(page, x, y);
+  await expect(page.locator('.cell-marked')).toHaveCount(1);
+  await expect(zoomValue).toHaveText('250 %');
+});
+
 test('pans the legend preview on touch and draws the scan region only in mark mode', async ({
   page,
 }) => {
@@ -1159,6 +1304,88 @@ test('keeps the image viewport below the sticky toolbar at iPad browser heights'
       await page.locator(toolbarSelector).evaluate((element) => getComputedStyle(element).position),
     ).toBe('sticky');
   }
+});
+
+test('resets remove mode when switching active floss on touch', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 950 });
+  await page.goto('/');
+  await page.getByLabel('Project name', { exact: true }).fill('E2E-TouchRemoveMode');
+  await page.getByRole('button', { name: 'Create project', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles(gridChartFixture);
+  await expect(page.getByText('1 image imported.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Grid', exact: true }).click();
+  const gridImage = page.locator('.image-stage img');
+  await expect(gridImage).toBeVisible();
+  await gridImage.scrollIntoViewIfNeeded();
+  const gridBox = await gridImage.boundingBox();
+  expect(gridBox).not.toBeNull();
+  if (!gridBox) return;
+  for (const [nx, ny] of [
+    [0.1, 0.125],
+    [0.9, 0.125],
+    [0.9, 0.875],
+    [0.1, 0.875],
+  ]) {
+    await touchTap(page, gridBox.x + gridBox.width * nx, gridBox.y + gridBox.height * ny);
+  }
+
+  await page.getByRole('button', { name: 'Assignment', exact: true }).click();
+  const addForm = page.locator('.add-form');
+  await addForm.getByRole('textbox', { name: 'Number (optional)', exact: true }).fill('111');
+  await addForm.getByRole('button', { name: 'Add floss', exact: true }).click();
+  await addForm.getByRole('textbox', { name: 'Number (optional)', exact: true }).fill('222');
+  await addForm.getByRole('button', { name: 'Add floss', exact: true }).click();
+
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  const flossItems = page.locator('.floss-item');
+  const removeButton = page
+    .locator('.assignment-controls')
+    .getByRole('button', { name: 'Remove assignment', exact: true });
+  const tapCell = async (row: number, column: number) => {
+    await assignmentImage.scrollIntoViewIfNeeded();
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await touchTap(
+      page,
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+  const closeCandidates = async () => {
+    await expect(candidateDialog).toBeVisible();
+    await candidateDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(candidateDialog).not.toBeVisible();
+  };
+
+  await expect(flossItems.nth(1)).toHaveClass(/active/);
+  await tapCell(0, 0);
+  await closeCandidates();
+  await tapCell(0, 1);
+  await closeCandidates();
+
+  await flossItems.nth(0).locator('.floss-select').click();
+  await expect(flossItems.nth(0)).toHaveClass(/active/);
+  await tapCell(1, 0);
+  await closeCandidates();
+
+  await flossItems.nth(1).locator('.floss-select').click();
+  await expect(flossItems.nth(1)).toHaveClass(/active/);
+  await removeButton.click();
+  await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
+
+  await flossItems.nth(0).locator('.floss-select').click();
+  await expect(flossItems.nth(0)).toHaveClass(/active/);
+  await expect(removeButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(removeButton).toBeEnabled();
+
+  await tapCell(2, 0);
+  await expect(page.locator('.cell-assigned')).toHaveCount(2);
+  await expect(page.locator('.cell-assigned-other')).toHaveCount(2);
 });
 
 test('keeps the assignment viewport stable when switching active flosses on touch', async ({
