@@ -1,6 +1,8 @@
 # Releasing
 
 Releases are built from version tags on `main` by `.github/workflows/release.yml`.
+`.github/workflows/auto-tag.yml` runs on pushes to `main` and creates the
+matching tag automatically after the release checks pass.
 CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`.
 
 ## Versioning
@@ -22,8 +24,9 @@ CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`.
      - **major**: incompatible changes to project, archive or sync behavior
      - optional prerelease suffix such as `-rc.1`
   2. Update `package.json` and merge the PR into `main`.
-  3. Create and push the matching annotated tag `v<version>` from that commit
-     (see Release steps).
+  3. The auto-tag workflow runs the release checks and creates/pushes the
+     matching annotated tag `v<version>` from that commit; it then dispatches
+     the release workflow (see Release steps).
 - Do not bump the version after a release: otherwise `main`, GitHub Pages and
   local builds would advertise a version that has no release yet.
 
@@ -31,23 +34,52 @@ CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`.
 
 1. Update `version` in `package.json` in a pull request and merge it into `main`.
 2. Wait for CI to pass on `main`.
-3. Create and push an annotated tag from the merged `main` commit:
-
-   ```bash
-   git tag -a v0.2.0 -m "v0.2.0"
-   git push origin v0.2.0
-   ```
-
-4. The release workflow verifies that the tag matches `package.json` and
+3. On every push to `main` (and manual `workflow_dispatch`), the auto-tag
+   workflow (`auto-tag.yml`) reads `package.json` and exits early if the tag
+   `v<version>` already exists. Otherwise it runs typecheck, lint, unit tests,
+   E2E tests and the production build. If a check fails, no tag is created;
+   fix the problem and push again (or rerun the workflow).
+4. After all checks pass, the auto-tag workflow creates and pushes the
+   annotated tag `v<version>` on that commit and dispatches `release.yml` for
+   the tag. The dispatch step is required because tags pushed with the default
+   `GITHUB_TOKEN` do not trigger tag-push workflows.
+5. The release workflow verifies that the tag matches `package.json` and
    points to a commit on `main`, runs checks, unit tests, E2E tests and the
    production build, then publishes a GitHub Release with generated notes and
-   `cs-fairy-v0.2.0.zip` (the static `dist/` output). A failing check prevents
-   the release from being published.
+   `cs-fairy-v<version>.zip` (the static `dist/` output). A failing check
+   prevents the release from being published.
+
+Manual fallback:
+
+- Create and push an annotated tag from `main`:
+
+  ```bash
+  git tag -a v0.2.0 -m "v0.2.0"
+  git push origin v0.2.0
+  ```
+
+- Retry the release workflow for an existing tag (for example after a
+  transient failure):
+
+  ```bash
+  gh workflow run release.yml --ref v0.2.0
+  ```
 
 ## Repository setup
 
-- Actions must be enabled. The release workflow requests `contents: write`;
-  repository defaults can stay read-only.
+- Actions must be enabled. The auto-tag workflow requests `contents: write`
+  (to create tags) and `actions: write` (to dispatch the release workflow); the
+  release workflow requests `contents: write` for publishing. Repository
+  defaults can stay read-only.
+- Use a tag ruleset for `v*` with **Restrict updates**, **Restrict deletions**
+  and **Block force pushes** enabled, but leave **Restrict creations**
+  disabled: the built-in `GITHUB_TOKEN` is not available as a ruleset bypass
+  actor. If tag creation must also be restricted, install a dedicated GitHub
+  App with Contents/Actions write permissions, add it to the bypass list and
+  have the auto-tag workflow use its short-lived token.
+- If a tag was already pushed but the release workflow failed, the tag is
+  consumed: fix the issue, bump `package.json` to the next version and merge it
+  to `main`; the auto-tag workflow then creates the new tag.
 - Release builds intentionally run **without cloud sync**: no Supabase
   environment variables are injected and `.env.local` is ignored, so the built
   app starts in local-only mode. Do not add Supabase variables to the release
