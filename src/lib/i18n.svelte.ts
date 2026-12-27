@@ -157,6 +157,7 @@ const EN: Record<string, string> = {
   'Speichern fehlgeschlagen': 'Save failed',
   Rückgängig: 'Undo',
   Wiederholen: 'Redo',
+  'Rückgängig und Wiederholen': 'Undo and redo',
   Tastaturkürzel: 'Keyboard shortcuts',
   'Tastaturkürzel anzeigen': 'Show keyboard shortcuts',
   'Tastaturkürzel (?)': 'Keyboard shortcuts (?)',

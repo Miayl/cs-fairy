@@ -1019,6 +1019,56 @@ test('moves image cards from a touch menu and keeps primary actions visible', as
   await expect(cards.nth(1).locator('h3')).toHaveText('chart-grid.svg');
 });
 
+test('shows a single floating undo/redo pair on touch devices', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TouchHistory');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles(gridChartFixture);
+  await expect(page.getByText('1 Bild importiert.')).toBeVisible();
+
+  const headerHistoryButtons = page.locator('.step-nav-row .history-controls .history-button');
+  await expect(headerHistoryButtons).toHaveCount(2);
+  await expect(headerHistoryButtons.first()).toBeHidden();
+  await expect(headerHistoryButtons.last()).toBeHidden();
+
+  const floatingControls = page.locator('.touch-history-controls');
+  await expect(floatingControls).toBeVisible();
+  await expect(floatingControls).toHaveCSS('position', 'fixed');
+  await expect(floatingControls).toHaveAttribute('role', 'group');
+  await expect(floatingControls).toHaveAttribute('aria-label', 'Rückgängig und Wiederholen');
+
+  const undoButton = page.getByRole('button', { name: 'Rückgängig', exact: true });
+  const redoButton = page.getByRole('button', { name: 'Wiederholen', exact: true });
+  await expect(undoButton).toHaveCount(1);
+  await expect(redoButton).toHaveCount(1);
+  const undoBox = await undoButton.boundingBox();
+  const redoBox = await redoButton.boundingBox();
+  expect(undoBox).not.toBeNull();
+  expect(redoBox).not.toBeNull();
+  if (undoBox && redoBox) {
+    expect(undoBox.width).toBeGreaterThanOrEqual(43);
+    expect(undoBox.height).toBeGreaterThanOrEqual(43);
+    expect(redoBox.width).toBeGreaterThanOrEqual(43);
+    expect(redoBox.height).toBeGreaterThanOrEqual(43);
+  }
+  await expect(redoButton).toBeDisabled();
+
+  const meta = page.locator('.image-card .image-meta');
+  const initialMeta = await meta.innerText();
+  await page.getByRole('button', { name: /nach rechts drehen/ }).click();
+  await expect(meta).not.toHaveText(initialMeta);
+  await expect(undoButton).toBeEnabled();
+  await undoButton.click();
+  await expect(meta).toHaveText(initialMeta);
+  await expect(redoButton).toBeEnabled();
+  await redoButton.click();
+  await expect(meta).not.toHaveText(initialMeta);
+  await expect(redoButton).toBeDisabled();
+});
+
 test('keeps editor toolbars sticky and hints collapsible on touch', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
   await page.goto('/');
