@@ -6,6 +6,7 @@ const IMAGE_MIME_EXTENSIONS: Record<string, string> = {
   'image/gif': 'gif',
   'image/bmp': 'bmp',
   'image/svg+xml': 'svg',
+  'image/avif': 'avif',
   'image/heic': 'heic',
   'image/heif': 'heif',
 };

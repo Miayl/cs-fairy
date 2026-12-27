@@ -131,8 +131,8 @@ const EN: Record<string, string> = {
   'Projekt „{name}“ wirklich löschen?': 'Really delete project “{name}”?',
   Papierkorb: 'Trash',
   'Keine gelöschten Projekte.': 'No deleted projects.',
-  'Die zuletzt gelöschten Projekte können wiederhergestellt werden (maximal 3).':
-    'The most recently deleted projects can be restored (maximum 3).',
+  'Die zuletzt gelöschten Projekte können wiederhergestellt werden (maximal 3, 30 Tage lang).':
+    'The most recently deleted projects can be restored (maximum 3, for 30 days).',
   'Gelöscht am': 'Deleted on',
   'Auf anderem Gerät gelöscht': 'Deleted on another device',
   'Lokal gelöscht': 'Deleted locally',
@@ -250,8 +250,8 @@ const EN: Record<string, string> = {
   'Wird angelegt …': 'Creating …',
   'Projekt {name} öffnen': 'Open project {name}',
   'Projekt löschen?': 'Delete project?',
-  'Das Projekt „{name}“ wird in den Papierkorb verschoben und kann dort wiederhergestellt werden (die letzten 3 gelöschten Projekte bleiben erhalten).':
-    'The project “{name}” will be moved to the trash and can be restored there (the last 3 deleted projects are kept).',
+  'Das Projekt „{name}“ wird in den Papierkorb verschoben und kann dort wiederhergestellt werden (die letzten 3 gelöschten Projekte bleiben 30 Tage erhalten).':
+    'The project “{name}” will be moved to the trash and can be restored there (the last 3 deleted projects are kept for 30 days).',
   'Wird gelöscht …': 'Deleting …',
   'Projekt „{name}“ wurde in den Papierkorb verschoben.':
     'Project “{name}” was moved to the trash.',
@@ -731,7 +731,14 @@ const EN: Record<string, string> = {
   '{message} (Zeitüberschreitung nach {seconds} s)': '{message} (timeout after {seconds} s)',
   'Bilddatei für „{name}“ konnte nicht heruntergeladen werden.':
     'Image file for “{name}” could not be downloaded.',
-  'Bilddatei für „{name}“ ist zu groß.': 'Image file for “{name}” is too large.',
+  'Bilddatei für „{name}“ ist zu groß (maximal {max} MB).':
+    'Image file for “{name}” is too large (maximum {max} MB).',
+  'Datei ist zu groß für Cloud-Speicher (maximal {max} MB).':
+    'File is too large for Cloud storage (maximum {max} MB).',
+  'Symbol-Assets sind zu groß für Cloud-Speicher.':
+    'Symbol assets are too large for Cloud storage.',
+  'Komprimierte Projektdaten sind zu groß für Cloud-Speicher.':
+    'Compressed project data is too large for Cloud storage.',
   'Symbol-Assets von Cloud sind zu groß.': 'Symbol assets from cloud are too large.',
   'Ungültige Cloud-Speicher-ID.': 'Invalid cloud storage ID.',
   'Ungültiger Cloud-Speicherpfad.': 'Invalid cloud storage path.',

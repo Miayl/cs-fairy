@@ -2,6 +2,7 @@ import { Gunzip, gzipSync, strFromU8, strToU8 } from 'fflate';
 import { sha256Hex } from '../crypto/sha256';
 import { sanitizeInlineIconDataUrl } from '../security/validation';
 import { isRecord } from '../type-guards';
+import { MAX_CLOUD_STORAGE_FILE_BYTES } from './cloud-limits';
 
 const COMPRESSED_KEY = '__csFairyGzip';
 const ASSET_REF_KEY = '__csFairyAssets';
@@ -11,7 +12,8 @@ const ASSET_REF_PATTERN = /^[0-9a-f]{64}$/;
 
 export const MAX_SYNC_PROJECT_COMPRESSED_BYTES = 32 * 1024 * 1024;
 export const MAX_SYNC_PROJECT_BYTES = 64 * 1024 * 1024;
-export const MAX_SYNC_ASSETS_COMPRESSED_BYTES = 64 * 1024 * 1024;
+// Storage objects must stay within the Supabase Free per-file limit.
+export const MAX_SYNC_ASSETS_COMPRESSED_BYTES = MAX_CLOUD_STORAGE_FILE_BYTES;
 export const MAX_SYNC_ASSETS_BYTES = 128 * 1024 * 1024;
 
 export function gunzipWithLimit(data: Uint8Array, maxBytes: number): Uint8Array {
@@ -159,7 +161,11 @@ export function restoreSyncAssets(value: unknown, assets: Record<string, string>
 }
 
 export function encodeSyncAssets(assets: Record<string, string>): Uint8Array {
-  return gzipSync(strToU8(JSON.stringify(assets)), { level: 6 });
+  const compressed = gzipSync(strToU8(JSON.stringify(assets)), { level: 6 });
+  if (compressed.byteLength > MAX_SYNC_ASSETS_COMPRESSED_BYTES) {
+    throw new Error('Symbol-Assets sind zu groß für Cloud-Speicher.');
+  }
+  return compressed;
 }
 
 export function decodeSyncAssets(bytes: Uint8Array): Record<string, string> {
@@ -191,6 +197,9 @@ export function getSyncJsonAssetRef(value: unknown): string | null {
 // small enough for PostgREST/Postgres statement timeouts.
 export function encodeSyncJson(value: unknown, assetRef?: string): Record<string, string> {
   const compressed = gzipSync(strToU8(JSON.stringify(value)), { level: 6 });
+  if (compressed.byteLength > MAX_SYNC_PROJECT_COMPRESSED_BYTES) {
+    throw new Error('Komprimierte Projektdaten sind zu groß für Cloud-Speicher.');
+  }
   const encoded: Record<string, string> = { [COMPRESSED_KEY]: bytesToBase64(compressed) };
   if (assetRef) encoded[ASSET_REF_KEY] = assetRef;
   return encoded;

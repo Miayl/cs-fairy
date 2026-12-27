@@ -21,8 +21,8 @@ yarn preview   # serve dist/ locally
 
 - **Local-first:** every edit saves immediately to IndexedDB; undo/redo
   (30 steps) stays local.
-- **Trash:** the last 3 deleted projects (local or remote deletion) keep
-  images and history and can be restored below the project list.
+- **Trash:** the last 3 deleted projects (local or remote deletion, kept for
+  30 days) keep images and history and can be restored below the project list.
 - **Images & Grid:** import charts/legends (HEIC/HEIF converts to PNG);
   rename images and add descriptions/comments; guided four-phase grid editing
   workflow (corners, bold lines, intersections, wave points) with a highlighted
@@ -65,17 +65,23 @@ Planned: a PWA/offline app shell.
 ## Supabase sync (optional)
 
 1. Create a Supabase project and run [`supabase/schema.sql`](../supabase/schema.sql)
-   in the SQL editor (tables, RLS, private `project-images` bucket, Realtime).
+   in the SQL editor (tables, RLS, private `project-images` bucket with
+   50 MB/MIME limits, 30-day cleanup queue, Realtime).
 2. Under **Authentication → Providers**, keep **Email** enabled; disable
    **Confirm email** for private use without confirmation mails.
 3. Copy `.env.example` to `.env.local`, set `VITE_SUPABASE_URL` and
    `VITE_SUPABASE_ANON_KEY`, then restart `yarn dev` or rebuild. Never use the
-   service-role/secret key.
+   service-role/secret key in the app.
 4. Add your app origin under **Authentication → URL Configuration** and sign in
    via the **Synchronisation** dialog.
+5. Deploy and schedule the cleanup Edge Function (see
+   [`supabase/README.md`](../supabase/README.md)) so expired tombstones and
+   deleted accounts lose their Storage files too.
 
 Connection settings are env-only and not editable in the UI. For public hosts,
-disable new sign-ups after creating your account and keep RLS enabled.
+disable new sign-ups after creating your account and keep RLS enabled. Enable
+MFA on the Supabase/GitHub accounts and keep `service_role` keys only in
+Supabase/Vault, never in the app bundle or repository.
 
 Behavior:
 
@@ -97,8 +103,16 @@ Behavior:
 - GitHub Pages runs local-only: Cloud sync is unsupported on `*.github.io`,
   Supabase configuration is ignored, and the Sync dialog explains this instead
   of offering sign-in.
-- Free Supabase projects pause after ~7 days of inactivity; keep `.csfairy`
-  exports as backups.
+- Supabase Free limits: 50 MB per file, 1 GB Storage, 500 MB database and
+  projects pause after ~7 days of inactivity; keep `.csfairy` exports as
+  backups. Deleted projects keep their cloud tombstone and files for 30 days;
+  the cleanup function then removes database rows and Storage objects.
+- Security model: HTTPS/TLS in transit, provider-managed encryption at rest,
+  private buckets and per-user RLS. This is not client-side/E2E encryption:
+  Supabase admins, `service_role` access and the project owner can technically
+  read synced data.
+- Local builds without Supabase configuration restrict CSP `connect-src` to
+  `'self'`; only the configured Supabase origin is added.
 
 ## Hosting
 

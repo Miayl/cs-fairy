@@ -63,6 +63,19 @@ describe('sync JSON compression', () => {
     expect(new TextDecoder().decode(gunzipWithLimit(bytes, 2000))).toBe('a'.repeat(2000));
     expect(() => gunzipWithLimit(bytes, 1000)).toThrow('Dekomprimierte Daten sind zu groß.');
   });
+
+  it('round-trips a multi-megabyte project payload in compressed form', () => {
+    const payload = {
+      name: 'Großes Projekt',
+      entries: Array.from({ length: 50_000 }, (_, index) => ({
+        index,
+        label: `Eintrag-${index}-${'x'.repeat(40)}`,
+      })),
+    };
+    const encoded = encodeSyncJson(payload);
+    expect(encoded.__csFairyGzip?.length).toBeLessThan(JSON.stringify(payload).length);
+    expect(decodeSyncJson(encoded)).toEqual(payload);
+  });
 });
 
 describe('sync asset extraction', () => {

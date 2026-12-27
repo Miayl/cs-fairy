@@ -460,7 +460,7 @@
       <p class="trash-empty">{t('Keine gelöschten Projekte.')}</p>
     {:else}
       <p class="trash-hint">
-        {t('Die zuletzt gelöschten Projekte können wiederhergestellt werden (maximal 3).')}
+        {t('Die zuletzt gelöschten Projekte können wiederhergestellt werden (maximal 3, 30 Tage lang).')}
       </p>
       <ul class="trash-list">
         {#each trashEntries as entry (entry.id)}
@@ -571,7 +571,7 @@
       onClose={closeDeleteDialog}
     >
       <p>
-        {t('Das Projekt „{name}“ wird in den Papierkorb verschoben und kann dort wiederhergestellt werden (die letzten 3 gelöschten Projekte bleiben erhalten).', { name: pendingDelete.name })}
+        {t('Das Projekt „{name}“ wird in den Papierkorb verschoben und kann dort wiederhergestellt werden (die letzten 3 gelöschten Projekte bleiben 30 Tage erhalten).', { name: pendingDelete.name })}
       </p>
       {#snippet footer()}
         <button class="button" type="button" onclick={closeDeleteDialog} disabled={deleting} data-autofocus>
