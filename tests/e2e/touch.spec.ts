@@ -1197,6 +1197,17 @@ test('keeps the assignment viewport stable when switching active flosses on touc
   await flossItems.nth(0).locator('.floss-select').click();
   await expect(flossItems.nth(0)).toHaveClass(/active/);
   await expect.poll(readLayout).toEqual(baseline);
+
+  await flossItems.nth(1).locator('.floss-select').click();
+  await expect(flossItems.nth(1)).toHaveClass(/active/);
+  await page
+    .locator('.assignment-candidates-row')
+    .getByRole('button', { name: 'Review candidates', exact: true })
+    .click();
+  await expect(candidateDialog).toBeVisible();
+  await candidateDialog.getByRole('button', { name: 'Dismiss all', exact: true }).click();
+  await expect(page.locator('.candidate-empty-message')).toHaveText('No candidates found.');
+  await expect.poll(readLayout).toEqual(baseline);
 });
 
 test('switches the active floss from the sticky touch toolbar', async ({ page }) => {

@@ -648,29 +648,19 @@
               {t('3/4-Stich')}
             </button>
           </div>
-          {#if activeFloss && activeCells.length > 0}
-            <button
-              class={removeMode ? 'button button-small active-toggle' : 'button button-small'}
-              type="button"
-              aria-pressed={removeMode}
-              onclick={toggleRemoveMode}
-              title={t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen')}
-            >
-              <Icon name="minus" />
-              {t('Zuordnung entfernen')}
-            </button>
-          {:else}
-            <button
-              class="button button-small assignment-control-placeholder"
-              type="button"
-              disabled
-              tabindex="-1"
-              aria-hidden="true"
-            >
-              <Icon name="minus" />
-              {t('Zuordnung entfernen')}
-            </button>
-          {/if}
+          <button
+            class={activeFloss && activeCells.length > 0 && removeMode
+              ? 'button button-small active-toggle'
+              : 'button button-small'}
+            type="button"
+            aria-pressed={removeMode}
+            disabled={!activeFloss || activeCells.length === 0}
+            onclick={toggleRemoveMode}
+            title={t('Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen')}
+          >
+            <Icon name="minus" />
+            {t('Zuordnung entfernen')}
+          </button>
         </div>
       </div>
 
@@ -693,21 +683,35 @@
         </div>
       </div>
 
-      {#if activeFloss && candidateList.length > 0}
-        <div class="assignment-candidates-row">
+      <div class="assignment-candidates-row">
+        {#if !activeFloss}
+          <span class="candidate-status-message" role="status" aria-live="polite">
+            {t('Kein Garn aktiv')}
+          </span>
+        {:else if activeCells.length === 0}
+          <span class="candidate-status-message" role="status" aria-live="polite">
+            {t('Noch keine Kästchen zugeordnet.')}
+          </span>
+        {:else if candidateList.length > 0}
           <span class="candidate-count">{t('{count} Kandidaten', { count: candidateList.length })}</span>
           <button class="button button-small" type="button" onclick={openCandidateWindow}>
             <Icon name="eye" />
             {t('Kandidaten ansehen')}
           </button>
-        </div>
-      {:else if activeFloss && candidateEvaluationReady && activeCells.length > 0}
-        <div class="assignment-candidates-row">
-          <span class="candidate-empty-message" role="status" aria-live="polite">{t('Keine Kandidaten gefunden.')}</span>
-        </div>
-      {:else}
-        <div class="assignment-candidates-row placeholder" aria-hidden="true"></div>
-      {/if}
+        {:else if candidateEvaluationReady}
+          <span class="candidate-empty-message" role="status" aria-live="polite">
+            {t('Keine Kandidaten gefunden.')}
+          </span>
+        {:else if analysisError}
+          <span class="candidate-status-message" role="status" aria-live="polite">
+            {t('Kandidaten konnten nicht geprüft werden.')}
+          </span>
+        {:else}
+          <span class="candidate-status-message" role="status" aria-live="polite">
+            {t('Kandidaten werden geprüft …')}
+          </span>
+        {/if}
+      </div>
 
       <div class="toolbar-meta">
         <details class="toolbar-options">
@@ -1037,12 +1041,7 @@
     min-width: 0;
   }
 
-  .assignment-control-placeholder {
-    visibility: hidden;
-    pointer-events: none;
-  }
-
-  .assignment-candidates-row.placeholder {
+  .assignment-candidates-row {
     min-height: 2rem;
   }
 
@@ -1170,7 +1169,8 @@
     font-weight: 600;
   }
 
-  .candidate-empty-message {
+  .candidate-empty-message,
+  .candidate-status-message {
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
@@ -1339,7 +1339,7 @@
       gap: 0.35rem;
     }
 
-    .assignment-candidates-row.placeholder {
+    .assignment-candidates-row {
       min-height: 2.75rem;
     }
 

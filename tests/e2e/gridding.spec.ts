@@ -4734,7 +4734,7 @@ test('removes assigned cells from the active floss in remove mode', async ({ pag
   await expect(page.locator('.cell-assigned')).toHaveCount(0);
   await expect(page.locator('.candidate-count')).toHaveCount(0);
   await expect(page.locator('.floss-item .floss-assigned')).toHaveCount(0);
-  await expect(removeButton).toHaveCount(0);
+  await expect(removeButton).toBeDisabled();
   await expect(page.locator('.assignment-hint')).toContainText(
     'Kästchen anklicken, um es dem aktiven Garn zuzuordnen.',
   );
@@ -5046,7 +5046,7 @@ test('assigns diagonal 3/4 stitch halves in split mode and removes them per tria
   await clickInCell(0, 1, 0.25, 0.25);
   await expect(page.locator('.cell-assigned')).toHaveCount(0);
   await expect(page.locator('.cell-assigned-other')).toHaveCount(1);
-  await expect(removeButton).toHaveCount(0);
+  await expect(removeButton).toBeDisabled();
   await expect(page.locator('.assignment-hint')).toHaveText(
     'Kästchen anklicken, um es dem aktiven Garn zuzuordnen. Rechtsklick entfernt eine Zuordnung.',
   );
