@@ -53,6 +53,7 @@ const EN: Record<string, string> = {
   'Garn wechseln': 'Switch floss',
   'Aktives Garn wechseln': 'Switch active floss',
   'Nummer, Stichart oder Marke': 'Number, stitch type or brand',
+  'Nummer, Stichart oder Symbolname': 'Number, stitch type, or symbol name',
   'Keine passenden Garne.': 'No matching flosses.',
   'Weiter zum Raster': 'Continue to grid',
   'Weiter zur Zuordnung': 'Continue to assignment',

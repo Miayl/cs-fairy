@@ -1,9 +1,9 @@
 <script lang="ts">
   import {
     formatFlossStrandCounts,
-    getFlossBrandLabel,
     getFlossIconText,
     getFlossNumberLabel,
+    getFlossSymbolLabel,
     getStitchTypeLabel,
     type Floss,
   } from '../../domain/project/model';
@@ -35,7 +35,7 @@
       const haystack = [
         getFlossNumberLabel(floss),
         getStitchTypeLabel(floss.stitchType),
-        getFlossBrandLabel(floss.brand),
+        getFlossSymbolLabel(floss),
         formatFlossStrandCounts(floss),
       ]
         .join(' ')
@@ -78,7 +78,7 @@
         <input
           class="input"
           type="search"
-          placeholder={t('Nummer, Stichart oder Marke')}
+          placeholder={t('Nummer, Stichart oder Symbolname')}
           autocomplete="off"
           bind:value={query}
         />
@@ -109,7 +109,7 @@
                 <span class="picker-item-text">
                   <strong>{getFlossNumberLabel(floss) || t('Ohne Nummer')}</strong>
                   <span>
-                    {getStitchTypeLabel(floss.stitchType)} · {getFlossBrandLabel(floss.brand)} ·
+                    {getStitchTypeLabel(floss.stitchType)} · {getFlossSymbolLabel(floss)} ·
                     {formatFlossStrandCounts(floss)}
                   </span>
                 </span>

@@ -1,5 +1,5 @@
 import { t } from '../../lib/i18n.svelte';
-import { normalizeStitchSymbolId } from '../../lib/symbols/stitch-symbols';
+import { getStitchSymbolById, normalizeStitchSymbolId } from '../../lib/symbols/stitch-symbols';
 import type { ImageGrid } from '../gridding/model';
 import { createId } from '../id';
 import type { ImageRotation } from './image-rotation';
@@ -285,6 +285,16 @@ export function getFlossIconText(floss: Floss): string {
   const number = floss.number ?? floss.number2;
   if (number) return number.slice(0, 4);
   return getStitchTypeLabel(floss.stitchType).slice(0, 2);
+}
+
+export function getFlossSymbolLabel(
+  floss: Pick<Floss, 'symbolId' | 'symbolIcon' | 'symbolColor'>,
+): string {
+  const symbolName = getStitchSymbolById(floss.symbolId)?.name;
+  if (symbolName) return t(symbolName);
+  if (floss.symbolColor) return t('Farbe');
+  if (floss.symbolIcon) return t('Extrahiertes Symbol-Icon');
+  return t('Kein Symbol');
 }
 
 export function getFlossNumberLabel(floss: { number?: string; number2?: string }): string {
