@@ -39,7 +39,10 @@ initially on Firefox and Chromium-based browsers.
   Statistics or Export).
 - **Touch & iPad:** All controls are operable by touch. Tapping works for
   workflow steps, dialog buttons, grid corners, assignment cells and marking
-  cells; image views support one-finger pan and two-finger pinch zoom. Grid
+  cells; image views support one-finger pan and two-finger pinch zoom.
+  On coarse-pointer devices Undo/Redo remain reachable as a single floating
+  bottom-right pair (44 px targets, safe-area aware) while the duplicate header
+  buttons are hidden. Grid
   handles/corners use finger-friendly hit areas, and **Area mode** / **Remove**
   in Marking can be painted by touch drag. Coarse-pointer devices receive
   larger touch targets (44 px controls), form inputs use 16 px text to prevent

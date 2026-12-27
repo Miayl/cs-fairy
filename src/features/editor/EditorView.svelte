@@ -731,6 +731,31 @@
   }
 </script>
 
+{#snippet historyButtons()}
+  <button
+    class="button icon-button history-button"
+    type="button"
+    onclick={() => editor.undo()}
+    disabled={!editor.canUndo}
+    title={t('Rückgängig (Strg+Z)')}
+    aria-label={t('Rückgängig')}
+    aria-keyshortcuts="Control+Z Meta+Z"
+  >
+    <Icon name="undo" />
+  </button>
+  <button
+    class="button icon-button history-button"
+    type="button"
+    onclick={() => editor.redo()}
+    disabled={!editor.canRedo}
+    title={t('Wiederholen (Strg+Shift+Z)')}
+    aria-label={t('Wiederholen')}
+    aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y"
+  >
+    <Icon name="redo" />
+  </button>
+{/snippet}
+
 <svelte:window onkeydown={handleKeydown} />
 
 {#if editor.loadStatus === 'loading'}
@@ -847,28 +872,7 @@
               {t('Legende')}
             </button>
           {/if}
-          <button
-            class="button icon-button history-button"
-            type="button"
-            onclick={() => editor.undo()}
-            disabled={!editor.canUndo}
-            title={t('Rückgängig (Strg+Z)')}
-            aria-label={t('Rückgängig')}
-            aria-keyshortcuts="Control+Z Meta+Z"
-          >
-            <Icon name="undo" />
-          </button>
-          <button
-            class="button icon-button history-button"
-            type="button"
-            onclick={() => editor.redo()}
-            disabled={!editor.canRedo}
-            title={t('Wiederholen (Strg+Shift+Z)')}
-            aria-label={t('Wiederholen')}
-            aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y"
-          >
-            <Icon name="redo" />
-          </button>
+          {@render historyButtons()}
         </div>
       </div>
     </header>
@@ -1066,6 +1070,14 @@
           <span>{t('Garne')}</span>
         </button>
       {/if}
+    </div>
+
+    <div
+      class="touch-history-controls"
+      role="group"
+      aria-label={t('Rückgängig und Wiederholen')}
+    >
+      {@render historyButtons()}
     </div>
 
     {#if showKeyExtraction}
@@ -1311,6 +1323,25 @@
     color: var(--color-accent);
   }
 
+  .touch-history-controls {
+    display: none;
+    position: fixed;
+    right: calc(0.9rem + env(safe-area-inset-right));
+    bottom: calc(0.9rem + env(safe-area-inset-bottom));
+    z-index: 65;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 28%);
+  }
+
+  .touch-history-controls .history-button {
+    border-radius: 999px;
+  }
+
   .header-save-status {
     display: flex;
     align-items: center;
@@ -1536,6 +1567,14 @@
   @media (pointer: coarse) {
     .step-button {
       min-height: 2.75rem;
+    }
+
+    .history-controls .history-button {
+      display: none;
+    }
+
+    .touch-history-controls {
+      display: inline-flex;
     }
   }
 </style>

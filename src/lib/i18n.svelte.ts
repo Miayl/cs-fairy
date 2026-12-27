@@ -157,6 +157,7 @@ const EN: Record<string, string> = {
   'Speichern fehlgeschlagen': 'Save failed',
   Rückgängig: 'Undo',
   Wiederholen: 'Redo',
+  'Rückgängig und Wiederholen': 'Undo and redo',
   Tastaturkürzel: 'Keyboard shortcuts',
   'Tastaturkürzel anzeigen': 'Show keyboard shortcuts',
   'Tastaturkürzel (?)': 'Keyboard shortcuts (?)',
@@ -575,6 +576,9 @@ const EN: Record<string, string> = {
   '{count} Kandidaten': '{count} candidates',
   'Kandidaten ansehen': 'Review candidates',
   'Keine Kandidaten gefunden.': 'No candidates found.',
+  'Noch keine Kästchen zugeordnet.': 'No cells assigned yet.',
+  'Kandidaten werden geprüft …': 'Checking candidates …',
+  'Kandidaten konnten nicht geprüft werden.': 'Candidates could not be checked.',
   'Zugeordnete Kästchen oder Dreiecke im Bild anklicken, um sie vom aktiven Garn zu entfernen':
     'Click assigned cells or triangles in the image to remove them from the active floss',
   Zuordnungsmodus: 'Assignment mode',
