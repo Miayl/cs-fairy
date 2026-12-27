@@ -269,6 +269,7 @@
       {#if floss.symbolIcon}
         <div class="extracted-reference">
           <img src={floss.symbolIcon} alt="" aria-hidden="true" />
+          <span>{t('Extrahiertes Icon')}</span>
         </div>
       {:else}
         <p class="hint">
@@ -636,9 +637,18 @@
   }
 
   .compact-preview-shell .preview-info h3,
-  .compact-preview-shell .extracted-reference,
   .compact-preview-shell .preview-info .hint {
     display: none;
+  }
+
+  .compact-preview-shell .extracted-reference {
+    gap: 0.4rem;
+    font-size: var(--font-size-xs);
+  }
+
+  .compact-preview-shell .extracted-reference img {
+    width: 2rem;
+    height: 2rem;
   }
 
   .editor-tabs {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type Snippet, tick } from 'svelte';
+  import { onDestroy, type Snippet, tick } from 'svelte';
   import {
     getOrientedImageSize,
     type ImageRotation,
@@ -63,6 +63,9 @@
   let suppressClick = false;
   let panning = $state(false);
   let primaryPointer: { id: number; x: number; y: number; moved: boolean } | null = null;
+  let touchFrame: number | null = null;
+  let zoomFrame: number | null = null;
+  let pendingZoom: { zoom: number; pointer?: { clientX: number; clientY: number } } | null = null;
 
   const orientedNatural = $derived(getOrientedImageSize(naturalWidth, naturalHeight, rotation));
   const fitScale = $derived.by(() => {
@@ -133,14 +136,17 @@
   });
 
   export function zoomIn(): void {
+    cancelPendingZoom();
     void setZoom(zoom + ZOOM_STEP);
   }
 
   export function zoomOut(): void {
+    cancelPendingZoom();
     void setZoom(zoom - ZOOM_STEP);
   }
 
   export function resetZoom(): void {
+    cancelPendingZoom();
     void setZoom(MIN_ZOOM);
   }
 
@@ -198,23 +204,83 @@
     body.scrollTop = after.top + relativeY * after.height - offsetY;
   }
 
+  function cancelPendingZoom(): void {
+    if (zoomFrame !== null) cancelAnimationFrame(zoomFrame);
+    zoomFrame = null;
+    pendingZoom = null;
+  }
+
+  function requestZoom(
+    nextZoom: number,
+    pointer?: { clientX: number; clientY: number },
+  ): void {
+    pendingZoom = pointer ? { zoom: nextZoom, pointer } : { zoom: nextZoom };
+    if (zoomFrame !== null) return;
+    zoomFrame = requestAnimationFrame(() => {
+      zoomFrame = null;
+      const pending = pendingZoom;
+      pendingZoom = null;
+      if (pending) void setZoom(pending.zoom, pending.pointer);
+    });
+  }
+
+  function applyTouchGesture(): void {
+    const centroid = getTouchCentroid();
+    if (!centroid) return;
+    panTo(centroid.x, centroid.y);
+    if (touchPointers.size < 2 || pinchStartDistance <= 0) return;
+    const points = [...touchPointers.values()];
+    const first = points[0];
+    const second = points[1];
+    if (!first || !second) return;
+    const distance = Math.hypot(first.x - second.x, first.y - second.y);
+    cancelPendingZoom();
+    void setZoom(pinchStartZoom * (distance / pinchStartDistance), {
+      clientX: centroid.x,
+      clientY: centroid.y,
+    });
+  }
+
+  function scheduleTouchGesture(): void {
+    if (touchFrame !== null) return;
+    touchFrame = requestAnimationFrame(() => {
+      touchFrame = null;
+      applyTouchGesture();
+    });
+  }
+
+  function flushTouchGesture(): void {
+    if (touchFrame === null) return;
+    cancelAnimationFrame(touchFrame);
+    touchFrame = null;
+    applyTouchGesture();
+  }
+
+  onDestroy(() => {
+    cancelPendingZoom();
+    if (touchFrame !== null) cancelAnimationFrame(touchFrame);
+  });
+
   function handleImageLoad(event: Event): void {
     const image = event.currentTarget as HTMLImageElement;
     naturalWidth = image.naturalWidth;
     naturalHeight = image.naturalHeight;
+    cancelPendingZoom();
     zoom = MIN_ZOOM;
   }
 
   function handleDoubleClick(event: MouseEvent): void {
+    cancelPendingZoom();
     void setZoom(zoom > MIN_ZOOM ? MIN_ZOOM : 2, { clientX: event.clientX, clientY: event.clientY });
   }
 
   function handleWheel(event: WheelEvent): void {
     if (event.deltaY === 0) return;
     event.preventDefault();
+    const baseZoom = pendingZoom?.zoom ?? zoom;
     const nextZoom =
-      event.deltaY < 0 ? zoom * WHEEL_ZOOM_FACTOR : zoom / WHEEL_ZOOM_FACTOR;
-    void setZoom(nextZoom, { clientX: event.clientX, clientY: event.clientY });
+      event.deltaY < 0 ? baseZoom * WHEEL_ZOOM_FACTOR : baseZoom / WHEEL_ZOOM_FACTOR;
+    requestZoom(nextZoom, { clientX: event.clientX, clientY: event.clientY });
   }
 
   function getTouchCentroid(): { x: number; y: number } | null {
@@ -343,22 +409,7 @@
 
     if (event.pointerType === 'touch' && touchPointers.has(event.pointerId)) {
       touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      const centroid = getTouchCentroid();
-      if (touchPointers.size >= 2 && centroid) {
-        panTo(centroid.x, centroid.y);
-        if (pinchStartDistance > 0) {
-          const points = [...touchPointers.values()];
-          const first = points[0];
-          const second = points[1];
-          if (first && second) {
-            const distance = Math.hypot(first.x - second.x, first.y - second.y);
-            const nextZoom = pinchStartZoom * (distance / pinchStartDistance);
-            void setZoom(nextZoom, { clientX: centroid.x, clientY: centroid.y });
-          }
-        }
-      } else if (centroid) {
-        panTo(centroid.x, centroid.y);
-      }
+      scheduleTouchGesture();
       panMoved = true;
     }
   }
@@ -390,6 +441,7 @@
         mousePanPointerId = null;
       }
     } else if (event.pointerType === 'touch') {
+      flushTouchGesture();
       touchPointers.delete(event.pointerId);
       if (touchPointers.size < 2) pinchStartDistance = 0;
       const centroid = getTouchCentroid();
@@ -417,6 +469,7 @@
   }
 
   function resetPan(): void {
+    flushTouchGesture();
     mousePanPointerId = null;
     rightPointerId = null;
     rightMoved = false;
@@ -496,6 +549,7 @@
     overscroll-behavior: contain;
     touch-action: none;
     user-select: none;
+    contain: layout paint;
   }
 
   .image-stage {
