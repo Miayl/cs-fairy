@@ -1,0 +1,103 @@
+name: Auto-tag release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-tag-main
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify release checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      exists: ${{ steps.version.outputs.exists }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: yarn
+      - name: Read version and check existing tag
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [[ -z "${version}" ]]; then
+            echo "Could not read package.json version" >&2
+            exit 1
+          fi
+          tag="v${version}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Tag ${tag} already exists; skipping."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install dependencies
+        if: steps.version.outputs.exists == 'false'
+        run: yarn install --frozen-lockfile
+      - name: Type check
+        if: steps.version.outputs.exists == 'false'
+        run: yarn typecheck
+      - name: Lint
+        if: steps.version.outputs.exists == 'false'
+        run: yarn lint
+      - name: Unit tests
+        if: steps.version.outputs.exists == 'false'
+        run: yarn test
+      - name: Install Playwright Firefox and Chromium
+        if: steps.version.outputs.exists == 'false'
+        run: yarn playwright install --with-deps firefox chromium
+      - name: Run E2E tests
+        if: steps.version.outputs.exists == 'false'
+        run: yarn test:e2e
+      - name: Build production bundle
+        if: steps.version.outputs.exists == 'false'
+        run: yarn build
+
+  tag:
+    name: Create release tag
+    needs: verify
+    if: needs.verify.outputs.exists == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Create and push tag
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${TAG}" -m "${TAG}" "${GITHUB_SHA}"
+          auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w 0)"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" \
+            push origin "refs/tags/${TAG}"
+      - name: Dispatch release workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: gh workflow run release.yml --ref "${TAG}" --repo "${GITHUB_REPOSITORY}"
