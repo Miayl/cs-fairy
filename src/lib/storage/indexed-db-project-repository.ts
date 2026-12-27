@@ -15,7 +15,7 @@ import {
   type RectifiedImageRecord,
   type TrashProjectRecord,
 } from './project-repository';
-import { isTrashEntryExpired, TRASH_MAX_ENTRIES } from './trash-policy';
+import { isTrashEntryExpired, shouldDiscardTrashEntry, sortTrashEntries } from './trash-policy';
 
 export class IndexedDbProjectRepository implements ProjectRepository {
   private readonly databaseName: string;
@@ -151,14 +151,11 @@ export class IndexedDbProjectRepository implements ProjectRepository {
           deletedAt,
           source: options.source ?? 'local',
         });
-        const entries = await trash.getAll();
-        entries.sort(
-          (left, right) =>
-            right.deletedAt.localeCompare(left.deletedAt) || left.id.localeCompare(right.id),
-        );
+        const entries = sortTrashEntries(await trash.getAll());
+        const now = Date.now();
         for (const [index, expired] of entries.entries()) {
-          if (index >= TRASH_MAX_ENTRIES || isTrashEntryExpired(expired.deletedAt)) {
-            await trash.delete(expired.id);
+          if (shouldDiscardTrashEntry(expired.deletedAt, index, now)) {
+            trash.delete(expired.id);
           }
         }
       }
@@ -183,16 +180,13 @@ export class IndexedDbProjectRepository implements ProjectRepository {
     const active: TrashProjectRecord[] = [];
     for (const entry of entries) {
       if (isTrashEntryExpired(entry.deletedAt)) {
-        await trash.delete(entry.id);
+        trash.delete(entry.id);
       } else {
         active.push(entry);
       }
     }
     await transaction.done;
-    return active.sort(
-      (left, right) =>
-        right.deletedAt.localeCompare(left.deletedAt) || left.id.localeCompare(right.id),
-    );
+    return sortTrashEntries(active);
   }
 
   async restoreTrashProject(trashId: string): Promise<Project> {

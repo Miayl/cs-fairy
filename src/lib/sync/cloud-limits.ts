@@ -17,21 +17,26 @@ export const CLOUD_BUCKET_IMAGE_MIME_TYPES = [
   'image/heif',
 ] as const;
 
+export const CLOUD_ASSET_MIME_TYPE = 'application/gzip';
+
 export const CLOUD_BUCKET_MIME_TYPES = [
   ...CLOUD_BUCKET_IMAGE_MIME_TYPES,
-  'application/gzip',
+  CLOUD_ASSET_MIME_TYPE,
 ] as const;
 
 export const CLOUD_BUCKET_NAME = 'project-images';
+
+const CLOUD_BUCKET_IMAGE_MIME_TYPE_SET = new Set<string>(CLOUD_BUCKET_IMAGE_MIME_TYPES);
+const CLOUD_BUCKET_MIME_TYPE_SET = new Set<string>(CLOUD_BUCKET_MIME_TYPES);
 
 export function normalizeMimeType(value: string): string {
   return value.split(';')[0]?.trim().toLowerCase() ?? '';
 }
 
 export function isCloudBucketImageMimeType(value: string): boolean {
-  return (CLOUD_BUCKET_IMAGE_MIME_TYPES as readonly string[]).includes(normalizeMimeType(value));
+  return CLOUD_BUCKET_IMAGE_MIME_TYPE_SET.has(normalizeMimeType(value));
 }
 
 export function isCloudBucketMimeType(value: string): boolean {
-  return (CLOUD_BUCKET_MIME_TYPES as readonly string[]).includes(normalizeMimeType(value));
+  return CLOUD_BUCKET_MIME_TYPE_SET.has(normalizeMimeType(value));
 }

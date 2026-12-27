@@ -267,7 +267,7 @@ export async function handleCleanupRequest(request: Request): Promise<Response> 
     processedRows,
     deferredRows,
     removedObjects,
-    remainingQueueBatch: Math.max(0, rows.length - processedRows - deferredRows),
+    remainingQueueBatch: Math.max(0, rows.length - processedRows),
     errors,
   };
   return jsonResponse(summary, errors.length > 0 ? 500 : 200);

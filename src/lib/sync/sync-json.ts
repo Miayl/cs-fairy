@@ -160,12 +160,18 @@ export function restoreSyncAssets(value: unknown, assets: Record<string, string>
   });
 }
 
-export function encodeSyncAssets(assets: Record<string, string>): Uint8Array {
-  const compressed = gzipSync(strToU8(JSON.stringify(assets)), { level: 6 });
-  if (compressed.byteLength > MAX_SYNC_ASSETS_COMPRESSED_BYTES) {
-    throw new Error('Symbol-Assets sind zu groß für Cloud-Speicher.');
-  }
+function gzipJsonWithSizeLimit(value: unknown, maxBytes: number, errorMessage: string): Uint8Array {
+  const compressed = gzipSync(strToU8(JSON.stringify(value)), { level: 6 });
+  if (compressed.byteLength > maxBytes) throw new Error(errorMessage);
   return compressed;
+}
+
+export function encodeSyncAssets(assets: Record<string, string>): Uint8Array {
+  return gzipJsonWithSizeLimit(
+    assets,
+    MAX_SYNC_ASSETS_COMPRESSED_BYTES,
+    'Symbol-Assets sind zu groß für Cloud-Speicher.',
+  );
 }
 
 export function decodeSyncAssets(bytes: Uint8Array): Record<string, string> {
@@ -196,10 +202,11 @@ export function getSyncJsonAssetRef(value: unknown): string | null {
 // Compress project JSON before the Supabase upsert to keep the JSONB payload
 // small enough for PostgREST/Postgres statement timeouts.
 export function encodeSyncJson(value: unknown, assetRef?: string): Record<string, string> {
-  const compressed = gzipSync(strToU8(JSON.stringify(value)), { level: 6 });
-  if (compressed.byteLength > MAX_SYNC_PROJECT_COMPRESSED_BYTES) {
-    throw new Error('Komprimierte Projektdaten sind zu groß für Cloud-Speicher.');
-  }
+  const compressed = gzipJsonWithSizeLimit(
+    value,
+    MAX_SYNC_PROJECT_COMPRESSED_BYTES,
+    'Komprimierte Projektdaten sind zu groß für Cloud-Speicher.',
+  );
   const encoded: Record<string, string> = { [COMPRESSED_KEY]: bytesToBase64(compressed) };
   if (assetRef) encoded[ASSET_REF_KEY] = assetRef;
   return encoded;

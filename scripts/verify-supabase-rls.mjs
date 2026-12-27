@@ -30,6 +30,10 @@ function check(condition, message) {
   }
 }
 
+function noRowsOrError(result) {
+  return Boolean(result.error) || (Array.isArray(result.data) && result.data.length === 0);
+}
+
 function createUserClient() {
   return createClient(url, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -123,53 +127,33 @@ try {
     .from('projects')
     .select('project_id')
     .eq('project_id', projectId);
-  check(
-    Boolean(anonProjects.error) ||
-      (Array.isArray(anonProjects.data) && anonProjects.data.length === 0),
-    'anonymous clients cannot read projects',
-  );
+  check(noRowsOrError(anonProjects), 'anonymous clients cannot read projects');
 
   const foreignProjects = await userB.client
     .from('projects')
     .select('project_id')
     .eq('project_id', projectId);
-  check(
-    Boolean(foreignProjects.error) ||
-      (Array.isArray(foreignProjects.data) && foreignProjects.data.length === 0),
-    'user B cannot read user A projects',
-  );
+  check(noRowsOrError(foreignProjects), 'user B cannot read user A projects');
 
   const foreignImages = await userB.client
     .from('project_images')
     .select('image_id')
     .eq('image_id', imageId);
-  check(
-    Boolean(foreignImages.error) ||
-      (Array.isArray(foreignImages.data) && foreignImages.data.length === 0),
-    'user B cannot read user A image metadata',
-  );
+  check(noRowsOrError(foreignImages), 'user B cannot read user A image metadata');
 
   const foreignUpdate = await userB.client
     .from('projects')
     .update({ name: 'Hacked' })
     .eq('project_id', projectId)
     .select('project_id');
-  check(
-    Boolean(foreignUpdate.error) ||
-      (Array.isArray(foreignUpdate.data) && foreignUpdate.data.length === 0),
-    'user B cannot update user A projects',
-  );
+  check(noRowsOrError(foreignUpdate), 'user B cannot update user A projects');
 
   const foreignDelete = await userB.client
     .from('projects')
     .delete()
     .eq('project_id', projectId)
     .select('project_id');
-  check(
-    Boolean(foreignDelete.error) ||
-      (Array.isArray(foreignDelete.data) && foreignDelete.data.length === 0),
-    'user B cannot delete user A projects',
-  );
+  check(noRowsOrError(foreignDelete), 'user B cannot delete user A projects');
 
   const foreignProjectInsert = await userB.client.from('projects').insert({
     user_id: userA.user.id,
@@ -209,10 +193,12 @@ try {
   const stillThere = await userA.client.storage.from(bucket).download(imagePathA);
   check(!stillThere.error, 'user B cannot delete user A images');
 
+  const anonymousUploadPath = `${userA.user.id}/rls-anon-${runId}.png`;
+  cleanupPaths.push(anonymousUploadPath);
   const anonymousUpload = await anonymous.storage
     .from(bucket)
     .upload(
-      `${userA.user.id}/rls-anon-${runId}.png`,
+      anonymousUploadPath,
       new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }),
       { contentType: 'image/png' },
     );
@@ -226,11 +212,7 @@ try {
   check(!publicResponse.ok, 'object is not publicly accessible without authentication');
 
   const queueSelect = await userA.client.from('storage_cleanup_queue').select('id').limit(1);
-  check(
-    Boolean(queueSelect.error) ||
-      (Array.isArray(queueSelect.data) && queueSelect.data.length === 0),
-    'authenticated clients cannot read the cleanup queue',
-  );
+  check(noRowsOrError(queueSelect), 'authenticated clients cannot read the cleanup queue');
 
   const queueInsert = await userA.client.from('storage_cleanup_queue').insert({
     user_id: userA.user.id,

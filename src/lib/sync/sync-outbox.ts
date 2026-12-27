@@ -76,7 +76,7 @@ export class IndexedDbSyncOutbox {
     const store = transaction.objectStore('syncOutbox');
     const existing = await store.index('by-projectId').getAll(projectId);
     for (const record of existing) {
-      await store.delete(record.id);
+      store.delete(record.id);
     }
     await store.put({
       id: deleteKey(projectId),
@@ -100,7 +100,7 @@ export class IndexedDbSyncOutbox {
     const store = transaction.objectStore('syncOutbox');
     const records = await store.index('by-projectId').getAll(projectId);
     for (const record of records) {
-      await store.delete(record.id);
+      store.delete(record.id);
     }
     await transaction.done;
   }

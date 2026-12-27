@@ -185,8 +185,9 @@ initially on Firefox and Chromium-based browsers.
     database rows and then remove Storage objects in bounded, paginated
     batches. Deleting an auth user enqueues the user's whole Storage folder
     because the database cascade does not delete Storage objects. The cleanup
-    function requires the `service_role` bearer secret and is never exposed to
-    the client.
+    function requires a server secret bearer key from `SUPABASE_SECRET_KEYS`
+    (legacy fallback: `SUPABASE_SERVICE_ROLE_KEY`) and is never exposed to the
+    client.
   - **Encryption/trust model:** Cloud sync relies on HTTPS/TLS transport,
     Supabase provider-managed encryption at rest, private buckets and per-user
     RLS. No client-side/end-to-end encryption is implemented: Supabase admins,

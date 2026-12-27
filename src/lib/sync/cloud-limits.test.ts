@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  CLOUD_ASSET_MIME_TYPE,
   CLOUD_BUCKET_IMAGE_MIME_TYPES,
   CLOUD_BUCKET_MIME_TYPES,
   CLOUD_RETENTION_DAYS,
@@ -30,7 +31,7 @@ describe('Cloud storage limits', () => {
     expect(isCloudBucketImageMimeType('image/svg+xml; charset=utf-8')).toBe(true);
     expect(isCloudBucketImageMimeType('application/gzip')).toBe(false);
     expect(isCloudBucketImageMimeType('text/html')).toBe(false);
-    expect(isCloudBucketMimeType('application/gzip')).toBe(true);
+    expect(isCloudBucketMimeType(CLOUD_ASSET_MIME_TYPE)).toBe(true);
     expect(isCloudBucketMimeType('application/json')).toBe(false);
   });
 

@@ -13,8 +13,7 @@ The function drains expired tombstones (older than 30 days) and Storage
 folders of deleted auth users. It authenticates requests against a key from
 `SUPABASE_SECRET_KEYS` (for example the `default` `sb_secret_...` key from **Settings → API Keys**)
 and keeps `SUPABASE_SERVICE_ROLE_KEY` as a legacy fallback. `SUPABASE_SECRET_KEYS`
-is normally provided automatically by the Edge Functions runtime; confirm it
-exists under **Edge Functions → Secrets** if needed. The function removes
+is normally provided automatically by the Edge Functions runtime. The function removes
 queued Storage objects in bounded batches and keeps the remaining queue for
 the next run.
 
@@ -41,12 +40,14 @@ work.
 ## 3. Store the cleanup secret in Vault
 
 Create a Vault secret with the `sb_secret_...` key from **Settings → API Keys
-→ Publishable and secret API keys**. The scheduled Cron job reads it as the
+→ Secret Keys**. The scheduled Cron job reads it as the
 Bearer token when invoking the Edge Function:
 
 ```sql
 select vault.create_secret('<sb_secret_...>', 'cs_fairy_cleanup_key');
 ```
+
+or **Integrations → Vault → Secrets → Add new secret**.
 
 The Edge Function runtime already receives `SUPABASE_SECRET_KEYS`
 automatically; this Vault secret is only needed for the Cron request. Never

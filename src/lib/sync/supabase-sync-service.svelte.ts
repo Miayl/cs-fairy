@@ -11,6 +11,7 @@ import { normalizeProject } from '../storage/project-normalization';
 import type { ProjectRepository } from '../storage/project-repository';
 import { isRecord } from '../type-guards';
 import {
+  CLOUD_ASSET_MIME_TYPE,
   CLOUD_BUCKET_NAME,
   isCloudBucketImageMimeType,
   MAX_CLOUD_IMAGE_BYTES,
@@ -1292,7 +1293,7 @@ export class SupabaseSyncService {
         const upload = await withTimeout(
           client.storage.from(STORAGE_BUCKET).upload(assetPath, assetBytes, {
             upsert: true,
-            contentType: 'application/gzip',
+            contentType: CLOUD_ASSET_MIME_TYPE,
           }),
           t('Symbol-Assets-Upload zur Cloud dauert zu lange.'),
           TRANSFER_TIMEOUT_MS,
