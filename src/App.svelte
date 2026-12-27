@@ -2,6 +2,7 @@
   import EditorView from './features/editor/EditorView.svelte';
   import ProjectsView from './features/projects/ProjectsView.svelte';
   import SyncConflictDialog from './features/sync/SyncConflictDialog.svelte';
+  import PwaUpdateBanner from './ui/PwaUpdateBanner.svelte';
   import { IndexedDbProjectRepository } from './lib/storage/indexed-db-project-repository';
   import { SupabaseSyncService } from './lib/sync/supabase-sync-service.svelte';
   import { IndexedDbSyncOutbox } from './lib/sync/sync-outbox';
@@ -37,3 +38,4 @@
 {/if}
 
 <SyncConflictDialog {syncService} onResolved={handleConflictResolved} />
+<PwaUpdateBanner />

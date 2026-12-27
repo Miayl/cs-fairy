@@ -2,12 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { createPwaManifest, PWA_VARIANTS, resolvePwaVariant } from './config';
 
 describe('PWA configuration', () => {
-  it('uses the local variant without Supabase configuration', () => {
+  it('uses the local variant without valid Supabase configuration', () => {
     expect(resolvePwaVariant({})).toEqual(PWA_VARIANTS.local);
     expect(resolvePwaVariant({ VITE_SUPABASE_URL: 'https://demo.supabase.co' })).toEqual(
       PWA_VARIANTS.local,
     );
     expect(resolvePwaVariant({ VITE_SUPABASE_ANON_KEY: 'anon-key' })).toEqual(PWA_VARIANTS.local);
+    expect(
+      resolvePwaVariant({
+        VITE_SUPABASE_URL: 'not-a-url',
+        VITE_SUPABASE_ANON_KEY: 'anon-key',
+      }),
+    ).toEqual(PWA_VARIANTS.local);
+    expect(
+      resolvePwaVariant({
+        VITE_SUPABASE_URL: 'http://example.com',
+        VITE_SUPABASE_ANON_KEY: 'anon-key',
+      }),
+    ).toEqual(PWA_VARIANTS.local);
+    expect(
+      resolvePwaVariant({
+        VITE_SUPABASE_URL: 'https://demo.supabase.co',
+        VITE_SUPABASE_ANON_KEY: 'sb_secret_do-not-ship',
+      }),
+    ).toEqual(PWA_VARIANTS.local);
   });
 
   it('uses the cloud variant with Supabase configuration', () => {

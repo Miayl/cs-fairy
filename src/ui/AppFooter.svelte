@@ -1,9 +1,11 @@
 <script lang="ts">
   import AppVersion from './AppVersion.svelte';
   import GitHubLink from './GitHubLink.svelte';
+  import PwaInstallButton from './PwaInstallButton.svelte';
 </script>
 
 <div class="app-footer-links">
+  <PwaInstallButton />
   <GitHubLink />
   <AppVersion />
 </div>

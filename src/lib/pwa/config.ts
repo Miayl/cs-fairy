@@ -1,3 +1,5 @@
+import { normalizeSupabaseSyncConfig } from '../sync/supabase-config.ts';
+
 export type PwaVariantId = 'local' | 'cloud';
 
 export interface PwaVariant {
@@ -47,10 +49,16 @@ export const PWA_VARIANTS: Record<PwaVariantId, PwaVariant> = {
 };
 
 export function resolvePwaVariant(env: Record<string, string | undefined>): PwaVariant {
-  const hasSupabaseConfig = Boolean(
-    env.VITE_SUPABASE_URL?.trim() && env.VITE_SUPABASE_ANON_KEY?.trim(),
-  );
-  return hasSupabaseConfig ? PWA_VARIANTS.cloud : PWA_VARIANTS.local;
+  const url = env.VITE_SUPABASE_URL?.trim();
+  const anonKey = env.VITE_SUPABASE_ANON_KEY?.trim();
+  if (!url || !anonKey) return PWA_VARIANTS.local;
+  try {
+    normalizeSupabaseSyncConfig({ url, anonKey });
+    return PWA_VARIANTS.cloud;
+  } catch {
+    // Invalid Supabase settings leave the app local-only at runtime.
+    return PWA_VARIANTS.local;
+  }
 }
 
 export function createPwaManifest(variant: PwaVariant): PwaManifest {

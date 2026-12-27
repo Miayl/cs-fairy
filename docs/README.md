@@ -59,8 +59,29 @@ yarn preview   # serve dist/ locally
 - **Help:** A `?` button in the header opens the language-matching wiki user guide for the project overview or the active editor step.
 - **Sync & backups:** optional Supabase sync with conflict resolution and
   `.csfairy` export/import.
+- **PWA & offline:** installable standalone app; app shell, OCR assets and HEIC
+  decoder are cached after the first online load, so local editing, HEIC
+  import, OCR legend extraction and `.csfairy` export work offline. Updates use
+  a user-confirmed in-app prompt.
 
-Planned: a PWA/offline app shell.
+## PWA & offline
+
+- Install via **Install app** in the footer or the browser install action
+  (Chromium); iOS/Safari uses Share → **Add to Home Screen**. Firefox desktop
+  cannot install PWAs and shows alternative guidance.
+- Without Supabase configuration the build is **Cross Stitch Fairy Local**
+  (`Fairy Local`, purple icon); with `VITE_SUPABASE_URL` and
+  `VITE_SUPABASE_ANON_KEY` it is **Cross Stitch Fairy Cloud** (`Fairy Cloud`,
+  blue icon). Both use relative `start_url`/`scope`.
+- A PWA is bound to its origin: local and cloud installations keep separate
+  IndexedDB data. Move projects with `.csfairy` export/import or Supabase sync.
+- The service worker precaches the app shell, OCR worker/model and HEIC
+  decoder; Supabase API, Auth, Storage and Realtime requests are never cached.
+  Updates wait for **Reload now** (or **Later**), so nothing reloads during
+  editing.
+- Persistent storage via `navigator.storage.persist()` is best-effort; keep
+  `.csfairy` exports as backups. Push notifications, background sync, share
+  target and File System Access API are intentionally not included.
 
 ## Supabase sync (optional)
 
@@ -135,6 +156,8 @@ export/import or Supabase sync. Plain `http://<LAN-IP>` is unsuitable for sync.
    sudo tailscale serve status
    ```
 4. Add the resulting `https://…ts.net` origin to Supabase URL Configuration.
+   Installing from this HTTPS origin creates the **Cloud** PWA (blue icon)
+   bound to that origin; rebuild with the Supabase variables when serving it.
 
 Start manually (default):
 
@@ -183,6 +206,7 @@ E2E tests run with Playwright against **Firefox** and **Chromium** with a mocked
 ```bash
 yarn playwright install firefox chromium
 yarn test:e2e
+yarn test:e2e:pwa       # production PWA: offline HEIC/OCR, update prompt
 yarn test:e2e:waterfox   # optional smoke test (WATERFOX_BINARY/FIREFOX_BINARY/GECKODRIVER)
 ```
 

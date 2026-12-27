@@ -61,6 +61,7 @@ export default defineConfig(({ command, mode }) => {
     command === 'serve' ? `${connectSources} ws://localhost:* ws://127.0.0.1:*` : connectSources;
   const buildCommit = resolveBuildCommit();
   const pwaVariant = resolvePwaVariant(env);
+  const pwaManifest = createPwaManifest(pwaVariant);
   const basePath = process.env.BASE_PATH || '/';
   const basePrefix = basePath.endsWith('/') ? basePath : `${basePath}/`;
 
@@ -89,10 +90,14 @@ export default defineConfig(({ command, mode }) => {
         registerType: 'prompt',
         injectRegister: false,
         devOptions: { enabled: false },
-        manifest: createPwaManifest(pwaVariant),
+        manifest: pwaManifest,
+        // Manifest icons are added to the precache automatically by VitePWA.
+        includeAssets: ['favicon.ico', `icons/${pwaVariant.id}/apple-touch-icon.png`],
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+          globPatterns: ['**/*.{js,css,html,svg,gz}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          clientsClaim: true,
+          skipWaiting: false,
           cleanupOutdatedCaches: true,
         },
       }),
