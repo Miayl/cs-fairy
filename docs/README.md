@@ -70,9 +70,9 @@ yarn preview   # serve dist/ locally
   (Chromium); iOS/Safari uses Share → **Add to Home Screen**. Firefox desktop
   cannot install PWAs and shows alternative guidance.
 - Without Supabase configuration the build is **Cross Stitch Fairy Local**
-  (`Fairy Local`, purple icon); with `VITE_SUPABASE_URL` and
-  `VITE_SUPABASE_ANON_KEY` it is **Cross Stitch Fairy Cloud** (`Fairy Cloud`,
-  blue icon). Both use relative `start_url`/`scope`.
+  (purple icon); with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` it is
+  **Cross Stitch Fairy Cloud** (blue icon). Display name and short name match;
+  both use relative `start_url`/`scope`.
 - A PWA is bound to its origin: local and cloud installations keep separate
   IndexedDB data. Move projects with `.csfairy` export/import or Supabase sync.
 - The service worker precaches the app shell, OCR worker/model and HEIC

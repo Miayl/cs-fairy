@@ -41,7 +41,7 @@ describe('PWA configuration', () => {
     const local = createPwaManifest(PWA_VARIANTS.local);
     expect(local).toMatchObject({
       name: 'Cross Stitch Fairy Local',
-      short_name: 'Fairy Local',
+      short_name: 'Cross Stitch Fairy Local',
       theme_color: '#b59cf5',
       display: 'standalone',
       start_url: './',
@@ -56,6 +56,7 @@ describe('PWA configuration', () => {
 
     const cloud = createPwaManifest(PWA_VARIANTS.cloud);
     expect(cloud.name).toBe('Cross Stitch Fairy Cloud');
+    expect(cloud.short_name).toBe(cloud.name);
     expect(cloud.theme_color).toBe('#56b4e9');
     expect(cloud.icons[0]?.src).toBe('icons/cloud/icon-192.png');
   });

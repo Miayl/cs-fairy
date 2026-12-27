@@ -83,9 +83,9 @@ Manual fallback:
 - Release builds intentionally run **without cloud sync**: no Supabase
   environment variables are injected and `.env.local` is ignored, so the built
   app starts in local-only mode and installs as **Cross Stitch Fairy Local**
-  (`Fairy Local`, purple icon). Builds with both Supabase variables install as
-  the blue **Cross Stitch Fairy Cloud** variant; PWA data stays bound to its
-  origin. Do not add Supabase variables to the release workflow unless cloud
+  (purple icon). Builds with both Supabase variables install as the blue
+  **Cross Stitch Fairy Cloud** variant; display and short name match. PWA data
+  stays bound to its origin. Do not add Supabase variables to the release workflow unless cloud
   sync should be included in published builds.
 - Require the CI workflow on `main` with a branch ruleset where available.
 - Actions minutes for private repositories count against the plan quota; CI

@@ -66,8 +66,8 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   a waiting worker is offered in an in-app banner and activates/reloads only
   after **Reload now**.
 - Build variant (`src/lib/pwa/config.ts`): without Supabase env **Cross Stitch
-  Fairy Local** (`Fairy Local`, purple icons), with both env values **Cross
-  Stitch Fairy Cloud** (`Fairy Cloud`, blue icons); icons live under
+  Fairy Local** (purple icons), with both env values **Cross Stitch Fairy
+  Cloud** (blue icons). Manifest name and short name match; icons live under
   `public/icons/{local,cloud}/`. Relative `start_url`/`scope` support
   `/cs-fairy/` and root hosts.
 - Precache includes the app shell, variant icons, OCR worker/core/English model

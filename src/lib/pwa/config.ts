@@ -5,7 +5,6 @@ export type PwaVariantId = 'local' | 'cloud';
 export interface PwaVariant {
   id: PwaVariantId;
   name: string;
-  shortName: string;
   themeColor: string;
   backgroundColor: string;
 }
@@ -35,14 +34,12 @@ export const PWA_VARIANTS: Record<PwaVariantId, PwaVariant> = {
   local: {
     id: 'local',
     name: 'Cross Stitch Fairy Local',
-    shortName: 'Fairy Local',
     themeColor: '#b59cf5',
     backgroundColor: '#191817',
   },
   cloud: {
     id: 'cloud',
     name: 'Cross Stitch Fairy Cloud',
-    shortName: 'Fairy Cloud',
     themeColor: '#56b4e9',
     backgroundColor: '#191817',
   },
@@ -65,7 +62,7 @@ export function createPwaManifest(variant: PwaVariant): PwaManifest {
   const iconBase = `icons/${variant.id}`;
   return {
     name: variant.name,
-    short_name: variant.shortName,
+    short_name: variant.name,
     description: 'Local-first cross-stitch chart digitizing app.',
     theme_color: variant.themeColor,
     background_color: variant.backgroundColor,

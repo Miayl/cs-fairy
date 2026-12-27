@@ -48,7 +48,7 @@ test('serves the local manifest, registers the service worker, and works offline
   });
   expect(manifest).toMatchObject({
     name: 'Cross Stitch Fairy Local',
-    short_name: 'Fairy Local',
+    short_name: 'Cross Stitch Fairy Local',
     display: 'standalone',
     theme_color: '#b59cf5',
     start_url: './',

@@ -91,9 +91,10 @@ initially on Firefox and Chromium-based browsers.
 - **Every input is saved.**
 - **PWA & offline:** Production builds ship a web app manifest and service
   worker. Builds without Supabase configuration are named **Cross Stitch Fairy
-  Local** (`Fairy Local`, purple icon with LOCAL badge); builds with
+  Local** (purple icon with LOCAL badge); builds with
   `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are **Cross Stitch Fairy
-  Cloud** (`Fairy Cloud`, blue icon with CLOUD badge). `start_url`/`scope` are
+  Cloud** (blue icon with CLOUD badge). Display name and short name are
+  identical. `start_url`/`scope` are
   relative so `/cs-fairy/` and root hosts work. A PWA is bound to its origin;
   local and cloud installations keep separate IndexedDB data. The footer
   **Install app** button triggers the browser prompt when available and
