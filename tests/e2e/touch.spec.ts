@@ -1111,6 +1111,94 @@ test('keeps the image viewport below the sticky toolbar at iPad browser heights'
   }
 });
 
+test('keeps the assignment viewport stable when switching active flosses on touch', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 820, height: 950 });
+  await page.goto('/');
+  await page.getByLabel('Project name', { exact: true }).fill('E2E-TouchFlossSwitch');
+  await page.getByRole('button', { name: 'Create project', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles(gridChartFixture);
+  await expect(page.getByText('1 image imported.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Grid', exact: true }).click();
+  const gridImage = page.locator('.image-stage img');
+  await expect(gridImage).toBeVisible();
+  await gridImage.scrollIntoViewIfNeeded();
+  const gridBox = await gridImage.boundingBox();
+  expect(gridBox).not.toBeNull();
+  if (!gridBox) return;
+  for (const [nx, ny] of [
+    [0.1, 0.125],
+    [0.9, 0.125],
+    [0.9, 0.875],
+    [0.1, 0.875],
+  ]) {
+    await touchTap(page, gridBox.x + gridBox.width * nx, gridBox.y + gridBox.height * ny);
+  }
+
+  await page.getByRole('button', { name: 'Assignment', exact: true }).click();
+  await expect(page.locator('.assignment-viewer .image-viewport')).toBeVisible();
+  const addForm = page.locator('.add-form');
+  await addForm.getByRole('textbox', { name: 'Number (optional)', exact: true }).fill('111');
+  await addForm.getByRole('button', { name: 'Add floss', exact: true }).click();
+  await addForm.getByRole('textbox', { name: 'Number (optional)', exact: true }).fill('222');
+  await addForm.getByRole('button', { name: 'Add floss', exact: true }).click();
+
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await assignmentImage.scrollIntoViewIfNeeded();
+  const imageBox = await assignmentImage.boundingBox();
+  expect(imageBox).not.toBeNull();
+  if (!imageBox) return;
+  await touchTap(
+    page,
+    imageBox.x + imageBox.width * (0.5 / 20),
+    imageBox.y + imageBox.height * (0.5 / 15),
+  );
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  if (await candidateDialog.isVisible()) {
+    await candidateDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  }
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const readLayout = () =>
+    page.evaluate(() => {
+      const toolbar = document.querySelector('.assignment-toolbar');
+      const viewport = document.querySelector('.assignment-viewer .image-viewport');
+      const image = document.querySelector('.assignment-viewer .image-stage img');
+      if (!toolbar || !viewport || !image) return null;
+      const toolbarRect = toolbar.getBoundingClientRect();
+      const viewportRect = viewport.getBoundingClientRect();
+      const imageRect = image.getBoundingClientRect();
+      return {
+        scrollY: Math.round(window.scrollY),
+        toolbarHeight: Math.round(toolbarRect.height),
+        viewportTop: Math.round(viewportRect.top),
+        viewportHeight: Math.round(viewportRect.height),
+        imageWidth: Math.round(imageRect.width),
+        imageHeight: Math.round(imageRect.height),
+      };
+    });
+  await expect.poll(readLayout).not.toBeNull();
+  const baseline = await readLayout();
+  expect(baseline).not.toBeNull();
+
+  const flossItems = page.locator('.floss-item');
+  await flossItems.nth(0).locator('.floss-select').click();
+  await expect(flossItems.nth(0)).toHaveClass(/active/);
+  await expect.poll(readLayout).toEqual(baseline);
+
+  await flossItems.nth(1).locator('.floss-select').click();
+  await expect(flossItems.nth(1)).toHaveClass(/active/);
+  await expect.poll(readLayout).toEqual(baseline);
+
+  await flossItems.nth(0).locator('.floss-select').click();
+  await expect(flossItems.nth(0)).toHaveClass(/active/);
+  await expect.poll(readLayout).toEqual(baseline);
+});
+
 test('switches the active floss from the sticky touch toolbar', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
   await page.goto('/');

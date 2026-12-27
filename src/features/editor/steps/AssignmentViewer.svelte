@@ -659,6 +659,17 @@
               <Icon name="minus" />
               {t('Zuordnung entfernen')}
             </button>
+          {:else}
+            <button
+              class="button button-small assignment-control-placeholder"
+              type="button"
+              disabled
+              tabindex="-1"
+              aria-hidden="true"
+            >
+              <Icon name="minus" />
+              {t('Zuordnung entfernen')}
+            </button>
           {/if}
         </div>
       </div>
@@ -694,6 +705,8 @@
         <div class="assignment-candidates-row">
           <span class="candidate-empty-message" role="status" aria-live="polite">{t('Keine Kandidaten gefunden.')}</span>
         </div>
+      {:else}
+        <div class="assignment-candidates-row placeholder" aria-hidden="true"></div>
       {/if}
 
       <div class="toolbar-meta">
@@ -1024,6 +1037,15 @@
     min-width: 0;
   }
 
+  .assignment-control-placeholder {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .assignment-candidates-row.placeholder {
+    min-height: 2rem;
+  }
+
   .assignment-active {
     display: flex;
     flex: 1 1 14rem;
@@ -1315,6 +1337,10 @@
     .assignment-status-row {
       display: grid;
       gap: 0.35rem;
+    }
+
+    .assignment-candidates-row.placeholder {
+      min-height: 2.75rem;
     }
 
     .assignment-active {
