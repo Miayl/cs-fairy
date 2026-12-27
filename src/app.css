@@ -98,11 +98,26 @@ textarea {
   touch-action: pan-x pan-y;
 }
 
-/* Prevent iPadOS/iOS long-press callouts and image downloads/saving. */
-img {
+/* Prevent iPadOS/iOS long-press callouts, text selection and data-detector
+   menus across the app UI; form fields keep normal text selection/copying. */
+html,
+body,
+body * {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Prevent images from being dragged or downloaded via browser drag. */
+img {
   -webkit-user-drag: none;
 }
 
