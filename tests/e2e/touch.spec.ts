@@ -442,6 +442,23 @@ test('guides legend extraction in two touch steps and resets the scan area', asy
   await footer.getByRole('button', { name: 'Zurück zum Scannen', exact: true }).click();
   await expect(scanStep).toHaveAttribute('aria-current', 'step');
   await expect(dialog.locator('.scan-panel')).toBeVisible();
+
+  await reviewStep.click();
+  await dialog
+    .locator('.key-candidate-card.new')
+    .first()
+    .getByRole('button', { name: 'Übernehmen', exact: true })
+    .click();
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+  const flossItem = page.locator('.floss-item').first();
+  await flossItem.locator('details.floss-menu summary').click();
+  await flossItem.getByRole('button', { name: /Icon von .* bearbeiten/ }).click();
+  const iconDialog = page.locator('dialog.icon-editor-dialog');
+  await expect(iconDialog).toBeVisible();
+  await expect(iconDialog.locator('.compact-preview-shell .extracted-reference img')).toBeVisible();
+  await expect(iconDialog.locator('.compact-preview-shell .extracted-reference')).toContainText(
+    'Extrahiertes Icon',
+  );
 });
 
 test('shows the existing floss list in the sidebar at iPad portrait width', async ({ page }) => {
