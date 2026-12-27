@@ -956,6 +956,65 @@ test('handles project import conflicts with copy and confirmed replace', async (
   await expect(page.locator('.status-message')).toContainText('wurde importiert');
 });
 
+test('shows remaining trash days and warns shortly before permanent deletion', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Projektname').fill('E2E-TrashExpiry');
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'E2E-TrashExpiry' })).toBeVisible();
+  await page.getByRole('button', { name: 'Projekte', exact: true }).click();
+  await page.getByRole('button', { name: 'Projekt E2E-TrashExpiry löschen', exact: true }).click();
+  const deleteDialog = page.locator('dialog.delete-dialog');
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog.getByRole('button', { name: 'Löschen', exact: true }).click();
+
+  const trashSection = page.locator('section.trash-section');
+  const trashItem = trashSection.locator('.trash-item').filter({ hasText: 'E2E-TrashExpiry' });
+  await expect(trashSection).toContainText('E2E-TrashExpiry');
+  await expect(trashItem).toContainText('Noch 30 Tage bis zur endgültigen Löschung');
+  await expect(trashItem).not.toHaveClass(/trash-item-expiring/);
+
+  await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('cs-fairy');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error('Database open failed'));
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const transaction = database.transaction('projectTrash', 'readwrite');
+        const store = transaction.objectStore('projectTrash');
+        const request = store.getAll();
+        request.onsuccess = () => {
+          const entry = (request.result as Array<{ id: string; deletedAt: string }>)[0];
+          if (!entry) {
+            reject(new Error('Trash entry missing'));
+            return;
+          }
+          entry.deletedAt = new Date(Date.now() - 28 * 24 * 60 * 60 * 1000).toISOString();
+          store.put(entry);
+        };
+        request.onerror = () => reject(request.error ?? new Error('Trash read failed'));
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error ?? new Error('Transaction failed'));
+      });
+    } finally {
+      database.close();
+    }
+  });
+
+  await page.reload();
+  await expect(trashItem).toContainText('Läuft bald ab');
+  await expect(trashItem).toContainText('Noch 2 Tage bis zur endgültigen Löschung');
+  await expect(trashItem).toHaveClass(/trash-item-expiring/);
+
+  await page
+    .getByRole('group', { name: 'Sprache', exact: true })
+    .getByRole('button', { name: 'English', exact: true })
+    .click();
+  await expect(trashItem).toContainText('Expires soon');
+  await expect(trashItem).toContainText('2 days left until permanent deletion');
+});
+
 test('keeps project names unique on creation and rename', async ({ page }) => {
   await page.goto('/');
   const nameInput = page.getByLabel('Projektname');

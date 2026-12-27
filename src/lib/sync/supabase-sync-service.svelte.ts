@@ -6,10 +6,18 @@ import { createEmptyHistory } from '../history/project-history';
 import { t } from '../i18n.svelte';
 import { extensionForImageMimeType } from '../images/image-mime';
 import { createProjectCopy } from '../project-transfer/project-import';
-import { isSafeImageMimeType, isSafeStorageId, isSafeStoragePath } from '../security/validation';
+import { isSafeStorageId, isSafeStoragePath } from '../security/validation';
 import { normalizeProject } from '../storage/project-normalization';
 import type { ProjectRepository } from '../storage/project-repository';
 import { isRecord } from '../type-guards';
+import {
+  CLOUD_ASSET_MIME_TYPE,
+  CLOUD_BUCKET_NAME,
+  isCloudBucketImageMimeType,
+  MAX_CLOUD_IMAGE_BYTES,
+  MAX_CLOUD_STORAGE_FILE_BYTES,
+  normalizeMimeType,
+} from './cloud-limits';
 import {
   type CloudSyncAvailability,
   getCloudSyncAvailability,
@@ -33,10 +41,9 @@ import {
 } from './sync-json';
 import type { IndexedDbSyncOutbox } from './sync-outbox';
 
-const STORAGE_BUCKET = 'project-images';
+const STORAGE_BUCKET = CLOUD_BUCKET_NAME;
 const REQUEST_TIMEOUT_MS = 15000;
 const TRANSFER_TIMEOUT_MS = 60000;
-const MAX_CLOUD_IMAGE_BYTES = 128 * 1024 * 1024;
 const MAX_RETRY_DELAY_MS = 30000;
 const SYNC_DEBOUNCE_MS = 1000;
 const POLL_INTERVAL_MS = 60000;
@@ -226,6 +233,13 @@ function withTimeout<T>(
 function toStringOrThrow(value: unknown, message: string): string {
   if (typeof value !== 'string') throw new Error(message);
   return value;
+}
+
+function imageTooLargeError(fileName: string): Error {
+  const max = Math.round(MAX_CLOUD_IMAGE_BYTES / (1024 * 1024));
+  return new Error(
+    t('Bilddatei für „{name}“ ist zu groß (maximal {max} MB).', { name: fileName, max }),
+  );
 }
 
 function toRemoteProjectMeta(raw: unknown): RemoteProjectMeta {
@@ -900,14 +914,22 @@ export class SupabaseSyncService {
     if (!userId || !isSafeStoragePath(storagePath, userId)) {
       throw new Error(t('Ungültiger Cloud-Speicherpfad.'));
     }
-    if (!isSafeImageMimeType(mimeType.split(';')[0]?.trim() ?? '')) {
+    const normalizedMimeType = normalizeMimeType(mimeType);
+    if (!isCloudBucketImageMimeType(normalizedMimeType)) {
       throw new Error(t('Ungültiger Bildtyp für Cloud-Speicher.'));
+    }
+    if (bytes.byteLength > MAX_CLOUD_STORAGE_FILE_BYTES) {
+      throw new Error(
+        t('Datei ist zu groß für Cloud-Speicher (maximal {max} MB).', {
+          max: Math.round(MAX_CLOUD_STORAGE_FILE_BYTES / (1024 * 1024)),
+        }),
+      );
     }
     if (!config || !token || typeof XMLHttpRequest === 'undefined') {
       const upload = await withTimeout(
         client.storage.from(STORAGE_BUCKET).upload(storagePath, bytes, {
           upsert: true,
-          contentType: mimeType,
+          contentType: normalizedMimeType,
         }),
         t('Bild-Upload zu Cloud dauert zu lange.'),
         TRANSFER_TIMEOUT_MS,
@@ -939,7 +961,7 @@ export class SupabaseSyncService {
       xhr.setRequestHeader('apikey', config.anonKey);
       xhr.setRequestHeader('x-upsert', 'true');
       xhr.setRequestHeader('cache-control', 'max-age=3600');
-      xhr.setRequestHeader('Content-Type', mimeType);
+      xhr.setRequestHeader('Content-Type', normalizedMimeType);
       xhr.upload.onprogress = (event) => {
         const total = event.lengthComputable && event.total > 0 ? event.total : bytes.byteLength;
         onProgress(Math.min(event.loaded, total), total);
@@ -976,7 +998,7 @@ export class SupabaseSyncService {
       throw new Error(t('Ungültiger Cloud-Speicherpfad.'));
     }
     if (Number.isFinite(expectedBytes) && expectedBytes > MAX_CLOUD_IMAGE_BYTES) {
-      throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
+      throw imageTooLargeError(fileName);
     }
     const sizeLimit =
       Number.isFinite(expectedBytes) && expectedBytes > 0
@@ -995,7 +1017,7 @@ export class SupabaseSyncService {
         );
       }
       if (result.data.size > sizeLimit) {
-        throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
+        throw imageTooLargeError(fileName);
       }
       onProgress(result.data.size, result.data.size || expectedBytes);
       return result.data;
@@ -1017,7 +1039,7 @@ export class SupabaseSyncService {
       }
       const headerLength = Number(response.headers.get('content-length'));
       if (Number.isFinite(headerLength) && headerLength > 0 && headerLength > sizeLimit) {
-        throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
+        throw imageTooLargeError(fileName);
       }
       const totalBytes =
         Number.isFinite(headerLength) && headerLength > 0 ? headerLength : expectedBytes;
@@ -1025,7 +1047,7 @@ export class SupabaseSyncService {
       if (!response.body) {
         const blob = await response.blob();
         if (blob.size > sizeLimit) {
-          throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
+          throw imageTooLargeError(fileName);
         }
         onProgress(blob.size, totalBytes || blob.size);
         return new Blob([blob], { type: contentType });
@@ -1041,7 +1063,7 @@ export class SupabaseSyncService {
           loadedBytes += value.byteLength;
           if (loadedBytes > sizeLimit) {
             await reader.cancel().catch(() => undefined);
-            throw new Error(t('Bilddatei für „{name}“ ist zu groß.', { name: fileName }));
+            throw imageTooLargeError(fileName);
           }
           chunks.push(value);
           onProgress(loadedBytes, totalBytes || loadedBytes);
@@ -1158,8 +1180,13 @@ export class SupabaseSyncService {
       totalBytes: blob.size,
     });
     try {
+      if (blob.size > MAX_CLOUD_IMAGE_BYTES) {
+        throw imageTooLargeError(getImageDisplayName(projectImage));
+      }
       const bytes = new Uint8Array(await blob.arrayBuffer());
-      const mimeType = projectImage.mimeType || blob.type || 'application/octet-stream';
+      const mimeType = normalizeMimeType(
+        projectImage.mimeType || blob.type || 'application/octet-stream',
+      );
       const sha256 = await sha256Hex(bytes);
       const storagePath = `${userId}/${item.imageId}.${extensionForImageMimeType(mimeType)}`;
 
@@ -1266,7 +1293,7 @@ export class SupabaseSyncService {
         const upload = await withTimeout(
           client.storage.from(STORAGE_BUCKET).upload(assetPath, assetBytes, {
             upsert: true,
-            contentType: 'application/gzip',
+            contentType: CLOUD_ASSET_MIME_TYPE,
           }),
           t('Symbol-Assets-Upload zur Cloud dauert zu lange.'),
           TRANSFER_TIMEOUT_MS,

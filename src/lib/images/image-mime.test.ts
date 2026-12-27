@@ -6,6 +6,7 @@ describe('image MIME extensions', () => {
     expect(extensionForImageMimeType('image/png')).toBe('png');
     expect(extensionForImageMimeType('image/jpeg; charset=binary')).toBe('jpg');
     expect(extensionForImageMimeType('image/svg+xml')).toBe('svg');
+    expect(extensionForImageMimeType('image/avif')).toBe('avif');
     expect(extensionForImageMimeType('application/octet-stream')).toBe('bin');
   });
 });

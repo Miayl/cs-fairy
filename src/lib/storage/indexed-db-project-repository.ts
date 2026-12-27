@@ -15,8 +15,7 @@ import {
   type RectifiedImageRecord,
   type TrashProjectRecord,
 } from './project-repository';
-
-const MAX_TRASH_ENTRIES = 3;
+import { isTrashEntryExpired, shouldDiscardTrashEntry, sortTrashEntries } from './trash-policy';
 
 export class IndexedDbProjectRepository implements ProjectRepository {
   private readonly databaseName: string;
@@ -152,13 +151,12 @@ export class IndexedDbProjectRepository implements ProjectRepository {
           deletedAt,
           source: options.source ?? 'local',
         });
-        const entries = await trash.getAll();
-        entries.sort(
-          (left, right) =>
-            right.deletedAt.localeCompare(left.deletedAt) || left.id.localeCompare(right.id),
-        );
-        for (const expired of entries.slice(MAX_TRASH_ENTRIES)) {
-          await trash.delete(expired.id);
+        const entries = sortTrashEntries(await trash.getAll());
+        const now = Date.now();
+        for (const [index, expired] of entries.entries()) {
+          if (shouldDiscardTrashEntry(expired.deletedAt, index, now)) {
+            trash.delete(expired.id);
+          }
         }
       }
     }
@@ -176,11 +174,19 @@ export class IndexedDbProjectRepository implements ProjectRepository {
 
   async listTrash(): Promise<TrashProjectRecord[]> {
     const database = await this.getDatabase();
-    const entries = await database.getAll('projectTrash');
-    return entries.sort(
-      (left, right) =>
-        right.deletedAt.localeCompare(left.deletedAt) || left.id.localeCompare(right.id),
-    );
+    const transaction = database.transaction('projectTrash', 'readwrite');
+    const trash = transaction.objectStore('projectTrash');
+    const entries = await trash.getAll();
+    const active: TrashProjectRecord[] = [];
+    for (const entry of entries) {
+      if (isTrashEntryExpired(entry.deletedAt)) {
+        trash.delete(entry.id);
+      } else {
+        active.push(entry);
+      }
+    }
+    await transaction.done;
+    return sortTrashEntries(active);
   }
 
   async restoreTrashProject(trashId: string): Promise<Project> {
@@ -196,6 +202,9 @@ export class IndexedDbProjectRepository implements ProjectRepository {
 
     const entry = await trash.get(trashId);
     if (!entry) throw new Error(`Deleted project ${trashId} was not found.`);
+    if (isTrashEntryExpired(entry.deletedAt)) {
+      throw new Error(`Deleted project ${trashId} has expired.`);
+    }
     if (await projects.get(entry.project.id)) {
       throw new ProjectAlreadyExistsError(entry.project.id);
     }

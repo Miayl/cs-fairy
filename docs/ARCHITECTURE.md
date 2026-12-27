@@ -50,10 +50,10 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   entries are normalized, legacy projects default to an empty list, and
   totals/remaining stitches are derived from complete chart grids and markings.
 - **Trash:** `deleteProject` archives project state, history and original
-  image blobs locally (latest 3, source `local`/`remote`) unless
-  `{ archive: false }`. Restore assigns a unique name, bumps
+  image blobs locally (latest 3, source `local`/`remote`, kept for 30 days)
+  unless `{ archive: false }`. Restore assigns a unique name, bumps
   `updatedAt`/`revision`, restores everything atomically and removes the trash
-  entry. Trash is local-only.
+  entry; expired entries are purged. Trash is local-only.
 - **Origins:** browser data is origin-bound; moving hosts requires `.csfairy`
   export/import or Supabase sync.
 
@@ -71,8 +71,10 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 - **Schema (`supabase/schema.sql`):** `public.projects` (per-user RLS,
   `revision`, `updated_at`, `deleted_at` tombstone, compressed `project_json`),
   `public.project_images`, private `project-images` bucket with per-user folder
-  policies, 60 s authenticated statement timeout, and Realtime publication for
-  `projects`.
+  policies, `file_size_limit` 50 MB and allowed MIME types, 60 s authenticated
+  statement timeout, Realtime publication for `projects`, and a service-only
+  `storage_cleanup_queue` with `claim_expired_projects` plus an auth-user
+  deletion trigger for Storage cleanup.
 - **Outbox & repository:** `SyncedProjectRepository` wraps the local repository,
   saves locally first and enqueues `project:<id>`, `image:<id>` or
   `delete:<id>` jobs. Outbox records coalesce work, track attempts/errors, and
@@ -82,8 +84,10 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   `<userId>/project-assets/<projectId>/<sha256>.json.gz`; project JSON is
   gzip+Base64 compressed. Images use `<userId>/<imageId>.<ext>`. Storage IDs
   and paths, image MIME types and gzip output sizes are validated/limited;
-  remote projects are normalized before local storage. Uploaded asset
-  hashes are cached locally; equal remote `updated_at`+`revision` skips upserts.
+  images/assets are capped at the Supabase Free 50 MB per-file limit and
+  compressed project JSON at 32 MB. Remote projects are normalized before
+  local storage. Uploaded asset hashes are cached locally; equal remote
+  `updated_at`+`revision` skips upserts.
 - **Sync flow:** drain outbox → fetch metadata pages (500) → reconcile local
   projects/images → download newer/missing project content and images. Pending
   delete jobs stop reconcile/pull from resurrecting a deleted project.
@@ -117,9 +121,15 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   available. Global `SyncConflictDialog` handles conflicts and unresolved
   banners; ProjectsView shows trash below the project list. Connection
   settings are not shown.
-- **Limits:** last-write-wins only applies after an explicit conflict choice;
-  open editors never merge remote changes live. Free projects pause after
-  ~7 days of inactivity; `.csfairy` remains the independent backup.
+- **Limits & retention:** last-write-wins only applies after an explicit
+  conflict choice; open editors never merge remote changes live. Tombstones
+  older than 30 days and their Storage files are removed by the scheduled
+  `supabase/functions/cleanup-expired` Edge Function (bounded batch, paginated
+  Storage listing); deleted auth users queue their whole folder. Free projects
+  pause after ~7 days of inactivity; `.csfairy` remains the independent backup.
+- **Trust model:** TLS plus Supabase provider-managed encryption at rest, RLS
+  and private buckets; no client-side/E2E encryption. Supabase admins,
+  `service_role` and the project owner can technically read synced content.
 
 ## Project archives (`.csfairy`)
 
@@ -145,7 +155,8 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   LSTM WASM core and English model (`@tesseract.js-data/eng`) are copied from
   `node_modules` into `public/ocr/` by `scripts/sync-ocr-assets.mjs` and served
   same-origin (no CDN requests). `index.html` enforces a CSP whose connect-src
-  is derived from the configured Supabase origin at build/dev time; worker-src
+  is derived only from the configured Supabase origin at build/dev time
+  (`'self'` alone when unconfigured, no wildcard fallback); worker-src
   allows `'self' blob:` for the CSP-safe offline `heic-to/csp` HEIC decoder
   worker. HEIC/HEIF uploads are converted to PNG before storage so browsers
   without native HEIC support can display and process them.

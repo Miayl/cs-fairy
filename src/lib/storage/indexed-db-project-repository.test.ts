@@ -7,6 +7,7 @@ import {
 } from '../../domain/gridding/model';
 import { createProject, type Project, type ProjectImage } from '../../domain/project/model';
 import { createEmptyHistory, createHistoryEntry } from '../history/project-history';
+import { openAppDatabase } from './database';
 import { IndexedDbProjectRepository } from './indexed-db-project-repository';
 import { ProjectAlreadyExistsError } from './project-repository';
 
@@ -161,6 +162,28 @@ describe('IndexedDbProjectRepository', () => {
     await expect(repository.restoreTrashProject('trash-4')).rejects.toBeInstanceOf(
       ProjectAlreadyExistsError,
     );
+  });
+
+  it('purges trash entries older than 30 days', async () => {
+    const databaseName = `cs-fairy-test-${crypto.randomUUID()}`;
+    const repository = new IndexedDbProjectRepository(databaseName);
+    repositories.push(repository);
+    const project = createProject('Abgelaufen', { id: 'expired-trash' });
+    const database = await openAppDatabase(databaseName);
+    await database.put('projectTrash', {
+      id: project.id,
+      project,
+      history: createEmptyHistory(project.id),
+      images: [],
+      deletedAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString(),
+      source: 'local',
+    });
+    database.close();
+
+    expect(await repository.listTrash()).toEqual([]);
+    const verify = await openAppDatabase(databaseName);
+    expect(await verify.getAll('projectTrash')).toEqual([]);
+    verify.close();
   });
 
   it('does not archive a project when archive is disabled', async () => {

@@ -21,8 +21,8 @@ yarn preview   # serve dist/ locally
 
 - **Local-first:** every edit saves immediately to IndexedDB; undo/redo
   (30 steps) stays local.
-- **Trash:** the last 3 deleted projects (local or remote deletion) keep
-  images and history and can be restored below the project list.
+- **Trash:** the last 3 deleted projects (local or remote deletion, kept for
+  30 days) keep images and history and can be restored below the project list.
 - **Images & Grid:** import charts/legends (HEIC/HEIF converts to PNG);
   rename images and add descriptions/comments; guided four-phase grid editing
   workflow (corners, bold lines, intersections, wave points) with a highlighted
@@ -65,40 +65,41 @@ Planned: a PWA/offline app shell.
 ## Supabase sync (optional)
 
 1. Create a Supabase project and run [`supabase/schema.sql`](../supabase/schema.sql)
-   in the SQL editor (tables, RLS, private `project-images` bucket, Realtime).
+   in the SQL editor (tables, RLS, private `project-images` bucket with
+   50 MB/MIME limits, 30-day cleanup queue, Realtime).
 2. Under **Authentication → Providers**, keep **Email** enabled; disable
    **Confirm email** for private use without confirmation mails.
 3. Copy `.env.example` to `.env.local`, set `VITE_SUPABASE_URL` and
    `VITE_SUPABASE_ANON_KEY`, then restart `yarn dev` or rebuild. Never use the
-   service-role/secret key.
+   service-role/secret key in the app.
 4. Add your app origin under **Authentication → URL Configuration** and sign in
    via the **Synchronisation** dialog.
+5. Deploy the cleanup Edge Function:
+   `supabase functions deploy cleanup-expired --no-verify-jwt`.
+6. Store the `sb_secret_...` key in Vault as `cs_fairy_cleanup_key` and
+   schedule the daily cleanup Cron job (`pg_cron` + `pg_net`), as shown in
+   [`supabase/README.md`](../supabase/README.md), so expired tombstones and
+   deleted accounts lose their Storage files too.
 
 Connection settings are env-only and not editable in the UI. For public hosts,
-disable new sign-ups after creating your account and keep RLS enabled.
+disable new sign-ups after creating your account and keep RLS enabled. Enable
+MFA on the Supabase/GitHub accounts and keep `service_role` keys only in
+Supabase/Vault, never in the app bundle or repository.
 
 Behavior:
 
-- IndexedDB is the source of truth; saves enter a persistent outbox with
-  exponential backoff and never block local editing.
-- Project JSON is gzip-compressed; inline assets go to content-addressed
-  compressed Storage blobs. Undo/redo history is never synced.
-- Sync runs on start, login, focus, visibility changes, `pageshow`, manual
-  **Sync now**, Supabase Realtime hints, and a 60 s visible-tab poll. Disable
-  Realtime with `VITE_SUPABASE_REALTIME=off`; polling remains.
-- Project cards show sync badges (**Synchronized**, **N pending**, **Error**,
-  **Conflict**). Image uploads/downloads show file, progress and errors; the
-  editor header has a direct **Sync now** button.
-- Remote changes or deletions that collide with local edits pause the project
-  and offer **Cloud version**, **Local version**, or **Keep both** (local copy).
-  Remote deletions are archived in trash; restoring revives the cloud row.
-- An open editor locks when a newer remote version arrives and offers
-  **Reload** or **Save as copy** — no extra cloud requests.
-- GitHub Pages runs local-only: Cloud sync is unsupported on `*.github.io`,
-  Supabase configuration is ignored, and the Sync dialog explains this instead
-  of offering sign-in.
-- Free Supabase projects pause after ~7 days of inactivity; keep `.csfairy`
-  exports as backups.
+- Local-first: IndexedDB is the source of truth; saves enter a persistent
+  outbox and never block editing. Undo/redo history stays local.
+- Compressed project JSON and compressed inline assets sync separately; cloud
+  tombstones and Storage files are cleaned after 30 days.
+- Conflicts pause the project with **Cloud version**, **Local version**, or
+  **Keep both**; remote deletions go to trash and can be restored. Details:
+  [`REQUIREMENTS.md`](./REQUIREMENTS.md).
+- GitHub Pages runs local-only. Supabase Free pauses projects after ~7 days of
+  inactivity; keep `.csfairy` exports as independent backups.
+- Security: TLS, provider-managed encryption at rest, private buckets and RLS;
+  not end-to-end encrypted (admins/`service_role` can read synced data). CSP
+  allows only the configured Supabase origin.
 
 ## Hosting
 

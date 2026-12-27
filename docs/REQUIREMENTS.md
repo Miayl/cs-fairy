@@ -169,10 +169,31 @@ initially on Firefox and Chromium-based browsers.
     metadata in `public.project_images`. On sign-in/startup/refresh,
     remote changes including referenced assets are loaded, missing images are
     downloaded, and locally missing or newer projects are uploaded.
-    `supabase/schema.sql` additionally raises the `statement_timeout` of role
-    `authenticated` to 60 s (default 8 s) and reloads PostgREST; the old
-    `history_json` column is removed so that the project upsert no longer rewrites
-    large history values.
+    Images and compressed asset blobs are capped at the Supabase Free
+    50 MB per-file limit on upload and download; compressed project JSON is
+    capped at 32 MB. The bucket enforces the same 50 MB limit and an allowed
+    MIME-type list server-side. `supabase/schema.sql` additionally raises the
+    `statement_timeout` of role `authenticated` to 60 s (default 8 s) and
+    reloads PostgREST; the old `history_json` column is removed so that the
+    project upsert no longer rewrites large history values.
+  - **Retention & cleanup:** Deleted projects remain as `deleted_at`
+    tombstones for 30 days (local trash entries expire after 30 days as well,
+    while still keeping at most the 3 most recent). The scheduled
+    `supabase/functions/cleanup-expired` Edge Function calls the service-only
+    `claim_expired_projects` RPC to atomically enqueue image files and the
+    project-assets folder in `storage_cleanup_queue`, delete the expired
+    database rows and then remove Storage objects in bounded, paginated
+    batches. Deleting an auth user enqueues the user's whole Storage folder
+    because the database cascade does not delete Storage objects. The cleanup
+    function requires a server secret bearer key from `SUPABASE_SECRET_KEYS`
+    (legacy fallback: `SUPABASE_SERVICE_ROLE_KEY`) and is never exposed to the
+    client.
+  - **Encryption/trust model:** Cloud sync relies on HTTPS/TLS transport,
+    Supabase provider-managed encryption at rest, private buckets and per-user
+    RLS. No client-side/end-to-end encryption is implemented: Supabase admins,
+    `service_role` access and the project owner can technically read synced
+    images and project data. The CSP only allows the configured Supabase origin
+    in `connect-src`; builds without configuration stay at `'self'`.
   - **Conflicts/deletions:** Pending local edits are compared against the last
     synced remote base (`cs-fairy.sync-base:<userId>:<projectId>`). If the
     remote project changed or was deleted meanwhile, sync registers a conflict
@@ -184,8 +205,9 @@ initially on Firefox and Chromium-based browsers.
     `(3)` etc. Deleted local projects are marked remotely as tombstones.
   - **Free-tier note:** Supabase pauses free projects after about 7 days of
     low activity (warning emails; data is retained and can be resumed in the
-    dashboard within the recovery window – currently 1 year).
-    `.csfairy` exports remain independent backups.
+    dashboard within the recovery window – currently 1 year). The Free plan
+    includes 50 MB per file, 1 GB Storage and 500 MB database, but no automatic
+    backups; `.csfairy` exports remain independent backups.
   - **Configuration/secrets:** The Supabase URL and anon/publishable key are
     read exclusively at startup from `VITE_SUPABASE_URL` /
     `VITE_SUPABASE_ANON_KEY` (for example in `.env.local`); they are not
@@ -483,7 +505,10 @@ step 2).
   Delete/Backspace for grid editing), limited to the last 30
   actions. Deleted projects (local or remote) are archived locally with
   project state, history and images; the trash keeps the 3 most recently
-  deleted projects and offers restore (reviving the project in Supabase sync).
+  deleted projects for 30 days and offers restore (reviving the project in
+  Supabase sync). Each trash entry shows the remaining days until permanent
+  deletion; entries with 3 or fewer days left are highlighted with an
+  “expires soon” label and warning styling.
   Export as `.csfairy` file (versioned manifest, project state,
   original images; without history) and import with checks, atomic writing
   and conflict dialog (**Import as copy** with newly assigned IDs or
@@ -498,11 +523,12 @@ step 2).
     pending count, error, conflict) and image upload/download progress/errors;
     direct “Sync now” button in the editor; push/pull of project state (without
     history) and images via `public.projects`, `public.project_images` and the
-    private bucket `project-images`; RLS policies and schema in
-    `supabase/schema.sql`; tombstones, unique names, and a conflict dialog
-    offering **Cloud version**, **Local version** or **Keep both** (local copy)
-    when local and remote changes diverge; `.csfairy` remains an independent
-    backup.
+    private bucket `project-images` (50 MB/MIME limits); RLS policies, schema
+    and cleanup queue in `supabase/schema.sql`; 30-day tombstone/Storage
+    cleanup via `supabase/functions/cleanup-expired`; tombstones, unique names,
+    and a conflict dialog offering **Cloud version**, **Local version** or
+    **Keep both** (local copy) when local and remote changes diverge;
+    `.csfairy` remains an independent backup.
 - **Images:** Import via file selection or drag & drop, chart image/legend type,
   sorting, removing, non-destructive 90° rotation on the card and in fullscreen
   view, fullscreen view with zoom and pan, overlay,

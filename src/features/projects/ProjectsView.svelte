@@ -19,6 +19,7 @@
     type ProjectRepository,
     type TrashProjectRecord,
   } from '../../lib/storage/project-repository';
+  import { getTrashEntryRetention } from '../../lib/storage/trash-policy';
   import { formatBytes } from '../../lib/format-bytes';
   import {
     type ImageTransfer,
@@ -73,6 +74,12 @@
       project,
       syncBadge: syncService.getProjectSyncBadge(project.id),
       transfer: syncService.getProjectImageTransfer(project.id),
+    })),
+  );
+  const trashItems = $derived(
+    trashEntries.map((entry) => ({
+      entry,
+      ...getTrashEntryRetention(entry.deletedAt),
     })),
   );
 
@@ -207,6 +214,12 @@
 
   function formatDate(timestamp: string): string {
     return dateFormatter.format(new Date(timestamp));
+  }
+
+  function trashExpiryLabel(daysRemaining: number): string {
+    if (daysRemaining <= 0) return t('Läuft heute ab');
+    if (daysRemaining === 1) return t('Noch 1 Tag bis zur endgültigen Löschung');
+    return t('Noch {count} Tage bis zur endgültigen Löschung', { count: daysRemaining });
   }
 
   async function refreshProjects(): Promise<void> {
@@ -460,11 +473,11 @@
       <p class="trash-empty">{t('Keine gelöschten Projekte.')}</p>
     {:else}
       <p class="trash-hint">
-        {t('Die zuletzt gelöschten Projekte können wiederhergestellt werden (maximal 3).')}
+        {t('Die zuletzt gelöschten Projekte können wiederhergestellt werden (maximal 3, 30 Tage lang).')}
       </p>
       <ul class="trash-list">
-        {#each trashEntries as entry (entry.id)}
-          <li class="trash-item">
+        {#each trashItems as { entry, daysRemaining, expiringSoon } (entry.id)}
+          <li class={expiringSoon ? 'trash-item trash-item-expiring' : 'trash-item'}>
             <div class="trash-item-body">
               <h3>{entry.project.name}</h3>
               <p>
@@ -472,6 +485,18 @@
                   ? t('Auf anderem Gerät gelöscht')
                   : t('Lokal gelöscht')}
               </p>
+              {#if daysRemaining !== null}
+                <p
+                  class={expiringSoon
+                    ? 'trash-expiry trash-expiry-warning'
+                    : 'trash-expiry'}
+                >
+                  {#if expiringSoon && daysRemaining > 0}
+                    <strong>{t('Läuft bald ab')}:</strong>
+                  {/if}
+                  {trashExpiryLabel(daysRemaining)}
+                </p>
+              {/if}
             </div>
             <button
               class="button button-small"
@@ -571,7 +596,7 @@
       onClose={closeDeleteDialog}
     >
       <p>
-        {t('Das Projekt „{name}“ wird in den Papierkorb verschoben und kann dort wiederhergestellt werden (die letzten 3 gelöschten Projekte bleiben erhalten).', { name: pendingDelete.name })}
+        {t('Das Projekt „{name}“ wird in den Papierkorb verschoben und kann dort wiederhergestellt werden (die letzten 3 gelöschten Projekte bleiben 30 Tage erhalten).', { name: pendingDelete.name })}
       </p>
       {#snippet footer()}
         <button class="button" type="button" onclick={closeDeleteDialog} disabled={deleting} data-autofocus>
@@ -924,6 +949,17 @@
     margin: 0.2rem 0 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+  }
+
+  .trash-item.trash-item-expiring {
+    border-color: var(--color-warning-border);
+    background: var(--color-warning-surface);
+    box-shadow: inset 4px 0 0 var(--color-warning);
+  }
+
+  .trash-item .trash-expiry-warning {
+    color: var(--color-warning);
+    font-weight: 600;
   }
 
   @media (max-width: 520px) {
