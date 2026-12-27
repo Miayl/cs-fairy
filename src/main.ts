@@ -1,6 +1,13 @@
 import { mount } from 'svelte';
 import App from './App.svelte';
 import './app.css';
+import { requestPersistentStorage } from './lib/pwa/environment';
+import { pwaInstallService } from './lib/pwa/install.svelte';
+import { pwaUpdateService } from './lib/pwa/update.svelte';
+
+pwaInstallService.initialize();
+void requestPersistentStorage();
+if (import.meta.env.PROD) void pwaUpdateService.register();
 
 // Images are app content only: block browser context menus and desktop dragging.
 for (const eventName of ['contextmenu', 'dragstart'] as const) {

@@ -53,6 +53,7 @@ const EN: Record<string, string> = {
   'Garn wechseln': 'Switch floss',
   'Aktives Garn wechseln': 'Switch active floss',
   'Nummer, Stichart oder Marke': 'Number, stitch type or brand',
+  'Nummer, Stichart oder Symbolname': 'Number, stitch type, or symbol name',
   'Keine passenden Garne.': 'No matching flosses.',
   'Weiter zum Raster': 'Continue to grid',
   'Weiter zur Zuordnung': 'Continue to assignment',
@@ -389,6 +390,15 @@ const EN: Record<string, string> = {
   'Cloud-Sync wird auf GitHub Pages nicht unterstützt.':
     'Cloud sync is not supported on GitHub Pages.',
   'Quellcode auf GitHub': 'Source code on GitHub',
+  'Neue Version verfügbar': 'New version available',
+  'Jetzt neu laden': 'Reload now',
+  'App installieren': 'Install app',
+  'Öffne das Teilen-Menü und wähle „Zum Home-Bildschirm“ aus.':
+    'Open the Share menu and choose “Add to Home Screen”.',
+  'Firefox auf dem Desktop kann Web-Apps nicht installieren. Nutze Chromium, Chrome oder Edge zum Installieren oder lege ein Lesezeichen an.':
+    'Firefox on desktop cannot install web apps. Use Chromium, Chrome, or Edge to install it, or add a bookmark.',
+  'Öffne das Browser-Menü und wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“ aus. Unter Windows kannst du die App auch an die Taskleiste anheften.':
+    'Open the browser menu and choose “Install app” or “Add to Home screen”. On Windows you can also pin the app to the taskbar.',
   'Version {version} · Commit {commit} auf GitHub öffnen':
     'Version {version} · Commit {commit} on GitHub',
   'Auf GitHub Pages werden Projekte nur lokal in diesem Browser gespeichert.':

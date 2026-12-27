@@ -2725,6 +2725,7 @@
           'cell-unassigned',
           `url(#${unassignedCellPatternId})`,
         )}
+        {@render cellOverlay(highlightedCells, 'cell-marking-highlight')}
         {@render cellOverlay(
           markedCells,
           'cell-marked',
@@ -2733,7 +2734,7 @@
         {@render cellOverlay(otherAssignedCells, 'cell-assigned-other')}
         {@render cellOverlay(assignedCells, 'cell-assigned')}
         {@render cellOverlay(candidateCells, 'cell-candidate')}
-        {@render cellOverlay(highlightedCells, 'cell-marking-highlight')}
+        {@render cellOverlay(highlightedCells, 'cell-marking-highlight-outline')}
       </svg>
     {/if}
     {#if cornerBrackets.length > 0}
@@ -3421,13 +3422,19 @@
     stroke-width: 1.25px;
   }
 
-  /* Blue diagonal hatch marks finished cells; vermillion dashed outlines
-     highlight the active floss, staying distinguishable without color. */
+  /* Blue diagonal hatch marks finished cells. The active-floss tint sits
+     below the hatch while its dashed outline stays above, so cells that are
+     both active and finished keep both cues (also distinguishable without
+     color). */
   .cell-marking-highlight {
-    fill: rgb(213 94 0 / 14%);
+    fill: rgb(213 94 0 / 30%);
+  }
+
+  .cell-marking-highlight-outline {
+    fill: none;
     stroke: #d55e00;
-    stroke-width: 2px;
-    stroke-dasharray: 4 3;
+    stroke-width: 2.5px;
+    stroke-dasharray: 5 3;
   }
 
   /* Colored chart cells need stronger tint, thicker strokes and a light/dark
@@ -3460,9 +3467,8 @@
     filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
   }
 
-  .cell-assignment-layer.colored-charts .cell-marking-highlight {
-    fill: rgb(213 94 0 / 30%);
-    stroke-width: 2.8px;
+  .cell-assignment-layer.colored-charts .cell-marking-highlight-outline {
+    stroke-width: 3.2px;
     filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
   }
 

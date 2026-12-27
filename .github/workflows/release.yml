@@ -56,6 +56,8 @@ jobs:
         run: yarn playwright install --with-deps firefox chromium
       - name: Run E2E tests
         run: yarn test:e2e
+      - name: Run PWA E2E tests
+        run: yarn test:e2e:pwa
       - name: Build production bundle
         run: yarn build
       - name: Package distribution

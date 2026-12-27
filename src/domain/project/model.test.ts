@@ -10,6 +10,7 @@ import {
   formatFlossStrandCounts,
   getFlossBrandLabel,
   getFlossNumberLabel,
+  getFlossSymbolLabel,
   gridCellKey,
   gridCellRefsConflict,
   isPointInCellPart,
@@ -288,5 +289,16 @@ describe('floss brands', () => {
     expect(getFlossBrandLabel('ariadna')).toBe('Sonstige');
     expect(resolveFlossBrand('ariadna')).toBe('other');
     expect(resolveFlossBrand(undefined)).toBe('anchor');
+  });
+});
+
+describe('floss symbol labels', () => {
+  it('uses translated vector symbol names and meaningful fallbacks', () => {
+    expect(getFlossSymbolLabel({ symbolId: 'u2605' })).toBe('Gefüllter Stern');
+    expect(getFlossSymbolLabel({ symbolColor: '#123456' })).toBe('Farbe');
+    expect(getFlossSymbolLabel({ symbolIcon: 'data:image/png;base64,abc' })).toBe(
+      'Extrahiertes Symbol-Icon',
+    );
+    expect(getFlossSymbolLabel({})).toBe('Kein Symbol');
   });
 });

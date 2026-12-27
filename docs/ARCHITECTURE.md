@@ -17,7 +17,8 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 | Local persistence | IndexedDB via `idb`, image blobs as `Blob`s |
 | Transfers | `.csfairy` ZIP via `fflate`; optional Supabase Free sync |
 | OCR / matching | Tesseract.js in a lazy Web Worker; in-browser symbol matching |
-| Quality | Vitest, Playwright/Firefox + Chromium E2E, optional Waterfox smoke test, Biome |
+| PWA / offline | `vite-plugin-pwa` (Workbox generateSW, prompt updates), variant manifest |
+| Quality | Vitest, Playwright/Firefox + Chromium E2E incl. PWA offline tests, optional Waterfox smoke test, Biome |
 
 ## Modules
 
@@ -56,6 +57,25 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   entry; expired entries are purged. Trash is local-only.
 - **Origins:** browser data is origin-bound; moving hosts requires `.csfairy`
   export/import or Supabase sync.
+
+## PWA & offline
+
+- `vite-plugin-pwa` generates the manifest and Workbox service worker; the
+  client registers it manually (CSP-safe, production only). Updates use
+  `registerType: 'prompt'` with `skipWaiting: false` and `clientsClaim: true`:
+  a waiting worker is offered in an in-app banner and activates/reloads only
+  after **Reload now**.
+- Build variant (`src/lib/pwa/config.ts`): without Supabase env **Cross Stitch
+  Fairy Local** (purple icons), with both env values **Cross Stitch Fairy
+  Cloud** (blue icons). Manifest name and short name match; icons live under
+  `public/icons/{local,cloud}/`. Relative `start_url`/`scope` support
+  `/cs-fairy/` and root hosts.
+- Precache includes the app shell, variant icons, OCR worker/core/English model
+  and lazy HEIC decoder chunk. No runtime cache route touches Supabase
+  requests; navigation fallback serves `index.html`.
+- `navigator.storage.persist()` is best-effort at startup. `.csfairy` exports
+  and optional cloud sync remain the backup paths. Push, background sync,
+  share target and File System Access API are out of scope.
 
 ## Optional Supabase sync
 
@@ -186,8 +206,9 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   coarse-pointer media queries enlarge controls and use 16 px inputs to avoid
   iOS zoom.
 - Colorblind-friendly Okabe-Ito palette with shapes/patterns/borders: finished
-  marks blue hatched `#0072B2`, active floss vermilion dashed `#D55E00`, grid
-  wave points blue and intersections vermilion. Color rules are in `../AGENTS.md`.
+  marks blue hatched `#0072B2`, active floss tinted vermilion with a dashed
+  outline `#D55E00` (outline above hatch when both apply), grid wave points blue
+  and intersections vermilion. Color rules are in `../AGENTS.md`.
 - i18n: English default, German switchable via header flags; German source
   keys map to English in `src/lib/i18n.svelte.ts` (`cs-fairy.language`).
 - Theme: dark default, light switchable via header sun/moon buttons; CSS
@@ -226,7 +247,8 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 
 ## Known limits / planned
 
-- No PWA manifest/service worker yet.
+- PWA installations are origin-bound; local and cloud variants are separate
+  installations, and persistent storage is best-effort.
 - Open editors show a lock/reload banner instead of live-merging remote changes.
 - GitHub Pages can only set CSP/referrer policies via HTML meta tags, not
   response headers such as `frame-ancestors`/HSTS; Supabase sessions use

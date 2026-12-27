@@ -1080,6 +1080,12 @@ test('switches the active floss from the sticky touch toolbar', async ({ page })
   await pickerTrigger.click();
   const pickerDialog = page.getByRole('dialog', { name: 'Garn wechseln', exact: true });
   await expect(pickerDialog).toBeVisible();
+  await expect(pickerDialog.getByRole('searchbox')).toHaveAttribute(
+    'placeholder',
+    'Nummer, Stichart oder Symbolname',
+  );
+  await expect(pickerDialog.locator('.picker-item').first()).toContainText('Kein Symbol');
+  await expect(pickerDialog.locator('.picker-item').first()).not.toContainText('Anchor');
   await pickerDialog.getByRole('searchbox').fill('111');
   await pickerDialog.getByRole('button', { name: /111/ }).click();
   await expect(pickerDialog).not.toBeVisible();

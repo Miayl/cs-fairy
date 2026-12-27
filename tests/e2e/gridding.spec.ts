@@ -320,6 +320,7 @@ test('defaults to English and switches between English and German', async ({ pag
   await expect(page).toHaveTitle('Cross Stitch Fairy');
   await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create project', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Install app', exact: true })).toBeVisible();
   const language = page.getByRole('group', { name: 'Language', exact: true });
   await expect(language.getByRole('button', { name: 'English', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -3039,12 +3040,15 @@ test('detects colored charts, matches candidates by color and strengthens overla
   await expect(markingImage).toBeVisible();
   await expect(page.locator('.cell-assignment-layer')).toHaveClass(/colored-charts/);
   await expect(page.locator('.cell-marking-highlight')).toHaveCount(1);
-  const highlightStyle = await page.locator('.cell-marking-highlight').evaluate((element) => {
-    const style = getComputedStyle(element);
-    return { filter: style.filter, strokeWidth: Number.parseFloat(style.strokeWidth) };
-  });
+  await expect(page.locator('.cell-marking-highlight-outline')).toHaveCount(1);
+  const highlightStyle = await page
+    .locator('.cell-marking-highlight-outline')
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { filter: style.filter, strokeWidth: Number.parseFloat(style.strokeWidth) };
+    });
   expect(highlightStyle.filter).not.toBe('none');
-  expect(highlightStyle.strokeWidth).toBeGreaterThan(2);
+  expect(highlightStyle.strokeWidth).toBeGreaterThan(2.5);
 
   await page.reload();
   await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
@@ -3407,11 +3411,49 @@ test('marks cells, highlights active floss cells and paints in area mode', async
   await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
   await expect(markingViewer.locator('.cell-assignment-layer pattern')).toHaveCount(1);
   await expect(markingViewer.locator('.cell-marked').first()).toHaveAttribute('fill', /^url\(#/);
-  const highlightDash = await markingViewer
+  const highlightStyle = await markingViewer
     .locator('.cell-marking-highlight')
     .first()
-    .evaluate((element) => getComputedStyle(element).strokeDasharray);
-  expect(highlightDash).not.toBe('none');
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      const fillChannels = /rgba?\(([^)]+)\)/
+        .exec(style.fill)?.[1]
+        .split(/[\s,/]+/)
+        .filter(Boolean);
+      return {
+        fillAlpha: fillChannels?.length === 4 ? Number(fillChannels[3]) : 1,
+      };
+    });
+  expect(highlightStyle.fillAlpha).toBeGreaterThan(0.25);
+  const outlineStyle = await markingViewer
+    .locator('.cell-marking-highlight-outline')
+    .first()
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        strokeDasharray: style.strokeDasharray,
+        strokeWidth: Number.parseFloat(style.strokeWidth),
+      };
+    });
+  expect(outlineStyle.strokeWidth).toBeGreaterThanOrEqual(2.5);
+  expect(outlineStyle.strokeDasharray).not.toBe('none');
+
+  await clickMarkingCell(1, 1);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(3);
+  await expect(markingViewer.locator('.cell-marking-highlight')).toHaveCount(2);
+  await expect(markingViewer.locator('.cell-marking-highlight-outline')).toHaveCount(2);
+  const combinedLayerOrder = await markingViewer.evaluate((viewer) => {
+    const fill = viewer.querySelector('.cell-marking-highlight');
+    const marked = viewer.querySelector('.cell-marked');
+    const outline = viewer.querySelector('.cell-marking-highlight-outline');
+    if (!fill || !marked || !outline) return null;
+    const before = (first: Element, second: Element) =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return { fillBeforeMarked: before(fill, marked), markedBeforeOutline: before(marked, outline) };
+  });
+  expect(combinedLayerOrder).toEqual({ fillBeforeMarked: true, markedBeforeOutline: true });
+  await rightClickMarkingCell(1, 1);
+  await expect(markingViewer.locator('.cell-marked')).toHaveCount(2);
 
   const areaButton = markingViewer.getByRole('button', { name: 'Flächenmodus', exact: true });
   await expect(areaButton).toHaveAttribute('aria-pressed', 'false');

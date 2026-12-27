@@ -37,15 +37,15 @@ CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`.
 3. On every push to `main` (and manual `workflow_dispatch`), the auto-tag
    workflow (`auto-tag.yml`) reads `package.json` and exits early if the tag
    `v<version>` already exists. Otherwise it runs typecheck, lint, unit tests,
-   E2E tests and the production build. If a check fails, no tag is created;
-   fix the problem and push again (or rerun the workflow).
+   E2E tests (including PWA tests) and the production build. If a check fails,
+   no tag is created; fix the problem and push again (or rerun the workflow).
 4. After all checks pass, the auto-tag workflow creates and pushes the
    annotated tag `v<version>` on that commit and dispatches `release.yml` for
    the tag. The dispatch step is required because tags pushed with the default
    `GITHUB_TOKEN` do not trigger tag-push workflows.
 5. The release workflow verifies that the tag matches `package.json` and
-   points to a commit on `main`, runs checks, unit tests, E2E tests and the
-   production build, then publishes a GitHub Release with generated notes and
+   points to a commit on `main`, runs checks, unit tests, E2E tests (including
+   PWA tests) and the production build, then publishes a GitHub Release with generated notes and
    `cs-fairy-v<version>.zip` (the static `dist/` output). A failing check
    prevents the release from being published.
 
@@ -82,8 +82,11 @@ Manual fallback:
   to `main`; the auto-tag workflow then creates the new tag.
 - Release builds intentionally run **without cloud sync**: no Supabase
   environment variables are injected and `.env.local` is ignored, so the built
-  app starts in local-only mode. Do not add Supabase variables to the release
-  workflow unless cloud sync should be included in published builds.
+  app starts in local-only mode and installs as **Cross Stitch Fairy Local**
+  (purple icon). Builds with both Supabase variables install as the blue
+  **Cross Stitch Fairy Cloud** variant; display and short name match. PWA data
+  stays bound to its origin. Do not add Supabase variables to the release workflow unless cloud
+  sync should be included in published builds.
 - Require the CI workflow on `main` with a branch ruleset where available.
 - Actions minutes for private repositories count against the plan quota; CI
   cancels superseded runs.

@@ -89,6 +89,26 @@ initially on Firefox and Chromium-based browsers.
   `role="status"` with `aria-live="polite"`; errors use `role="alert"` with
   `aria-live="assertive"`.
 - **Every input is saved.**
+- **PWA & offline:** Production builds ship a web app manifest and service
+  worker. Builds without Supabase configuration are named **Cross Stitch Fairy
+  Local** (purple icon with LOCAL badge); builds with
+  `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are **Cross Stitch Fairy
+  Cloud** (blue icon with CLOUD badge). Display name and short name are
+  identical. `start_url`/`scope` are
+  relative so `/cs-fairy/` and root hosts work. A PWA is bound to its origin;
+  local and cloud installations keep separate IndexedDB data. The footer
+  **Install app** button triggers the browser prompt when available and
+  otherwise shows platform guidance (iOS/Safari, Firefox desktop, other
+  browsers); standalone installations hide it. After the first online load
+  the service worker precaches the app shell, variant icons, OCR
+  worker/WASM/model and HEIC decoder, so local editing, HEIC import, OCR
+  legend extraction and `.csfairy` export work offline. Supabase API, Auth,
+  Storage and Realtime requests are never cached. Updates never reload
+  automatically: a status banner offers **Reload now** or **Later**, and the
+  waiting worker activates only after confirmation. Persistent storage is
+  requested best-effort via `navigator.storage.persist()`; `.csfairy` exports
+  and optional cloud sync remain the backup paths. Push notifications,
+  background sync, share target and File System Access API are out of scope.
 - **Unique project names:** Project names are trimmed and compared
   case-insensitively. Creating or renaming to an already used name is rejected with an
   error message. If the name of an imported project collides with an existing name,
@@ -488,10 +508,6 @@ step 2).
 - Chart images without a complete grid are skipped in the Export step with a
   hint to finish the grid first.
 
-## Open points
-
-- **Storage & sync:** PWA/offline support.
-
 ## Current implementation status
 
 ### Implemented
@@ -678,8 +694,9 @@ step 2).
   right-clicking a cell (right-click dragging continues to pan the
   view). Colorblind-friendly and additionally distinguishable without color
   information: finished cells are blue hatched (`#0072B2`),
-  the cells of the floss selected in the sidebar are outlined dashed
-  vermilion (`#D55E00`); the color legend explains both. In the Marking view,
+  the cells of the floss selected in the sidebar are tinted and outlined dashed
+  vermilion (`#D55E00`); cells that are both keep the blue hatch above the tint
+  and the dashed outline above the hatch. The color legend explains both. In the Marking view,
   the active floss can be deselected by clicking again (no floss active
   possible), in Assignment the previous selection behavior is retained.
   Marks are saved locally,
@@ -712,6 +729,9 @@ step 2).
   image that is not yet complete and fully assigned shows an incomplete-XSD
   hint.
 
-### Still open
-
-- PWA/offline support (PWA manifest/service worker).
+- **PWA & offline:** Installable Local/Cloud PWA variants with distinct names,
+  icons and theme colors; relative manifest scope for GitHub Pages and root
+  hosts; Workbox precache of app shell, OCR/HEIC assets and variant icons;
+  prompt-based update banner with user-confirmed reload; install button with
+  platform guidance; best-effort persistent storage; Chromium/Firefox PWA
+  tests covering offline start, HEIC import, OCR scan, export and updates.

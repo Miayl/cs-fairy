@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:pwa": "playwright test --config playwright.pwa.config.ts",
     "test:e2e:waterfox": "node tests/e2e/waterfox.mjs",
     "symbols:vectorize": "python3 scripts/vectorize-symbol-icons.py",
     "symbols:review": "node scripts/symbol-review-server.mjs"
@@ -32,6 +33,7 @@
     "svelte-check": "^4.8.2",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   },
   "dependencies": {
