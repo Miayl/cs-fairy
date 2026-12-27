@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getTrashEntryRetention,
   isTrashEntryExpired,
   shouldDiscardTrashEntry,
   sortTrashEntries,
+  TRASH_EXPIRY_WARNING_DAYS,
   TRASH_MAX_ENTRIES,
   TRASH_RETENTION_DAYS,
 } from './trash-policy';
@@ -26,6 +28,50 @@ describe('trash retention policy', () => {
     ];
     expect(sortTrashEntries(entries).map((entry) => entry.id)).toEqual(['c', 'a', 'b']);
     expect(entries.map((entry) => entry.id)).toEqual(['b', 'a', 'c']);
+  });
+
+  it('reports remaining days and warns during the final three days', () => {
+    const now = Date.parse('2026-03-31T12:00:00.000Z');
+    const withRemaining = (remainingMs: number) =>
+      new Date(now - (TRASH_RETENTION_DAYS * DAY_MS - remainingMs)).toISOString();
+
+    expect(TRASH_EXPIRY_WARNING_DAYS).toBe(3);
+    expect(getTrashEntryRetention(withRemaining(30 * DAY_MS), now)).toEqual({
+      daysRemaining: 30,
+      expiringSoon: false,
+    });
+    expect(getTrashEntryRetention(withRemaining(4 * DAY_MS), now)).toEqual({
+      daysRemaining: 4,
+      expiringSoon: false,
+    });
+    expect(getTrashEntryRetention(withRemaining(3 * DAY_MS), now)).toEqual({
+      daysRemaining: 3,
+      expiringSoon: true,
+    });
+    expect(getTrashEntryRetention(withRemaining(3 * DAY_MS + 1), now)).toEqual({
+      daysRemaining: 4,
+      expiringSoon: false,
+    });
+    expect(getTrashEntryRetention(withRemaining(DAY_MS + 1), now)).toEqual({
+      daysRemaining: 2,
+      expiringSoon: true,
+    });
+    expect(getTrashEntryRetention(withRemaining(DAY_MS - 1), now)).toEqual({
+      daysRemaining: 1,
+      expiringSoon: true,
+    });
+    expect(getTrashEntryRetention(withRemaining(0), now)).toEqual({
+      daysRemaining: 0,
+      expiringSoon: true,
+    });
+    expect(getTrashEntryRetention(withRemaining(-1), now)).toEqual({
+      daysRemaining: 0,
+      expiringSoon: false,
+    });
+    expect(getTrashEntryRetention('not-a-date', now)).toEqual({
+      daysRemaining: null,
+      expiringSoon: false,
+    });
   });
 
   it('discards entries beyond the maximum count or after expiry', () => {

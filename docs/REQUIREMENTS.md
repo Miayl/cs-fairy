@@ -506,7 +506,9 @@ step 2).
   actions. Deleted projects (local or remote) are archived locally with
   project state, history and images; the trash keeps the 3 most recently
   deleted projects for 30 days and offers restore (reviving the project in
-  Supabase sync).
+  Supabase sync). Each trash entry shows the remaining days until permanent
+  deletion; entries with 3 or fewer days left are highlighted with an
+  “expires soon” label and warning styling.
   Export as `.csfairy` file (versioned manifest, project state,
   original images; without history) and import with checks, atomic writing
   and conflict dialog (**Import as copy** with newly assigned IDs or
