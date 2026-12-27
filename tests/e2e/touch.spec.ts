@@ -256,6 +256,37 @@ test('supports touch taps for workflow controls, grid corners, assignment and ma
     { startPoint: start, endPoint: end },
   );
   await expect(page.locator('.cell-marked')).toHaveCount(5);
+  const selectionProtection = await page.evaluate(() => {
+    const viewport = document.querySelector('.chart-overlay-viewer .image-viewport');
+    const stage = document.querySelector('.chart-overlay-viewer .image-stage');
+    const count = document.querySelector('.chart-overlay-viewer .marking-count');
+    const target = stage?.querySelector('svg') ?? stage;
+    if (!viewport || !stage || !count || !target) return null;
+    const contextMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    target.dispatchEvent(contextMenu);
+    const selectStart = new Event('selectstart', { bubbles: true, cancelable: true });
+    target.dispatchEvent(selectStart);
+    const probe = document.createElement('input');
+    document.body.append(probe);
+    const inputUserSelect = getComputedStyle(probe).userSelect;
+    probe.remove();
+    return {
+      viewportUserSelect: getComputedStyle(viewport).userSelect,
+      stageUserSelect: getComputedStyle(stage).userSelect,
+      countUserSelect: getComputedStyle(count).userSelect,
+      inputUserSelect,
+      contextMenuBlocked: contextMenu.defaultPrevented,
+      selectStartBlocked: selectStart.defaultPrevented,
+    };
+  });
+  expect(selectionProtection).toEqual({
+    viewportUserSelect: 'none',
+    stageUserSelect: 'none',
+    countUserSelect: 'none',
+    inputUserSelect: 'text',
+    contextMenuBlocked: true,
+    selectStartBlocked: true,
+  });
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
   ).toBe(true);

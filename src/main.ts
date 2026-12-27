@@ -9,12 +9,21 @@ pwaInstallService.initialize();
 void requestPersistentStorage();
 if (import.meta.env.PROD) void pwaUpdateService.register();
 
-// Images are app content only: block browser context menus and desktop dragging.
-for (const eventName of ['contextmenu', 'dragstart'] as const) {
+// Images and image viewports are app content only: block browser context
+// menus, desktop dragging and long-press selection outside form fields.
+function isImageAreaTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return (
+    target instanceof HTMLImageElement ||
+    target.closest('.image-viewport, .canvas-viewport') !== null
+  );
+}
+
+for (const eventName of ['contextmenu', 'dragstart', 'selectstart'] as const) {
   document.addEventListener(
     eventName,
     (event) => {
-      if (event.target instanceof HTMLImageElement) event.preventDefault();
+      if (isImageAreaTarget(event.target)) event.preventDefault();
     },
     { capture: true },
   );
