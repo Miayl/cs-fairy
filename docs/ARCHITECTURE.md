@@ -206,8 +206,9 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   coarse-pointer media queries enlarge controls and use 16 px inputs to avoid
   iOS zoom.
 - Colorblind-friendly Okabe-Ito palette with shapes/patterns/borders: finished
-  marks blue hatched `#0072B2`, active floss vermilion dashed `#D55E00`, grid
-  wave points blue and intersections vermilion. Color rules are in `../AGENTS.md`.
+  marks blue hatched `#0072B2`, active floss tinted vermilion with a dashed
+  outline `#D55E00` (outline above hatch when both apply), grid wave points blue
+  and intersections vermilion. Color rules are in `../AGENTS.md`.
 - i18n: English default, German switchable via header flags; German source
   keys map to English in `src/lib/i18n.svelte.ts` (`cs-fairy.language`).
 - Theme: dark default, light switchable via header sun/moon buttons; CSS

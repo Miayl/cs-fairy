@@ -612,7 +612,7 @@
 
   .legend-highlighted {
     border: 2px dashed #d55e00;
-    background: rgb(213 94 0 / 14%);
+    background: rgb(213 94 0 / 30%);
   }
 
   .legend-muted {

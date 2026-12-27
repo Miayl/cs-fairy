@@ -693,8 +693,9 @@ step 2).
   right-clicking a cell (right-click dragging continues to pan the
   view). Colorblind-friendly and additionally distinguishable without color
   information: finished cells are blue hatched (`#0072B2`),
-  the cells of the floss selected in the sidebar are outlined dashed
-  vermilion (`#D55E00`); the color legend explains both. In the Marking view,
+  the cells of the floss selected in the sidebar are tinted and outlined dashed
+  vermilion (`#D55E00`); cells that are both keep the blue hatch above the tint
+  and the dashed outline above the hatch. The color legend explains both. In the Marking view,
   the active floss can be deselected by clicking again (no floss active
   possible), in Assignment the previous selection behavior is retained.
   Marks are saved locally,
