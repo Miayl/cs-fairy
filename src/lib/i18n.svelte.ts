@@ -389,6 +389,8 @@ const EN: Record<string, string> = {
   'Cloud-Sync wird auf GitHub Pages nicht unterstützt.':
     'Cloud sync is not supported on GitHub Pages.',
   'Quellcode auf GitHub': 'Source code on GitHub',
+  'Version {version} · Commit {commit} auf GitHub öffnen':
+    'Version {version} · Commit {commit} on GitHub',
   'Auf GitHub Pages werden Projekte nur lokal in diesem Browser gespeichert.':
     'On GitHub Pages, projects are stored only locally in this browser.',
   'Lokale Daten sichern': 'Keep local data safe',

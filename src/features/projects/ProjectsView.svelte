@@ -27,7 +27,7 @@
     type SupabaseSyncService,
   } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import { getIntlLocale, t } from '../../lib/i18n.svelte';
-  import GitHubLink from '../../ui/GitHubLink.svelte';
+  import AppFooter from '../../ui/AppFooter.svelte';
   import Icon from '../../ui/Icon.svelte';
   import { captureFocus, restoreFocus } from '../../ui/focus-return';
   import ModalDialog from '../../ui/ModalDialog.svelte';
@@ -515,7 +515,7 @@
   </section>
 
   <footer class="page-footer">
-    <GitHubLink />
+    <AppFooter />
   </footer>
 
   <dialog

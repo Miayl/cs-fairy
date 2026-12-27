@@ -1,14 +1,70 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, loadEnv } from 'vite';
 import { connectSourcesForEnvironment } from './src/lib/security/connect-sources.ts';
+
+function readPackageVersion(): string {
+  try {
+    const raw = readFileSync(resolve(process.cwd(), 'package.json'), 'utf8');
+    const parsed = JSON.parse(raw) as { version?: unknown };
+    return typeof parsed.version === 'string' && parsed.version.trim()
+      ? parsed.version.trim()
+      : '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
+const GITHUB_SHA_PATTERN = /^[0-9a-f]{40}$/i;
+const GITHUB_REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+function resolveBuildCommit(): { commit: string; commitUrl: string } {
+  const githubSha = process.env.GITHUB_SHA?.trim();
+  if (githubSha) {
+    const commit = githubSha.slice(0, 7);
+    if (!GITHUB_SHA_PATTERN.test(githubSha)) return { commit, commitUrl: '' };
+    const repository = process.env.GITHUB_REPOSITORY?.trim();
+    const repoPath =
+      repository && GITHUB_REPOSITORY_PATTERN.test(repository) ? repository : 'Miayl/cs-fairy';
+    return {
+      commit,
+      commitUrl: `https://github.com/${repoPath}/commit/${githubSha}`,
+    };
+  }
+  try {
+    const commit = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (!commit) return { commit: 'local', commitUrl: '' };
+    const status = execFileSync('git', ['status', '--porcelain'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return {
+      commit: status.length > 0 ? `${commit}-dirty` : commit,
+      commitUrl: '',
+    };
+  } catch {
+    return { commit: 'local', commitUrl: '' };
+  }
+}
 
 export default defineConfig(({ command, mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env };
   const connectSources = connectSourcesForEnvironment(env);
   const devConnectSources =
     command === 'serve' ? `${connectSources} ws://localhost:* ws://127.0.0.1:*` : connectSources;
+  const buildCommit = resolveBuildCommit();
 
   return {
+    define: {
+      __APP_VERSION__: JSON.stringify(readPackageVersion()),
+      __APP_COMMIT__: JSON.stringify(buildCommit.commit),
+      __APP_COMMIT_URL__: JSON.stringify(buildCommit.commitUrl),
+    },
     plugins: [
       svelte(),
       {

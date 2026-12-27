@@ -34,7 +34,7 @@
   import { createProjectCopy } from '../../lib/project-transfer/project-import';
   import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import { t } from '../../lib/i18n.svelte';
-  import GitHubLink from '../../ui/GitHubLink.svelte';
+  import AppFooter from '../../ui/AppFooter.svelte';
   import Icon from '../../ui/Icon.svelte';
   import DisplayMenu from '../../ui/DisplayMenu.svelte';
   import UserGuideLink from '../../ui/UserGuideLink.svelte';
@@ -1102,7 +1102,7 @@
     {/if}
 
     <footer class="editor-footer">
-      <GitHubLink />
+      <AppFooter />
     </footer>
   </div>
 {:else}
