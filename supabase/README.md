@@ -38,15 +38,26 @@ The response reports `claimed`, `processedRows`, `deferredRows`,
 `removedObjects` and any `errors`. A second run continues remaining queued
 work.
 
-## 3. Schedule daily cleanup (Free-compatible)
+## 3. Store the cleanup secret in Vault
 
-Use Supabase Cron (`pg_cron` + `pg_net`). Store the secret key (`sb_secret_...`
-from **Settings → API Keys → Publishable and secret API keys**) once in Vault
-and schedule the function, for example daily at 03:17 UTC:
+Create a Vault secret with the `sb_secret_...` key from **Settings → API Keys
+→ Publishable and secret API keys**. The scheduled Cron job reads it as the
+Bearer token when invoking the Edge Function:
 
 ```sql
 select vault.create_secret('<sb_secret_...>', 'cs_fairy_cleanup_key');
+```
 
+The Edge Function runtime already receives `SUPABASE_SECRET_KEYS`
+automatically; this Vault secret is only needed for the Cron request. Never
+place the key in the app, app bundle or repository.
+
+## 4. Schedule daily cleanup (Free-compatible)
+
+Use Supabase Cron (`pg_cron` + `pg_net`) to call the function, for example
+daily at 03:17 UTC:
+
+```sql
 select cron.schedule(
   'cs-fairy-cleanup-expired',
   '17 3 * * *',
@@ -71,7 +82,7 @@ select cron.schedule(
 
 If Cron is not available in your project, enable it in **Integrations → Cron**.
 
-## 4. Verify RLS and bucket rules
+## 5. Verify RLS and bucket rules
 
 Run the manual integration check after applying the schema (ideally against a
 dedicated test project; it creates and removes two temporary users and test

@@ -74,8 +74,11 @@ Planned: a PWA/offline app shell.
    service-role/secret key in the app.
 4. Add your app origin under **Authentication → URL Configuration** and sign in
    via the **Synchronisation** dialog.
-5. Deploy and schedule the cleanup Edge Function (see
-   [`supabase/README.md`](../supabase/README.md)) so expired tombstones and
+5. Deploy the cleanup Edge Function:
+   `supabase functions deploy cleanup-expired --no-verify-jwt`.
+6. Store the `sb_secret_...` key in Vault as `cs_fairy_cleanup_key` and
+   schedule the daily cleanup Cron job (`pg_cron` + `pg_net`), as shown in
+   [`supabase/README.md`](../supabase/README.md), so expired tombstones and
    deleted accounts lose their Storage files too.
 
 Connection settings are env-only and not editable in the UI. For public hosts,
