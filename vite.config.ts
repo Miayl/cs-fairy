@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, loadEnv } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+import { createPwaManifest, resolvePwaVariant } from './src/lib/pwa/config.ts';
 import { connectSourcesForEnvironment } from './src/lib/security/connect-sources.ts';
 
 function readPackageVersion(): string {
@@ -58,6 +60,9 @@ export default defineConfig(({ command, mode }) => {
   const devConnectSources =
     command === 'serve' ? `${connectSources} ws://localhost:* ws://127.0.0.1:*` : connectSources;
   const buildCommit = resolveBuildCommit();
+  const pwaVariant = resolvePwaVariant(env);
+  const basePath = process.env.BASE_PATH || '/';
+  const basePrefix = basePath.endsWith('/') ? basePath : `${basePath}/`;
 
   return {
     define: {
@@ -68,12 +73,30 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       svelte(),
       {
-        name: 'inject-csp-connect-src',
+        name: 'inject-pwa-html-placeholders',
         transformIndexHtml(html) {
-          return html.replace('__CSP_CONNECT_SRC__', devConnectSources);
+          return html
+            .replace('__CSP_CONNECT_SRC__', devConnectSources)
+            .replaceAll('__PWA_APP_NAME__', pwaVariant.name)
+            .replaceAll('__PWA_THEME_COLOR__', pwaVariant.themeColor)
+            .replaceAll(
+              '__PWA_APPLE_TOUCH_ICON__',
+              `${basePrefix}icons/${pwaVariant.id}/apple-touch-icon.png`,
+            );
         },
       },
+      VitePWA({
+        registerType: 'prompt',
+        injectRegister: false,
+        devOptions: { enabled: false },
+        manifest: createPwaManifest(pwaVariant),
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          cleanupOutdatedCaches: true,
+        },
+      }),
     ],
-    base: process.env.BASE_PATH || '/',
+    base: basePath,
   };
 });
