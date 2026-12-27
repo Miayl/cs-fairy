@@ -214,7 +214,8 @@
     nextZoom: number,
     pointer?: { clientX: number; clientY: number },
   ): void {
-    pendingZoom = pointer ? { zoom: nextZoom, pointer } : { zoom: nextZoom };
+    const clamped = clampZoom(nextZoom);
+    pendingZoom = pointer ? { zoom: clamped, pointer } : { zoom: clamped };
     if (zoomFrame !== null) return;
     zoomFrame = requestAnimationFrame(() => {
       zoomFrame = null;
