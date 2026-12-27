@@ -1040,6 +1040,60 @@ test('keeps editor toolbars sticky and hints collapsible on touch', async ({ pag
   await expect(page.locator('.marking-hint')).toBeVisible();
 });
 
+test('keeps the image viewport below the sticky toolbar at iPad browser heights', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 820, height: 950 });
+  await page.goto('/');
+  await page.getByLabel('Project name', { exact: true }).fill('E2E-TouchStickyBounds');
+  await page.getByRole('button', { name: 'Create project', exact: true }).click();
+  const imageInput = page.locator('input[type="file"][accept*="image"]');
+  await imageInput.waitFor({ state: 'attached' });
+  await imageInput.setInputFiles(gridChartFixture);
+  await expect(page.getByText('1 image imported.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Grid', exact: true }).click();
+  const gridImage = page.locator('.image-stage img');
+  await expect(gridImage).toBeVisible();
+  await gridImage.scrollIntoViewIfNeeded();
+  const gridBox = await gridImage.boundingBox();
+  expect(gridBox).not.toBeNull();
+  if (!gridBox) return;
+  for (const [nx, ny] of [
+    [0.1, 0.125],
+    [0.9, 0.125],
+    [0.9, 0.875],
+    [0.1, 0.875],
+  ]) {
+    await touchTap(page, gridBox.x + gridBox.width * nx, gridBox.y + gridBox.height * ny);
+  }
+  await expect(page.locator('.corner-marker')).toHaveCount(4);
+
+  for (const [step, toolbarSelector] of [
+    ['Assignment', '.assignment-toolbar'],
+    ['Marking', '.marking-toolbar'],
+  ] as const) {
+    await page.getByRole('button', { name: step, exact: true }).click();
+    await expect(page.locator('.chart-overlay-viewer .image-viewport')).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          window.scrollTo(0, document.documentElement.scrollHeight);
+          const toolbar = document.querySelector('.assignment-toolbar, .marking-toolbar');
+          const viewport = document.querySelector('.chart-overlay-viewer .image-viewport');
+          if (!toolbar || !viewport) return Number.NEGATIVE_INFINITY;
+          return Math.round(
+            viewport.getBoundingClientRect().top - toolbar.getBoundingClientRect().bottom,
+          );
+        }),
+      )
+      .toBeGreaterThanOrEqual(0);
+    expect(
+      await page.locator(toolbarSelector).evaluate((element) => getComputedStyle(element).position),
+    ).toBe('sticky');
+  }
+});
+
 test('switches the active floss from the sticky touch toolbar', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cs-fairy.language', 'de'));
   await page.goto('/');

@@ -172,6 +172,7 @@
   });
   let removeMode = $state(false);
   let splitMode = $state(false);
+  let toolbarHeight = $state(0);
   let highlightUnassigned = $state(false);
   let thresholdPercent = $state(80);
   let candidateDialog = $state<HTMLDialogElement>();
@@ -573,7 +574,10 @@
   </label>
 {/snippet}
 
-<div class="chart-overlay-viewer assignment-viewer">
+<div
+  class="chart-overlay-viewer assignment-viewer"
+  style={`--sticky-toolbar-height: ${toolbarHeight}px`}
+>
   <StepHeader
     headingId="assignment-heading"
     title={t('Zuordnung')}
@@ -603,7 +607,7 @@
       {/if}
     </div>
   {:else}
-    <div class="assignment-toolbar">
+    <div class="assignment-toolbar" bind:offsetHeight={toolbarHeight}>
       <label class="field-label image-field">
         {t('Stickvorlage')}
         <select class="input" value={selectedImage?.id ?? ''} onchange={handleImageSelect}>
@@ -927,6 +931,20 @@
     border-radius: var(--radius-md);
     background: var(--color-surface);
     box-shadow: var(--shadow-sm);
+  }
+
+  /* Keep the image viewport clear of the sticky toolbar: cap its height so
+     even maximum page scroll cannot push it underneath. 11rem reserves the
+     footer, page padding and toolbar offset. */
+  @media (max-width: 1100px), (pointer: coarse) {
+    .chart-overlay-viewer :global(.canvas-viewport) {
+      --sticky-safe-height: max(
+        14rem,
+        calc(100dvh - var(--sticky-toolbar-height, 0px) - 11rem)
+      );
+      height: min(70dvh, 44rem, var(--sticky-safe-height));
+      min-height: min(22rem, var(--sticky-safe-height));
+    }
   }
 
   .assignment-controls {

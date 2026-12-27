@@ -83,6 +83,7 @@
 
   let toolMode = $state<'toggle' | 'area' | 'erase'>('toggle');
   let splitMode = $state(false);
+  let toolbarHeight = $state(0);
   let sweepCells = $state<GridCellRef[]>([]);
   let sweepKeys = new Set<string>();
   let sweepImageId: string | null = null;
@@ -282,7 +283,7 @@
   />
 {/snippet}
 
-<div class="chart-overlay-viewer">
+<div class="chart-overlay-viewer" style={`--sticky-toolbar-height: ${toolbarHeight}px`}>
   <StepHeader
     headingId="marking-heading"
     title={t('Markieren')}
@@ -299,7 +300,7 @@
       {/if}
     </div>
   {:else}
-    <div class="marking-toolbar">
+    <div class="marking-toolbar" bind:offsetHeight={toolbarHeight}>
       <label class="field-label image-field">
         {t('Stickvorlage')}
         <select class="input" value={view.selectedImage?.id ?? ''} onchange={handleImageSelect}>
@@ -474,6 +475,20 @@
     border-radius: var(--radius-md);
     background: var(--color-surface);
     box-shadow: var(--shadow-sm);
+  }
+
+  /* Keep the image viewport clear of the sticky toolbar: cap its height so
+     even maximum page scroll cannot push it underneath. 11rem reserves the
+     footer, page padding and toolbar offset. */
+  @media (max-width: 1100px), (pointer: coarse) {
+    .chart-overlay-viewer :global(.canvas-viewport) {
+      --sticky-safe-height: max(
+        14rem,
+        calc(100dvh - var(--sticky-toolbar-height, 0px) - 11rem)
+      );
+      height: min(70dvh, 44rem, var(--sticky-safe-height));
+      min-height: min(22rem, var(--sticky-safe-height));
+    }
   }
 
   .marking-status-row {
