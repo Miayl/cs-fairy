@@ -96,14 +96,12 @@
     activeStep === 'tracing' || activeStep === 'marking',
   );
   let activeFlossId = $state<string | null>(null);
-  let flossDeselected = $state(false);
   const selectedFlossId = $derived.by(() => {
     const flosses = project?.flosses ?? [];
     if (activeFlossId && flosses.some((floss) => floss.id === activeFlossId)) {
       return activeFlossId;
     }
-    if (activeStep === 'marking' || flossDeselected) return null;
-    return flosses[0]?.id ?? null;
+    return null;
   });
 
   let renaming = $state(false);
@@ -310,7 +308,6 @@
     const floss = createFloss(input);
     if (editor.dispatch({ type: 'addFloss', floss }, 'Add floss')) {
       activeFlossId = floss.id;
-      flossDeselected = false;
     }
   }
 
@@ -322,24 +319,16 @@
     editor.dispatch({ type: 'removeFloss', flossId }, 'Remove floss');
     if (activeFlossId === flossId) {
       activeFlossId = null;
-      flossDeselected = false;
     }
   }
 
   function activateFloss(flossId: string): void {
     if (!editor.project?.flosses.some((floss) => floss.id === flossId)) return;
     activeFlossId = flossId;
-    flossDeselected = false;
   }
 
   function selectFloss(flossId: string): void {
-    if (selectedFlossId === flossId) {
-      activeFlossId = null;
-      flossDeselected = true;
-      return;
-    }
-    activeFlossId = flossId;
-    flossDeselected = false;
+    activeFlossId = selectedFlossId === flossId ? null : flossId;
   }
 
   function assignGridCells(input: {
@@ -365,7 +354,6 @@
     const label = input.newFloss ? 'Create floss from cell' : 'Assign cells to floss';
     if (editor.dispatch({ type: 'assignGridCells', ...payload }, label) && input.newFloss) {
       activeFlossId = payload.flossId;
-      flossDeselected = false;
     }
   }
 
@@ -465,10 +453,7 @@
     if (!changed) return;
     const added = (editor.project?.flosses ?? []).filter((floss) => !existingIds.has(floss.id));
     const newest = added.at(-1);
-    if (newest) {
-      activeFlossId = newest.id;
-      flossDeselected = false;
-    }
+    if (newest) activeFlossId = newest.id;
   }
 
   function mergeKeyFlossCandidate(

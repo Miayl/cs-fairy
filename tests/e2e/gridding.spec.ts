@@ -3027,6 +3027,31 @@ test('shows the same active floss details in assignment and marking', async ({ p
   await expect(markingIcon).toHaveAttribute('src', assignmentIconSrc ?? '');
 });
 
+test('opens assignment without selecting a floss initially', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-NoInitialFloss', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const addForm = page.locator('.add-form');
+  await addForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('111');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await addForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('222');
+  await page.getByRole('button', { name: 'Garn hinzufügen', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  await expect(page.locator('.floss-item').nth(1)).toHaveClass(/active/);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Öffnen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.floss-item')).toHaveCount(2);
+  await expect(page.locator('.floss-item.active')).toHaveCount(0);
+  await expect(page.locator('.assignment-active')).toContainText('Noch kein Garn ausgewählt');
+  await expect(page.locator('.assignment-toolbar .active-floss-picker button')).toHaveAttribute(
+    'title',
+    'Garn auswählen',
+  );
+});
+
 test('keeps monochrome charts in black-and-white mode by default', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-MonochromeCharts', gridChartFixture);
   await expect(page.getByRole('combobox', { name: 'Chartfarben', exact: true })).toHaveValue(
@@ -3306,6 +3331,8 @@ test('assigns symbols to flosses with recognition, candidates and persistence', 
   await expect(page.locator('.floss-item')).toHaveCount(1);
   await expect(page.locator('.floss-symbol-icon')).toHaveCount(1);
   await expect(page.locator('.floss-item')).toContainText('79 Kästchen');
+  await expect(page.locator('.floss-item.active')).toHaveCount(0);
+  await page.locator('.floss-item .floss-select').click();
   await expect(page.locator('.cell-assigned')).toHaveCount(79);
   await expect(page.locator('.cell-candidate')).toHaveCount(0);
   await expect(page.locator('.threshold-value')).toHaveText('90 %');
@@ -6323,6 +6350,8 @@ test('selects preset and free color icons for a floss and persists them', async 
     'background-color',
     'rgb(18, 171, 52)',
   );
+  await expect(page.locator('.floss-item.active')).toHaveCount(0);
+  await page.locator('.floss-item .floss-select').click();
   await expect(page.locator('.assignment-active .active-floss-icon .floss-color-swatch')).toHaveCSS(
     'background-color',
     'rgb(18, 171, 52)',
