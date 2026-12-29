@@ -323,12 +323,13 @@ step 2).
   count as a compact number with a strand icon; the brand and the word
   “strands” are omitted visually, while the strand count keeps its accessible
   full label.
-- **Floss selection:** Clicking a floss in the sidebar activates it for assignment
-  and marking; clicking the active floss again deactivates it (also after
-  reloading a project). The sidebar scrolls the active floss into view when
-  the active selection changes. With no active floss, clicking an already assigned
-  cell or triangle activates the floss assigned there; clicking an unassigned
-  cell creates a new floss as before.
+- **Floss selection:** Opening a project starts without an active floss.
+  Clicking a floss in the sidebar activates it for assignment and marking;
+  clicking the active floss again deactivates it (also after reloading a
+  project). The sidebar scrolls the active floss into view when the active
+  selection changes. With no active floss, clicking an already assigned cell or
+  triangle activates the floss assigned there; clicking an unassigned cell
+  creates a new floss as before.
 - **Unassigned overview:** Assignment shows how many cells are not yet fully
   assigned. A toggle highlights those cells in the image; for split cells only
   the missing triangle half is highlighted.

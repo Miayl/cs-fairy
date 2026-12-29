@@ -7,6 +7,12 @@
 - Push only after an explicit instruction from the user.
 - Other writing Git operations (`merge`, `rebase`, `reset`, `checkout`,
   `clean`, …) only on an explicit request from the user.
+- When asked to open a PR, prefix the title according to the change:
+  - `Feature:` for new features
+  - `Bugfix:` for bug fixes only
+  - `Release:` for releases that bump the version in `package.json`
+- Keep PR descriptions short and crisp; structure them meaningfully when
+  useful for readability.
 
 ## Language
 
