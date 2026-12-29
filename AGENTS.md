@@ -7,6 +7,8 @@
 - Push only after an explicit instruction from the user.
 - Other writing Git operations (`merge`, `rebase`, `reset`, `checkout`,
   `clean`, …) only on an explicit request from the user.
+- When asked to open a PR, create it with a short, crisp description of what
+  was implemented.
 
 ## Language
 
