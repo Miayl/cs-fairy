@@ -29,6 +29,7 @@
   onclick={openChangelog}
   title={versionButtonLabel()}
   aria-label={versionButtonLabel()}
+  aria-haspopup="dialog"
 >
   <Icon name="info" />
   <span class="app-version-label">{buildInfo.label}</span>

@@ -1,10 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  CHANGELOG_CATEGORIES,
-  CHANGELOG_RELEASES,
-  type ChangelogCategoryId,
-} from '../content/changelog';
+import { CHANGELOG_CATEGORIES, CHANGELOG_RELEASES } from '../content/changelog';
 import {
   CHANGELOG_SEEN_VERSION_KEY,
   getChangelogSections,
@@ -28,7 +24,7 @@ function compareVersions(left: string, right: string): number {
 
 function installStorage() {
   const values = new Map<string, string>();
-  const storage = {
+  vi.stubGlobal('localStorage', {
     getItem: vi.fn((key: string) => values.get(key) ?? null),
     setItem: vi.fn((key: string, value: string) => {
       values.set(key, String(value));
@@ -36,9 +32,8 @@ function installStorage() {
     removeItem: vi.fn((key: string) => {
       values.delete(key);
     }),
-  };
-  vi.stubGlobal('localStorage', storage);
-  return { values, storage };
+  });
+  return values;
 }
 
 afterEach(() => {
@@ -63,9 +58,7 @@ describe('changelog data', () => {
         expect(sections.length).toBeGreaterThan(0);
         const presentCategories = sections.map((section) => section.category);
         expect(presentCategories).toEqual(
-          CHANGELOG_CATEGORIES.filter((category) =>
-            Boolean(changes[category as ChangelogCategoryId]?.length),
-          ),
+          CHANGELOG_CATEGORIES.filter((category) => Boolean(changes[category]?.length)),
         );
         for (const section of sections) {
           expect(section.items.length).toBeGreaterThan(0);
@@ -89,7 +82,7 @@ describe('changelog data', () => {
 
 describe('changelog seen state', () => {
   it('marks changes unseen only after a previously stored different version', () => {
-    const { values } = installStorage();
+    const values = installStorage();
     expect(hasUnseenChangelog('1.5.0')).toBe(false);
 
     markChangelogSeen('1.4.1');

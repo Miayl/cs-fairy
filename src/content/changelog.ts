@@ -32,7 +32,7 @@ export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
         ],
         improved: [
           'Die Zuordnung startet ohne aktives Garn: Ein Klick auf ein zugeordnetes Kästchen oder Dreieck aktiviert dessen Garn, ein Klick auf ein nicht zugeordnetes Kästchen legt eines an.',
-          'Update-Prüfungen laufen jetzt während die App geöffnet ist sowie bei Rückkehr in den Vordergrund oder nach erneuter Verbindung; nach „Später“ pausieren die Hintergrundprüfungen bis zum nächsten Start oder zur Projektübersicht.',
+          'Update-Prüfungen laufen jetzt, während die App geöffnet ist, sowie bei Rückkehr in den Vordergrund oder nach erneuter Verbindung; nach „Später“ pausieren die Hintergrundprüfungen bis zum nächsten Start oder zur Projektübersicht.',
         ],
         fixed: [
           'Entfernte Zuordnungen bleiben als Kandidaten verworfen und erscheinen nicht erneut.',

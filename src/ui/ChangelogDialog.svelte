@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { ChangelogCategoryId } from '../content/changelog';
+  import { CHANGELOG_RELEASES, type ChangelogCategoryId } from '../content/changelog';
   import { getAppBuildInfo } from '../lib/build-info';
-  import { getChangelogReleases, getChangelogSections } from '../lib/changelog';
+  import { getChangelogSections } from '../lib/changelog';
   import { getIntlLocale, getLocale, t } from '../lib/i18n.svelte';
   import Icon from './Icon.svelte';
   import ModalDialog from './ModalDialog.svelte';
@@ -13,7 +13,6 @@
   let { onClose }: Props = $props();
 
   const buildInfo = getAppBuildInfo();
-  const releases = getChangelogReleases();
   const releasesUrl = 'https://github.com/Miayl/cs-fairy/releases';
   const locale = $derived(getLocale());
   const intlLocale = $derived(getIntlLocale());
@@ -21,7 +20,7 @@
     new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium', timeZone: 'UTC' }),
   );
   const releaseEntries = $derived(
-    releases.map((release) => ({
+    CHANGELOG_RELEASES.map((release) => ({
       release,
       isCurrent: release.version === buildInfo.version,
       sections: getChangelogSections(release, locale),
@@ -41,7 +40,6 @@
 <ModalDialog
   title={t('Was ist neu?')}
   subtitle={t('Änderungen in aktuellen und früheren Versionen.')}
-  class="changelog-dialog"
   {onClose}
 >
   <div class="changelog-list">
@@ -61,7 +59,7 @@
         </summary>
         <div class="release-body">
           {#each sections as section (section.category)}
-            <section class="change-group category-{section.category}">
+            <section class="change-group">
               <h3>{t(categoryLabelKeys[section.category])}</h3>
               <ul>
                 {#each section.items as item (item)}
