@@ -423,31 +423,32 @@
       </div>
 
       <div class="toolbar-meta">
-        {#if onSetColoredCharts || onSetParkingAutoAdvance}
-          <details class="toolbar-options">
-            <summary>{t('Optionen')}</summary>
-            <div class="toolbar-options-body">
-              {#if onSetColoredCharts}
-                <ChartColorSetting
-                  variant="compact"
-                  {coloredCharts}
-                  manual={coloredChartsManual}
-                  hasImages={images.some((image) => image.kind === 'chart')}
-                  {onSetColoredCharts}
-                  {onResetColoredCharts}
-                />
-              {/if}
-              <label class="parking-advance-toggle" title={t('Geparktes Garn nach dem Markieren automatisch zur nächsten freien Zelle desselben Garns weiterrücken')}>
-                <input
-                  type="checkbox"
-                  checked={parkingAutoAdvance}
-                  onchange={(event) => onSetParkingAutoAdvance(event.currentTarget.checked)}
-                />
-                {t('Geparktes Garn automatisch weiterrücken')}
-              </label>
-            </div>
-          </details>
-        {/if}
+        <details class="toolbar-options">
+          <summary>{t('Optionen')}</summary>
+          <div class="toolbar-options-body">
+            {#if onSetColoredCharts}
+              <ChartColorSetting
+                variant="compact"
+                {coloredCharts}
+                manual={coloredChartsManual}
+                hasImages={images.some((image) => image.kind === 'chart')}
+                {onSetColoredCharts}
+                {onResetColoredCharts}
+              />
+            {/if}
+            <label
+              class="parking-advance-toggle"
+              title={t('Geparktes Garn nach dem Markieren automatisch zur nächsten freien Zelle desselben Garns weiterrücken')}
+            >
+              <input
+                type="checkbox"
+                checked={parkingAutoAdvance}
+                onchange={(event) => onSetParkingAutoAdvance(event.currentTarget.checked)}
+              />
+              {t('Geparktes Garn automatisch weiterrücken')}
+            </label>
+          </div>
+        </details>
         <details class="toolbar-help">
           <summary>{t('Hinweis')}</summary>
           <p class="marking-hint">
