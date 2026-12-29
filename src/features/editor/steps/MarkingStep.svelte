@@ -5,6 +5,7 @@
     FlossAssignment,
     GridCellRef,
     ImageMarking,
+    ParkedFloss,
     ProjectImage,
   } from '../../../domain/project/model';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
@@ -16,6 +17,8 @@
     flosses: Floss[];
     assignments: FlossAssignment[];
     markings: ImageMarking[];
+    parkedFlosses: ParkedFloss[];
+    parkingAutoAdvance: boolean;
     activeFlossId: string | null;
     coloredCharts: boolean;
     coloredChartsManual?: boolean;
@@ -25,7 +28,11 @@
     onToggleMarkedCell: (imageId: string, cell: GridCellRef) => void;
     onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
     onUnmarkCells: (imageId: string, cells: GridCellRef[]) => void;
+    onToggleParkedCell: (imageId: string, flossId: string, cell: GridCellRef) => void;
+    onSetParkingAutoAdvance: (enabled: boolean) => void;
+    onOpenParkedList?: () => void;
     onActivateFloss?: (flossId: string) => void;
+    onSelectedImageChange?: (imageId: string | null) => void;
     onOpenImages?: () => void;
     onOpenGridding?: () => void;
     selectionStorageKey: string;
@@ -37,6 +44,8 @@
     flosses,
     assignments,
     markings,
+    parkedFlosses,
+    parkingAutoAdvance,
     activeFlossId,
     coloredCharts,
     coloredChartsManual = false,
@@ -46,7 +55,11 @@
     onToggleMarkedCell,
     onMarkCells,
     onUnmarkCells,
+    onToggleParkedCell,
+    onSetParkingAutoAdvance,
+    onOpenParkedList,
     onActivateFloss,
+    onSelectedImageChange,
     onOpenImages,
     onOpenGridding,
     selectionStorageKey,
@@ -60,6 +73,8 @@
     {flosses}
     {assignments}
     {markings}
+    {parkedFlosses}
+    {parkingAutoAdvance}
     {activeFlossId}
     {coloredCharts}
     {coloredChartsManual}
@@ -69,7 +84,11 @@
     {onToggleMarkedCell}
     {onMarkCells}
     {onUnmarkCells}
+    {onToggleParkedCell}
+    {onSetParkingAutoAdvance}
+    {onOpenParkedList}
     {onActivateFloss}
+    {onSelectedImageChange}
     {onOpenImages}
     {onOpenGridding}
     {selectionStorageKey}

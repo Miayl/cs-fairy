@@ -74,6 +74,8 @@ describe('createProject', () => {
       assignments: [],
       markings: [],
       markingActivity: [],
+      parkedFlosses: [],
+      parkingAutoAdvance: false,
       keyFlossCandidates: [],
       keyFlossDiscards: [],
       symbolThreshold: 0.8,

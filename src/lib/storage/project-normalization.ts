@@ -38,6 +38,7 @@ import {
   normalizeFlossNumber,
   normalizeKeyFlossDiscardReason,
   normalizeOptionalFlossCount,
+  type ParkedFloss,
   type Project,
   type ProjectImage,
   resolveFlossBrand,
@@ -359,6 +360,75 @@ function normalizeMarkings(value: unknown): ImageMarking[] {
   return changed ? result : (value as ImageMarking[]);
 }
 
+function normalizeParkedFlosses(
+  value: unknown,
+  images: readonly ProjectImage[],
+  flosses: readonly Floss[],
+  grids: readonly ImageGrid[],
+  assignments: readonly FlossAssignment[],
+): ParkedFloss[] {
+  if (!Array.isArray(value)) return [];
+  const chartImages = new Set(
+    images.filter((image) => image.kind === 'chart').map((image) => image.id),
+  );
+  const flossIds = new Set(flosses.map((floss) => floss.id));
+  const gridsByImage = new Map(grids.map((grid) => [grid.imageId, grid]));
+  const result: ParkedFloss[] = [];
+  const seen = new Set<string>();
+  let changed = false;
+  for (const candidate of value) {
+    if (typeof candidate !== 'object' || candidate === null) {
+      changed = true;
+      continue;
+    }
+    const entry = candidate as Partial<ParkedFloss>;
+    if (
+      typeof entry.imageId !== 'string' ||
+      entry.imageId.length === 0 ||
+      typeof entry.flossId !== 'string' ||
+      entry.flossId.length === 0 ||
+      typeof entry.cell !== 'object' ||
+      entry.cell === null ||
+      !Number.isInteger(entry.cell.row) ||
+      !Number.isInteger(entry.cell.column) ||
+      entry.cell.row < 0 ||
+      entry.cell.column < 0
+    ) {
+      changed = true;
+      continue;
+    }
+    if (!chartImages.has(entry.imageId) || !flossIds.has(entry.flossId)) {
+      changed = true;
+      continue;
+    }
+    const cell: GridCellRef = { row: entry.cell.row, column: entry.cell.column };
+    if (entry.cell.part !== undefined) changed = true;
+    const grid = gridsByImage.get(entry.imageId);
+    if (grid && (cell.row >= grid.rows || cell.column >= grid.columns)) {
+      changed = true;
+      continue;
+    }
+    const baseKey = gridCellBaseKey(cell);
+    const assignment = assignments.find(
+      (candidateAssignment) =>
+        candidateAssignment.imageId === entry.imageId &&
+        candidateAssignment.flossId === entry.flossId,
+    );
+    if (!assignment?.cells.some((assigned) => gridCellBaseKey(assigned) === baseKey)) {
+      changed = true;
+      continue;
+    }
+    const key = `${entry.imageId}:${entry.flossId}`;
+    if (seen.has(key)) {
+      changed = true;
+      continue;
+    }
+    seen.add(key);
+    result.push({ imageId: entry.imageId, flossId: entry.flossId, cell });
+  }
+  return changed ? result : (value as ParkedFloss[]);
+}
+
 function normalizeKeyFlossCandidates(value: unknown): KeyFlossCandidate[] {
   if (!Array.isArray(value)) return [];
   const valid = value.every((candidate) => {
@@ -665,6 +735,18 @@ export function normalizeProject(project: Project): Project {
   const storedMarkingActivity = (stored as Partial<Project>).markingActivity;
   const markingActivity = normalizeMarkingActivity(storedMarkingActivity);
   const markingActivityChanged = markingActivity !== storedMarkingActivity;
+  const storedParkedFlosses = (stored as Partial<Project>).parkedFlosses;
+  const parkedFlosses = normalizeParkedFlosses(
+    storedParkedFlosses,
+    images,
+    flosses,
+    normalizedGrids,
+    assignments,
+  );
+  const parkedFlossesChanged = parkedFlosses !== storedParkedFlosses;
+  const storedParkingAutoAdvance = (stored as Partial<Project>).parkingAutoAdvance;
+  const parkingAutoAdvance = storedParkingAutoAdvance === true;
+  const parkingAutoAdvanceChanged = parkingAutoAdvance !== storedParkingAutoAdvance;
   const storedKeyFlossCandidates = (stored as Partial<Project>).keyFlossCandidates;
   const keyFlossCandidates = normalizeKeyFlossCandidates(storedKeyFlossCandidates);
   const keyFlossCandidatesChanged = keyFlossCandidates !== storedKeyFlossCandidates;
@@ -694,6 +776,8 @@ export function normalizeProject(project: Project): Project {
     !assignmentsChanged &&
     !markingsChanged &&
     !markingActivityChanged &&
+    !parkedFlossesChanged &&
+    !parkingAutoAdvanceChanged &&
     !keyFlossCandidatesChanged &&
     !keyFlossDiscardsChanged &&
     !thresholdChanged &&
@@ -712,6 +796,8 @@ export function normalizeProject(project: Project): Project {
     assignments,
     markings,
     markingActivity,
+    parkedFlosses,
+    parkingAutoAdvance,
     keyFlossCandidates,
     keyFlossDiscards,
     symbolThreshold,

@@ -462,6 +462,18 @@ step 2).
 - **Area mode:** There is a mode to draw an area; the
   swept cells are marked as finished (dragging with the mouse button held).
   Sweeping a full cell replaces conflicting split-triangle marks in that cell.
+- **Parking:** A floss can be parked as an active thread on an unmarked cell
+  assigned to it. With an active floss, the **Park** mode toggles a distinct
+  diamond marker on the selected chart image; tapping another valid cell moves
+  the parking spot and tapping the same cell removes it. Parked flosses are
+  listed per chart in the **Garne / Geparkt** switch of the floss sidebar with
+  row/column position, selection and unpark action; the toolbar **Geparkt (n)**
+  button opens that view directly. Removing a floss, image, assignment or grid
+  cells cleans up invalid parking entries, and parking is undoable and part of
+  export/sync. An optional setting **Advance parked floss automatically**
+  (off by default) moves a parked floss after its cell is marked to the next
+  unmarked assigned cell in column-major order, or removes the parked state
+  when no such cell remains.
 
 ## 5. Statistics
 

@@ -13,6 +13,7 @@
     gridCellBaseKey,
     gridCellKey,
     type ImageMarking,
+    type ParkedFloss,
     type ProjectImage,
   } from '../../../domain/project/model';
   import { t } from '../../../lib/i18n.svelte';
@@ -31,6 +32,8 @@
     flosses: Floss[];
     assignments: FlossAssignment[];
     markings: ImageMarking[];
+    parkedFlosses: ParkedFloss[];
+    parkingAutoAdvance: boolean;
     activeFlossId: string | null;
     coloredCharts: boolean;
     coloredChartsManual?: boolean;
@@ -40,7 +43,11 @@
     onToggleMarkedCell: (imageId: string, cell: GridCellRef) => void;
     onMarkCells: (imageId: string, cells: GridCellRef[]) => void;
     onUnmarkCells: (imageId: string, cells: GridCellRef[]) => void;
+    onToggleParkedCell: (imageId: string, flossId: string, cell: GridCellRef) => void;
+    onSetParkingAutoAdvance: (enabled: boolean) => void;
+    onOpenParkedList?: () => void;
     onActivateFloss?: (flossId: string) => void;
+    onSelectedImageChange?: (imageId: string | null) => void;
     onOpenImages?: () => void;
     onOpenGridding?: () => void;
     selectionStorageKey: string;
@@ -52,6 +59,8 @@
     flosses,
     assignments,
     markings,
+    parkedFlosses,
+    parkingAutoAdvance,
     activeFlossId,
     coloredCharts,
     coloredChartsManual = false,
@@ -61,7 +70,11 @@
     onToggleMarkedCell,
     onMarkCells,
     onUnmarkCells,
+    onToggleParkedCell,
+    onSetParkingAutoAdvance,
+    onOpenParkedList,
     onActivateFloss,
+    onSelectedImageChange,
     onOpenImages,
     onOpenGridding,
     selectionStorageKey,
@@ -83,6 +96,7 @@
 
   let toolMode = $state<'toggle' | 'area' | 'erase'>('toggle');
   let splitMode = $state(false);
+  let parkMode = $state(false);
   let toolbarHeight = $state(0);
   let sweepCells = $state<GridCellRef[]>([]);
   let sweepKeys = new Set<string>();
@@ -132,6 +146,20 @@
       )?.cells ?? []
     );
   });
+  const selectedParkedFlosses = $derived.by(() => {
+    const image = view.selectedImage;
+    if (!image) return [];
+    return parkedFlosses.filter((parked) => parked.imageId === image.id);
+  });
+  const parkedCells = $derived(selectedParkedFlosses.map((parked) => parked.cell));
+
+  $effect(() => {
+    onSelectedImageChange?.(view.selectedImage?.id ?? null);
+  });
+
+  $effect(() => {
+    if (!activeFloss) parkMode = false;
+  });
 
   function clearSweep(): void {
     sweepCells = [];
@@ -149,13 +177,23 @@
   function toggleTool(mode: 'area' | 'erase'): void {
     clearSweep();
     splitMode = false;
+    parkMode = false;
     toolMode = toolMode === mode ? 'toggle' : mode;
   }
 
   function toggleSplitMode(): void {
     clearSweep();
+    parkMode = false;
     splitMode = !splitMode;
     if (splitMode) toolMode = 'toggle';
+  }
+
+  function toggleParkMode(): void {
+    if (!activeFloss) return;
+    clearSweep();
+    splitMode = false;
+    toolMode = 'toggle';
+    parkMode = !parkMode;
   }
 
   function markingCellAt(
@@ -178,6 +216,11 @@
   ): void {
     const image = view.selectedImage;
     if (!image || !selectedGrid) return;
+    if (parkMode) {
+      if (!activeFloss) return;
+      onToggleParkedCell(image.id, activeFloss.id, { row: cell.row, column: cell.column });
+      return;
+    }
     onToggleMarkedCell(image.id, markingCellAt(cell, localPoint));
   }
 
@@ -186,6 +229,7 @@
     _event?: MouseEvent | PointerEvent,
     localPoint: { x: number; y: number } = { x: 0.5, y: 0.5 },
   ): void {
+    if (parkMode) return;
     const image = view.selectedImage;
     if (!image || !selectedGrid) return;
     onUnmarkCells(image.id, [markingCellAt(cell, localPoint)]);
@@ -275,11 +319,12 @@
     {coloredCharts}
     markedCells={displayedMarkedCells}
     highlightedCells={highlightedCells}
-    onCellClick={toolMode === 'toggle' ? handleCellClick : undefined}
-    onCellRightClick={handleCellRightClick}
-    onCellSweepStart={toolMode === 'toggle' ? undefined : handleSweepStart}
-    onCellSweepMove={toolMode === 'toggle' ? undefined : handleSweepMove}
-    onCellSweepEnd={toolMode === 'toggle' ? undefined : handleSweepEnd}
+    parkedCells={parkedCells}
+    onCellClick={toolMode === 'toggle' || parkMode ? handleCellClick : undefined}
+    onCellRightClick={parkMode ? undefined : handleCellRightClick}
+    onCellSweepStart={toolMode === 'toggle' || parkMode ? undefined : handleSweepStart}
+    onCellSweepMove={toolMode === 'toggle' || parkMode ? undefined : handleSweepMove}
+    onCellSweepEnd={toolMode === 'toggle' || parkMode ? undefined : handleSweepEnd}
   />
 {/snippet}
 
@@ -321,6 +366,30 @@
           <Icon name="split-cell" />
           {t('3/4-Stich')}
         </button>
+        <button
+          class={parkMode ? 'button button-small active-toggle' : 'button button-small'}
+          type="button"
+          onclick={toggleParkMode}
+          aria-pressed={parkMode}
+          disabled={!activeFloss}
+          title={activeFloss
+            ? t('Parkmodus: ein unmarkiertes Kästchen des aktiven Garns antippen, um es zu parken oder den Parkplatz aufzuheben')
+            : t('Zum Parken zuerst ein Garn auswählen')}
+        >
+          <Icon name="pin" />
+          {t('Parken')}
+        </button>
+        {#if onOpenParkedList}
+          <button
+            class="button button-small"
+            type="button"
+            onclick={onOpenParkedList}
+            title={t('Geparkte Garne anzeigen')}
+          >
+            <Icon name="pin" />
+            {t('Geparkt ({count})', { count: selectedParkedFlosses.length })}
+          </button>
+        {/if}
         <button
           class={toolMode === 'area' ? 'button button-small active-toggle' : 'button button-small'}
           type="button"
@@ -367,25 +436,37 @@
       </div>
 
       <div class="toolbar-meta">
-        {#if onSetColoredCharts}
+        {#if onSetColoredCharts || onSetParkingAutoAdvance}
           <details class="toolbar-options">
             <summary>{t('Optionen')}</summary>
             <div class="toolbar-options-body">
-              <ChartColorSetting
-                variant="compact"
-                {coloredCharts}
-                manual={coloredChartsManual}
-                hasImages={images.some((image) => image.kind === 'chart')}
-                {onSetColoredCharts}
-                {onResetColoredCharts}
-              />
+              {#if onSetColoredCharts}
+                <ChartColorSetting
+                  variant="compact"
+                  {coloredCharts}
+                  manual={coloredChartsManual}
+                  hasImages={images.some((image) => image.kind === 'chart')}
+                  {onSetColoredCharts}
+                  {onResetColoredCharts}
+                />
+              {/if}
+              <label class="parking-advance-toggle" title={t('Geparktes Garn nach dem Markieren automatisch zur nächsten freien Zelle desselben Garns weiterrücken')}>
+                <input
+                  type="checkbox"
+                  checked={parkingAutoAdvance}
+                  onchange={(event) => onSetParkingAutoAdvance(event.currentTarget.checked)}
+                />
+                {t('Geparktes Garn automatisch weiterrücken')}
+              </label>
             </div>
           </details>
         {/if}
         <details class="toolbar-help">
           <summary>{t('Hinweis')}</summary>
           <p class="marking-hint">
-            {#if splitMode}
+            {#if parkMode}
+              {t('Im Parkmodus ein unmarkiertes Kästchen des aktiven Garns antippen, um es zu parken oder den Parkplatz aufzuheben.')}
+            {:else if splitMode}
               {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.')}
             {:else if toolMode === 'area'}
               {t('Mit gedrückter Maustaste über die Kästchen ziehen, um sie als fertig zu markieren.')}
@@ -402,6 +483,10 @@
         <span class="legend-item">
           <span class="legend-swatch legend-marked" aria-hidden="true"></span>
           {t('fertig markiert')}
+        </span>
+        <span class="legend-item">
+          <span class="legend-swatch legend-parked" aria-hidden="true"></span>
+          {t('geparktes Garn')}
         </span>
         {#if activeFlossId}
           <span class="legend-item">
@@ -551,6 +636,25 @@
     max-width: 20rem;
   }
 
+  .parking-advance-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    line-height: 1.35;
+    cursor: pointer;
+  }
+
+  .parking-advance-toggle input {
+    width: 1.05rem;
+    height: 1.05rem;
+    flex: 0 0 auto;
+    margin: 0;
+    accent-color: var(--color-accent);
+    cursor: pointer;
+  }
+
   .toolbar-help {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
@@ -628,6 +732,16 @@
   .legend-highlighted {
     border: 2px dashed #d55e00;
     background: rgb(213 94 0 / 30%);
+  }
+
+  .legend-parked {
+    width: 0.72rem;
+    height: 0.72rem;
+    margin: 0.09rem;
+    border: 1px solid #003b2c;
+    border-radius: 0;
+    background: #009e73;
+    transform: rotate(45deg);
   }
 
   .legend-muted {

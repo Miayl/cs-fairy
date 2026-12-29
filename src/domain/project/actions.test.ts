@@ -11,7 +11,13 @@ import {
   MAX_GRID_SIZE,
 } from '../gridding/model';
 import { transitionProject } from './actions';
-import { createProject, type GridCellRef, type Project, type ProjectImage } from './model';
+import {
+  createFloss,
+  createProject,
+  type GridCellRef,
+  type Project,
+  type ProjectImage,
+} from './model';
 
 const baseProject = createProject('Chart', {
   id: 'project-1',
@@ -2332,6 +2338,205 @@ describe('transitionProject', () => {
       kind: 'key',
     });
     expect(changedKind.project.markings).toEqual([]);
+  });
+
+  it('parks flosses on unmarked assigned cells and cleans stale entries', () => {
+    const grid = createImageGrid('image-1');
+    grid.rows = 4;
+    grid.columns = 4;
+    const floss1 = createFloss({}, { id: 'floss-1' });
+    const floss2 = createFloss({}, { id: 'floss-2' });
+    const project: Project = {
+      ...baseProject,
+      images: [chartImage],
+      grids: [grid],
+      flosses: [floss1, floss2],
+      assignments: [
+        {
+          imageId: 'image-1',
+          flossId: 'floss-1',
+          cells: [
+            { row: 1, column: 0 },
+            { row: 0, column: 1 },
+            { row: 0, column: 2 },
+          ],
+          referenceCells: [],
+          dismissedCandidates: [],
+        },
+        {
+          imageId: 'image-1',
+          flossId: 'floss-2',
+          cells: [{ row: 0, column: 0 }],
+          referenceCells: [],
+          dismissedCandidates: [],
+        },
+      ],
+    };
+
+    const parked = transitionProject(project, {
+      type: 'parkFloss',
+      imageId: 'image-1',
+      flossId: 'floss-1',
+      cell: { row: 1, column: 0 },
+    });
+    expect(parked.project.parkedFlosses).toEqual([
+      { imageId: 'image-1', flossId: 'floss-1', cell: { row: 1, column: 0 } },
+    ]);
+
+    const moved = transitionProject(parked.project, {
+      type: 'parkFloss',
+      imageId: 'image-1',
+      flossId: 'floss-1',
+      cell: { row: 0, column: 1 },
+    });
+    expect(moved.project.parkedFlosses).toEqual([
+      { imageId: 'image-1', flossId: 'floss-1', cell: { row: 0, column: 1 } },
+    ]);
+
+    const repeated = transitionProject(moved.project, {
+      type: 'parkFloss',
+      imageId: 'image-1',
+      flossId: 'floss-1',
+      cell: { row: 0, column: 1 },
+    });
+    expect(repeated.patches).toHaveLength(0);
+
+    const unassigned = transitionProject(moved.project, {
+      type: 'parkFloss',
+      imageId: 'image-1',
+      flossId: 'floss-1',
+      cell: { row: 3, column: 3 },
+    });
+    expect(unassigned.patches).toHaveLength(0);
+
+    const marked = transitionProject(moved.project, {
+      type: 'toggleMarkedCell',
+      imageId: 'image-1',
+      cell: { row: 0, column: 0 },
+    });
+    const parkedMarked = transitionProject(marked.project, {
+      type: 'parkFloss',
+      imageId: 'image-1',
+      flossId: 'floss-2',
+      cell: { row: 0, column: 0 },
+    });
+    expect(parkedMarked.patches).toHaveLength(0);
+
+    const unparked = transitionProject(moved.project, {
+      type: 'unparkFloss',
+      imageId: 'image-1',
+      flossId: 'floss-1',
+    });
+    expect(unparked.project.parkedFlosses).toEqual([]);
+
+    const unassignedCell = transitionProject(moved.project, {
+      type: 'unassignGridCells',
+      imageId: 'image-1',
+      flossId: 'floss-1',
+      cells: [{ row: 0, column: 1 }],
+    });
+    expect(unassignedCell.project.parkedFlosses).toEqual([]);
+
+    const removedFloss = transitionProject(parked.project, {
+      type: 'removeFloss',
+      flossId: 'floss-1',
+    });
+    expect(removedFloss.project.parkedFlosses).toEqual([]);
+
+    const removedImage = transitionProject(parked.project, {
+      type: 'removeImage',
+      imageId: 'image-1',
+    });
+    expect(removedImage.project.parkedFlosses).toEqual([]);
+
+    const resized = transitionProject(parked.project, {
+      type: 'setGridSize',
+      imageId: 'image-1',
+      rows: 1,
+    });
+    expect(resized.project.parkedFlosses).toEqual([]);
+  });
+
+  it('advances parked flosses after marking when enabled', () => {
+    const grid = createImageGrid('image-1');
+    grid.rows = 4;
+    grid.columns = 4;
+    const floss = createFloss({}, { id: 'floss-1' });
+    const project: Project = {
+      ...baseProject,
+      images: [chartImage],
+      grids: [grid],
+      flosses: [floss],
+      assignments: [
+        {
+          imageId: 'image-1',
+          flossId: 'floss-1',
+          cells: [
+            { row: 1, column: 0 },
+            { row: 2, column: 0 },
+            { row: 0, column: 1 },
+            { row: 0, column: 2 },
+          ],
+          referenceCells: [],
+          dismissedCandidates: [],
+        },
+      ],
+    };
+    const parked = transitionProject(project, {
+      type: 'parkFloss',
+      imageId: 'image-1',
+      flossId: 'floss-1',
+      cell: { row: 1, column: 0 },
+    }).project;
+    const markedWithoutAdvance = transitionProject(parked, {
+      type: 'toggleMarkedCell',
+      imageId: 'image-1',
+      cell: { row: 1, column: 0 },
+    }).project;
+    expect(markedWithoutAdvance.parkedFlosses).toEqual([
+      { imageId: 'image-1', flossId: 'floss-1', cell: { row: 1, column: 0 } },
+    ]);
+
+    const enabled = transitionProject(project, {
+      type: 'setParkingAutoAdvance',
+      enabled: true,
+    }).project;
+    const parkedWithAdvance = transitionProject(enabled, {
+      type: 'parkFloss',
+      imageId: 'image-1',
+      flossId: 'floss-1',
+      cell: { row: 1, column: 0 },
+    }).project;
+    const afterFirst = transitionProject(parkedWithAdvance, {
+      type: 'toggleMarkedCell',
+      imageId: 'image-1',
+      cell: { row: 1, column: 0 },
+    }).project;
+    expect(afterFirst.parkedFlosses).toEqual([
+      { imageId: 'image-1', flossId: 'floss-1', cell: { row: 2, column: 0 } },
+    ]);
+    const afterSecond = transitionProject(afterFirst, {
+      type: 'toggleMarkedCell',
+      imageId: 'image-1',
+      cell: { row: 2, column: 0 },
+    }).project;
+    expect(afterSecond.parkedFlosses).toEqual([
+      { imageId: 'image-1', flossId: 'floss-1', cell: { row: 0, column: 1 } },
+    ]);
+    const afterThird = transitionProject(afterSecond, {
+      type: 'markGridCells',
+      imageId: 'image-1',
+      cells: [{ row: 0, column: 1 }],
+    }).project;
+    expect(afterThird.parkedFlosses).toEqual([
+      { imageId: 'image-1', flossId: 'floss-1', cell: { row: 0, column: 2 } },
+    ]);
+    const afterLast = transitionProject(afterThird, {
+      type: 'toggleMarkedCell',
+      imageId: 'image-1',
+      cell: { row: 0, column: 2 },
+    }).project;
+    expect(afterLast.parkedFlosses).toEqual([]);
   });
 
   it('records daily marking activity with unique-cell deltas', () => {

@@ -104,6 +104,7 @@
     unassignedCells?: GridCellRef[];
     markedCells?: GridCellRef[];
     highlightedCells?: GridCellRef[];
+    parkedCells?: GridCellRef[];
     onCellClick?: (
       cell: GridCellRef,
       event: MouseEvent | PointerEvent,
@@ -154,6 +155,7 @@
     unassignedCells = [],
     markedCells = [],
     highlightedCells = [],
+    parkedCells = [],
     onCellClick,
     onCellRightClick,
     onCellSweepStart,
@@ -772,6 +774,9 @@
   const cellPatternHeight = $derived(Math.max(0.5, cellPixelHeight / 2));
   const cellPatternStroke = $derived(
     Math.max(0.75, Math.min(cellPixelWidth, cellPixelHeight) * 0.08),
+  );
+  const parkedMarkerRadius = $derived(
+    Math.max(2, Math.min(cellPixelWidth, cellPixelHeight) * 0.14),
   );
   const majorLineCountLabelByKey = $derived(
     new Map(majorLineCountLabels.map((label) => [`${label.axis}-${label.lineIndex}`, label])),
@@ -2924,7 +2929,7 @@
     <div bind:this={overlayElement} class="grid-overlay" aria-hidden="true">
       {@render gridArtwork()}
     </div>
-    {#if assignmentRows && assignmentColumns && (assignedCells.length > 0 || otherAssignedCells.length > 0 || candidateCells.length > 0 || unassignedCells.length > 0 || markedCells.length > 0 || highlightedCells.length > 0)}
+    {#if assignmentRows && assignmentColumns && (assignedCells.length > 0 || otherAssignedCells.length > 0 || candidateCells.length > 0 || unassignedCells.length > 0 || markedCells.length > 0 || highlightedCells.length > 0 || parkedCells.length > 0)}
       <svg
         class={coloredCharts ? 'cell-assignment-layer colored-charts' : 'cell-assignment-layer'}
         viewBox={`0 0 ${stageViewWidth} ${stageViewHeight}`}
@@ -2985,6 +2990,20 @@
         {@render cellOverlay(assignedCells, 'cell-assigned')}
         {@render cellOverlay(candidateCells, 'cell-candidate')}
         {@render cellOverlay(highlightedCells, 'cell-marking-highlight-outline')}
+        {#each parkedCells as cell (gridCellKey(cell))}
+          <g
+            class="cell-parked-marker"
+            transform={`translate(${(cell.column + 0.78) * cellPixelWidth}, ${
+              (cell.row + 0.22) * cellPixelHeight
+            })`}
+          >
+            <circle class="cell-parked-halo" r={parkedMarkerRadius * 1.55} />
+            <path
+              class="cell-parked-shape"
+              d={`M 0 ${-parkedMarkerRadius} L ${parkedMarkerRadius} 0 L 0 ${parkedMarkerRadius} L ${-parkedMarkerRadius} 0 Z`}
+            />
+          </g>
+        {/each}
       </svg>
     {/if}
     {#if cornerBrackets.length > 0}
@@ -3718,6 +3737,18 @@
     stroke-dasharray: 5 3;
   }
 
+  .cell-parked-halo {
+    fill: #ffffff;
+    stroke: #ffffff;
+    stroke-width: 2px;
+  }
+
+  .cell-parked-shape {
+    fill: #009e73;
+    stroke: #003b2c;
+    stroke-width: 1.5px;
+  }
+
   /* Colored chart cells need stronger tint, thicker strokes and a light/dark
      halo around every overlay so they remain readable on saturated paper. */
   .cell-assignment-layer.colored-charts .cell-assigned {
@@ -3750,6 +3781,10 @@
 
   .cell-assignment-layer.colored-charts .cell-marking-highlight-outline {
     stroke-width: 3.2px;
+    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
+  }
+
+  .cell-assignment-layer.colored-charts .cell-parked-shape {
     filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
   }
 
