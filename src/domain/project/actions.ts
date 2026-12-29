@@ -72,6 +72,7 @@ import {
   normalizeOptionalFlossCount,
   normalizeProjectName,
   normalizeSymbolId,
+  type ParkedFloss,
   type Project,
   type ProjectImage,
   type ProjectStep,
@@ -132,6 +133,87 @@ function recordMarkingActivity(draft: Draft<Project>, date: string, delta: numbe
   if (delta === 0) return;
   const current = Array.isArray(draft.markingActivity) ? draft.markingActivity : [];
   draft.markingActivity = recordMarkingActivityDelta(current, date, delta);
+}
+
+function removeInvalidParkedFlosses(draft: Draft<Project>): void {
+  if (!Array.isArray(draft.parkedFlosses)) {
+    draft.parkedFlosses = [];
+    return;
+  }
+  draft.parkedFlosses = draft.parkedFlosses.filter((parked) => {
+    const image = draft.images.find((candidate) => candidate.id === parked.imageId);
+    if (image?.kind !== 'chart') return false;
+    if (!draft.flosses.some((floss) => floss.id === parked.flossId)) return false;
+    const grid = draft.grids.find((candidate) => candidate.imageId === parked.imageId);
+    if (
+      grid &&
+      (parked.cell.row < 0 ||
+        parked.cell.column < 0 ||
+        parked.cell.row >= grid.rows ||
+        parked.cell.column >= grid.columns)
+    ) {
+      return false;
+    }
+    const assignment = draft.assignments.find(
+      (candidate) => candidate.imageId === parked.imageId && candidate.flossId === parked.flossId,
+    );
+    if (!assignment) return false;
+    const parkedKey = gridCellBaseKey(parked.cell);
+    return assignment.cells.some((cell) => gridCellBaseKey(cell) === parkedKey);
+  });
+}
+
+function findNextParkingCell(
+  draft: Draft<Project>,
+  imageId: string,
+  flossId: string,
+  current: GridCellRef,
+): GridCellRef | null {
+  const assignment = draft.assignments.find(
+    (candidate) => candidate.imageId === imageId && candidate.flossId === flossId,
+  );
+  if (!assignment) return null;
+  const marking = draft.markings.find((candidate) => candidate.imageId === imageId);
+  const markedBaseKeys = new Set((marking?.cells ?? []).map(gridCellBaseKey));
+  const assignedBaseCells = new Map<string, GridCellRef>();
+  for (const cell of assignment.cells) {
+    const key = gridCellBaseKey(cell);
+    if (!assignedBaseCells.has(key)) {
+      assignedBaseCells.set(key, { row: cell.row, column: cell.column });
+    }
+  }
+  const currentKey = gridCellBaseKey(current);
+  return (
+    [...assignedBaseCells.values()]
+      .filter((cell) => {
+        const key = gridCellBaseKey(cell);
+        return key !== currentKey && !markedBaseKeys.has(key);
+      })
+      .sort((left, right) => left.column - right.column || left.row - right.row)
+      .find(
+        (cell) =>
+          cell.column > current.column ||
+          (cell.column === current.column && cell.row > current.row),
+      ) ?? null
+  );
+}
+
+function advanceParkedFlosses(draft: Draft<Project>, imageId: string): void {
+  if (!draft.parkingAutoAdvance || !draft.parkedFlosses?.length) return;
+  const marking = draft.markings.find((candidate) => candidate.imageId === imageId);
+  const markedBaseKeys = new Set((marking?.cells ?? []).map(gridCellBaseKey));
+  let changed = false;
+  const next: ParkedFloss[] = [];
+  for (const parked of draft.parkedFlosses) {
+    if (parked.imageId !== imageId || !markedBaseKeys.has(gridCellBaseKey(parked.cell))) {
+      next.push(parked);
+      continue;
+    }
+    changed = true;
+    const nextCell = findNextParkingCell(draft, imageId, parked.flossId, parked.cell);
+    if (nextCell) next.push({ ...parked, cell: nextCell });
+  }
+  if (changed) draft.parkedFlosses = next;
 }
 
 function removeConflictingCellRefs(
@@ -396,6 +478,9 @@ export type ProjectAction =
   | { type: 'toggleMarkedCell'; imageId: string; cell: GridCellRef }
   | { type: 'markGridCells'; imageId: string; cells: GridCellRef[] }
   | { type: 'unmarkGridCells'; imageId: string; cells: GridCellRef[] }
+  | { type: 'parkFloss'; imageId: string; flossId: string; cell: GridCellRef }
+  | { type: 'unparkFloss'; imageId: string; flossId: string }
+  | { type: 'setParkingAutoAdvance'; enabled: boolean }
   | { type: 'setSymbolThreshold'; threshold: number }
   | { type: 'setColoredCharts'; colored: boolean; manual?: boolean }
   | { type: 'resetColoredCharts'; colored: boolean }
@@ -623,6 +708,7 @@ export function applyProjectAction(
       draft.assignments = draft.assignments.filter(
         (assignment) => assignment.flossId !== action.flossId,
       );
+      removeInvalidParkedFlosses(draft);
       break;
     }
     case 'assignGridCells': {
@@ -664,6 +750,7 @@ export function applyProjectAction(
           target.referenceCells.push(cell);
         }
       }
+      removeInvalidParkedFlosses(draft);
       break;
     }
     case 'unassignGridCells': {
@@ -712,6 +799,7 @@ export function applyProjectAction(
       ) {
         draft.assignments = draft.assignments.filter((candidate) => candidate !== assignment);
       }
+      removeInvalidParkedFlosses(draft);
       break;
     }
     case 'dismissSymbolCandidates': {
@@ -759,6 +847,7 @@ export function applyProjectAction(
           target.dismissedCandidates.push(cell);
         }
       }
+      removeInvalidParkedFlosses(draft);
       break;
     }
     case 'toggleMarkedCell': {
@@ -771,6 +860,7 @@ export function applyProjectAction(
       const beforeCount = countMarkedBaseCells(marking.cells);
       const key = gridCellKey(cell);
       const index = marking.cells.findIndex((candidate) => gridCellKey(candidate) === key);
+      let markedAdded = false;
       if (index >= 0) {
         marking.cells.splice(index, 1);
       } else {
@@ -778,12 +868,14 @@ export function applyProjectAction(
           (candidate) => gridCellKey(candidate) === key || !gridCellRefsConflict(candidate, cell),
         );
         marking.cells.push(cell);
+        markedAdded = true;
       }
       const afterCount = countMarkedBaseCells(marking.cells);
       if (marking.cells.length === 0) {
         draft.markings = draft.markings.filter((candidate) => candidate.imageId !== action.imageId);
       }
       recordMarkingActivity(draft, dateKey, afterCount - beforeCount);
+      if (markedAdded) advanceParkedFlosses(draft, action.imageId);
       break;
     }
     case 'markGridCells': {
@@ -827,6 +919,7 @@ export function applyProjectAction(
       marking.cells = [...kept, ...newCells];
       const afterCount = countMarkedBaseCells(marking.cells);
       recordMarkingActivity(draft, dateKey, afterCount - beforeCount);
+      advanceParkedFlosses(draft, action.imageId);
       break;
     }
     case 'unmarkGridCells': {
@@ -849,6 +942,59 @@ export function applyProjectAction(
         draft.markings = draft.markings.filter((candidate) => candidate.imageId !== action.imageId);
       }
       recordMarkingActivity(draft, dateKey, afterCount - beforeCount);
+      break;
+    }
+    case 'parkFloss': {
+      const image = draft.images.find((candidate) => candidate.id === action.imageId);
+      if (image?.kind !== 'chart') return;
+      if (!draft.flosses.some((floss) => floss.id === action.flossId)) return;
+      const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
+      const cell = normalizeCellRef({ row: action.cell.row, column: action.cell.column }, grid);
+      if (!cell) return;
+      const assignment = draft.assignments.find(
+        (candidate) => candidate.imageId === action.imageId && candidate.flossId === action.flossId,
+      );
+      const cellKey = gridCellBaseKey(cell);
+      if (!assignment?.cells.some((candidate) => gridCellBaseKey(candidate) === cellKey)) {
+        return;
+      }
+      const marking = draft.markings.find((candidate) => candidate.imageId === action.imageId);
+      if (marking?.cells.some((candidate) => gridCellBaseKey(candidate) === cellKey)) {
+        return;
+      }
+      if (!Array.isArray(draft.parkedFlosses)) draft.parkedFlosses = [];
+      const index = draft.parkedFlosses.findIndex(
+        (candidate) => candidate.imageId === action.imageId && candidate.flossId === action.flossId,
+      );
+      if (index >= 0) {
+        const existing = draft.parkedFlosses[index];
+        if (existing && gridCellBaseKey(existing.cell) === cellKey) return;
+        draft.parkedFlosses[index] = {
+          imageId: action.imageId,
+          flossId: action.flossId,
+          cell,
+        };
+      } else {
+        draft.parkedFlosses.push({
+          imageId: action.imageId,
+          flossId: action.flossId,
+          cell,
+        });
+      }
+      break;
+    }
+    case 'unparkFloss': {
+      if (!Array.isArray(draft.parkedFlosses)) return;
+      const index = draft.parkedFlosses.findIndex(
+        (candidate) => candidate.imageId === action.imageId && candidate.flossId === action.flossId,
+      );
+      if (index < 0) return;
+      draft.parkedFlosses.splice(index, 1);
+      break;
+    }
+    case 'setParkingAutoAdvance': {
+      if (draft.parkingAutoAdvance === action.enabled) return;
+      draft.parkingAutoAdvance = action.enabled;
       break;
     }
     case 'setSymbolThreshold': {
@@ -1097,6 +1243,7 @@ export function applyProjectAction(
       draft.xsdImagePositions = draft.xsdImagePositions.filter(
         (position) => position.imageId !== action.imageId,
       );
+      removeInvalidParkedFlosses(draft);
       break;
     }
     case 'setImageKind': {
@@ -1116,6 +1263,7 @@ export function applyProjectAction(
         draft.xsdImagePositions = draft.xsdImagePositions.filter(
           (position) => position.imageId !== action.imageId,
         );
+        removeInvalidParkedFlosses(draft);
       }
       break;
     }
@@ -1211,6 +1359,7 @@ export function applyProjectAction(
             (cell) => cell.row < grid.rows && cell.column < grid.columns,
           );
         }
+        removeInvalidParkedFlosses(draft);
       }
       break;
     }

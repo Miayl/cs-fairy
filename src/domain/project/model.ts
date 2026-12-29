@@ -199,6 +199,12 @@ export interface ImageMarking {
   cells: GridCellRef[];
 }
 
+export interface ParkedFloss {
+  imageId: string;
+  flossId: string;
+  cell: GridCellRef;
+}
+
 /** Net marking activity recorded for one local calendar date. */
 export interface MarkingActivityDay {
   date: string;
@@ -340,6 +346,8 @@ export interface Project {
   assignments: FlossAssignment[];
   markings: ImageMarking[];
   markingActivity: MarkingActivityDay[];
+  parkedFlosses: ParkedFloss[];
+  parkingAutoAdvance: boolean;
   keyFlossCandidates: KeyFlossCandidate[];
   keyFlossDiscards: KeyFlossDiscard[];
   symbolThreshold: number;
@@ -432,6 +440,8 @@ export function createProject(name: string, options: CreateProjectOptions = {}):
     assignments: [],
     markings: [],
     markingActivity: [],
+    parkedFlosses: [],
+    parkingAutoAdvance: false,
     keyFlossCandidates: [],
     keyFlossDiscards: [],
     symbolThreshold: DEFAULT_SYMBOL_THRESHOLD,

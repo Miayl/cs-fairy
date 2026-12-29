@@ -120,6 +120,8 @@
   let flossSidebarOpen = $state(
     readLocalStorage(FLOSS_SIDEBAR_VISIBILITY_STORAGE_KEY) !== 'false',
   );
+  let flossSidebarTab = $state<'flosses' | 'parked'>('flosses');
+  let markingImageId = $state<string | null>(null);
 
   const EMPTY_IMAGES: ProjectImage[] = [];
   const EMPTY_ASSIGNMENTS: FlossAssignment[] = [];
@@ -127,6 +129,11 @@
   const projectImages = $derived(project?.images ?? EMPTY_IMAGES);
   const projectAssignments = $derived(project?.assignments ?? EMPTY_ASSIGNMENTS);
   const projectKeyFlossCandidates = $derived(project?.keyFlossCandidates ?? EMPTY_KEY_CANDIDATES);
+  const markingParkedFlosses = $derived(
+    markingImageId
+      ? (project?.parkedFlosses ?? []).filter((parked) => parked.imageId === markingImageId)
+      : [],
+  );
   const keyImages = $derived(projectImages.filter((image) => image.kind === 'key'));
   const canShowLegendImages = $derived(
     activeStep === 'tracing' || activeStep === 'marking',
@@ -407,6 +414,41 @@
 
   function unmarkGridCells(imageId: string, cells: GridCellRef[]): void {
     editor.dispatch({ type: 'unmarkGridCells', imageId, cells }, 'Remove marked cells');
+  }
+
+  function toggleParkedCell(imageId: string, flossId: string, cell: GridCellRef): void {
+    const existing = project?.parkedFlosses?.find(
+      (parked) => parked.imageId === imageId && parked.flossId === flossId,
+    );
+    const sameCell =
+      existing &&
+      existing.cell.row === cell.row &&
+      existing.cell.column === cell.column;
+    if (sameCell) {
+      editor.dispatch({ type: 'unparkFloss', imageId, flossId }, 'Unpark floss');
+      return;
+    }
+    editor.dispatch(
+      {
+        type: 'parkFloss',
+        imageId,
+        flossId,
+        cell: { row: cell.row, column: cell.column },
+      },
+      'Park floss',
+    );
+  }
+
+  function unparkFloss(imageId: string, flossId: string): void {
+    editor.dispatch({ type: 'unparkFloss', imageId, flossId }, 'Unpark floss');
+  }
+
+  function setParkingAutoAdvance(enabled: boolean): void {
+    editor.dispatch({ type: 'setParkingAutoAdvance', enabled }, 'Set parking auto-advance');
+  }
+
+  function setMarkingImageId(imageId: string | null): void {
+    markingImageId = imageId;
   }
 
   function setKeyFlossCandidates(
@@ -992,6 +1034,8 @@
                 flosses={project.flosses}
                 assignments={project.assignments}
                 markings={project.markings ?? []}
+                parkedFlosses={project.parkedFlosses ?? []}
+                parkingAutoAdvance={project.parkingAutoAdvance ?? false}
                 activeFlossId={selectedFlossId}
                 coloredCharts={project.coloredCharts}
                 coloredChartsManual={project.coloredChartsManual}
@@ -1002,7 +1046,10 @@
                 onToggleMarkedCell={toggleMarkedCell}
                 onMarkCells={markGridCells}
                 onUnmarkCells={unmarkGridCells}
+                onToggleParkedCell={toggleParkedCell}
+                onSetParkingAutoAdvance={setParkingAutoAdvance}
                 onActivateFloss={activateFloss}
+                onSelectedImageChange={setMarkingImageId}
                 onOpenImages={() => selectStep('images')}
                 onOpenGridding={() => selectStep('gridding')}
               />
@@ -1041,6 +1088,11 @@
           keyExtractionCount={pendingKeyFlossCount}
           onOpenKeyExtraction={() => (showKeyExtraction = true)}
           onCollapse={() => (flossSidebarOpen = false)}
+          parkedFlosses={markingParkedFlosses}
+          parkingEnabled={activeStep === 'marking'}
+          activeTab={flossSidebarTab}
+          onTabChange={(tab) => (flossSidebarTab = tab)}
+          onUnparkFloss={unparkFloss}
         />
       {/if}
       {#if canShowFlossSidebar && !flossSidebarOpen}

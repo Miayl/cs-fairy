@@ -19,6 +19,7 @@
       | 'keyboard'
       | 'minus'
       | 'pencil'
+      | 'pin'
       | 'plus'
       | 'redo'
       | 'reset-waves'
@@ -62,6 +63,9 @@
   {#if name === 'pencil'}
     <path d="M12 20h9" />
     <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+  {:else if name === 'pin'}
+    <path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" />
+    <circle cx="12" cy="9" r="2.5" />
   {:else if name === 'bold-lines'}
     <path d="M4 7h16" stroke-width="3" />
     <path d="M4 12h16" />

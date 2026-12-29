@@ -3641,6 +3641,112 @@ test('marks cells, highlights active floss cells and paints in area mode', async
   await expect(page.locator('.chart-overlay-viewer .cell-marked')).toHaveCount(2);
 });
 
+test('parks flosses, switches sidebar tabs and advances parked flosses automatically', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-Parking', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  const assignmentImage = page.locator('.assignment-viewer .image-stage img');
+  await expect(assignmentImage).toBeVisible();
+  const clickAssignmentCell = async (row: number, column: number) => {
+    const box = await assignmentImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+  const candidateDialog = page.locator('dialog.candidate-dialog');
+  const closeCandidates = async () => {
+    if (await candidateDialog.isVisible()) {
+      await candidateDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    }
+  };
+
+  await clickAssignmentCell(0, 0);
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await closeCandidates();
+  await clickAssignmentCell(0, 2);
+  await closeCandidates();
+  await clickAssignmentCell(1, 2);
+  await closeCandidates();
+  await expect(page.locator('.floss-item')).toContainText('3 Kästchen');
+
+  await page.getByRole('button', { name: 'Markieren', exact: true }).click();
+  const markingViewer = page.locator('.chart-overlay-viewer');
+  const markingImage = markingViewer.locator('.image-stage img');
+  await expect(markingImage).toBeVisible();
+  const clickMarkingCell = async (row: number, column: number) => {
+    const box = await markingImage.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.click(
+      box.x + box.width * ((column + 0.5) / 20),
+      box.y + box.height * ((row + 0.5) / 15),
+    );
+  };
+  const parkButton = markingViewer.getByRole('button', { name: 'Parken', exact: true });
+
+  const firstFlossItem = page.locator('.floss-item').first();
+  if (!(await firstFlossItem.evaluate((element) => element.classList.contains('active')))) {
+    await firstFlossItem.locator('.floss-select').click();
+  }
+  await expect(firstFlossItem).toHaveClass(/active/);
+  await expect(parkButton).toBeEnabled();
+  await parkButton.click();
+  await expect(parkButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(markingViewer.locator('.marking-hint')).toContainText(
+    'Im Parkmodus ein unmarkiertes Kästchen des aktiven Garns antippen',
+  );
+
+  await clickMarkingCell(0, 2);
+  await expect(markingViewer.locator('.cell-parked-marker')).toHaveCount(1);
+  const parkedTab = page.locator('.sidebar-tab').nth(1);
+  const flossesTab = page.locator('.sidebar-tab').nth(0);
+  await parkedTab.click();
+  await expect(parkedTab).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.parked-item')).toHaveCount(1);
+  await expect(page.locator('.parked-item')).toContainText('Zeile 1 · Spalte 3');
+  await expect(page.locator('.floss-item')).toHaveCount(0);
+
+  await flossesTab.click();
+  await expect(page.locator('.floss-item')).toHaveCount(1);
+  await parkedTab.click();
+  await page.locator('.parked-remove').click();
+  await expect(page.locator('.parked-item')).toHaveCount(0);
+  await expect(page.locator('.parked-list')).toHaveCount(0);
+  await expect(markingViewer.locator('.cell-parked-marker')).toHaveCount(0);
+
+  await flossesTab.click();
+  await expect(parkButton).toHaveAttribute('aria-pressed', 'true');
+  await clickMarkingCell(0, 0);
+  await expect(markingViewer.locator('.cell-parked-marker')).toHaveCount(1);
+  await clickMarkingCell(0, 2);
+  await expect(markingViewer.locator('.cell-parked-marker')).toHaveCount(1);
+  await parkedTab.click();
+  await expect(page.locator('.parked-item')).toContainText('Zeile 1 · Spalte 3');
+
+  await markingViewer.locator('.toolbar-options summary').click();
+  await markingViewer.getByLabel('Geparktes Garn automatisch weiterrücken').check();
+  await parkButton.click();
+  await expect(parkButton).toHaveAttribute('aria-pressed', 'false');
+
+  await clickMarkingCell(0, 0);
+  await expect(markingViewer.locator('.cell-parked-marker')).toHaveCount(1);
+  await expect(page.locator('.parked-item')).toContainText('Zeile 1 · Spalte 3');
+  await clickMarkingCell(0, 2);
+  await expect(page.locator('.parked-item')).toContainText('Zeile 2 · Spalte 3');
+  await clickMarkingCell(1, 2);
+  await expect(page.locator('.parked-item')).toHaveCount(0);
+  await expect(markingViewer.locator('.cell-parked-marker')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.locator('.parked-item')).toContainText('Zeile 2 · Spalte 3');
+});
+
 test('marks 3/4 stitch triangles in split mode and persists them', async ({ page }) => {
   await createProjectWithImage(page, 'E2E-MarkingSplits', gridChartFixture);
   await page.getByRole('button', { name: 'Raster', exact: true }).click();

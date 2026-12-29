@@ -105,6 +105,77 @@ describe('project normalization security', () => {
     expect(normalized.keyFlossCandidates[0]).not.toHaveProperty('count2');
   });
 
+  it('normalizes parking entries and drops invalid, duplicate or out-of-bounds data', () => {
+    const project = createProject('Parken', { id: 'project-parking' });
+    project.images = [
+      {
+        id: 'image-chart',
+        kind: 'chart',
+        fileName: 'chart.png',
+        mimeType: 'image/png',
+        size: 1,
+        width: 10,
+        height: 10,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'image-key',
+        kind: 'key',
+        fileName: 'key.png',
+        mimeType: 'image/png',
+        size: 1,
+        width: 10,
+        height: 10,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    const grid = createImageGrid('image-chart');
+    grid.rows = 4;
+    grid.columns = 4;
+    project.grids = [grid];
+    project.flosses = [createFloss({}, { id: 'floss-1' })];
+    project.assignments = [
+      {
+        imageId: 'image-chart',
+        flossId: 'floss-1',
+        cells: [
+          { row: 0, column: 0, part: 'topRight' },
+          { row: 1, column: 1 },
+        ],
+        referenceCells: [],
+        dismissedCandidates: [],
+      },
+    ];
+    project.parkedFlosses = [
+      { imageId: 'image-chart', flossId: 'floss-1', cell: { row: 0, column: 0 } },
+      { imageId: 'image-chart', flossId: 'floss-1', cell: { row: 1, column: 1 } },
+      { imageId: 'image-chart', flossId: 'floss-1', cell: { row: 2, column: 2 } },
+      { imageId: 'image-chart', flossId: 'floss-1', cell: { row: 9, column: 9 } },
+      { imageId: 'image-key', flossId: 'floss-1', cell: { row: 0, column: 0 } },
+      { imageId: 'image-chart', flossId: 'missing', cell: { row: 0, column: 0 } },
+    ] as typeof project.parkedFlosses;
+    project.parkingAutoAdvance = true;
+
+    const normalized = normalizeProject(project);
+    expect(normalized.parkedFlosses).toEqual([
+      { imageId: 'image-chart', flossId: 'floss-1', cell: { row: 0, column: 0 } },
+    ]);
+    expect(normalized.parkingAutoAdvance).toBe(true);
+
+    const legacy = { ...createProject('Alt', { id: 'project-legacy' }) } as Partial<typeof project>;
+    delete legacy.parkedFlosses;
+    delete legacy.parkingAutoAdvance;
+    const normalizedLegacy = normalizeProject(legacy as typeof project);
+    expect(normalizedLegacy.parkedFlosses).toEqual([]);
+    expect(normalizedLegacy.parkingAutoAdvance).toBe(false);
+
+    const invalid = {
+      ...createProject('Ungültig', { id: 'project-invalid' }),
+      parkingAutoAdvance: 'yes' as unknown as boolean,
+    };
+    expect(normalizeProject(invalid).parkingAutoAdvance).toBe(false);
+  });
+
   it('normalizes colored chart settings for existing and invalid projects', () => {
     const project = createProject('Chartfarben', { id: 'project-1' });
     const legacy = { ...project } as Partial<typeof project>;

@@ -23,6 +23,7 @@
     type Floss,
     type FlossBrandId,
     type FlossInput,
+    type ParkedFloss,
     type StitchTypeId,
   } from '../../domain/project/model';
   import { t } from '../../lib/i18n.svelte';
@@ -48,6 +49,11 @@
     onOpenKeyExtraction?: () => void;
     onCollapse?: () => void;
     allowDeselect?: boolean;
+    parkedFlosses?: ParkedFloss[];
+    parkingEnabled?: boolean;
+    activeTab?: 'flosses' | 'parked';
+    onTabChange?: (tab: 'flosses' | 'parked') => void;
+    onUnparkFloss?: (imageId: string, flossId: string) => void;
   }
 
   let {
@@ -62,6 +68,11 @@
     onOpenKeyExtraction,
     onCollapse,
     allowDeselect = false,
+    parkedFlosses = [],
+    parkingEnabled = false,
+    activeTab = 'flosses',
+    onTabChange,
+    onUnparkFloss,
   }: Props = $props();
 
   let newStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
@@ -118,6 +129,13 @@
     flosses.find((floss) => floss.id === editingIconId) ?? null,
   );
   const extractedIconCount = $derived(flosses.filter((floss) => floss.symbolIcon).length);
+  const parkedEntries = $derived(
+    parkedFlosses.flatMap((parked) => {
+      const floss = flosses.find((candidate) => candidate.id === parked.flossId);
+      return floss ? [{ parked, floss }] : [];
+    }),
+  );
+  const effectiveTab = $derived(parkingEnabled && activeTab === 'parked' ? 'parked' : 'flosses');
   let editStitchType = $state<StitchTypeId>(DEFAULT_STITCH_TYPE);
   let editCount = $state(String(DEFAULT_FLOSS_COUNT));
   let editCount2 = $state(String(DEFAULT_FLOSS_COUNT));
@@ -327,6 +345,20 @@
   }
 </script>
 
+{#snippet flossIcon(floss: Floss)}
+  <span class="floss-icon" aria-hidden="true">
+    {#if floss.symbolId}
+      <StitchSymbolSvg symbolId={floss.symbolId} class="floss-vector-icon" />
+    {:else if floss.symbolColor}
+      <FlossColorSwatch color={floss.symbolColor} />
+    {:else if floss.symbolIcon}
+      <img class="floss-symbol-icon" src={floss.symbolIcon} alt="" />
+    {:else}
+      {getFlossIconText(floss)}
+    {/if}
+  </span>
+{/snippet}
+
 {#snippet flossActionButtons(floss: Floss, labelled: boolean)}
   <button
     class={labelled ? 'button button-small' : 'button button-ghost button-small icon-button'}
@@ -370,33 +402,37 @@
 
 <aside class="floss-sidebar" aria-labelledby="floss-heading">
   <div class="sidebar-header">
-    <h2 id="floss-heading">{t('Garne')}</h2>
+    <h2 id="floss-heading">
+      {effectiveTab === 'parked' ? t('Geparkte Garne') : t('Garne')}
+    </h2>
     <div class="sidebar-header-actions">
-      <button
-        class="button button-ghost button-small icon-button"
-        type="button"
-        onclick={exportExtractedIcons}
-        disabled={extractedIconCount === 0}
-        aria-label={t('Extrahierte Icons exportieren')}
-        title={extractedIconCount === 0
-          ? t('Keine extrahierten Icons vorhanden')
-          : t('Extrahierte Icons als JSON für den Vektor-Workflow exportieren')}
-      >
-        <Icon name="download" />
-      </button>
-      <span
-        class="floss-count"
-        title={visibleFlosses.length === flosses.length
-          ? t('{count} Garne', { count: flosses.length })
-          : t('{visible} von {total} Garnen sichtbar', {
-              visible: visibleFlosses.length,
-              total: flosses.length,
-            })}
-      >
-        {visibleFlosses.length === flosses.length
-          ? flosses.length
-          : `${visibleFlosses.length} / ${flosses.length}`}
-      </span>
+      {#if effectiveTab === 'flosses'}
+        <button
+          class="button button-ghost button-small icon-button"
+          type="button"
+          onclick={exportExtractedIcons}
+          disabled={extractedIconCount === 0}
+          aria-label={t('Extrahierte Icons exportieren')}
+          title={extractedIconCount === 0
+            ? t('Keine extrahierten Icons vorhanden')
+            : t('Extrahierte Icons als JSON für den Vektor-Workflow exportieren')}
+        >
+          <Icon name="download" />
+        </button>
+        <span
+          class="floss-count"
+          title={visibleFlosses.length === flosses.length
+            ? t('{count} Garne', { count: flosses.length })
+            : t('{visible} von {total} Garnen sichtbar', {
+                visible: visibleFlosses.length,
+                total: flosses.length,
+              })}
+        >
+          {visibleFlosses.length === flosses.length
+            ? flosses.length
+            : `${visibleFlosses.length} / ${flosses.length}`}
+        </span>
+      {/if}
       {#if onCollapse}
         <button
           class="button button-small sidebar-collapse-button"
@@ -412,11 +448,88 @@
     </div>
   </div>
 
-  {#if actionMessage}
-    <p class="floss-status" role="status" aria-live="polite">{actionMessage}</p>
+  {#if parkingEnabled}
+    <div class="sidebar-tabs" role="group" aria-label={t('Garne und geparkte Garne')}>
+      <button
+        class={effectiveTab === 'flosses' ? 'sidebar-tab active' : 'sidebar-tab'}
+        type="button"
+        aria-pressed={effectiveTab === 'flosses'}
+        onclick={() => onTabChange?.('flosses')}
+      >
+        {t('Garne')}
+      </button>
+      <button
+        class={effectiveTab === 'parked' ? 'sidebar-tab active' : 'sidebar-tab'}
+        type="button"
+        aria-pressed={effectiveTab === 'parked'}
+        onclick={() => onTabChange?.('parked')}
+      >
+        {t('Geparkt')}
+        <span class="tab-count">{parkedEntries.length}</span>
+      </button>
+    </div>
   {/if}
 
-  <section class="add-section">
+  {#if effectiveTab === 'parked'}
+    {#if parkedEntries.length === 0}
+      <p class="empty-state">{t('Keine Garne geparkt.')}</p>
+      <p class="parking-empty-hint">
+        {t('Im Markieren-Schritt den Parkmodus aktivieren und ein unmarkiertes Kästchen des aktiven Garns antippen.')}
+      </p>
+    {:else}
+      <ul class="parked-list">
+        {#each parkedEntries as { parked, floss } (`${parked.imageId}:${parked.flossId}`)}
+          <li class={activeFlossId === floss.id ? 'parked-item active' : 'parked-item'}>
+            <button
+              class="parked-select"
+              type="button"
+              aria-pressed={activeFlossId === floss.id}
+              onclick={() => onSelect?.(floss.id)}
+              title={allowDeselect && activeFlossId === floss.id
+                ? t('Garn abwählen')
+                : t('Garn auswählen')}
+            >
+              {@render flossIcon(floss)}
+              <span class="floss-info">
+                <span class="floss-stitch">
+                  {getStitchTypeLabel(floss.stitchType)} · <StrandCount count={floss.count} />
+                </span>
+                <span class="floss-number">
+                  {getFlossBrandLabel(floss.brand)}{getFlossNumberLabel(floss)
+                    ? ` · ${getFlossNumberLabel(floss)}`
+                    : ''}
+                </span>
+                <span class="floss-assigned">
+                  {t('Zeile {row} · Spalte {column}', {
+                    row: parked.cell.row + 1,
+                    column: parked.cell.column + 1,
+                  })}
+                </span>
+              </span>
+            </button>
+            {#if onUnparkFloss}
+              <button
+                class="button button-ghost button-small icon-button parked-remove"
+                type="button"
+                onclick={() => onUnparkFloss(parked.imageId, parked.flossId)}
+                aria-label={t('Parken für {floss} aufheben', {
+                  floss: getFlossActionName(floss),
+                })}
+                title={t('Parken aufheben')}
+              >
+                <Icon name="close" />
+              </button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  {:else}
+    {#if actionMessage}
+      <p class="floss-status" role="status" aria-live="polite">{actionMessage}</p>
+    {/if}
+
+    <section class="add-section">
     <button
       class={addFormOpen
         ? 'button button-small add-toggle'
@@ -587,17 +700,7 @@
                 ? t('Garn abwählen')
                 : t('Garn auswählen')}
             >
-              <span class="floss-icon" aria-hidden="true">
-                {#if floss.symbolId}
-                  <StitchSymbolSvg symbolId={floss.symbolId} class="floss-vector-icon" />
-                {:else if floss.symbolColor}
-                  <FlossColorSwatch color={floss.symbolColor} />
-                {:else if floss.symbolIcon}
-                  <img class="floss-symbol-icon" src={floss.symbolIcon} alt="" />
-                {:else}
-                  {getFlossIconText(floss)}
-                {/if}
-              </span>
+              {@render flossIcon(floss)}
               <span class="floss-info">
                 <span class="floss-stitch">
                   {getStitchTypeLabel(floss.stitchType)} · <StrandCount count={floss.count} />
@@ -642,6 +745,7 @@
         </li>
       {/each}
     </ul>
+  {/if}
   {/if}
 
   {#if pendingDelete}
@@ -758,6 +862,111 @@
   .sidebar-collapse-button {
     border-color: var(--color-accent);
     color: var(--color-text);
+  }
+
+  .sidebar-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+    padding: 0.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+  }
+
+  .sidebar-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.2rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: calc(var(--radius-sm) - 1px);
+    background: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .sidebar-tab.active {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
+
+  .sidebar-tab:focus-visible,
+  .parked-select:focus-visible,
+  .parked-remove:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .tab-count {
+    display: inline-grid;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    place-content: center;
+    padding: 0 var(--space-1);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 22%);
+    font-size: var(--font-size-xs);
+  }
+
+  .sidebar-tab:not(.active) .tab-count {
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+  }
+
+  .parking-empty-hint {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    line-height: 1.4;
+  }
+
+  .parked-list {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0.15rem 0.3rem 0.15rem 0.2rem;
+    list-style: none;
+  }
+
+  .parked-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.4rem var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+  }
+
+  .parked-item.active {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 1px var(--color-accent);
+  }
+
+  .parked-select {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .parked-remove {
+    color: var(--color-text-muted);
   }
 
   .floss-count {
@@ -1097,6 +1306,12 @@
   }
 
   @media (pointer: coarse) {
+    .sidebar-tab,
+    .parked-select,
+    .parked-remove {
+      min-height: 2.75rem;
+    }
+
     .list-tools .input {
       min-height: 2.75rem;
       font-size: var(--font-size-md);

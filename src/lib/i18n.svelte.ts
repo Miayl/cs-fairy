@@ -641,6 +641,25 @@ const EN: Record<string, string> = {
     'Mark 3/4 stitches as split triangles at the clicked cell corner',
   'In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.':
     'Click the corner area of a cell (e.g. top left) to mark the triangle at that corner finished or toggle the mark. Right-click removes a marked triangle.',
+  Parken: 'Park',
+  Geparkt: 'Parked',
+  'Geparkte Garne': 'Parked flosses',
+  'Garne und geparkte Garne': 'Flosses and parked flosses',
+  'Parkmodus: ein unmarkiertes Kästchen des aktiven Garns antippen, um es zu parken oder den Parkplatz aufzuheben':
+    'Park mode: tap an unmarked cell of the active floss to park it or remove the parking spot',
+  'Zum Parken zuerst ein Garn auswählen': 'Select a floss first to park it',
+  'Geparktes Garn automatisch weiterrücken': 'Advance parked floss automatically',
+  'Geparktes Garn nach dem Markieren automatisch zur nächsten freien Zelle desselben Garns weiterrücken':
+    'After marking, automatically advance the parked floss to the next free cell of the same floss',
+  'Im Parkmodus ein unmarkiertes Kästchen des aktiven Garns antippen, um es zu parken oder den Parkplatz aufzuheben.':
+    'In park mode, tap an unmarked cell of the active floss to park it or remove the parking spot.',
+  'geparktes Garn': 'parked floss',
+  'Keine Garne geparkt.': 'No flosses parked.',
+  'Im Markieren-Schritt den Parkmodus aktivieren und ein unmarkiertes Kästchen des aktiven Garns antippen.':
+    'Activate park mode in the Marking step and tap an unmarked cell of the active floss.',
+  'Zeile {row} · Spalte {column}': 'Row {row} · column {column}',
+  'Parken für {floss} aufheben': 'Unpark {floss}',
+  'Parken aufheben': 'Unpark',
   'fertig markiert': 'finished',
   'Kästchen des aktiven Garns': 'Cells of the active floss',
   'Kein Garn aktiv': 'No active floss',
