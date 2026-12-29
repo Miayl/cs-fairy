@@ -45,7 +45,6 @@
     onUnmarkCells: (imageId: string, cells: GridCellRef[]) => void;
     onToggleParkedCell: (imageId: string, flossId: string, cell: GridCellRef) => void;
     onSetParkingAutoAdvance: (enabled: boolean) => void;
-    onOpenParkedList?: () => void;
     onActivateFloss?: (flossId: string) => void;
     onSelectedImageChange?: (imageId: string | null) => void;
     onOpenImages?: () => void;
@@ -72,7 +71,6 @@
     onUnmarkCells,
     onToggleParkedCell,
     onSetParkingAutoAdvance,
-    onOpenParkedList,
     onActivateFloss,
     onSelectedImageChange,
     onOpenImages,
@@ -379,17 +377,6 @@
           <Icon name="pin" />
           {t('Parken')}
         </button>
-        {#if onOpenParkedList}
-          <button
-            class="button button-small"
-            type="button"
-            onclick={onOpenParkedList}
-            title={t('Geparkte Garne anzeigen')}
-          >
-            <Icon name="pin" />
-            {t('Geparkt ({count})', { count: selectedParkedFlosses.length })}
-          </button>
-        {/if}
         <button
           class={toolMode === 'area' ? 'button button-small active-toggle' : 'button button-small'}
           type="button"

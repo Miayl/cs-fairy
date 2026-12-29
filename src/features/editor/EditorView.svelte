@@ -451,11 +451,6 @@
     markingImageId = imageId;
   }
 
-  function openParkedFlosses(): void {
-    flossSidebarTab = 'parked';
-    flossSidebarOpen = true;
-  }
-
   function setKeyFlossCandidates(
     keyImageId: string,
     candidates: KeyFlossCandidate[],
@@ -1053,7 +1048,6 @@
                 onUnmarkCells={unmarkGridCells}
                 onToggleParkedCell={toggleParkedCell}
                 onSetParkingAutoAdvance={setParkingAutoAdvance}
-                onOpenParkedList={openParkedFlosses}
                 onActivateFloss={activateFloss}
                 onSelectedImageChange={setMarkingImageId}
                 onOpenImages={() => selectStep('images')}

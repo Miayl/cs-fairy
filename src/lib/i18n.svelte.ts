@@ -643,13 +643,11 @@ const EN: Record<string, string> = {
     'Click the corner area of a cell (e.g. top left) to mark the triangle at that corner finished or toggle the mark. Right-click removes a marked triangle.',
   Parken: 'Park',
   Geparkt: 'Parked',
-  'Geparkt ({count})': 'Parked ({count})',
   'Geparkte Garne': 'Parked flosses',
   'Garne und geparkte Garne': 'Flosses and parked flosses',
   'Parkmodus: ein unmarkiertes Kästchen des aktiven Garns antippen, um es zu parken oder den Parkplatz aufzuheben':
     'Park mode: tap an unmarked cell of the active floss to park it or remove the parking spot',
   'Zum Parken zuerst ein Garn auswählen': 'Select a floss first to park it',
-  'Geparkte Garne anzeigen': 'Show parked flosses',
   'Geparktes Garn automatisch weiterrücken': 'Advance parked floss automatically',
   'Geparktes Garn nach dem Markieren automatisch zur nächsten freien Zelle desselben Garns weiterrücken':
     'After marking, automatically advance the parked floss to the next free cell of the same floss',

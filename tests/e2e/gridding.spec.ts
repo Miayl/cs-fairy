@@ -3704,13 +3704,9 @@ test('parks flosses, switches sidebar tabs and advances parked flosses automatic
 
   await clickMarkingCell(0, 2);
   await expect(markingViewer.locator('.cell-parked-marker')).toHaveCount(1);
-  const parkedToolbarButton = markingViewer.getByRole('button', {
-    name: 'Geparkt (1)',
-    exact: true,
-  });
-  await parkedToolbarButton.click();
   const parkedTab = page.locator('.sidebar-tab').nth(1);
   const flossesTab = page.locator('.sidebar-tab').nth(0);
+  await parkedTab.click();
   await expect(parkedTab).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.parked-item')).toHaveCount(1);
   await expect(page.locator('.parked-item')).toContainText('Zeile 1 · Spalte 3');
@@ -3730,7 +3726,7 @@ test('parks flosses, switches sidebar tabs and advances parked flosses automatic
   await expect(markingViewer.locator('.cell-parked-marker')).toHaveCount(1);
   await clickMarkingCell(0, 2);
   await expect(markingViewer.locator('.cell-parked-marker')).toHaveCount(1);
-  await parkedToolbarButton.click();
+  await parkedTab.click();
   await expect(page.locator('.parked-item')).toContainText('Zeile 1 · Spalte 3');
 
   await markingViewer.locator('.toolbar-options summary').click();

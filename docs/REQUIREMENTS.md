@@ -467,8 +467,7 @@ step 2).
   diamond marker on the selected chart image; tapping another valid cell moves
   the parking spot and tapping the same cell removes it. Parked flosses are
   listed per chart in the **Garne / Geparkt** switch of the floss sidebar with
-  row/column position, selection and unpark action; the toolbar **Geparkt (n)**
-  button opens that view directly. Removing a floss, image, assignment or grid
+  row/column position, selection and unpark action. Removing a floss, image, assignment or grid
   cells cleans up invalid parking entries, and parking is undoable and part of
   export/sync. An optional setting **Advance parked floss automatically**
   (off by default) moves a parked floss after its cell is marked to the next

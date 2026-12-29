@@ -30,7 +30,6 @@
     onUnmarkCells: (imageId: string, cells: GridCellRef[]) => void;
     onToggleParkedCell: (imageId: string, flossId: string, cell: GridCellRef) => void;
     onSetParkingAutoAdvance: (enabled: boolean) => void;
-    onOpenParkedList?: () => void;
     onActivateFloss?: (flossId: string) => void;
     onSelectedImageChange?: (imageId: string | null) => void;
     onOpenImages?: () => void;
@@ -57,7 +56,6 @@
     onUnmarkCells,
     onToggleParkedCell,
     onSetParkingAutoAdvance,
-    onOpenParkedList,
     onActivateFloss,
     onSelectedImageChange,
     onOpenImages,
@@ -86,7 +84,6 @@
     {onUnmarkCells}
     {onToggleParkedCell}
     {onSetParkingAutoAdvance}
-    {onOpenParkedList}
     {onActivateFloss}
     {onSelectedImageChange}
     {onOpenImages}
