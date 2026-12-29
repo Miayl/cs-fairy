@@ -64,7 +64,9 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   client registers it manually (CSP-safe, production only). Updates use
   `registerType: 'prompt'` with `skipWaiting: false` and `clientsClaim: true`:
   a waiting worker is offered in an in-app banner and activates/reloads only
-  after **Reload now**.
+  after **Reload now**. Update checks run at startup, when the app returns to
+  the foreground or reconnects (throttled to once every 15 minutes), and every
+  30 minutes while visible and online.
 - Build variant (`src/lib/pwa/config.ts`): without Supabase env **Cross Stitch
   Fairy Local** (purple icons), with both env values **Cross Stitch Fairy
   Cloud** (blue icons). Manifest name and short name match; icons live under

@@ -1,4 +1,19 @@
+import { PwaUpdateChecker, type UpdateCheckEnvironment } from './update-check';
+
 type UpdateServiceWorker = (reloadPage?: boolean) => Promise<void>;
+
+function createBrowserUpdateCheckEnvironment(): UpdateCheckEnvironment {
+  return {
+    now: () => Date.now(),
+    isVisible: () => document.visibilityState === 'visible',
+    isOnline: () => navigator.onLine,
+    addVisibilityListener: (listener) => document.addEventListener('visibilitychange', listener),
+    addOnlineListener: (listener) => window.addEventListener('online', listener),
+    setTimeout: (callback, delayMs) => window.setTimeout(callback, delayMs),
+    clearTimeout: (handle) => window.clearTimeout(handle),
+    onError: (error) => console.error('PWA update check failed', error),
+  };
+}
 
 export class PwaUpdateService {
   needRefresh = $state(false);
@@ -18,6 +33,10 @@ export class PwaUpdateService {
           immediate: true,
           onNeedRefresh: () => {
             this.needRefresh = true;
+          },
+          onRegisteredSW: (_swScriptUrl, registration) => {
+            if (!registration) return;
+            new PwaUpdateChecker(registration, createBrowserUpdateCheckEnvironment());
           },
           onRegisterError: (error) => {
             console.error('PWA service worker registration failed', error);
