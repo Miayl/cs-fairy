@@ -25,7 +25,8 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
 - `src/domain` – pure project/grid/floss/marking/statistics/export models and actions.
 - `src/features` – Projects, Editor steps, Language, Theme and Sync UI.
 - `src/lib` – storage, transfer, sync, i18n, crypto, image analysis, PDF/XSD
-  export, security validation and shared type/error helpers.
+  export, changelog helpers, security validation and shared type/error helpers.
+- `src/content` – bundled, bilingual changelog release data.
 - `src/ui` – reusable components (icons, dialog/viewport helpers).
 
 ## Local data & trash
@@ -37,7 +38,10 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   `cs-fairy.selected-chart:<projectId>:<step>` so tab switches/reloads keep
   the selection; Images highlights the last opened chart card. Sidebar and
   legend visibility are local UI preferences (`cs-fairy.show-floss-sidebar`,
-  `cs-fairy.show-legend-images`); narrow/coarse-pointer headers show
+  `cs-fairy.show-legend-images`); the seen changelog version is stored as
+  `cs-fairy.changelog.seen-version` and changelog data is bundled in
+  `src/content/changelog.ts` (no network request). Narrow/coarse-pointer
+  headers show
   language and theme icon dropdowns directly via the `DisplayMenu`, and editor
   toolbars stay sticky with collapsible hint sections.
 - **Stores (`APP_DATABASE_VERSION = 5`):** `projects`, `projectHistory`,

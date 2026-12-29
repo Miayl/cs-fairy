@@ -57,6 +57,7 @@ yarn preview   # serve dist/ locally
 - **Languages:** English (default) and German via header flag buttons.
 - **Appearance:** Dark (default) and light via header sun/moon buttons.
 - **Help:** A `?` button in the header opens the language-matching wiki user guide for the project overview or the active editor step.
+- **Changelog:** The footer version opens a bundled, bilingual changelog dialog with the current release highlighted and older releases collapsible; it works offline and shows a small new-changes indicator after version updates.
 - **Sync & backups:** optional Supabase sync with conflict resolution and
   `.csfairy` export/import.
 - **PWA & offline:** installable standalone app; app shell, OCR assets and HEIC

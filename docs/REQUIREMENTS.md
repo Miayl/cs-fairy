@@ -92,6 +92,13 @@ initially on Firefox and Chromium-based browsers.
   `role="status"` with `aria-live="polite"`; errors use `role="alert"` with
   `aria-live="assertive"`.
 - **Every input is saved.**
+- **Changelog:** The footer version button opens a bundled, bilingual changelog
+  dialog with the current release expanded and highlighted, older releases
+  collapsible, localized dates, changes grouped by added/improved/fixed, and
+  links to the matching commit and GitHub releases. It works offline without
+  network requests. After a version change since the locally stored seen
+  version, a dot marks the footer button until opened. The current
+  `package.json` version must have a changelog entry (unit-tested).
 - **PWA & offline:** Production builds ship a web app manifest and service
   worker. Builds without Supabase configuration are named **Cross Stitch Fairy
   Local** (purple icon with LOCAL badge); builds with
@@ -471,7 +478,8 @@ step 2).
   cells cleans up invalid parking entries, and parking is undoable and part of
   export/sync. An optional setting **Advance parked floss automatically**
   (off by default) moves a parked floss after its cell is marked to the next
-  unmarked assigned cell in column-major order, or removes the parked state
+  unmarked assigned cell in row-major order (left to right within a row,
+  then top to bottom), or removes the parked state
   when no such cell remains.
 
 ## 5. Statistics

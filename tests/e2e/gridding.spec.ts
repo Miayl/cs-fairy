@@ -505,7 +505,9 @@ test('links to the GitHub repository and shows the build version in projects and
     }
   ).version;
   const escapedVersion = packageVersion.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const versionPattern = new RegExp(`^v${escapedVersion} · (?:[0-9a-f]{7}(?:-dirty)?|local)$`);
+  const versionPattern = new RegExp(
+    `^\\s*v${escapedVersion} · (?:[0-9a-f]{7}(?:-dirty)?|local)\\s*$`,
+  );
 
   await page.goto('/');
   const projectLink = page.getByRole('link', { name: 'Quellcode auf GitHub', exact: true });
@@ -519,15 +521,21 @@ test('links to the GitHub repository and shows the build version in projects and
     new RegExp(`^Version ${escapedVersion} · Commit `),
   );
   const projectVersionText = (await projectVersion.textContent()) ?? '';
-  const projectVersionHref = await projectVersion.getAttribute('href');
-  if (projectVersionHref) {
-    await expect(projectVersion).toHaveAttribute(
+  expect(await projectVersion.evaluate((element) => element.tagName)).toBe('BUTTON');
+  await projectVersion.click();
+  const changelogDialog = page.getByRole('dialog', { name: 'Was ist neu?' });
+  await expect(changelogDialog).toBeVisible();
+  const commitLink = changelogDialog.locator('.changelog-build-info a');
+  if ((await commitLink.count()) > 0) {
+    await expect(commitLink).toHaveAttribute(
       'href',
       /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/commit\/[0-9a-f]{40}$/,
     );
-    await expect(projectVersion).toHaveAttribute('target', '_blank');
-    await expect(projectVersion).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(commitLink).toHaveAttribute('target', '_blank');
+    await expect(commitLink).toHaveAttribute('rel', 'noopener noreferrer');
   }
+  await page.keyboard.press('Escape');
+  await expect(changelogDialog).not.toBeVisible();
 
   await createProjectWithChart(page, 'E2E-GitHubLink');
   const editorLink = page.getByRole('link', { name: 'Quellcode auf GitHub', exact: true });
@@ -536,7 +544,7 @@ test('links to the GitHub repository and shows the build version in projects and
   const editorVersion = page.locator('.editor-footer .app-version');
   await expect(editorVersion).toHaveText(versionPattern);
   await expect(editorVersion).toHaveText(projectVersionText);
-  expect(await editorVersion.getAttribute('href')).toBe(projectVersionHref);
+  expect(await editorVersion.evaluate((element) => element.tagName)).toBe('BUTTON');
 });
 
 test('links context-aware user guides from projects and every editor step', async ({ page }) => {
