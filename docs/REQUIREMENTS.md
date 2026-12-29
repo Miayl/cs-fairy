@@ -633,11 +633,11 @@ step 2).
     are marked dashed vermilion (colorblind-friendly
     Okabe-Ito-based palette); a color legend explains the colors. The
     **Remove** mode removes assigned cells again from the
-    active floss by click (including detection reference; remaining cells can
-    appear as candidates again). Right-clicking an assigned
-    cell or triangle removes the assignment directly (via the respective
-    floss, also without an active mode and for another floss) in an undoable
-    action.
+    active floss by click (including detection reference); removed cells are
+    dismissed as candidates for that floss so they do not immediately reappear.
+    Right-clicking an assigned cell or triangle removes the assignment directly
+    (via the respective floss, also without an active mode and for another
+    floss) in an undoable action.
   - **Flosses & sidebar:** Create, edit and delete (with prior
     confirmation, including a note about associated cells deleted as well) with stitch type,
     strand count (default 2, only whole numbers ≥ 1, 0 not allowed), brand
