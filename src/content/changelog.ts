@@ -13,6 +13,28 @@ export const CHANGELOG_CATEGORIES: readonly ChangelogCategoryId[] = ['added', 'i
 /** Newest release first. Keep the current package.json version at the top. */
 export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
   {
+    version: '1.5.1',
+    date: '2026-12-29',
+    changes: {
+      en: {
+        added: [
+          'In-app changelog: click the version in the footer to see bundled, bilingual release notes with a new-changes indicator.',
+        ],
+        fixed: [
+          'Automatic parking advance now moves to the next unmarked assigned cell to the right first, then to the next row.',
+        ],
+      },
+      de: {
+        added: [
+          'Changelog in der App: Klick im Footer auf die Version, um die mitgelieferten zweisprachigen Änderungen mit Hinweis auf neue Versionen zu sehen.',
+        ],
+        fixed: [
+          'Das automatische Weiterrücken geparkter Garne springt jetzt zuerst nach rechts zum nächsten unmarkierten zugeordneten Kästchen und dann in die nächste Zeile.',
+        ],
+      },
+    },
+  },
+  {
     version: '1.5.0',
     date: '2026-12-29',
     changes: {
