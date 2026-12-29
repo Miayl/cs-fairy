@@ -3,6 +3,7 @@
   import ProjectsView from './features/projects/ProjectsView.svelte';
   import SyncConflictDialog from './features/sync/SyncConflictDialog.svelte';
   import PwaUpdateBanner from './ui/PwaUpdateBanner.svelte';
+  import { pwaUpdateService } from './lib/pwa/update.svelte';
   import { IndexedDbProjectRepository } from './lib/storage/indexed-db-project-repository';
   import { SupabaseSyncService } from './lib/sync/supabase-sync-service.svelte';
   import { IndexedDbSyncOutbox } from './lib/sync/sync-outbox';
@@ -27,6 +28,10 @@
   function handleConflictResolved(projectId: string) {
     if (selectedProjectId === projectId) selectedProjectId = null;
   }
+
+  $effect(() => {
+    if (selectedProjectId === null) pwaUpdateService.showPromptOnProjectsOverview();
+  });
 </script>
 
 {#if selectedProjectId}
