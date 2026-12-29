@@ -7,6 +7,9 @@
   "engines": {
     "node": ">=22"
   },
+  "resolutions": {
+    "**/glob": "15.0.19"
+  },
   "scripts": {
     "dev": "node scripts/sync-ocr-assets.mjs && vite",
     "build": "node scripts/sync-ocr-assets.mjs && vite build",
