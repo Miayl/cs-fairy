@@ -402,6 +402,17 @@ const EN: Record<string, string> = {
     'Open the browser menu and choose “Install app” or “Add to Home screen”. On Windows you can also pin the app to the taskbar.',
   'Version {version} · Commit {commit} auf GitHub öffnen':
     'Version {version} · Commit {commit} on GitHub',
+  'Version {version} · Commit {commit} – Änderungen anzeigen':
+    'Version {version} · Commit {commit} – show changes',
+  'Version {version} · Commit {commit} – neue Änderungen anzeigen':
+    'Version {version} · Commit {commit} – show new changes',
+  'Was ist neu?': "What's new?",
+  'Änderungen in aktuellen und früheren Versionen.': 'Changes in current and previous versions.',
+  'Diese Version': 'This version',
+  Neu: 'Added',
+  Verbessert: 'Improved',
+  Behoben: 'Fixed',
+  'Alle Releases auf GitHub': 'All releases on GitHub',
   'Auf GitHub Pages werden Projekte nur lokal in diesem Browser gespeichert.':
     'On GitHub Pages, projects are stored only locally in this browser.',
   'Lokale Daten sichern': 'Keep local data safe',

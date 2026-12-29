@@ -189,11 +189,10 @@ function findNextParkingCell(
         const key = gridCellBaseKey(cell);
         return key !== currentKey && !markedBaseKeys.has(key);
       })
-      .sort((left, right) => left.column - right.column || left.row - right.row)
+      .sort((left, right) => left.row - right.row || left.column - right.column)
       .find(
         (cell) =>
-          cell.column > current.column ||
-          (cell.column === current.column && cell.row > current.row),
+          cell.row > current.row || (cell.row === current.row && cell.column > current.column),
       ) ?? null
   );
 }

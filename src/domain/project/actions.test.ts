@@ -2473,9 +2473,9 @@ describe('transitionProject', () => {
           flossId: 'floss-1',
           cells: [
             { row: 1, column: 0 },
+            { row: 1, column: 1 },
+            { row: 1, column: 2 },
             { row: 2, column: 0 },
-            { row: 0, column: 1 },
-            { row: 0, column: 2 },
           ],
           referenceCells: [],
           dismissedCandidates: [],
@@ -2513,28 +2513,28 @@ describe('transitionProject', () => {
       cell: { row: 1, column: 0 },
     }).project;
     expect(afterFirst.parkedFlosses).toEqual([
-      { imageId: 'image-1', flossId: 'floss-1', cell: { row: 2, column: 0 } },
+      { imageId: 'image-1', flossId: 'floss-1', cell: { row: 1, column: 1 } },
     ]);
     const afterSecond = transitionProject(afterFirst, {
       type: 'toggleMarkedCell',
       imageId: 'image-1',
-      cell: { row: 2, column: 0 },
+      cell: { row: 1, column: 1 },
     }).project;
     expect(afterSecond.parkedFlosses).toEqual([
-      { imageId: 'image-1', flossId: 'floss-1', cell: { row: 0, column: 1 } },
+      { imageId: 'image-1', flossId: 'floss-1', cell: { row: 1, column: 2 } },
     ]);
     const afterThird = transitionProject(afterSecond, {
       type: 'markGridCells',
       imageId: 'image-1',
-      cells: [{ row: 0, column: 1 }],
+      cells: [{ row: 1, column: 2 }],
     }).project;
     expect(afterThird.parkedFlosses).toEqual([
-      { imageId: 'image-1', flossId: 'floss-1', cell: { row: 0, column: 2 } },
+      { imageId: 'image-1', flossId: 'floss-1', cell: { row: 2, column: 0 } },
     ]);
     const afterLast = transitionProject(afterThird, {
       type: 'toggleMarkedCell',
       imageId: 'image-1',
-      cell: { row: 0, column: 2 },
+      cell: { row: 2, column: 0 },
     }).project;
     expect(afterLast.parkedFlosses).toEqual([]);
   });

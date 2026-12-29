@@ -23,7 +23,8 @@ CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`.
      - **minor**: new backwards-compatible features
      - **major**: incompatible changes to project, archive or sync behavior
      - optional prerelease suffix such as `-rc.1`
-  2. Update `package.json` and merge the PR into `main`.
+  2. Update `package.json` and the changelog entry in
+     `src/content/changelog.ts`, then merge the PR into `main`.
   3. The auto-tag workflow runs the release checks and creates/pushes the
      matching annotated tag `v<version>` from that commit; it then dispatches
      the release workflow (see Release steps).
@@ -32,7 +33,10 @@ CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`.
 
 ## Release steps
 
-1. Update `version` in `package.json` in a pull request and merge it into `main`.
+1. Update `version` in `package.json` and add the matching bilingual release
+   entry at the top of `src/content/changelog.ts` (curated user-facing changes
+   grouped into `added`, `improved` and `fixed`) in a pull request and merge it
+   into `main`. Unit tests require an entry for the current package version.
 2. Wait for CI to pass on `main`.
 3. On every push to `main` (and manual `workflow_dispatch`), the auto-tag
    workflow (`auto-tag.yml`) reads `package.json` and exits early if the tag
