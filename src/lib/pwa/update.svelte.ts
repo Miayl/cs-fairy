@@ -35,8 +35,7 @@ export class PwaUpdateService {
           immediate: true,
           onNeedRefresh: () => {
             this.updateAvailable = true;
-            this.promptDeferred = false;
-            this.needRefresh = true;
+            if (!this.promptDeferred) this.needRefresh = true;
           },
           onRegisteredSW: (_swScriptUrl, registration) => {
             if (!registration) return;
