@@ -185,6 +185,17 @@ test('shows the update prompt and reloads only after confirmation', async ({ pag
 
     await page.reload();
     await expect(page.getByText('New version available', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Later', exact: true }).click();
+    await expect(page.getByText('New version available', { exact: true })).toHaveCount(0);
+
+    await page.getByLabel('Project name').fill('Update-Test');
+    await page.getByRole('button', { name: 'Create project', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Update-Test' })).toBeVisible();
+    await expect(page.getByText('New version available', { exact: true })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Projects', exact: true }).click();
+    await expect(page.getByText('New version available', { exact: true })).toBeVisible();
+
     await page.evaluate(() => {
       (window as TestWindow).__pwaUpdateMarker = 'before-reload';
     });

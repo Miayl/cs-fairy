@@ -108,10 +108,11 @@ initially on Firefox and Chromium-based browsers.
   legend extraction and `.csfairy` export work offline. Supabase API, Auth,
   Storage and Realtime requests are never cached. Updates never reload
   automatically: a status banner offers **Reload now** or **Later**, and the
-  waiting worker activates only after confirmation. Update checks run at
-  startup, when the app returns to the foreground or reconnects (throttled to
-  once every 15 minutes), and every 30 minutes while visible and online.
-  Persistent storage is
+  waiting worker activates only after confirmation. After **Later**, the banner
+  stays hidden until the next app start or until returning to the project
+  overview. Update checks run at startup, when the app returns to the
+  foreground or reconnects (throttled to once every 15 minutes), and every 30
+  minutes while visible and online. Persistent storage is
   requested best-effort via `navigator.storage.persist()`; `.csfairy` exports
   and optional cloud sync remain the backup paths. Push notifications,
   background sync, share target and File System Access API are out of scope.

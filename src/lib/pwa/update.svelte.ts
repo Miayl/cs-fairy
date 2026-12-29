@@ -17,6 +17,8 @@ function createBrowserUpdateCheckEnvironment(): UpdateCheckEnvironment {
 
 export class PwaUpdateService {
   needRefresh = $state(false);
+  private updateAvailable = false;
+  private promptDeferred = false;
   private updateServiceWorker: UpdateServiceWorker | null = null;
   private registration: Promise<void> | null = null;
 
@@ -32,6 +34,8 @@ export class PwaUpdateService {
         this.updateServiceWorker = registerSW({
           immediate: true,
           onNeedRefresh: () => {
+            this.updateAvailable = true;
+            this.promptDeferred = false;
             this.needRefresh = true;
           },
           onRegisteredSW: (_swScriptUrl, registration) => {
@@ -59,6 +63,13 @@ export class PwaUpdateService {
 
   dismiss(): void {
     this.needRefresh = false;
+    this.promptDeferred = this.updateAvailable;
+  }
+
+  showPromptOnProjectsOverview(): void {
+    if (!this.updateAvailable || !this.promptDeferred) return;
+    this.promptDeferred = false;
+    this.needRefresh = true;
   }
 }
 
