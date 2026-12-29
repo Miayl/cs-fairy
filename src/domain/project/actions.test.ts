@@ -1534,7 +1534,13 @@ describe('transitionProject', () => {
       flossId: 'floss-1',
       cells: [{ row: 0, column: 0, part: 'topRight' }],
     }).project;
-    expect(assignmentOf(removedHalf, 'floss-1')).toBeUndefined();
+    expect(assignmentOf(removedHalf, 'floss-1')).toEqual({
+      imageId: chartImage.id,
+      flossId: 'floss-1',
+      cells: [],
+      referenceCells: [],
+      dismissedCandidates: [{ row: 0, column: 0, part: 'topRight' }],
+    });
     expect(assignmentOf(removedHalf, 'floss-2')?.cells).toEqual([
       { row: 0, column: 0, part: 'bottomLeft' },
     ]);
@@ -1672,7 +1678,7 @@ describe('transitionProject', () => {
     ]);
   });
 
-  it('removes assigned cells from a floss and keeps remaining references and dismissals', () => {
+  it('removes assigned cells from a floss and dismisses them as candidates', () => {
     const withImage = transitionProject(baseProject, {
       type: 'addImage',
       image: chartImage,
@@ -1738,7 +1744,11 @@ describe('transitionProject', () => {
           { row: 1, column: 1 },
           { row: 3, column: 3 },
         ],
-        dismissedCandidates: [{ row: 2, column: 2 }],
+        dismissedCandidates: [
+          { row: 2, column: 2 },
+          { row: 0, column: 0 },
+          { row: 4, column: 4 },
+        ],
       },
     ]);
 
@@ -1765,7 +1775,13 @@ describe('transitionProject', () => {
         flossId: 'floss-1',
         cells: [],
         referenceCells: [],
-        dismissedCandidates: [{ row: 2, column: 2 }],
+        dismissedCandidates: [
+          { row: 2, column: 2 },
+          { row: 0, column: 0 },
+          { row: 4, column: 4 },
+          { row: 1, column: 1 },
+          { row: 3, column: 3 },
+        ],
       },
     ]);
 
@@ -1775,13 +1791,21 @@ describe('transitionProject', () => {
       flossId: 'floss-1',
       cells: [{ row: 0, column: 0 }],
     }).project;
-    const deleted = transitionProject(single, {
+    const removedSingle = transitionProject(single, {
       type: 'unassignGridCells',
       imageId: chartImage.id,
       flossId: 'floss-1',
       cells: [{ row: 0, column: 0 }],
     });
-    expect(deleted.project.assignments).toEqual([]);
+    expect(removedSingle.project.assignments).toEqual([
+      {
+        imageId: chartImage.id,
+        flossId: 'floss-1',
+        cells: [],
+        referenceCells: [],
+        dismissedCandidates: [{ row: 0, column: 0 }],
+      },
+    ]);
   });
 
   it('removes the grid together with its image', () => {

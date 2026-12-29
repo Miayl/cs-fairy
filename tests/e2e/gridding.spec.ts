@@ -4843,7 +4843,8 @@ test('removes assigned cells from the active floss in remove mode', async ({ pag
 
   await clickCell(0, 0);
   await expect(page.locator('.cell-assigned')).toHaveCount(1);
-  await expect(page.locator('.candidate-count')).toHaveText('79 Kandidaten');
+  await expect(page.locator('.candidate-count')).toHaveText('78 Kandidaten');
+  await expect(page.locator('.cell-candidate')).toHaveCount(78);
   await expect(page.locator('.floss-item')).toContainText('1 Kästchen');
   await expect(removeButton).toHaveAttribute('aria-pressed', 'true');
 

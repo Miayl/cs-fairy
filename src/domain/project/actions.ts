@@ -691,8 +691,20 @@ export function applyProjectAction(
       ) {
         return;
       }
+      const removedKeys = new Set<string>();
+      for (const cell of [...assignment.cells, ...assignment.referenceCells]) {
+        const key = gridCellKey(cell);
+        if (keysToRemove.has(key)) removedKeys.add(key);
+      }
       assignment.cells = nextCells;
       assignment.referenceCells = nextReferenceCells;
+      for (const cell of validCells) {
+        const key = gridCellKey(cell);
+        if (!removedKeys.has(key)) continue;
+        if (!assignment.dismissedCandidates.some((candidate) => gridCellKey(candidate) === key)) {
+          assignment.dismissedCandidates.push(cell);
+        }
+      }
       if (
         assignment.cells.length === 0 &&
         assignment.referenceCells.length === 0 &&
