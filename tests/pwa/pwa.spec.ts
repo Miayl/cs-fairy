@@ -2,11 +2,15 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
+import { PWA_UPDATE_PROMPT_COOLDOWN_MS } from '../../src/lib/pwa/update-check';
 
 const sampleHeicFixture = fileURLToPath(new URL('../e2e/fixtures/sample.heic', import.meta.url));
 const keyLegendFixture = fileURLToPath(new URL('../e2e/fixtures/key-legend.svg', import.meta.url));
 
-type TestWindow = Window & { __pwaUpdateMarker?: string };
+type TestWindow = Window & {
+  __pwaUpdateMarker?: string;
+  __advanceTime?: (ms: number) => void;
+};
 
 async function waitForServiceWorkerControl(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -185,6 +189,14 @@ test('shows the update prompt and reloads only after confirmation', async ({ pag
 
     await page.reload();
     await expect(page.getByText('New version available', { exact: true })).toBeVisible();
+    await page.evaluate(() => {
+      const realNow = Date.now.bind(Date);
+      let offset = 0;
+      (window as TestWindow).__advanceTime = (ms) => {
+        offset += ms;
+      };
+      Date.now = () => realNow() + offset;
+    });
     await page.getByRole('button', { name: 'Later', exact: true }).click();
     await expect(page.getByText('New version available', { exact: true })).toHaveCount(0);
 
@@ -193,6 +205,14 @@ test('shows the update prompt and reloads only after confirmation', async ({ pag
     await expect(page.getByRole('heading', { name: 'Update-Test' })).toBeVisible();
     await expect(page.getByText('New version available', { exact: true })).toHaveCount(0);
 
+    await page.getByRole('button', { name: 'Projects', exact: true }).click();
+    await expect(page.getByText('New version available', { exact: true })).toHaveCount(0);
+
+    await page.evaluate((ms) => {
+      (window as TestWindow).__advanceTime?.(ms);
+    }, PWA_UPDATE_PROMPT_COOLDOWN_MS);
+    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Update-Test' })).toBeVisible();
     await page.getByRole('button', { name: 'Projects', exact: true }).click();
     await expect(page.getByText('New version available', { exact: true })).toBeVisible();
 

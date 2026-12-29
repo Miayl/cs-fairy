@@ -173,6 +173,30 @@ describe('PwaUpdateChecker', () => {
     await flushMicrotasks();
   });
 
+  it('pauses checks until resumed', async () => {
+    const env = new FakeUpdateEnvironment();
+    const registration = { update: vi.fn(async () => {}) };
+    const checker = new PwaUpdateChecker(registration, env);
+
+    checker.pause();
+    expect(env.timerCount).toBe(0);
+    env.advance(PWA_UPDATE_CHECK_INTERVAL_MS * 2);
+    env.setVisible(false);
+    env.advance(PWA_UPDATE_CHECK_MIN_INTERVAL_MS);
+    env.setVisible(true);
+    env.setOnline(false);
+    env.advance(1);
+    env.setOnline(true);
+    expect(registration.update).not.toHaveBeenCalled();
+    expect(env.timerCount).toBe(0);
+
+    checker.resume();
+    expect(env.timerCount).toBe(1);
+    env.advance(PWA_UPDATE_CHECK_INTERVAL_MS);
+    expect(registration.update).toHaveBeenCalledTimes(1);
+    await flushMicrotasks();
+  });
+
   it('reports update failures without stopping later checks', async () => {
     const env = new FakeUpdateEnvironment();
     const error = new Error('offline');

@@ -1,5 +1,6 @@
 export const PWA_UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 export const PWA_UPDATE_CHECK_MIN_INTERVAL_MS = 15 * 60 * 1000;
+export const PWA_UPDATE_PROMPT_COOLDOWN_MS = 30 * 60 * 1000;
 
 export interface UpdateCheckRegistration {
   update(): Promise<unknown>;
@@ -21,6 +22,7 @@ export interface UpdateCheckEnvironment {
 export class PwaUpdateChecker {
   private timer: number | null = null;
   private inFlight = false;
+  private paused = false;
   private lastCheckedAt: number;
 
   constructor(
@@ -33,8 +35,19 @@ export class PwaUpdateChecker {
     this.scheduleNextCheck();
   }
 
+  pause(): void {
+    this.paused = true;
+    this.clearTimer();
+  }
+
+  resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    this.scheduleNextCheck();
+  }
+
   private canCheck(): boolean {
-    return this.env.isVisible() && this.env.isOnline();
+    return !this.paused && this.env.isVisible() && this.env.isOnline();
   }
 
   private handleVisibilityChange(): void {

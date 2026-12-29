@@ -1,4 +1,8 @@
-import { PwaUpdateChecker, type UpdateCheckEnvironment } from './update-check';
+import {
+  PWA_UPDATE_PROMPT_COOLDOWN_MS,
+  PwaUpdateChecker,
+  type UpdateCheckEnvironment,
+} from './update-check';
 
 type UpdateServiceWorker = (reloadPage?: boolean) => Promise<void>;
 
@@ -19,6 +23,8 @@ export class PwaUpdateService {
   needRefresh = $state(false);
   private updateAvailable = false;
   private promptDeferred = false;
+  private dismissedAt: number | null = null;
+  private updateChecker: PwaUpdateChecker | null = null;
   private updateServiceWorker: UpdateServiceWorker | null = null;
   private registration: Promise<void> | null = null;
 
@@ -39,7 +45,10 @@ export class PwaUpdateService {
           },
           onRegisteredSW: (_swScriptUrl, registration) => {
             if (!registration) return;
-            new PwaUpdateChecker(registration, createBrowserUpdateCheckEnvironment());
+            this.updateChecker = new PwaUpdateChecker(
+              registration,
+              createBrowserUpdateCheckEnvironment(),
+            );
           },
           onRegisterError: (error) => {
             console.error('PWA service worker registration failed', error);
@@ -62,13 +71,20 @@ export class PwaUpdateService {
 
   dismiss(): void {
     this.needRefresh = false;
-    this.promptDeferred = this.updateAvailable;
+    if (!this.updateAvailable) return;
+    this.promptDeferred = true;
+    this.dismissedAt = Date.now();
+    this.updateChecker?.pause();
   }
 
   showPromptOnProjectsOverview(): void {
     if (!this.updateAvailable || !this.promptDeferred) return;
+    const dismissedAt = this.dismissedAt ?? 0;
+    if (Date.now() - dismissedAt < PWA_UPDATE_PROMPT_COOLDOWN_MS) return;
     this.promptDeferred = false;
+    this.dismissedAt = null;
     this.needRefresh = true;
+    this.updateChecker?.resume();
   }
 }
 
