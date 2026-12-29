@@ -14,6 +14,10 @@
 - Keep PR descriptions short and crisp; structure them meaningfully when
   useful for readability.
 
+## Communication
+
+- Always describe what you intend to do before acting.
+
 ## Language
 
 - Code comments, `docs/README.md`, `docs/REQUIREMENTS.md`,
