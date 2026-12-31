@@ -607,9 +607,11 @@ step 2).
     wave points on thick lines and frame blocks (double-click deletes)
     as well as vermilion intersections and free border nodes; newly created
     wave points are selected immediately, and local reset is available.
-  - Non-destructive image straightening via canvas from corners/perspective,
+  - Non-destructive image straightening via tiled canvas from corners/perspective,
     moved thick lines, local waves/curves, intersections,
-    border shifts/waves and warp mesh. Toggleable editable
+    border shifts/waves and warp mesh (preferring a Web Worker with
+    `OffscreenCanvas`, falling back to tiled main-thread rendering; bounded
+    per-tile source crops avoid full-size pixel copies). Toggleable editable
     original view and read-only straightened view; phase tabs remain
     available in the straightened view to return to editing, and the
     straightened
