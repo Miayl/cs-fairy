@@ -232,6 +232,16 @@ initially on Firefox and Chromium-based browsers.
     `service_role` access and the project owner can technically read synced
     images and project data. The CSP only allows the configured Supabase origin
     in `connect-src`; builds without configuration stay at `'self'`.
+    Dev/preview and generated `_headers` add HTTP-only hardening
+    (`frame-ancestors 'none'`, `X-Frame-Options: DENY`, HSTS, `nosniff`,
+    `Referrer-Policy`, `Permissions-Policy`).
+  - **Schema & cleanup hardening:** `supabase/schema.sql` enforces bounded,
+    format-checked project/image/queue metadata (IDs, names, revisions,
+    compressed JSON size, MIME allowlist, file size, SHA-256, user-scoped
+    storage paths, attempts) for direct REST writes. The cleanup Edge Function
+    pins `@supabase/supabase-js@2.121.0` with a Deno lockfile, compares hashed
+    bearer tokens in constant time, drops invalid queue rows, retries failed
+    rows up to 5 attempts and dead-letters/removes them afterwards.
   - **Conflicts/deletions:** Pending local edits are compared against the last
     synced remote base (`cs-fairy.sync-base:<userId>:<projectId>`). If the
     remote project changed or was deleted meanwhile, sync registers a conflict
@@ -271,7 +281,9 @@ initially on Firefox and Chromium-based browsers.
 - Select local image files and add them to the project (at most 50 images per
   project, including chart images and legends; at most 32 MB per image).
   Direct imports enforce file-size, dimension and pixel-count limits before
-  decoding/HEIC conversion.
+  decoding/HEIC conversion, and normalize MIME types through the shared image
+  allowlist (unknown types are rejected; project normalization also drops
+  invalid stored MIME types).
 - Each image can have an optional **display name** (falls back to the original
   file name) and an optional **description/comment**; both can be edited in
   the image card, are kept in the project (archive/sync), shown on the card

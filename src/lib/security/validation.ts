@@ -1,3 +1,5 @@
+import { normalizeImageMimeType } from '../images/image-mime';
+
 export const MAX_INLINE_ICON_DATA_URL_LENGTH = 4 * 1024 * 1024;
 
 const INLINE_ICON_DATA_URL_PATTERN =
@@ -38,5 +40,9 @@ export function isSafeStoragePath(storagePath: unknown, userId: string): storage
 }
 
 export function isSafeImageMimeType(value: unknown): value is string {
-  return typeof value === 'string' && SAFE_IMAGE_MIME_PATTERN.test(value);
+  return (
+    typeof value === 'string' &&
+    SAFE_IMAGE_MIME_PATTERN.test(value) &&
+    normalizeImageMimeType(value) !== null
+  );
 }

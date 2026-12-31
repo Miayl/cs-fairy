@@ -45,6 +45,7 @@ import {
 } from '../../domain/project/model';
 import { normalizeMarkingActivity } from '../../domain/project/statistics';
 import { normalizeXsdImagePositions, sameXsdImagePositions } from '../../domain/project/xsd-layout';
+import { normalizeImageMimeType } from '../images/image-mime';
 import { sanitizeInlineIconDataUrl } from '../security/validation';
 import { getStitchSymbolByCharacter, normalizeStitchSymbolId } from '../symbols/stitch-symbols';
 
@@ -674,13 +675,13 @@ function normalizeProjectImages(value: unknown): ProjectImage[] {
   for (const entry of value) {
     if (typeof entry !== 'object' || entry === null) continue;
     const image = entry as Partial<ProjectImage>;
+    const mimeType = normalizeImageMimeType(image.mimeType);
     if (
       typeof image.id !== 'string' ||
       image.id.length === 0 ||
       (image.kind !== 'chart' && image.kind !== 'key') ||
       typeof image.fileName !== 'string' ||
-      typeof image.mimeType !== 'string' ||
-      image.mimeType.length === 0 ||
+      !mimeType ||
       typeof image.size !== 'number' ||
       !Number.isFinite(image.size) ||
       image.size < 0 ||
@@ -697,7 +698,11 @@ function normalizeProjectImages(value: unknown): ProjectImage[] {
     ) {
       continue;
     }
-    images.push(entry as ProjectImage);
+    images.push(
+      image.mimeType === mimeType
+        ? (entry as ProjectImage)
+        : { ...(entry as ProjectImage), mimeType },
+    );
   }
   return images;
 }
@@ -708,7 +713,8 @@ export function normalizeProject(project: Project): Project {
   const stored = project as StoredProject;
   const rawImages = Array.isArray(stored.images) ? stored.images : [];
   const images = normalizeProjectImages(rawImages);
-  const imagesChanged = images.length !== rawImages.length;
+  const imagesChanged =
+    images.length !== rawImages.length || images.some((image, index) => image !== rawImages[index]);
   const rawFlosses = Array.isArray(stored.flosses)
     ? stored.flosses
     : Array.isArray(stored.threads)

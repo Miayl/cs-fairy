@@ -20,6 +20,7 @@ import { convertHeicToPng, isHeicImage } from '../../lib/images/heic';
 import { readImageHeaderDimensions } from '../../lib/images/image-header';
 import type { ImageImportResult } from '../../lib/images/image-import';
 import { exceedsImageLimits, MAX_IMAGE_FILE_BYTES } from '../../lib/images/image-limits';
+import { normalizeImageMimeType, resolveImageMimeType } from '../../lib/images/image-mime';
 import { readImageDimensions } from '../../lib/images/read-image-dimensions';
 import type { ProjectRepository } from '../../lib/storage/project-repository';
 
@@ -164,12 +165,21 @@ export class ProjectEditorController {
         if (exceedsImageLimits(dimensions.width, dimensions.height)) {
           throw new Error('Image file is too large.');
         }
+        const mimeType = isHeic
+          ? (normalizeImageMimeType(sourceBlob.type) ?? 'image/png')
+          : (resolveImageMimeType(file.type, file.name) ??
+            resolveImageMimeType(sourceBlob.type, file.name));
+        if (!mimeType) {
+          throw new Error('Unsupported image file type.');
+        }
+        const storedBlob =
+          sourceBlob.type === mimeType ? sourceBlob : new Blob([sourceBlob], { type: mimeType });
         const image: ProjectImage = {
           id: createId(),
           kind,
           fileName: file.name,
-          mimeType: sourceBlob.type || file.type || 'application/octet-stream',
-          size: sourceBlob.size,
+          mimeType,
+          size: storedBlob.size,
           width: dimensions.width,
           height: dimensions.height,
           createdAt: new Date().toISOString(),
@@ -180,7 +190,7 @@ export class ProjectEditorController {
             ? await detectChartColorMode(sourceBlob).catch(() => 'monochrome' as const)
             : 'monochrome';
 
-        await this.repository.putImageBlob(image.id, project.id, sourceBlob);
+        await this.repository.putImageBlob(image.id, project.id, storedBlob);
         const added = this.dispatch(
           {
             type: 'addImage',
