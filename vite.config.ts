@@ -6,6 +6,7 @@ import { defineConfig, loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { createPwaManifest, resolvePwaVariant } from './src/lib/pwa/config.ts';
 import { connectSourcesForEnvironment } from './src/lib/security/connect-sources.ts';
+import { assertNoSupabaseSecretsInPublicEnv } from './src/lib/sync/supabase-secret.ts';
 
 function readPackageVersion(): string {
   try {
@@ -56,6 +57,7 @@ function resolveBuildCommit(): { commit: string; commitUrl: string } {
 
 export default defineConfig(({ command, mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env };
+  assertNoSupabaseSecretsInPublicEnv(env);
   const connectSources = connectSourcesForEnvironment(env);
   const devConnectSources =
     command === 'serve' ? `${connectSources} ws://localhost:* ws://127.0.0.1:*` : connectSources;

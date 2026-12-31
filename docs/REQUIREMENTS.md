@@ -246,7 +246,9 @@ initially on Firefox and Chromium-based browsers.
   - **Configuration/secrets:** The Supabase URL and anon/publishable key are
     read exclusively at startup from `VITE_SUPABASE_URL` /
     `VITE_SUPABASE_ANON_KEY` (for example in `.env.local`); they are not
-    stored in `localStorage` and cannot be edited in the UI. The client is
+    stored in `localStorage` and cannot be edited in the UI. Dev/build fail
+    before bundling if any `VITE_*` value contains an `sb_secret_` or
+    service-role key, so secrets never land in the public bundle. The client is
     loaded dynamically only when both values are present and valid; the Cloud
     URL must use HTTPS (HTTP only for localhost) and must not contain
     credentials, query parameters or fragments. On

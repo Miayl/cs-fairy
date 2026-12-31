@@ -91,7 +91,8 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   (`.env.local`); validated, never editable in the UI or stored in
   `localStorage`. Requires HTTPS (HTTP only for localhost) and rejects
   credentials/query/fragment components plus `sb_secret_` and service-role
-  keys. On GitHub Pages
+  keys. Dev/build fail before bundling if any `VITE_*` value contains a secret
+  key, so it cannot be embedded in the public bundle. On GitHub Pages
   (`github.io` / `*.github.io`) the config is ignored and only local mode is
   available (`getCloudSyncAvailability` in `supabase-config.ts`).
 - **Client:** `@supabase/supabase-js` is imported lazily only when config
