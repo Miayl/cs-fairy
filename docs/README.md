@@ -94,7 +94,8 @@ yarn preview   # serve dist/ locally
    **Confirm email** for private use without confirmation mails.
 3. Copy `.env.example` to `.env.local`, set `VITE_SUPABASE_URL` and
    `VITE_SUPABASE_ANON_KEY`, then restart `yarn dev` or rebuild. Never use the
-   service-role/secret key in the app.
+   service-role/secret key in the app; dev/build abort before bundling if a
+   `VITE_*` variable contains one.
 4. Add your app origin under **Authentication → URL Configuration** and sign in
    via the **Synchronisation** dialog.
 5. Deploy the cleanup Edge Function:

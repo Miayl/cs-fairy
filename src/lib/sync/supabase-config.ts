@@ -1,3 +1,5 @@
+import { isSupabaseSecretKey } from './supabase-secret.ts';
+
 export type SupabaseSyncMode = 'local' | 'supabase';
 
 export interface SupabaseSyncConfig {
@@ -28,20 +30,6 @@ function currentHostname(): string {
 const MODE_STORAGE_KEY = 'cs-fairy.sync-mode';
 const ENV_NAMES = 'VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY';
 
-function isSecretKey(key: string): boolean {
-  if (key.startsWith('sb_secret_')) return true;
-  const parts = key.split('.');
-  if (parts.length !== 3) return false;
-  try {
-    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'))) as {
-      role?: unknown;
-    };
-    return payload.role === 'service_role';
-  } catch {
-    return false;
-  }
-}
-
 export function normalizeSupabaseSyncConfig(input: SupabaseSyncConfig): SupabaseSyncConfig {
   const url = input.url.trim().replace(/\/+$/, '');
   const anonKey = input.anonKey.trim();
@@ -71,7 +59,7 @@ export function normalizeSupabaseSyncConfig(input: SupabaseSyncConfig): Supabase
   if (!anonKey) {
     throw new Error('Bitte den Cloud-Anon-Key angeben.');
   }
-  if (isSecretKey(anonKey)) {
+  if (isSupabaseSecretKey(anonKey)) {
     throw new Error(
       'Bitte den Anon-/Publishable-Key verwenden, niemals den Service-Role-/Secret-Key.',
     );
