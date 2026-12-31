@@ -3,7 +3,7 @@ import { getOrientedImageSize } from '../../domain/project/image-rotation';
 import { getErrorMessage } from '../error-message';
 import { exceedsImageLimits } from '../images/image-limits';
 import { computeRectifiedSize, createRectifiedPixelMapper } from './rectify-mapping';
-import { renderRectifiedTiles } from './rectify-tiles';
+import { createCanvasTileSampler, renderRectifiedTiles } from './rectify-tiles';
 import type { RectifyWorkerRequest, RectifyWorkerResponse } from './rectify-worker-protocol';
 
 const workerScope = self as unknown as {
@@ -52,29 +52,7 @@ async function renderRectifiedImageInWorker(
 
     await renderRectifiedTiles(
       mapper,
-      {
-        width: sourceWidth,
-        height: sourceHeight,
-        read(x, y, cropWidth, cropHeight) {
-          if (scratchCanvas.width < cropWidth || scratchCanvas.height < cropHeight) {
-            scratchCanvas.width = Math.max(scratchCanvas.width, cropWidth);
-            scratchCanvas.height = Math.max(scratchCanvas.height, cropHeight);
-          }
-          scratchContext.clearRect(0, 0, cropWidth, cropHeight);
-          scratchContext.drawImage(
-            bitmap,
-            x,
-            y,
-            cropWidth,
-            cropHeight,
-            0,
-            0,
-            cropWidth,
-            cropHeight,
-          );
-          return scratchContext.getImageData(0, 0, cropWidth, cropHeight);
-        },
-      },
+      createCanvasTileSampler(bitmap, sourceWidth, sourceHeight, scratchCanvas, scratchContext),
       {
         write(x, y, tileWidth, tileHeight, data) {
           const imageData = outputContext.createImageData(tileWidth, tileHeight);

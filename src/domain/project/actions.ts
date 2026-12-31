@@ -1358,6 +1358,17 @@ export function applyProjectAction(
             (cell) => cell.row < grid.rows && cell.column < grid.columns,
           );
         }
+        if (Array.isArray(draft.markings)) {
+          for (const marking of draft.markings) {
+            if (marking.imageId !== action.imageId) continue;
+            marking.cells = marking.cells.filter(
+              (cell) => cell.row < grid.rows && cell.column < grid.columns,
+            );
+          }
+          draft.markings = draft.markings.filter(
+            (marking) => marking.imageId !== action.imageId || marking.cells.length > 0,
+          );
+        }
         removeInvalidParkedFlosses(draft);
       }
       break;

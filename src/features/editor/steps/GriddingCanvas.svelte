@@ -870,15 +870,19 @@
             axis,
             lineIndex,
             waveIndex,
-            label: `Wellenpunkt ${axisLabel} ${lineIndex + 1} Nr. ${waveIndex + 1}`,
+            label: t('Wellenpunkt {axis} {line} Nr. {point}', {
+              axis: axisLabel,
+              line: lineIndex + 1,
+              point: waveIndex + 1,
+            }),
             x: imagePoint.x,
             y: imagePoint.y,
           });
         });
       });
     };
-    addHandles('vertical', displayedVerticalMajorWaves, 'vertikal');
-    addHandles('horizontal', displayedHorizontalMajorWaves, 'horizontal');
+    addHandles('vertical', displayedVerticalMajorWaves, t('Vertikal'));
+    addHandles('horizontal', displayedHorizontalMajorWaves, t('Horizontal'));
     return handles;
   });
   const boundaryWaveHandles = $derived.by(() => {
@@ -919,7 +923,10 @@
         handles.push({
           edge,
           waveIndex,
-          label: `Wellenpunkt Rahmen ${BOUNDARY_EDGE_LABELS[edge]} Nr. ${waveIndex + 1}`,
+          label: t('Wellenpunkt Rahmen {edge} Nr. {point}', {
+            edge: t(BOUNDARY_EDGE_LABELS[edge]),
+            point: waveIndex + 1,
+          }),
           x: imagePoint.x,
           y: imagePoint.y,
         });
@@ -961,7 +968,10 @@
         handles.push({
           verticalLineIndex,
           horizontalLineIndex,
-          label: `Kreuzung vertikal ${verticalLineIndex + 1} horizontal ${horizontalLineIndex + 1}`,
+          label: t('Kreuzung vertikal {vertical} horizontal {horizontal}', {
+            vertical: verticalLineIndex + 1,
+            horizontal: horizontalLineIndex + 1,
+          }),
           x: imagePoint.x,
           y: imagePoint.y,
         });
@@ -1013,7 +1023,7 @@
         handles.push({
           edge: 'top',
           lineIndex,
-          label: `Kreuzung oben vertikal ${lineIndex + 1}`,
+          label: t('Kreuzung oben vertikal {line}', { line: lineIndex + 1 }),
           x: point.x,
           y: point.y,
         });
@@ -1029,7 +1039,7 @@
         handles.push({
           edge: 'bottom',
           lineIndex,
-          label: `Kreuzung unten vertikal ${lineIndex + 1}`,
+          label: t('Kreuzung unten vertikal {line}', { line: lineIndex + 1 }),
           x: point.x,
           y: point.y,
         });
@@ -1048,7 +1058,7 @@
         handles.push({
           edge: 'left',
           lineIndex,
-          label: `Kreuzung links horizontal ${lineIndex + 1}`,
+          label: t('Kreuzung links horizontal {line}', { line: lineIndex + 1 }),
           x: point.x,
           y: point.y,
         });
@@ -1064,7 +1074,7 @@
         handles.push({
           edge: 'right',
           lineIndex,
-          label: `Kreuzung rechts horizontal ${lineIndex + 1}`,
+          label: t('Kreuzung rechts horizontal {line}', { line: lineIndex + 1 }),
           x: point.x,
           y: point.y,
         });
@@ -3047,8 +3057,8 @@
               points={segment.stagePoints}
               role="slider"
               aria-label={segment.axis === 'vertical'
-                ? 'Vertikale dicke Linie verschieben'
-                : 'Horizontale dicke Linie verschieben'}
+                ? t('Vertikale dicke Linie verschieben')
+                : t('Horizontale dicke Linie verschieben')}
               aria-valuemin={0}
               aria-valuemax={1}
               aria-valuenow={Number(segment.position.toFixed(6))}
@@ -3131,8 +3141,8 @@
             removeWavePoint(handle.axis, handle.lineIndex, handle.waveIndex);
           }}
           onclick={(event) => event.stopPropagation()}
-          aria-label={`${handle.label} verschieben`}
-          title={`${handle.label} verschieben (Doppelklick löscht)`}
+          aria-label={t('{label} verschieben', { label: handle.label })}
+          title={t('{label} verschieben (Doppelklick löscht)', { label: handle.label })}
         >
           <span class="wave-handle-dot"></span>
         </button>
@@ -3156,8 +3166,8 @@
             removeBoundaryWavePoint(handle.edge, handle.waveIndex);
           }}
           onclick={(event) => event.stopPropagation()}
-          aria-label={`${handle.label} verschieben`}
-          title={`${handle.label} verschieben (Doppelklick löscht)`}
+          aria-label={t('{label} verschieben', { label: handle.label })}
+          title={t('{label} verschieben (Doppelklick löscht)', { label: handle.label })}
         >
           <span class="wave-handle-dot"></span>
         </button>
@@ -3180,8 +3190,8 @@
               handle.horizontalLineIndex,
             )}
           onclick={(event) => event.stopPropagation()}
-          aria-label={`${handle.label} verschieben`}
-          title={`${handle.label} verschieben`}
+          aria-label={t('{label} verschieben', { label: handle.label })}
+          title={t('{label} verschieben', { label: handle.label })}
         >
           <span class="intersection-handle-dot"></span>
         </button>
@@ -3200,8 +3210,8 @@
           onpointerdown={(event) =>
             handleBoundaryPointerDown(event, handle.edge, handle.lineIndex)}
           onclick={(event) => event.stopPropagation()}
-          aria-label={`${handle.label} verschieben`}
-          title={`${handle.label} verschieben`}
+          aria-label={t('{label} verschieben', { label: handle.label })}
+          title={t('{label} verschieben', { label: handle.label })}
         >
           <span class="intersection-handle-dot"></span>
         </button>
@@ -4014,15 +4024,15 @@
   }
   @media (pointer: coarse) {
     .corner-marker {
-      width: 2.5rem;
-      height: 2.5rem;
+      width: 2.75rem;
+      height: 2.75rem;
       font-size: var(--font-size-sm);
     }
 
     .wave-handle,
     .intersection-handle {
-      width: 2.1rem;
-      height: 2.1rem;
+      width: 2.75rem;
+      height: 2.75rem;
     }
   }
 </style>

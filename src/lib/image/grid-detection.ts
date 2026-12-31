@@ -1,16 +1,17 @@
 import {
   type CompleteGridCorners,
-  DEFAULT_GRID_WARP_POINTS,
+  createImageGrid,
   type GridCorners,
+  type ImageGrid,
   isGridComplete,
   MAX_GRID_SIZE,
   MIN_GRID_SIZE,
-  mapGridPoint,
   type NormalizedPoint,
 } from '../../domain/gridding/model';
-import type { ImageRotation } from '../../domain/project/image-rotation';
+import { getOrientedImageSize, type ImageRotation } from '../../domain/project/image-rotation';
 import { loadImageFromBlob } from './image-loading';
-import { createOrientedImageCanvas } from './image-orientation';
+import { createRectifiedPixelMapper } from './rectify-mapping';
+import { createCanvasTileSampler, renderRectifiedTiles } from './rectify-tiles';
 
 export interface GridSizeSuggestion {
   columns: number;
@@ -239,18 +240,40 @@ export function detectGridSizeFromImageData(
   };
 }
 
-function sampleRectifiedImageData(
+function createCornerAnalysisGrid(corners: CompleteGridCorners): ImageGrid {
+  const grid = createImageGrid('grid-analysis');
+  grid.corners = corners;
+  grid.rows = 1;
+  grid.columns = 1;
+  grid.verticalMajorPositions = [];
+  grid.horizontalMajorPositions = [];
+  grid.verticalMajorIndexes = [];
+  grid.horizontalMajorIndexes = [];
+  grid.verticalMajorCurves = [];
+  grid.horizontalMajorCurves = [];
+  grid.verticalMajorWaves = [];
+  grid.horizontalMajorWaves = [];
+  grid.majorLineIntersectionOffsets = [];
+  grid.majorLineBoundaryOffsets = {
+    verticalTop: [],
+    verticalBottom: [],
+    horizontalLeft: [],
+    horizontalRight: [],
+  };
+  grid.majorLineBoundaryWaves = { top: [], bottom: [], left: [], right: [] };
+  return grid;
+}
+
+async function sampleRectifiedImageData(
   image: HTMLImageElement,
   corners: CompleteGridCorners,
   rotation: ImageRotation,
-): { width: number; height: number; data: Uint8ClampedArray } {
-  const oriented = createOrientedImageCanvas(image, rotation);
-  const sourceWidth = oriented.width;
-  const sourceHeight = oriented.height;
-  const sourceData = oriented.context.getImageData(0, 0, sourceWidth, sourceHeight).data;
-
+): Promise<{ width: number; height: number; data: Uint8ClampedArray }> {
+  const sourceWidth = image.naturalWidth || image.width;
+  const sourceHeight = image.naturalHeight || image.height;
+  const oriented = getOrientedImageSize(sourceWidth, sourceHeight, rotation);
   const edgeLength = (a: NormalizedPoint, b: NormalizedPoint): number =>
-    Math.hypot((b.x - a.x) * sourceWidth, (b.y - a.y) * sourceHeight);
+    Math.hypot((b.x - a.x) * oriented.width, (b.y - a.y) * oriented.height);
   const gridWidth =
     (edgeLength(corners.topLeft, corners.topRight) +
       edgeLength(corners.bottomLeft, corners.bottomRight)) /
@@ -267,38 +290,37 @@ function sampleRectifiedImageData(
   const width = Math.max(16, Math.round(gridWidth * scale));
   const height = Math.max(16, Math.round(gridHeight * scale));
   const output = new Uint8ClampedArray(width * height * 4);
-  for (let y = 0; y < height; y += 1) {
-    const v = (y + 0.5) / height;
-    for (let x = 0; x < width; x += 1) {
-      const u = (x + 0.5) / width;
-      const point = mapGridPoint(corners, u, v, DEFAULT_GRID_WARP_POINTS);
-      const sourceX = Math.min(sourceWidth - 1, Math.max(0, point.x * sourceWidth - 0.5));
-      const sourceY = Math.min(sourceHeight - 1, Math.max(0, point.y * sourceHeight - 0.5));
-      const x0 = Math.floor(sourceX);
-      const y0 = Math.floor(sourceY);
-      const x1 = Math.min(sourceWidth - 1, x0 + 1);
-      const y1 = Math.min(sourceHeight - 1, y0 + 1);
-      const fx = sourceX - x0;
-      const fy = sourceY - y0;
-      const topLeftOffset = (y0 * sourceWidth + x0) * 4;
-      const topRightOffset = (y0 * sourceWidth + x1) * 4;
-      const bottomLeftOffset = (y1 * sourceWidth + x0) * 4;
-      const bottomRightOffset = (y1 * sourceWidth + x1) * 4;
-      const inverseX = 1 - fx;
-      const inverseY = 1 - fy;
-      const target = (y * width + x) * 4;
-      for (let channel = 0; channel < 3; channel += 1) {
-        const topLeft = sourceData[topLeftOffset + channel] ?? 0;
-        const topRight = sourceData[topRightOffset + channel] ?? 0;
-        const bottomLeft = sourceData[bottomLeftOffset + channel] ?? 0;
-        const bottomRight = sourceData[bottomRightOffset + channel] ?? 0;
-        const top = topLeft * inverseX + topRight * fx;
-        const bottom = bottomLeft * inverseX + bottomRight * fx;
-        output[target + channel] = Math.round(top * inverseY + bottom * fy);
-      }
-      output[target + 3] = 255;
-    }
+  const mapper = createRectifiedPixelMapper(
+    createCornerAnalysisGrid(corners),
+    corners,
+    width,
+    height,
+    rotation,
+  );
+
+  const scratchCanvas = document.createElement('canvas');
+  scratchCanvas.width = 1;
+  scratchCanvas.height = 1;
+  const scratchContext = scratchCanvas.getContext('2d', { willReadFrequently: true });
+  if (!scratchContext) throw new Error('Canvas is not available.');
+  try {
+    await renderRectifiedTiles(
+      mapper,
+      createCanvasTileSampler(image, sourceWidth, sourceHeight, scratchCanvas, scratchContext),
+      {
+        write(x, y, tileWidth, tileHeight, data) {
+          for (let row = 0; row < tileHeight; row += 1) {
+            const targetStart = ((y + row) * width + x) * 4;
+            output.set(data.subarray(row * tileWidth * 4, (row + 1) * tileWidth * 4), targetStart);
+          }
+        },
+      },
+    );
+  } finally {
+    scratchCanvas.width = 0;
+    scratchCanvas.height = 0;
   }
+  for (let offset = 3; offset < output.length; offset += 4) output[offset] = 255;
   return { width, height, data: output };
 }
 
@@ -309,6 +331,6 @@ export async function detectGridSizeFromBlob(
 ): Promise<GridSizeSuggestion | null> {
   if (!isGridComplete(corners)) return null;
   const image = await loadImage(source);
-  const rectified = sampleRectifiedImageData(image, corners as CompleteGridCorners, rotation);
+  const rectified = await sampleRectifiedImageData(image, corners, rotation);
   return detectGridSizeFromImageData(rectified.data, rectified.width, rectified.height);
 }

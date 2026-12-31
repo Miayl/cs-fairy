@@ -377,7 +377,7 @@
     type="button"
     onclick={() => startEdit(floss)}
     aria-label={t('Garn {floss} bearbeiten', {
-      floss: getStitchTypeLabel(floss.stitchType),
+      floss: getFlossActionName(floss),
     })}
     title={t('Bearbeiten')}
   >
@@ -391,7 +391,7 @@
     type="button"
     onclick={() => requestRemoveFloss(floss)}
     aria-label={t('Garn {floss} entfernen', {
-      floss: getStitchTypeLabel(floss.stitchType),
+      floss: getFlossActionName(floss),
     })}
     title={t('Garn entfernen')}
   >

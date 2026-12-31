@@ -14,7 +14,7 @@ import {
   createRectifiedPixelMapper,
   type RectifiedSize,
 } from './rectify-mapping';
-import { renderRectifiedTiles } from './rectify-tiles';
+import { createCanvasTileSampler, renderRectifiedTiles } from './rectify-tiles';
 import type { RectifyWorkerRequest, RectifyWorkerResponse } from './rectify-worker-protocol';
 
 export type { RectifiedPixelMapper, RectifiedSize } from './rectify-mapping';
@@ -105,12 +105,13 @@ function touchRectifiedCache(key: string, entry: RectifiedCacheEntry): void {
 }
 
 function evictRectifiedCache(): void {
-  while (rectifiedCache.size > RECTIFIED_CACHE_LIMIT) {
-    const oldestKey = rectifiedCache.keys().next().value;
-    if (oldestKey === undefined) break;
-    const oldest = rectifiedCache.get(oldestKey);
-    if (oldest?.url) URL.revokeObjectURL(oldest.url);
-    rectifiedCache.delete(oldestKey);
+  if (rectifiedCache.size <= RECTIFIED_CACHE_LIMIT) return;
+  for (const [key, entry] of rectifiedCache) {
+    if (rectifiedCache.size <= RECTIFIED_CACHE_LIMIT) break;
+    // Keep in-flight entries so their later object URL stays tracked and revocable.
+    if (entry.url === null) continue;
+    URL.revokeObjectURL(entry.url);
+    rectifiedCache.delete(key);
   }
 }
 
@@ -272,19 +273,7 @@ async function renderRectifiedImageOnMainThread(
   try {
     await renderRectifiedTiles(
       mapper,
-      {
-        width: sourceWidth,
-        height: sourceHeight,
-        read(x, y, cropWidth, cropHeight) {
-          if (scratchCanvas.width < cropWidth || scratchCanvas.height < cropHeight) {
-            scratchCanvas.width = Math.max(scratchCanvas.width, cropWidth);
-            scratchCanvas.height = Math.max(scratchCanvas.height, cropHeight);
-          }
-          scratchContext.clearRect(0, 0, cropWidth, cropHeight);
-          scratchContext.drawImage(image, x, y, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
-          return scratchContext.getImageData(0, 0, cropWidth, cropHeight);
-        },
-      },
+      createCanvasTileSampler(image, sourceWidth, sourceHeight, scratchCanvas, scratchContext),
       {
         write(x, y, tileWidth, tileHeight, data) {
           const imageData = outputContext.createImageData(tileWidth, tileHeight);

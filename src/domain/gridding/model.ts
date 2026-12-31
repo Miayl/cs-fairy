@@ -457,6 +457,29 @@ export function clampBoundaryWavePosition(
   return segment.start + limited * span;
 }
 
+function evaluateEdgeBoundaryWave(
+  edge: GridBoundaryEdge,
+  position: number,
+  verticalMajorPositions: readonly number[],
+  horizontalMajorPositions: readonly number[],
+  boundaryWaves: MajorLineBoundaryWaves,
+): number {
+  const waves =
+    edge === 'top'
+      ? boundaryWaves.top
+      : edge === 'bottom'
+        ? boundaryWaves.bottom
+        : edge === 'left'
+          ? boundaryWaves.left
+          : boundaryWaves.right;
+  if (waves.length === 0) return 0;
+  return evaluateBoundaryWave(
+    waves,
+    position,
+    getBoundaryWaveStations(edge, verticalMajorPositions, horizontalMajorPositions),
+  );
+}
+
 export function getMajorLineSideBasePoint(
   axis: GridAxis,
   lineIndex: number,
@@ -484,19 +507,23 @@ export function getMajorLineSideBasePoint(
     const getNode = (nodeIndex: number): GridCoordinate | null => {
       if (nodeIndex === 0) {
         const offset = boundaryOffsets.verticalTop[lineIndex] ?? { u: 0, v: 0 };
-        const wave = evaluateBoundaryWave(
-          boundaryWaves.top,
+        const wave = evaluateEdgeBoundaryWave(
+          'top',
           position,
-          getBoundaryWaveStations('top', verticalMajorPositions, horizontalMajorPositions),
+          verticalMajorPositions,
+          horizontalMajorPositions,
+          boundaryWaves,
         );
         return { u: position + offset.u, v: offset.v + wave };
       }
       if (nodeIndex === segmentCount) {
         const offset = boundaryOffsets.verticalBottom[lineIndex] ?? { u: 0, v: 0 };
-        const wave = evaluateBoundaryWave(
-          boundaryWaves.bottom,
+        const wave = evaluateEdgeBoundaryWave(
+          'bottom',
           position,
-          getBoundaryWaveStations('bottom', verticalMajorPositions, horizontalMajorPositions),
+          verticalMajorPositions,
+          horizontalMajorPositions,
+          boundaryWaves,
         );
         return { u: position + offset.u, v: 1 + offset.v + wave };
       }
@@ -528,19 +555,23 @@ export function getMajorLineSideBasePoint(
   const getNode = (nodeIndex: number): GridCoordinate | null => {
     if (nodeIndex === 0) {
       const offset = boundaryOffsets.horizontalLeft[lineIndex] ?? { u: 0, v: 0 };
-      const wave = evaluateBoundaryWave(
-        boundaryWaves.left,
+      const wave = evaluateEdgeBoundaryWave(
+        'left',
         position,
-        getBoundaryWaveStations('left', verticalMajorPositions, horizontalMajorPositions),
+        verticalMajorPositions,
+        horizontalMajorPositions,
+        boundaryWaves,
       );
       return { u: offset.u + wave, v: position + offset.v };
     }
     if (nodeIndex === segmentCount) {
       const offset = boundaryOffsets.horizontalRight[lineIndex] ?? { u: 0, v: 0 };
-      const wave = evaluateBoundaryWave(
-        boundaryWaves.right,
+      const wave = evaluateEdgeBoundaryWave(
+        'right',
         position,
-        getBoundaryWaveStations('right', verticalMajorPositions, horizontalMajorPositions),
+        verticalMajorPositions,
+        horizontalMajorPositions,
+        boundaryWaves,
       );
       return { u: 1 + offset.u + wave, v: position + offset.v };
     }
@@ -598,6 +629,7 @@ export function evaluateBoundaryWave(
   position: number,
   stations: readonly number[] = [0, 1],
 ): number {
+  if (waves.length === 0) return 0;
   const s = Math.min(1, Math.max(0, position));
   const segment = findBoundaryWaveSegment(stations, s);
   const span = segment.end - segment.start;
@@ -677,16 +709,12 @@ export function getGridBoundaryGridPoint(
     u: start.point.u + (end.point.u - start.point.u) * ratio,
     v: start.point.v + (end.point.v - start.point.v) * ratio,
   };
-  const wave = evaluateBoundaryWave(
-    edge === 'top'
-      ? boundaryWaves.top
-      : edge === 'bottom'
-        ? boundaryWaves.bottom
-        : edge === 'left'
-          ? boundaryWaves.left
-          : boundaryWaves.right,
+  const wave = evaluateEdgeBoundaryWave(
+    edge,
     s,
-    getBoundaryWaveStations(edge, verticalMajorPositions, horizontalMajorPositions),
+    verticalMajorPositions,
+    horizontalMajorPositions,
+    boundaryWaves,
   );
   return edge === 'top' || edge === 'bottom'
     ? { u: point.u, v: point.v + wave }

@@ -225,6 +225,29 @@ describe('project normalization security', () => {
     expect(normalized.flosses[2]?.symbolColor).toBe('#d32f2f');
   });
 
+  it('deduplicates key floss candidates and discards on the fast path', () => {
+    const project = createProject('Duplikate', { id: 'project-1' });
+    const candidate = {
+      id: 'candidate-1',
+      keyImageId: 'image-1',
+      brand: 'anchor' as const,
+      stitchType: 'cross' as const,
+      count: 2,
+    };
+    const discard = {
+      id: 'discard-1',
+      keyImageId: 'image-1',
+      reason: 'number-unreadable' as const,
+    };
+    project.keyFlossCandidates = [candidate, { ...candidate }];
+    project.keyFlossDiscards = [discard, { ...discard }];
+
+    const normalized = normalizeProject(project);
+
+    expect(normalized.keyFlossCandidates).toEqual([candidate]);
+    expect(normalized.keyFlossDiscards).toEqual([discard]);
+  });
+
   it('normalizes image MIME types through the shared allowlist and drops invalid ones', () => {
     const project = createProject('MIME', { id: 'project-1' });
     const baseImage = {

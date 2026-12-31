@@ -91,6 +91,16 @@ function colorToLab(color: Float32Array): [number, number, number] {
   return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
 }
 
+const colorLabCache = new WeakMap<Float32Array, readonly [number, number, number]>();
+
+function getColorLab(color: Float32Array): readonly [number, number, number] {
+  const cached = colorLabCache.get(color);
+  if (cached) return cached;
+  const lab = colorToLab(color);
+  colorLabCache.set(color, lab);
+  return lab;
+}
+
 function labDistance(
   left: readonly [number, number, number],
   right: readonly [number, number, number],
@@ -194,7 +204,7 @@ export function colorDistance(left: Float32Array, right: Float32Array): number {
 }
 
 export function colorsMatch(left: Float32Array, right: Float32Array): boolean {
-  return labDistance(colorToLab(left), colorToLab(right)) <= COLOR_LAB_DISTANCE;
+  return labDistance(getColorLab(left), getColorLab(right)) <= COLOR_LAB_DISTANCE;
 }
 
 export function extractCellFeatures(
@@ -327,7 +337,7 @@ export function findSymbolCandidates(
   const enforceColor =
     includeColor && featureSet.colorFeatures.length === featureSet.features.length;
   const referenceColor = enforceColor ? featureSet.colorFeatures[referenceIndex] : undefined;
-  const referenceLab = referenceColor ? colorToLab(referenceColor) : null;
+  const referenceLab = referenceColor ? getColorLab(referenceColor) : null;
   if (enforceColor && !referenceLab) return [];
 
   const candidates: SymbolCandidate[] = [];
@@ -343,7 +353,7 @@ export function findSymbolCandidates(
       if (enforceColor) {
         const candidateColor = featureSet.colorFeatures[candidateIndex];
         if (!referenceLab || !candidateColor) continue;
-        if (labDistance(referenceLab, colorToLab(candidateColor)) > COLOR_LAB_DISTANCE) continue;
+        if (labDistance(referenceLab, getColorLab(candidateColor)) > COLOR_LAB_DISTANCE) continue;
       }
       const similarity = cosineSimilarity(referenceFeature, feature);
       if (similarity >= threshold) {

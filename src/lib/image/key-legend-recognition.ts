@@ -1864,6 +1864,12 @@ async function scanStackedSymbols(
   darkMask: Uint8Array,
   boxes: readonly SymbolBox[],
 ): Promise<KeyLegendScanResult> {
+  // The cached numeric worker may retain a page-segmentation mode from a
+  // previous boxed scan; reset it before reading stacked columns.
+  await worker.setParameters({
+    tessedit_pageseg_mode: '6',
+    tessedit_char_whitelist: '0123456789+',
+  });
   const rows = groupSymbolBoxesIntoRows(boxes);
   const crops: StackedColumnCrop[] = [];
   const discarded: DiscardedKeyLegendEntry[] = [];
