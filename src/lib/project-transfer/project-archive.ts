@@ -1,7 +1,7 @@
 import { strFromU8, strToU8, unzipSync, type Zippable, zipSync } from 'fflate';
 import packageInfo from '../../../package.json';
 import { isImageRotation } from '../../domain/project/image-rotation';
-import type { Project } from '../../domain/project/model';
+import { MAX_PROJECT_IMAGES, type Project } from '../../domain/project/model';
 import { sha256Hex } from '../crypto/sha256';
 import { parseImageHeaderDimensions } from '../images/image-header';
 import { exceedsImageLimits, MAX_IMAGE_FILE_BYTES } from '../images/image-limits';
@@ -15,12 +15,15 @@ export const PROJECT_ARCHIVE_FORMAT_VERSION = 1;
 export const PROJECT_ARCHIVE_EXTENSION = '.csfairy';
 
 const PROJECT_SCHEMA_VERSION = 1;
-const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
+export const MAX_PROJECT_ARCHIVE_BYTES = 512 * 1024 * 1024;
 const MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024;
-const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
-const MAX_PROJECT_BYTES = 64 * 1024 * 1024;
-const MAX_IMAGE_ENTRIES = 2048;
-const MAX_RECTIFIED_IMAGE_BYTES = 64 * 1024 * 1024;
+const MAX_MANIFEST_BYTES = 1024 * 1024;
+const MAX_PROJECT_BYTES = 32 * 1024 * 1024;
+const MAX_ARCHIVE_ENTRIES = 128;
+const MAX_ARCHIVE_PATH_LENGTH = 512;
+const MAX_ARCHIVE_MEGABYTES = MAX_PROJECT_ARCHIVE_BYTES / (1024 * 1024);
+const ARCHIVE_FILE_TOO_LARGE_MESSAGE = `Die Archivdatei ist zu groß (maximal ${MAX_ARCHIVE_MEGABYTES} MB).`;
+const PROJECT_ARCHIVE_TOO_LARGE_MESSAGE = `Das Projektarchiv ist zu groß (maximal ${MAX_ARCHIVE_MEGABYTES} MB).`;
 
 export class ProjectArchiveError extends Error {
   constructor(message: string) {
@@ -92,6 +95,12 @@ export interface BuildProjectArchiveInput {
 
 function fail(message: string): never {
   throw new ProjectArchiveError(message);
+}
+
+function assertArchiveByteLength(byteLength: number): void {
+  if (byteLength > MAX_PROJECT_ARCHIVE_BYTES) {
+    fail(ARCHIVE_FILE_TOO_LARGE_MESSAGE);
+  }
 }
 
 interface ProjectArchiveFileMetadata {
@@ -173,8 +182,11 @@ function parseManifest(raw: unknown): ProjectArchiveManifest {
   if (typeof entries.project !== 'string' || !isSafeArchivePath(entries.project)) {
     fail('Der Projektpfad im manifest.json ist ungültig.');
   }
-  if (!Array.isArray(entries.images) || entries.images.length > MAX_IMAGE_ENTRIES) {
+  if (!Array.isArray(entries.images)) {
     fail('Die Bildliste im manifest.json ist ungültig.');
+  }
+  if (entries.images.length > MAX_PROJECT_IMAGES) {
+    fail(`Das Projektarchiv enthält zu viele Bilder (maximal ${MAX_PROJECT_IMAGES}).`);
   }
 
   const seenImageIds = new Set<string>();
@@ -205,10 +217,7 @@ function parseManifest(raw: unknown): ProjectArchiveManifest {
 
   const rectifiedImages: ProjectArchiveManifestRectifiedImage[] = [];
   if (entries.rectifiedImages !== undefined) {
-    if (
-      !Array.isArray(entries.rectifiedImages) ||
-      entries.rectifiedImages.length > MAX_IMAGE_ENTRIES
-    ) {
+    if (!Array.isArray(entries.rectifiedImages) || entries.rectifiedImages.length > images.length) {
       fail('Die Liste begradigter Bilder im manifest.json ist ungültig.');
     }
     const seenRectifiedIds = new Set<string>();
@@ -273,10 +282,14 @@ function isProjectPayload(value: unknown): value is Project {
 
 export async function buildProjectArchive(input: BuildProjectArchiveInput): Promise<Uint8Array> {
   const { project } = input;
+  if (project.images.length > MAX_PROJECT_IMAGES) {
+    fail(`Das Projekt enthält zu viele Bilder (maximal ${MAX_PROJECT_IMAGES}).`);
+  }
   const blobsById = new Map(input.images.map((image) => [image.imageId, image.blob]));
   const files: Zippable = {};
   const manifestImages: ProjectArchiveManifestImage[] = [];
   const seenImageIds = new Set<string>();
+  let archiveBytes = 0;
 
   for (const [index, projectImage] of project.images.entries()) {
     if (seenImageIds.has(projectImage.id)) {
@@ -288,6 +301,15 @@ export async function buildProjectArchive(input: BuildProjectArchiveInput): Prom
       fail(`Bilddatei für „${projectImage.fileName}“ wurde nicht gefunden.`);
     }
     const bytes = new Uint8Array(await blob.arrayBuffer());
+    if (bytes.byteLength > MAX_IMAGE_FILE_BYTES) {
+      fail(
+        `Die Bilddatei für „${projectImage.fileName}“ ist zu groß (maximal ${MAX_IMAGE_FILE_BYTES / (1024 * 1024)} MB).`,
+      );
+    }
+    archiveBytes += bytes.byteLength;
+    if (archiveBytes > MAX_PROJECT_ARCHIVE_BYTES) {
+      fail(PROJECT_ARCHIVE_TOO_LARGE_MESSAGE);
+    }
     const mimeType = projectImage.mimeType || blob.type || 'application/octet-stream';
     const safeId = sanitizePathSegment(projectImage.id) || `image-${index + 1}`;
     const path = `images/${String(index + 1).padStart(3, '0')}-${safeId}.${extensionForImageMimeType(mimeType)}`;
@@ -316,7 +338,17 @@ export async function buildProjectArchive(input: BuildProjectArchiveInput): Prom
         fail('Ein begradigtes Bild hat keinen gültigen Raster-Schlüssel.');
       }
       seenRectifiedIds.add(rectified.imageId);
+      const projectImage = project.images.find((image) => image.id === rectified.imageId);
       const bytes = new Uint8Array(await rectified.blob.arrayBuffer());
+      if (bytes.byteLength > MAX_IMAGE_FILE_BYTES) {
+        fail(
+          `Die begradigte Bilddatei für „${projectImage?.fileName ?? rectified.imageId}“ ist zu groß (maximal ${MAX_IMAGE_FILE_BYTES / (1024 * 1024)} MB).`,
+        );
+      }
+      archiveBytes += bytes.byteLength;
+      if (archiveBytes > MAX_PROJECT_ARCHIVE_BYTES) {
+        fail(PROJECT_ARCHIVE_TOO_LARGE_MESSAGE);
+      }
       const mimeType = rectified.blob.type || 'image/png';
       const safeId = sanitizePathSegment(rectified.imageId) || `image-${index + 1}`;
       const path = `rectified/${String(index + 1).padStart(3, '0')}-${safeId}.${extensionForImageMimeType(mimeType)}`;
@@ -351,8 +383,16 @@ export async function buildProjectArchive(input: BuildProjectArchiveInput): Prom
     },
   };
 
-  files['manifest.json'] = strToU8(JSON.stringify(manifest, null, 2));
-  files['project.json'] = strToU8(JSON.stringify(project, null, 2));
+  const manifestBytes = strToU8(JSON.stringify(manifest, null, 2));
+  const projectBytes = strToU8(JSON.stringify(project, null, 2));
+  if (
+    archiveBytes + manifestBytes.byteLength + projectBytes.byteLength >
+    MAX_PROJECT_ARCHIVE_BYTES
+  ) {
+    fail(PROJECT_ARCHIVE_TOO_LARGE_MESSAGE);
+  }
+  files['manifest.json'] = manifestBytes;
+  files['project.json'] = projectBytes;
 
   return zipSync(files, {
     level: 6,
@@ -378,9 +418,7 @@ export async function decodeProjectArchive(
   input: ArrayBuffer | Uint8Array,
 ): Promise<ProjectArchiveData> {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-  if (bytes.byteLength > MAX_ARCHIVE_BYTES) {
-    fail('Die Archivdatei ist zu groß (maximal 512 MB).');
-  }
+  assertArchiveByteLength(bytes.byteLength);
   if (bytes.byteLength === 0) {
     fail('Die Projektdatei ist leer.');
   }
@@ -388,8 +426,33 @@ export async function decodeProjectArchive(
   let manifestBytes: Uint8Array | undefined;
   try {
     let manifestCount = 0;
+    let entryCount = 0;
+    let declaredUncompressedBytes = 0;
+    const entryNames = new Set<string>();
     const manifestEntries = unzipSync(bytes, {
       filter: (file) => {
+        entryCount += 1;
+        if (entryCount > MAX_ARCHIVE_ENTRIES) {
+          fail(`Das Projektarchiv enthält zu viele Dateien (maximal ${MAX_ARCHIVE_ENTRIES}).`);
+        }
+        if (
+          file.name.length === 0 ||
+          file.name.length > MAX_ARCHIVE_PATH_LENGTH ||
+          file.name.includes('\0')
+        ) {
+          fail('Ein Eintrag im Projektarchiv hat einen ungültigen Namen.');
+        }
+        if (entryNames.has(file.name)) {
+          fail(`Das Projektarchiv enthält den Eintrag „${file.name}“ mehrfach.`);
+        }
+        entryNames.add(file.name);
+        if (file.originalSize > MAX_IMAGE_FILE_BYTES) {
+          fail(`Der Eintrag „${file.name}“ im Projektarchiv ist zu groß.`);
+        }
+        declaredUncompressedBytes += file.originalSize;
+        if (declaredUncompressedBytes > MAX_UNCOMPRESSED_BYTES) {
+          fail('Das entpackte Projektarchiv ist zu groß.');
+        }
         if (file.name !== 'manifest.json') return false;
         manifestCount += 1;
         if (manifestCount > 1) {
@@ -423,7 +486,7 @@ export async function decodeProjectArchive(
     entryLimits.set(image.path, MAX_IMAGE_FILE_BYTES);
   }
   for (const image of manifest.entries.rectifiedImages) {
-    entryLimits.set(image.path, MAX_RECTIFIED_IMAGE_BYTES);
+    entryLimits.set(image.path, MAX_IMAGE_FILE_BYTES);
   }
 
   let archiveEntries: Record<string, Uint8Array>;
@@ -478,6 +541,9 @@ export async function decodeProjectArchive(
     fail('Die Projekt-ID im Manifest und im Projektzustand stimmt nicht überein.');
   }
 
+  if (rawProject.images.length > MAX_PROJECT_IMAGES) {
+    fail(`Das Projektarchiv enthält zu viele Bilder (maximal ${MAX_PROJECT_IMAGES}).`);
+  }
   const projectImageIds = new Set<string>();
   for (const image of rawProject.images) {
     if (
@@ -576,4 +642,9 @@ export async function decodeProjectArchive(
     images,
     rectifiedImages,
   };
+}
+
+export async function decodeProjectArchiveFile(file: Blob): Promise<ProjectArchiveData> {
+  assertArchiveByteLength(file.size);
+  return decodeProjectArchive(new Uint8Array(await file.arrayBuffer()));
 }

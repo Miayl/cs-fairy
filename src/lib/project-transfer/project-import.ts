@@ -10,7 +10,9 @@ import type {
   ProjectRepository,
   RectifiedImageBlobInput,
 } from '../storage/project-repository';
-import { decodeProjectArchive, type ProjectArchiveData } from './project-archive';
+import type { ProjectArchiveData } from './project-archive';
+
+export { decodeProjectArchiveFile } from './project-archive';
 
 export type ProjectImportMode = 'new' | 'replace' | 'copy';
 
@@ -113,10 +115,6 @@ export function createProjectCopy(
     images: copiedImages,
     rectifiedImages: copiedRectifiedImages,
   };
-}
-
-export async function decodeProjectArchiveFile(file: Blob): Promise<ProjectArchiveData> {
-  return decodeProjectArchive(await file.arrayBuffer());
 }
 
 export async function importProjectArchive(

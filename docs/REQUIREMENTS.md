@@ -146,12 +146,15 @@ initially on Firefox and Chromium-based browsers.
     New optional fields/entries can be added without increasing the version;
     incompatible changes increase `formatVersion`. Archives with a newer
     format or project version are rejected with a clear message.
-  - **Import:** checks format, version, safe paths, safe project/image IDs,
-    image MIME types, size limits, checksums and image references, normalizes
-    imported project collections and strips unsafe or external image/icon URLs
-    (inline icons must be bounded PNG/JPEG/WebP data URLs), and atomically writes
-    the project, empty local history and images to IndexedDB. Imported projects
-    start without undo history.
+  - **Import:** rejects files over 512 MB before reading and inspects ZIP
+    metadata before decompression (maximal 1 GB unpacked, 128 archive
+    entries, 50 project images, 32 MB per image); checks format, version,
+    safe paths, safe project/image IDs, image MIME types, size limits,
+    checksums and image references, normalizes imported project collections
+    and strips unsafe or external image/icon URLs (inline icons must be
+    bounded PNG/JPEG/WebP data URLs), and atomically writes the project, empty
+    local history and images to IndexedDB. Imported projects start without undo
+    history.
   - **ID conflict:** If the project ID already exists, a dialog appears with
     **Import as copy** (new project and image IDs including
     rewritten references; history starts empty) and **Replace**.
@@ -265,8 +268,10 @@ initially on Firefox and Chromium-based browsers.
 
 ## 1. Images
 
-- Select local image files and add them to the project. Direct imports enforce
-  file-size, dimension and pixel-count limits before decoding/HEIC conversion.
+- Select local image files and add them to the project (at most 50 images per
+  project, including chart images and legends; at most 32 MB per image).
+  Direct imports enforce file-size, dimension and pixel-count limits before
+  decoding/HEIC conversion.
 - Each image can have an optional **display name** (falls back to the original
   file name) and an optional **description/comment**; both can be edited in
   the image card, are kept in the project (archive/sync), shown on the card

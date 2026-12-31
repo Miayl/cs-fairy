@@ -30,6 +30,8 @@ export function getProjectStepLabel(step: ProjectStep): string {
   return t(PROJECT_STEP_LABEL_KEYS[step]);
 }
 
+export const MAX_PROJECT_IMAGES = 50;
+
 export const IMAGE_KINDS = ['chart', 'key'] as const;
 
 export type ImageKind = (typeof IMAGE_KINDS)[number];
