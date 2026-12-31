@@ -3,7 +3,7 @@ export interface ImageDimensions {
   height: number;
 }
 
-export const MAX_IMAGE_FILE_BYTES = 128 * 1024 * 1024;
+export const MAX_IMAGE_FILE_BYTES = 32 * 1024 * 1024;
 export const MAX_IMAGE_DIMENSION = 20000;
 export const MAX_IMAGE_PIXELS = 160_000_000;
 

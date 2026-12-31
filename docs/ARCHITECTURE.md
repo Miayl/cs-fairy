@@ -166,10 +166,12 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   entries, sizes, optional SHA-256), `project.json`, original `images/` and
   optional cached `rectified/` PNGs. Undo history is excluded; legacy
   `history.json` archives import with empty history.
-- Import validates versions, paths, safe project/image IDs, image MIME types,
-  sizes (512 MiB archive / 1 GiB unpacked / 2048 images), checksums and
-  references, then normalizes the project (stripping external/unsafe icon URLs
-  and malformed entries) before atomic IndexedDB import.
+- Import checks archive size before reading and inspects ZIP metadata before
+  decompression (512 MiB archive / 1 GiB unpacked / 128 entries / 50 project
+  images, 32 MiB per image), then validates versions, paths, safe
+  project/image IDs, image MIME types, checksums and references. The project
+  is normalized (stripping external/unsafe icon URLs and malformed entries)
+  before atomic IndexedDB import.
 - ID conflicts offer **Import as copy** (new project/image IDs, rewritten
   references) or **Replace** with confirmation. Unique names use `(2)`, `(3)`, ….
 

@@ -1,6 +1,11 @@
 import { createId } from '../../domain/id';
 import { type ProjectAction, transitionProject } from '../../domain/project/actions';
-import type { ImageKind, Project, ProjectImage } from '../../domain/project/model';
+import {
+  type ImageKind,
+  MAX_PROJECT_IMAGES,
+  type Project,
+  type ProjectImage,
+} from '../../domain/project/model';
 import {
   createEmptyHistory,
   createHistoryEntry,
@@ -123,6 +128,11 @@ export class ProjectEditorController {
         const project = this.project;
         if (!project) {
           throw new Error('No project is loaded.');
+        }
+        if (project.images.length >= MAX_PROJECT_IMAGES) {
+          throw new Error(
+            `Image limit reached (maximum ${MAX_PROJECT_IMAGES} images per project).`,
+          );
         }
         if (file.size <= 0 || file.size > MAX_IMAGE_FILE_BYTES) {
           throw new Error('Image file is empty or too large.');

@@ -7,6 +7,8 @@ import {
   buildProjectArchive,
   buildProjectArchiveFileName,
   decodeProjectArchive,
+  decodeProjectArchiveFile,
+  MAX_PROJECT_ARCHIVE_BYTES,
   PROJECT_ARCHIVE_FORMAT,
   PROJECT_ARCHIVE_FORMAT_VERSION,
   ProjectArchiveError,
@@ -378,6 +380,68 @@ describe('project archive', () => {
     images[0] = { imageId: 'image-chart', blob: new Blob([header], { type: 'image/png' }) };
     const bytes = await buildProjectArchive({ project, images });
     await expect(decodeProjectArchive(bytes)).rejects.toThrow('hat zu große Abmessungen');
+  });
+
+  it('rejects archives with more than 50 project images', async () => {
+    const { project, images } = createFixture();
+    const valid = await buildProjectArchive({ project, images });
+    const tooManyImages = await rewriteArchive(valid, (entries) => {
+      const manifest = JSON.parse(strFromU8(entries['manifest.json'] ?? new Uint8Array()));
+      for (let index = 0; index < 49; index += 1) {
+        manifest.entries.images.push({
+          imageId: `extra-${index}`,
+          path: `images/extra-${index}.png`,
+          mimeType: 'image/png',
+          size: 0,
+        });
+      }
+      entries['manifest.json'] = strToU8(JSON.stringify(manifest));
+    });
+    await expect(decodeProjectArchive(tooManyImages)).rejects.toThrow(
+      'Das Projektarchiv enthält zu viele Bilder (maximal 50).',
+    );
+  });
+
+  it('rejects projects with more than 50 images during export', async () => {
+    const { project } = createFixture();
+    project.images = Array.from({ length: 51 }, (_, index) => ({
+      id: `image-${index}`,
+      kind: 'chart' as const,
+      fileName: `image-${index}.png`,
+      mimeType: 'image/png',
+      size: 1,
+      width: 10,
+      height: 10,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    }));
+    await expect(buildProjectArchive({ project, images: [] })).rejects.toThrow(
+      'Das Projekt enthält zu viele Bilder (maximal 50).',
+    );
+  });
+
+  it('rejects zip archives with too many entries', async () => {
+    const entries: Record<string, Uint8Array> = {};
+    for (let index = 0; index < 129; index += 1) {
+      entries[`file-${index}.txt`] = strToU8('x');
+    }
+    await expect(decodeProjectArchive(zipSync(entries))).rejects.toThrow(
+      'Das Projektarchiv enthält zu viele Dateien (maximal 128).',
+    );
+  });
+
+  it('rejects oversized archive files before reading their contents', async () => {
+    let readContents = false;
+    const file = {
+      size: MAX_PROJECT_ARCHIVE_BYTES + 1,
+      arrayBuffer: async () => {
+        readContents = true;
+        return new ArrayBuffer(0);
+      },
+    } as unknown as Blob;
+    await expect(decodeProjectArchiveFile(file)).rejects.toThrow(
+      'Die Archivdatei ist zu groß (maximal 512 MB).',
+    );
+    expect(readContents).toBe(false);
   });
 
   it('strips external image URLs and malformed entries from imported projects', async () => {
