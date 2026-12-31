@@ -97,7 +97,7 @@ function formatRgb(color: string): string {
   return formatted;
 }
 
-export function formatPdfNumber(value: number, precision = 2): string {
+function formatPdfNumber(value: number, precision = 2): string {
   if (!Number.isFinite(value)) throw new Error('PDF coordinates must be finite.');
   const factor = 10 ** precision;
   const rounded = Math.round(value * factor) / factor;

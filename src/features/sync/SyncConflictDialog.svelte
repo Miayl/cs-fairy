@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getErrorMessage } from '../../lib/error-message';
   import { getIntlLocale, t } from '../../lib/i18n.svelte';
   import type {
     SupabaseSyncService,
@@ -89,10 +90,7 @@
       await syncService.resolveConflict(projectId, resolution);
       onResolved?.(projectId);
     } catch (cause) {
-      error =
-        cause instanceof Error && cause.message
-          ? cause.message
-          : t('Konflikt konnte nicht aufgelöst werden.');
+      error = getErrorMessage(cause, t('Konflikt konnte nicht aufgelöst werden.'));
     } finally {
       busyProjectId = null;
     }

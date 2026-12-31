@@ -1,3 +1,5 @@
+import { loadImageFromUrl } from '../image/image-loading';
+
 export interface ImageDimensions {
   width: number;
   height: number;
@@ -27,23 +29,15 @@ export async function readImageDimensions(image: Blob): Promise<ImageDimensions>
   return readDimensionsWithImageElement(image);
 }
 
-function readDimensionsWithImageElement(image: Blob): Promise<ImageDimensions> {
+async function readDimensionsWithImageElement(image: Blob): Promise<ImageDimensions> {
   const url = URL.createObjectURL(image);
-
-  return new Promise((resolve, reject) => {
-    const element = new Image();
-    element.onload = () => {
-      URL.revokeObjectURL(url);
-      if (element.naturalWidth <= 0 || element.naturalHeight <= 0) {
-        reject(new Error('Image has no dimensions.'));
-        return;
-      }
-      resolve({ width: element.naturalWidth, height: element.naturalHeight });
-    };
-    element.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('Image could not be decoded.'));
-    };
-    element.src = url;
-  });
+  try {
+    const element = await loadImageFromUrl(url, 'Image could not be decoded.');
+    if (element.naturalWidth <= 0 || element.naturalHeight <= 0) {
+      throw new Error('Image has no dimensions.');
+    }
+    return { width: element.naturalWidth, height: element.naturalHeight };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

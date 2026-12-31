@@ -60,6 +60,7 @@ function createFixture(): Project {
     { imageId: 'image-chart', flossId: 'floss-1', cell: { row: 0, column: 0 } },
   ];
   project.parkingAutoAdvance = true;
+  project.xsdImagePositions = [{ imageId: 'image-chart', row: 0, column: 1 }];
   project.keyFlossCandidates = [
     {
       id: 'image-key:legend-row:0',
@@ -126,6 +127,9 @@ describe('project copy', () => {
       { imageId: 'image-chart-copy', flossId: 'floss-1', cell: { row: 0, column: 0 } },
     ]);
     expect(copied.project.parkingAutoAdvance).toBe(true);
+    expect(copied.project.xsdImagePositions).toEqual([
+      { imageId: 'image-chart-copy', row: 0, column: 1 },
+    ]);
     expect(copied.project.markingActivity).toEqual([
       { date: '2026-01-02', marked: 4, unmarked: 1 },
     ]);

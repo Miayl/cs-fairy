@@ -101,18 +101,21 @@
   $effect(() => {
     const body = bodyElement;
     if (!body) return;
+    if (!onstagepointermove && !onstagepointerleave) return;
 
     const handlePointerMove = (event: PointerEvent) => {
+      const callback = onstagepointermove;
+      if (!callback) return;
       const image = imageElement;
       if (!image) return;
       const rect = image.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      onstagepointermove?.(event, rect);
+      callback(event, rect);
     };
     const handlePointerLeave = () => onstagepointerleave?.();
 
-    body.addEventListener('pointermove', handlePointerMove);
-    body.addEventListener('pointerleave', handlePointerLeave);
+    if (onstagepointermove) body.addEventListener('pointermove', handlePointerMove);
+    if (onstagepointerleave) body.addEventListener('pointerleave', handlePointerLeave);
 
     return () => {
       body.removeEventListener('pointermove', handlePointerMove);
