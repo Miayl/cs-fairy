@@ -26,6 +26,13 @@ const tiltedCorners: CompleteGridCorners = {
   bottomLeft: { x: 0.25, y: 0.75 },
 };
 
+const fullCorners: CompleteGridCorners = {
+  topLeft: { x: 0, y: 0 },
+  topRight: { x: 1, y: 0 },
+  bottomRight: { x: 1, y: 1 },
+  bottomLeft: { x: 0, y: 1 },
+};
+
 describe('image rectification', () => {
   it('sizes the straightened image from the grid edges in source pixels', () => {
     expect(computeRectifiedSize(tiltedCorners, 1000, 500)).toEqual({
@@ -35,6 +42,17 @@ describe('image rectification', () => {
     expect(computeRectifiedSize(tiltedCorners, 1, 1)).toEqual({
       width: 1,
       height: 1,
+    });
+  });
+
+  it('caps large rectified images at 3200 pixels and 4 megapixels', () => {
+    expect(computeRectifiedSize(fullCorners, 6400, 1000)).toEqual({
+      width: 3200,
+      height: 500,
+    });
+    expect(computeRectifiedSize(fullCorners, 4000, 4000)).toEqual({
+      width: 2000,
+      height: 2000,
     });
   });
 
