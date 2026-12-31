@@ -1,11 +1,13 @@
 import { loadImageFromUrl } from '../image/image-loading';
+import { readImageHeaderDimensions } from './image-header';
+import type { ImageDimensions } from './image-limits';
 
-export interface ImageDimensions {
-  width: number;
-  height: number;
-}
+export type { ImageDimensions } from './image-limits';
 
 export async function readImageDimensions(image: Blob): Promise<ImageDimensions> {
+  const headerDimensions = await readImageHeaderDimensions(image);
+  if (headerDimensions) return headerDimensions;
+
   if (typeof createImageBitmap === 'function') {
     try {
       const bitmap = await createImageBitmap(image);

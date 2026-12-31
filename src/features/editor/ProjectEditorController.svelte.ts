@@ -12,13 +12,11 @@ import {
 } from '../../lib/history/project-history';
 import { detectChartColorMode } from '../../lib/image/chart-color-mode';
 import { convertHeicToPng, isHeicImage } from '../../lib/images/heic';
+import { readImageHeaderDimensions } from '../../lib/images/image-header';
 import type { ImageImportResult } from '../../lib/images/image-import';
+import { exceedsImageLimits, MAX_IMAGE_FILE_BYTES } from '../../lib/images/image-limits';
 import { readImageDimensions } from '../../lib/images/read-image-dimensions';
 import type { ProjectRepository } from '../../lib/storage/project-repository';
-
-const MAX_IMAGE_FILE_BYTES = 128 * 1024 * 1024;
-const MAX_IMAGE_DIMENSION = 20000;
-const MAX_IMAGE_PIXELS = 160_000_000;
 
 export type EditorLoadStatus = 'loading' | 'ready' | 'not-found' | 'error';
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -130,18 +128,30 @@ export class ProjectEditorController {
           throw new Error('Image file is empty or too large.');
         }
 
-        // HEIC/HEIF is not decodable by every browser. Store a lossless PNG of
-        // the decoded full-resolution image so previews and recognition work
-        // consistently later.
+        const fileHeaderDimensions = await readImageHeaderDimensions(file);
+        if (
+          fileHeaderDimensions &&
+          exceedsImageLimits(fileHeaderDimensions.width, fileHeaderDimensions.height)
+        ) {
+          throw new Error('Image file is too large.');
+        }
+
         const isHeic = await isHeicImage(file, file.name, file.type);
         const sourceBlob = isHeic ? await convertHeicToPng(file) : file;
-        const dimensions = await readImageDimensions(sourceBlob);
+        if (sourceBlob.size > MAX_IMAGE_FILE_BYTES) {
+          throw new Error('Image file is too large.');
+        }
+        const headerDimensions = isHeic
+          ? await readImageHeaderDimensions(sourceBlob)
+          : fileHeaderDimensions;
         if (
-          sourceBlob.size > MAX_IMAGE_FILE_BYTES ||
-          dimensions.width > MAX_IMAGE_DIMENSION ||
-          dimensions.height > MAX_IMAGE_DIMENSION ||
-          dimensions.width * dimensions.height > MAX_IMAGE_PIXELS
+          headerDimensions &&
+          exceedsImageLimits(headerDimensions.width, headerDimensions.height)
         ) {
+          throw new Error('Image file is too large.');
+        }
+        const dimensions = headerDimensions ?? (await readImageDimensions(sourceBlob));
+        if (exceedsImageLimits(dimensions.width, dimensions.height)) {
           throw new Error('Image file is too large.');
         }
         const image: ProjectImage = {

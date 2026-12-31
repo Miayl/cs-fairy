@@ -10,8 +10,10 @@ import {
   mapGridPoint,
   normalizeMajorLineIndexes,
 } from '../../domain/gridding/model';
+import { rotateNormalizedPoint } from '../../domain/project/image-rotation';
 import {
   computeRectifiedSize,
+  createRectifiedPixelMapper,
   getRectificationKey,
   getRectifiedSizeForGrid,
   mapRectifiedPointToSource,
@@ -99,6 +101,47 @@ describe('image rectification', () => {
     expect(getRectificationKey(grid)).toBe(key);
     grid.verticalMajorWaves = [[{ segmentIndex: 0, position: 0.5, offset: 0.12 }]];
     expect(getRectificationKey(grid)).not.toBe(key);
+  });
+
+  it('matches the canonical mapping for every image rotation', () => {
+    const grid = createImageGrid('image-1');
+    grid.corners = tiltedCorners;
+    grid.rows = 25;
+    grid.columns = 88;
+    grid.verticalMajorPositions = [0.34, 0.72];
+    grid.verticalMajorIndexes = [30, 63];
+    grid.horizontalMajorPositions = [0.41];
+    grid.horizontalMajorIndexes = [10];
+    grid.verticalMajorCurves = createDefaultMajorCurves(2, 2);
+    grid.verticalMajorCurves[0] = [0.03, 0.03, 0, 0];
+    grid.horizontalMajorCurves = createDefaultMajorCurves(1, 2);
+    grid.horizontalMajorCurves[0] = [0, 0, 0.02, 0.02];
+    grid.verticalMajorWaves = [[{ segmentIndex: 0, position: 0.5, offset: 0.04 }], []];
+    grid.horizontalMajorWaves = [[{ segmentIndex: 0, position: 0.25, offset: -0.03 }]];
+    grid.majorLineIntersectionOffsets = createDefaultMajorLineIntersections(2, 1);
+    grid.majorLineBoundaryOffsets = createDefaultMajorLineBoundaryOffsets(2, 1);
+    grid.majorLineBoundaryWaves = createDefaultMajorLineBoundaryWaves();
+    grid.majorLineBoundaryWaves.left = [{ segmentIndex: 0, position: 0.5, offset: 0.02 }];
+    grid.majorLineBoundaryWaves.right = [{ segmentIndex: 0, position: 0.5, offset: -0.02 }];
+    grid.majorLineBoundaryWaves.top = [{ segmentIndex: 0, position: 0.5, offset: 0.02 }];
+    grid.majorLineBoundaryWaves.bottom = [{ segmentIndex: 0, position: 0.5, offset: -0.02 }];
+
+    const width = 40;
+    const height = 30;
+    const target = { x: 0, y: 0 };
+    for (const rotation of [0, 90, 180, 270] as const) {
+      const mapper = createRectifiedPixelMapper(grid, tiltedCorners, width, height, rotation);
+      for (const y of [0, 11, height - 1]) {
+        for (const x of [0, 17, width - 1]) {
+          mapper.mapPixelToSource(x, y, target);
+          const canonical = mapRectifiedPointToSource(grid, (x + 0.5) / width, (y + 0.5) / height);
+          expect(canonical).not.toBeNull();
+          const oriented = rotateNormalizedPoint(target, rotation);
+          expect(oriented.x).toBeCloseTo(canonical?.x ?? 0, 10);
+          expect(oriented.y).toBeCloseTo(canonical?.y ?? 0, 10);
+        }
+      }
+    }
   });
 
   it('keeps an 8-cell edge block aligned when the first thick line drifts', () => {
