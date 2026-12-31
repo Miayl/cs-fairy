@@ -86,17 +86,15 @@
     );
   });
 
-  const displayWidth = $derived(
-    Math.max(1, Math.round(orientedNatural.width * fitScale * zoom)),
-  );
-  const displayHeight = $derived(
-    Math.max(1, Math.round(orientedNatural.height * fitScale * zoom)),
-  );
+  const baseDisplayWidth = $derived(orientedNatural.width * fitScale);
+  const baseDisplayHeight = $derived(orientedNatural.height * fitScale);
+  const displayWidth = $derived(Math.max(1, Math.round(baseDisplayWidth * zoom)));
+  const displayHeight = $derived(Math.max(1, Math.round(baseDisplayHeight * zoom)));
   const quarterTurn = $derived(isQuarterTurnRotation(rotation));
-  // The unrotated element box is the stage box with swapped dimensions for
-  // quarter turns; rotating around its center fills the stage exactly.
-  const rawDisplayWidth = $derived(quarterTurn ? displayHeight : displayWidth);
-  const rawDisplayHeight = $derived(quarterTurn ? displayWidth : displayHeight);
+  // Keep the image at its fit-size layout box and zoom with a compositor
+  // transform; resizing the element would re-rasterize large bitmaps per frame.
+  const rawBaseWidth = $derived(Math.max(1, quarterTurn ? baseDisplayHeight : baseDisplayWidth));
+  const rawBaseHeight = $derived(Math.max(1, quarterTurn ? baseDisplayWidth : baseDisplayHeight));
 
   $effect(() => {
     const body = bodyElement;
@@ -537,7 +535,7 @@
     <img
       bind:this={imageElement}
       class={zoom > MIN_ZOOM ? 'zoomed' : ''}
-      style={`width: ${rawDisplayWidth}px; height: ${rawDisplayHeight}px; transform: rotate(${rotation}deg);`}
+      style={`width: ${rawBaseWidth}px; height: ${rawBaseHeight}px; transform: rotate(${rotation}deg) scale(${zoom});`}
       {src}
       {alt}
       {title}
@@ -584,6 +582,7 @@
     max-height: none;
     margin: auto;
     transform-origin: center;
+    will-change: transform;
     cursor: zoom-in;
     user-select: none;
   }

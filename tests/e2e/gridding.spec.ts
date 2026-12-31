@@ -1272,10 +1272,15 @@ test('sets grid corners and supports overlay, loupe, marker dragging and zoom in
     );
   const thinBeforeZoom = await thinLineWidth();
   const thickBeforeZoom = await thickLineWidth();
+  const layoutWidthBeforeZoom = await image.evaluate((element) => element.offsetWidth);
   await page.mouse.wheel(0, -200);
   await expect(page.locator('.zoom-value')).toHaveText('120 %');
   expect(await thinLineWidth()).toBeGreaterThan(thinBeforeZoom);
   expect(await thickLineWidth()).toBeGreaterThan(thickBeforeZoom);
+  expect(await image.evaluate((element) => element.offsetWidth)).toBe(layoutWidthBeforeZoom);
+  expect(await image.evaluate((element) => (element as HTMLElement).style.transform)).toContain(
+    'scale(1.2)',
+  );
 });
 
 test('redraws grid lines when grid size input changes', async ({ page }) => {
