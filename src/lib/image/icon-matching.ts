@@ -404,7 +404,7 @@ export function extractIconFeatureFromSource(
   );
 }
 
-export function extractIconFeaturesFromSource(
+function extractIconFeaturesFromSource(
   source: CanvasImageSource,
   width: number,
   height: number,
@@ -427,7 +427,7 @@ export function iconFeatureCosineSimilarity(left: Float32Array, right: Float32Ar
   return sum;
 }
 
-export async function loadIconFeature(dataUrl: string): Promise<Float32Array | null> {
+async function loadIconFeature(dataUrl: string): Promise<Float32Array | null> {
   if (!dataUrl) return null;
   const cached = featureCache.get(dataUrl);
   if (cached) return cached;

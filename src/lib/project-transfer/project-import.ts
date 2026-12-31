@@ -67,6 +67,10 @@ export function createProjectCopy(
     ...parked,
     imageId: remapImageId(parked.imageId),
   }));
+  copied.xsdImagePositions = (copied.xsdImagePositions ?? []).map((position) => ({
+    ...position,
+    imageId: remapImageId(position.imageId),
+  }));
   copied.keyFlossCandidates = copied.keyFlossCandidates.map((candidate) => ({
     ...candidate,
     id: remapReference(candidate.id),

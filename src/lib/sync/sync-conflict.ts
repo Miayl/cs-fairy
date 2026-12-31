@@ -87,11 +87,3 @@ export function getPushDecision(
   if (remoteTime === localTime && remote.revision !== local.revision) return 'conflict';
   return 'push';
 }
-
-export function shouldRegisterConflict(
-  base: SyncBaseState | null,
-  local: SyncLocalVersion,
-  remote: SyncRemoteVersion | null,
-): boolean {
-  return getPushDecision(base, local, remote) === 'conflict';
-}

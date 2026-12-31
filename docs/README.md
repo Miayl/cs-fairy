@@ -42,13 +42,14 @@ yarn preview   # serve dist/ locally
   allows, and one page per chart image: vector generated clean symbol grid (or
   straightened image as per-chart choice) or straightened image.
 - **XSD export:** the whole project can be exported as one Pattern Maker XSD
-  file; the visual **Layout ändern** editor in the Images tab arranges
-  labelled image boxes freely on a grid board (palette with actual Anchor/DMC
-  thread colours when known, symbols, full and split stitches). Enabled after
-  the first assignment; each chart image not yet fully assigned shows an
-  incomplete-XSD hint.
+  file; the visual **Layout ändern** editor in the Images tab (shown when there
+  is more than one chart image) arranges labelled image boxes freely on a grid
+  board (palette with actual Anchor/DMC thread colours when known, symbols,
+  full and split stitches). The XSD export button is enabled after the first
+  assignment; each chart image not yet fully assigned shows an incomplete-XSD
+  hint.
 - **Assignment & Flosses:** 3/4 stitches, symbol matching with candidates,
-  unassigned-cell count and highlight, OCR legend extraction, 268 vector
+  unassigned-cell count and highlight, OCR legend extraction, 266 vector
   symbols, filters and icon editor (bundled symbols, extracted icons, 16 color presets or free color swatch). Flosses can be activated and deactivated
   in both Assignment and Marking.
 - **Touch & iPad:** touch painting, one-finger pan, pinch zoom, coarse-pointer

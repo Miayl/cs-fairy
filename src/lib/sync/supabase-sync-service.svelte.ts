@@ -2,6 +2,7 @@ import type { RealtimeChannel, Session, SupabaseClient } from '@supabase/supabas
 import { getImageDisplayName, type Project } from '../../domain/project/model';
 import { makeUniqueProjectName } from '../../domain/project/project-name';
 import { sha256Hex } from '../crypto/sha256';
+import { getErrorMessage } from '../error-message';
 import { createEmptyHistory } from '../history/project-history';
 import { t } from '../i18n.svelte';
 import { extensionForImageMimeType } from '../images/image-mime';
@@ -122,7 +123,8 @@ interface RemoteState {
 }
 
 function errorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
+  const direct = getErrorMessage(error, '');
+  if (direct) return direct;
   if (isRecord(error)) {
     const parts: string[] = [];
     if (typeof error.message === 'string' && error.message) parts.push(error.message);

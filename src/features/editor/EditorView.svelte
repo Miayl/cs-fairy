@@ -31,6 +31,7 @@
     readLocalStorage,
     writeLocalStorage,
   } from '../../lib/storage/local-storage';
+  import { getErrorMessage } from '../../lib/error-message';
   import { createProjectCopy } from '../../lib/project-transfer/project-import';
   import type { SupabaseSyncService } from '../../lib/sync/supabase-sync-service.svelte.ts';
   import { t } from '../../lib/i18n.svelte';
@@ -261,10 +262,7 @@
       remoteMessage = t('Als Kopie „{name}“ gespeichert.', { name: copy.project.name });
     } catch (cause) {
       console.error('Failed to save remote-update copy', cause);
-      remoteError =
-        cause instanceof Error && cause.message
-          ? cause.message
-          : t('Kopie konnte nicht gespeichert werden.');
+      remoteError = getErrorMessage(cause, t('Kopie konnte nicht gespeichert werden.'));
     } finally {
       remoteAction = null;
     }

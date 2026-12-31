@@ -14,7 +14,7 @@ export interface ChangelogSection {
   items: readonly string[];
 }
 
-export function getChangelogRelease(version: string): ChangelogRelease | undefined {
+function getChangelogRelease(version: string): ChangelogRelease | undefined {
   return CHANGELOG_RELEASES.find((release) => release.version === version);
 }
 

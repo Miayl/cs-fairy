@@ -250,8 +250,8 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   chart; Anchor data from Stitchmate's public Anchor color chart); unknown
   numbers, Riolis and other brands fall back to deterministic generated
   colours.
-  The button is enabled after the first assigned cell; each chart image
-  without a complete, fully assigned grid shows an incomplete-XSD hint.
+  The XSD export button is enabled after the first assigned cell; each chart
+  image without a complete, fully assigned grid shows an incomplete-XSD hint.
 
 ## Known limits / planned
 

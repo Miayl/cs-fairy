@@ -5,6 +5,7 @@
     getChartExportSummaries,
     resolveChartExportMode,
   } from '../../../domain/project/export';
+  import { getErrorMessage } from '../../../lib/error-message';
   import { getImageDisplayName, type Project } from '../../../domain/project/model';
   import { getIntlLocale, t } from '../../../lib/i18n.svelte';
   import { buildProjectPdf, downloadProjectPdf } from '../../../lib/pdf/chart-pdf';
@@ -120,8 +121,8 @@
   );
 
   function exportErrorMessage(error: unknown, messageKey: string): string {
-    const detail = error instanceof Error && error.message ? ` ${error.message}` : '';
-    return `${t(messageKey)}${detail}`;
+    const detail = getErrorMessage(error, '');
+    return detail ? `${t(messageKey)} ${detail}` : t(messageKey);
   }
 
   function exportXsd(): void {

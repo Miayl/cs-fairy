@@ -16,7 +16,7 @@ import {
   type XsdImagePosition,
 } from '../../domain/project/model';
 import { getEffectiveXsdImagePositions } from '../../domain/project/xsd-layout';
-import { downloadBlob } from '../download';
+import { downloadBytes } from '../download';
 import { getStitchSymbolById, type StitchSymbol } from '../symbols/stitch-symbols';
 import { getFlossColor } from './floss-colors';
 import { encodeXsdPattern, type XsdCell, type XsdColor, type XsdPaletteEntry } from './xsd-writer';
@@ -261,5 +261,5 @@ export function buildProjectXsd(input: BuildProjectXsdInput): BuiltProjectXsd {
 }
 
 export function downloadProjectXsd(bytes: Uint8Array, fileName: string): void {
-  downloadBlob(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }), fileName);
+  downloadBytes(bytes, 'application/octet-stream', fileName);
 }
