@@ -1044,12 +1044,8 @@ export function isGridComplete(corners: GridCorners): corners is CompleteGridCor
   return GRID_CORNERS.every((corner) => corners[corner] !== undefined);
 }
 
-function lerpPoint(a: NormalizedPoint, b: NormalizedPoint, t: number): NormalizedPoint {
-  return {
-    x: a.x + (b.x - a.x) * t,
-    y: a.y + (b.y - a.y) * t,
-  };
-}
+const warpAxisResult = { x: 0, y: 0 };
+const warpGridScratch = { u: 0, v: 0 };
 
 function hermiteValue(p0: number, p1: number, m0: number, m1: number, t: number): number {
   const t2 = t * t;
@@ -1061,26 +1057,71 @@ function hermiteValue(p0: number, p1: number, m0: number, m1: number, t: number)
   return h00 * p0 + h10 * m0 + h01 * p1 + h11 * m1;
 }
 
-function interpolateWarpAxis(
-  values: [NormalizedPoint, NormalizedPoint, NormalizedPoint],
+function interpolateWarpAxisValuesInto(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
   s: number,
-): NormalizedPoint {
-  const [p0, p1, p2] = values;
-  const d0 = { x: (p1.x - p0.x) * 2, y: (p1.y - p0.y) * 2 };
-  const d1 = { x: p2.x - p0.x, y: p2.y - p0.y };
-  const d2 = { x: (p2.x - p1.x) * 2, y: (p2.y - p1.y) * 2 };
+  target: { x: number; y: number },
+): void {
+  const d0x = (x1 - x0) * 2;
+  const d0y = (y1 - y0) * 2;
+  const d1x = x2 - x0;
+  const d1y = y2 - y0;
+  const d2x = (x2 - x1) * 2;
+  const d2y = (y2 - y1) * 2;
 
   const secondSegment = s > 0.5;
   const t = secondSegment ? (s - 0.5) / 0.5 : s / 0.5;
-  const start = secondSegment ? p1 : p0;
-  const end = secondSegment ? p2 : p1;
-  const startTangent = secondSegment ? d1 : d0;
-  const endTangent = secondSegment ? d2 : d1;
+  const startX = secondSegment ? x1 : x0;
+  const startY = secondSegment ? y1 : y0;
+  const endX = secondSegment ? x2 : x1;
+  const endY = secondSegment ? y2 : y1;
+  const startTangentX = secondSegment ? d1x : d0x;
+  const startTangentY = secondSegment ? d1y : d0y;
+  const endTangentX = secondSegment ? d2x : d1x;
+  const endTangentY = secondSegment ? d2y : d1y;
 
-  return {
-    x: hermiteValue(start.x, end.x, startTangent.x * 0.5, endTangent.x * 0.5, t),
-    y: hermiteValue(start.y, end.y, startTangent.y * 0.5, endTangent.y * 0.5, t),
-  };
+  target.x = hermiteValue(startX, endX, startTangentX * 0.5, endTangentX * 0.5, t);
+  target.y = hermiteValue(startY, endY, startTangentY * 0.5, endTangentY * 0.5, t);
+}
+
+function warpGridPointInto(
+  warpPoints: readonly NormalizedPoint[],
+  u: number,
+  v: number,
+  target: GridCoordinate,
+): void {
+  const p0 = warpPoints[0];
+  const p1 = warpPoints[1];
+  const p2 = warpPoints[2];
+  const p3 = warpPoints[3];
+  const p4 = warpPoints[4];
+  const p5 = warpPoints[5];
+  const p6 = warpPoints[6];
+  const p7 = warpPoints[7];
+  const p8 = warpPoints[8];
+  if (!p0 || !p1 || !p2 || !p3 || !p4 || !p5 || !p6 || !p7 || !p8) {
+    target.u = u;
+    target.v = v;
+    return;
+  }
+
+  interpolateWarpAxisValuesInto(p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, u, warpAxisResult);
+  const row0X = warpAxisResult.x;
+  const row0Y = warpAxisResult.y;
+  interpolateWarpAxisValuesInto(p3.x, p3.y, p4.x, p4.y, p5.x, p5.y, u, warpAxisResult);
+  const row1X = warpAxisResult.x;
+  const row1Y = warpAxisResult.y;
+  interpolateWarpAxisValuesInto(p6.x, p6.y, p7.x, p7.y, p8.x, p8.y, u, warpAxisResult);
+  const row2X = warpAxisResult.x;
+  const row2Y = warpAxisResult.y;
+  interpolateWarpAxisValuesInto(row0X, row0Y, row1X, row1Y, row2X, row2Y, v, warpAxisResult);
+  target.u = warpAxisResult.x;
+  target.v = warpAxisResult.y;
 }
 
 // Maps grid coordinates through the 3x3 warp mesh in grid space.
@@ -1089,21 +1130,27 @@ export function warpGridPoint(
   u: number,
   v: number,
 ): GridCoordinate {
-  const rows = [0, 1, 2].map((row) =>
-    interpolateWarpAxis(
-      [warpPoints[row * 3], warpPoints[row * 3 + 1], warpPoints[row * 3 + 2]] as [
-        NormalizedPoint,
-        NormalizedPoint,
-        NormalizedPoint,
-      ],
-      u,
-    ),
-  );
-  const warped = interpolateWarpAxis(
-    rows as [NormalizedPoint, NormalizedPoint, NormalizedPoint],
-    v,
-  );
-  return { u: warped.x, v: warped.y };
+  const result = { u: 0, v: 0 };
+  warpGridPointInto(warpPoints, u, v, result);
+  return result;
+}
+
+export function mapGridPointInto(
+  corners: CompleteGridCorners,
+  u: number,
+  v: number,
+  target: NormalizedPoint,
+  warpPoints: readonly NormalizedPoint[] = DEFAULT_GRID_WARP_POINTS,
+): void {
+  warpGridPointInto(warpPoints, u, v, warpGridScratch);
+  const warpedU = warpGridScratch.u;
+  const warpedV = warpGridScratch.v;
+  const topX = corners.topLeft.x + (corners.topRight.x - corners.topLeft.x) * warpedU;
+  const topY = corners.topLeft.y + (corners.topRight.y - corners.topLeft.y) * warpedU;
+  const bottomX = corners.bottomLeft.x + (corners.bottomRight.x - corners.bottomLeft.x) * warpedU;
+  const bottomY = corners.bottomLeft.y + (corners.bottomRight.y - corners.bottomLeft.y) * warpedU;
+  target.x = topX + (bottomX - topX) * warpedV;
+  target.y = topY + (bottomY - topY) * warpedV;
 }
 
 // Bilinear interpolation maps normalized grid coordinates (0..1) onto the
@@ -1114,10 +1161,9 @@ export function mapGridPoint(
   v: number,
   warpPoints: readonly NormalizedPoint[] = DEFAULT_GRID_WARP_POINTS,
 ): NormalizedPoint {
-  const warped = warpGridPoint(warpPoints, u, v);
-  const top = lerpPoint(corners.topLeft, corners.topRight, warped.u);
-  const bottom = lerpPoint(corners.bottomLeft, corners.bottomRight, warped.u);
-  return lerpPoint(top, bottom, warped.v);
+  const result = { x: 0, y: 0 };
+  mapGridPointInto(corners, u, v, result, warpPoints);
+  return result;
 }
 
 export function sampleGridLine(
@@ -1447,7 +1493,7 @@ function interpolateAnchorOffset(
   return anchors.at(-1)?.offset ?? 0;
 }
 
-function getMajorLineDisplacement(
+export function getMajorLineDisplacement(
   geometry: GridDisplacementGeometry,
   axis: GridAxis,
   lineIndex: number,
@@ -1481,7 +1527,7 @@ function getMajorLineDisplacement(
   return axis === 'vertical' ? point.u - position : point.v - position;
 }
 
-function getBoundaryDisplacement(
+export function getBoundaryDisplacement(
   geometry: GridDisplacementGeometry,
   edge: GridBoundaryEdge,
   coordinate: number,

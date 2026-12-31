@@ -3,6 +3,8 @@ import packageInfo from '../../../package.json';
 import { isImageRotation } from '../../domain/project/image-rotation';
 import type { Project } from '../../domain/project/model';
 import { sha256Hex } from '../crypto/sha256';
+import { parseImageHeaderDimensions } from '../images/image-header';
+import { exceedsImageLimits, MAX_IMAGE_FILE_BYTES } from '../images/image-limits';
 import { extensionForImageMimeType } from '../images/image-mime';
 import { isSafeImageMimeType, isSafeStorageId } from '../security/validation';
 import { normalizeProject } from '../storage/project-normalization';
@@ -417,6 +419,9 @@ export async function decodeProjectArchive(
   for (const image of manifest.entries.images) wantedPaths.add(image.path);
   for (const image of manifest.entries.rectifiedImages) wantedPaths.add(image.path);
   const entryLimits = new Map<string, number>([[manifest.entries.project, MAX_PROJECT_BYTES]]);
+  for (const image of manifest.entries.images) {
+    entryLimits.set(image.path, MAX_IMAGE_FILE_BYTES);
+  }
   for (const image of manifest.entries.rectifiedImages) {
     entryLimits.set(image.path, MAX_RECTIFIED_IMAGE_BYTES);
   }
@@ -486,6 +491,7 @@ export async function decodeProjectArchive(
       typeof image.size !== 'number' ||
       typeof image.width !== 'number' ||
       typeof image.height !== 'number' ||
+      exceedsImageLimits(image.width, image.height) ||
       typeof image.createdAt !== 'string' ||
       (image.rotation !== undefined && !isImageRotation(image.rotation)) ||
       (image.kind !== 'chart' && image.kind !== 'key') ||
@@ -514,6 +520,10 @@ export async function decodeProjectArchive(
     if (imageBytes.byteLength !== entry.size) {
       fail(`Bilddatei für „${projectImage.fileName}“ ist unvollständig oder beschädigt.`);
     }
+    const headerDimensions = parseImageHeaderDimensions(imageBytes);
+    if (headerDimensions && exceedsImageLimits(headerDimensions.width, headerDimensions.height)) {
+      fail(`Die Bilddatei für „${projectImage.fileName}“ hat zu große Abmessungen.`);
+    }
     if (entry.sha256 !== undefined) {
       const digest = await sha256Hex(imageBytes);
       if (digest !== undefined && digest !== entry.sha256.toLowerCase()) {
@@ -537,6 +547,13 @@ export async function decodeProjectArchive(
       fail(
         `Begradigte Bilddatei für „${projectImage.fileName}“ ist unvollständig oder beschädigt.`,
       );
+    }
+    const rectifiedHeaderDimensions = parseImageHeaderDimensions(rectifiedBytes);
+    if (
+      rectifiedHeaderDimensions &&
+      exceedsImageLimits(rectifiedHeaderDimensions.width, rectifiedHeaderDimensions.height)
+    ) {
+      fail(`Die begradigte Bilddatei für „${projectImage.fileName}“ hat zu große Abmessungen.`);
     }
     if (entry.sha256 !== undefined) {
       const digest = await sha256Hex(rectifiedBytes);

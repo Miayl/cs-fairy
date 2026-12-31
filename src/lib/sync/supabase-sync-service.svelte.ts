@@ -5,6 +5,8 @@ import { sha256Hex } from '../crypto/sha256';
 import { getErrorMessage } from '../error-message';
 import { createEmptyHistory } from '../history/project-history';
 import { t } from '../i18n.svelte';
+import { readImageHeaderDimensions } from '../images/image-header';
+import { exceedsImageLimits } from '../images/image-limits';
 import { extensionForImageMimeType } from '../images/image-mime';
 import { createProjectCopy } from '../project-transfer/project-import';
 import { isSafeStorageId, isSafeStoragePath } from '../security/validation';
@@ -307,6 +309,17 @@ async function parseRemoteProject(
     !Array.isArray(rawProject.grids) ||
     !Array.isArray(rawProject.flosses) ||
     !Array.isArray(rawProject.assignments)
+  ) {
+    throw new Error(t('Ungültiger Projektzustand von Cloud erhalten.'));
+  }
+  if (
+    rawProject.images.some(
+      (image) =>
+        !isRecord(image) ||
+        typeof image.width !== 'number' ||
+        typeof image.height !== 'number' ||
+        exceedsImageLimits(image.width, image.height),
+    )
   ) {
     throw new Error(t('Ungültiger Projektzustand von Cloud erhalten.'));
   }
@@ -1620,6 +1633,17 @@ export class SupabaseSyncService {
           downloaded.type === image.mimeType
             ? downloaded
             : new Blob([await downloaded.arrayBuffer()], { type: image.mimeType });
+        const headerDimensions = await readImageHeaderDimensions(blob);
+        if (
+          headerDimensions &&
+          exceedsImageLimits(headerDimensions.width, headerDimensions.height)
+        ) {
+          throw new Error(
+            t('Die Bilddatei „{name}“ hat zu große Abmessungen.', {
+              name: getImageDisplayName(image),
+            }),
+          );
+        }
         await this.repository.putImageBlob(image.id, project.id, blob);
         this.finishImageTransfer(transferId);
         changed = true;

@@ -783,6 +783,8 @@ const EN: Record<string, string> = {
     'Image file for “{name}” could not be downloaded.',
   'Bilddatei für „{name}“ ist zu groß (maximal {max} MB).':
     'Image file for “{name}” is too large (maximum {max} MB).',
+  'Die Bilddatei „{name}“ hat zu große Abmessungen.':
+    'Image file “{name}” has dimensions that are too large.',
   'Datei ist zu groß für Cloud-Speicher (maximal {max} MB).':
     'File is too large for Cloud storage (maximum {max} MB).',
   'Symbol-Assets sind zu groß für Cloud-Speicher.':

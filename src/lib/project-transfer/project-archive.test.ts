@@ -367,6 +367,19 @@ describe('project archive', () => {
     );
   });
 
+  it('rejects archived image files whose header dimensions exceed limits', async () => {
+    const { project, images } = createFixture();
+    const header = new Uint8Array(24);
+    header.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    header.set([0, 0, 0, 13], 8);
+    header.set([0x49, 0x48, 0x44, 0x52], 12);
+    header.set([0x00, 0x00, 0x4e, 0x21], 16);
+    header.set([0x00, 0x00, 0x00, 0x64], 20);
+    images[0] = { imageId: 'image-chart', blob: new Blob([header], { type: 'image/png' }) };
+    const bytes = await buildProjectArchive({ project, images });
+    await expect(decodeProjectArchive(bytes)).rejects.toThrow('hat zu große Abmessungen');
+  });
+
   it('strips external image URLs and malformed entries from imported projects', async () => {
     const { project, images } = createFixture();
     const valid = await buildProjectArchive({ project, images });
