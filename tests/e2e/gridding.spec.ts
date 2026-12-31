@@ -27,6 +27,9 @@ function getPdfContentStreams(bytes: Uint8Array): string[] {
 }
 
 const chartFixture = fileURLToPath(new URL('./fixtures/chart.svg', import.meta.url));
+const rasterChartFixture = fileURLToPath(
+  new URL('../../public/icons/local/icon-192.png', import.meta.url),
+);
 const gridChartFixture = fileURLToPath(new URL('./fixtures/chart-grid.svg', import.meta.url));
 const chartColoredFixture = fileURLToPath(new URL('./fixtures/chart-colored.svg', import.meta.url));
 const keyLegendFixture = fileURLToPath(new URL('./fixtures/key-legend.svg', import.meta.url));
@@ -2441,6 +2444,74 @@ test('straightens chart image non-destructively and keeps it in later steps', as
       return `${info.width}x${info.height}`;
     })
     .toBe('320x240');
+});
+
+test('straightens raster chart images through the rectification worker', async ({ page }) => {
+  await page.addInitScript(() => {
+    const trackedWindow = window as Window & { __rectifyWorkerCount?: number };
+    trackedWindow.__rectifyWorkerCount = 0;
+    const OriginalWorker = window.Worker;
+    window.Worker = class extends OriginalWorker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        if (String(url).includes('rectify.worker')) {
+          trackedWindow.__rectifyWorkerCount = (trackedWindow.__rectifyWorkerCount ?? 0) + 1;
+        }
+        super(url, options);
+      }
+    };
+  });
+  await createProjectWithImage(page, 'E2E-StraightenRaster', rasterChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeFourCorners(page);
+  const original = await readStageImageInfo(page);
+  expect(`${original.width}x${original.height}`).toBe('192x192');
+
+  await page.getByRole('button', { name: 'Begradigen', exact: true }).click();
+  await page.waitForFunction((previousSource) => {
+    const image = document.querySelector('.image-stage img');
+    return (
+      image instanceof HTMLImageElement &&
+      image.src !== previousSource &&
+      image.complete &&
+      image.naturalWidth > 0
+    );
+  }, original.src);
+  const rectified = await readStageImageInfo(page);
+  expect(rectified.width).toBeLessThan(original.width);
+  expect(rectified.height).toBeLessThan(original.height);
+  await expect(page.getByText('Bild konnte nicht begradigt werden.')).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => (window as Window & { __rectifyWorkerCount?: number }).__rectifyWorkerCount,
+    ),
+  ).toBeGreaterThan(0);
+});
+
+test('straightens chart images in the main-thread fallback without OffscreenCanvas', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'OffscreenCanvas', { value: undefined, configurable: true });
+  });
+  await createProjectWithChart(page, 'E2E-StraightenFallback');
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeFourCorners(page);
+  const original = await readStageImageInfo(page);
+
+  await page.getByRole('button', { name: 'Begradigen', exact: true }).click();
+  await page.waitForFunction((previousSource) => {
+    const image = document.querySelector('.image-stage img');
+    return (
+      image instanceof HTMLImageElement &&
+      image.src !== previousSource &&
+      image.complete &&
+      image.naturalWidth > 0
+    );
+  }, original.src);
+  const rectified = await readStageImageInfo(page);
+  expect(rectified.width).toBeLessThan(original.width);
+  expect(rectified.height).toBeLessThan(original.height);
+  await expect(page.getByText('Bild konnte nicht begradigt werden.')).toHaveCount(0);
 });
 
 test('persists rectified images and reuses them in Raster, Zuordnung and Markieren', async ({

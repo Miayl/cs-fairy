@@ -1,53 +1,24 @@
 import {
   type CompleteGridCorners,
-  getBoundaryDisplacement,
-  getMajorLineDisplacement,
   type ImageGrid,
   isGridComplete,
   mapDeformedGridPoint,
   mapGridCellBoundaryToPosition,
-  mapGridPointInto,
   type NormalizedPoint,
 } from '../../domain/gridding/model';
 import { getOrientedImageSize, type ImageRotation } from '../../domain/project/image-rotation';
 import { exceedsImageLimits } from '../images/image-limits';
 import { loadImageFromBlob } from './image-loading';
+import {
+  computeRectifiedSize,
+  createRectifiedPixelMapper,
+  type RectifiedSize,
+} from './rectify-mapping';
+import { renderRectifiedTiles } from './rectify-tiles';
+import type { RectifyWorkerRequest, RectifyWorkerResponse } from './rectify-worker-protocol';
 
-const MAX_RECTIFIED_DIMENSION = 1600;
-const MAX_RECTIFIED_PIXELS = 2_000_000;
-
-export interface RectifiedSize {
-  width: number;
-  height: number;
-}
-
-export function computeRectifiedSize(
-  corners: CompleteGridCorners,
-  imageWidth: number,
-  imageHeight: number,
-): RectifiedSize {
-  const width = Math.max(1, imageWidth);
-  const height = Math.max(1, imageHeight);
-  const distance = (a: NormalizedPoint, b: NormalizedPoint): number =>
-    Math.hypot((b.x - a.x) * width, (b.y - a.y) * height);
-  const top = distance(corners.topLeft, corners.topRight);
-  const bottom = distance(corners.bottomLeft, corners.bottomRight);
-  const left = distance(corners.topLeft, corners.bottomLeft);
-  const right = distance(corners.topRight, corners.bottomRight);
-  let outputWidth = Math.max(1, Math.round((top + bottom) / 2));
-  let outputHeight = Math.max(1, Math.round((left + right) / 2));
-
-  const scale = Math.min(
-    1,
-    MAX_RECTIFIED_DIMENSION / Math.max(outputWidth, outputHeight),
-    Math.sqrt(MAX_RECTIFIED_PIXELS / (outputWidth * outputHeight)),
-  );
-  if (scale < 1) {
-    outputWidth = Math.max(1, Math.round(outputWidth * scale));
-    outputHeight = Math.max(1, Math.round(outputHeight * scale));
-  }
-  return { width: outputWidth, height: outputHeight };
-}
+export type { RectifiedPixelMapper, RectifiedSize } from './rectify-mapping';
+export { computeRectifiedSize, createRectifiedPixelMapper };
 
 export function mapRectifiedPointToSource(
   grid: ImageGrid,
@@ -123,7 +94,10 @@ interface RectifiedCacheEntry {
 }
 
 const RECTIFIED_CACHE_LIMIT = 12;
+const RECTIFIED_WORKER_TIMEOUT_MS = 120_000;
+const RECTIFIED_FRAME_BUDGET_MS = 16;
 const rectifiedCache = new Map<string, RectifiedCacheEntry>();
+let nextWorkerRequestId = 1;
 
 function touchRectifiedCache(key: string, entry: RectifiedCacheEntry): void {
   rectifiedCache.delete(key);
@@ -204,176 +178,73 @@ export function renderRectifiedImageCached(
   return entry.promise;
 }
 
-function interpolateAxisOffsets(
-  positions: Float64Array,
-  offsets: Float64Array,
-  offsetBase: number,
-  coordinate: number,
-): number {
-  const clamped = Math.min(1, Math.max(0, coordinate));
-  const lastIndex = positions.length - 1;
-  for (let index = 1; index <= lastIndex; index += 1) {
-    const end = positions[index] ?? 1;
-    if (clamped > end) continue;
-    const start = positions[index - 1] ?? 0;
-    const span = end - start;
-    const ratio = span <= 1e-12 ? 0 : (clamped - start) / span;
-    const startOffset = offsets[offsetBase + index - 1] ?? 0;
-    const endOffset = offsets[offsetBase + index] ?? 0;
-    return startOffset + (endOffset - startOffset) * ratio;
-  }
-  return offsets[offsetBase + lastIndex] ?? 0;
+function supportsRectifyWorker(): boolean {
+  return (
+    typeof Worker !== 'undefined' &&
+    typeof OffscreenCanvas !== 'undefined' &&
+    typeof createImageBitmap === 'function'
+  );
 }
 
-function inverseRotateNormalizedPoint(
-  x: number,
-  y: number,
-  rotation: ImageRotation,
-  target: NormalizedPoint,
-): void {
-  switch (rotation) {
-    case 90:
-      target.x = y;
-      target.y = 1 - x;
-      break;
-    case 180:
-      target.x = 1 - x;
-      target.y = 1 - y;
-      break;
-    case 270:
-      target.x = 1 - y;
-      target.y = x;
-      break;
-    default:
-      target.x = x;
-      target.y = y;
-  }
-}
-
-export interface RectifiedPixelMapper {
-  readonly width: number;
-  readonly height: number;
-  /** Writes the normalized source-image point for an output pixel into `target`. */
-  mapPixelToSource(x: number, y: number, target: NormalizedPoint): void;
-}
-
-export function createRectifiedPixelMapper(
+function renderRectifiedImageInWorker(
+  source: Blob,
   grid: ImageGrid,
-  corners: CompleteGridCorners,
-  width: number,
-  height: number,
-  rotation: ImageRotation = 0,
-): RectifiedPixelMapper {
-  // The boundary mapping depends only on one axis, so resolve it once per
-  // output row and column instead of repeating the full grid mapping per pixel.
-  const uByColumn = new Float64Array(width);
-  for (let x = 0; x < width; x += 1) {
-    uByColumn[x] = mapGridCellBoundaryToPosition(
-      ((x + 0.5) / width) * grid.columns,
-      grid.columns,
-      grid.verticalMajorPositions,
-      grid.verticalMajorIndexes,
-    );
-  }
-  const vByRow = new Float64Array(height);
-  for (let y = 0; y < height; y += 1) {
-    vByRow[y] = mapGridCellBoundaryToPosition(
-      ((y + 0.5) / height) * grid.rows,
-      grid.rows,
-      grid.horizontalMajorPositions,
-      grid.horizontalMajorIndexes,
-    );
-  }
-
-  // The vertical axis displacements depend only on the column coordinate, so
-  // precompute them once per output column.
-  const verticalMajorCount = grid.horizontalMajorPositions.length;
-  const verticalPositions = new Float64Array(verticalMajorCount + 2);
-  verticalPositions[0] = 0;
-  for (let lineIndex = 0; lineIndex < verticalMajorCount; lineIndex += 1) {
-    verticalPositions[lineIndex + 1] = grid.horizontalMajorPositions[lineIndex] ?? 0;
-  }
-  verticalPositions[verticalPositions.length - 1] = 1;
-  const verticalAnchorOffsets = new Float64Array(width * verticalPositions.length);
-  for (let x = 0; x < width; x += 1) {
-    const uAnchor = uByColumn[x] ?? 0;
-    const base = x * verticalPositions.length;
-    verticalAnchorOffsets[base] = getBoundaryDisplacement(grid, 'top', uAnchor);
-    for (let lineIndex = 0; lineIndex < verticalMajorCount; lineIndex += 1) {
-      verticalAnchorOffsets[base + lineIndex + 1] = getMajorLineDisplacement(
-        grid,
-        'horizontal',
-        lineIndex,
-        uAnchor,
-      );
+  rotation: ImageRotation,
+): Promise<Blob | null> {
+  if (!supportsRectifyWorker()) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const id = nextWorkerRequestId;
+    nextWorkerRequestId += 1;
+    let settled = false;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL('./rectify.worker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      resolve(null);
+      return;
     }
-    verticalAnchorOffsets[base + verticalPositions.length - 1] = getBoundaryDisplacement(
-      grid,
-      'bottom',
-      uAnchor,
-    );
-  }
 
-  const horizontalMajorCount = grid.verticalMajorPositions.length;
-  const horizontalPositions = new Float64Array(horizontalMajorCount + 2);
-  horizontalPositions[0] = 0;
-  for (let lineIndex = 0; lineIndex < horizontalMajorCount; lineIndex += 1) {
-    horizontalPositions[lineIndex + 1] = grid.verticalMajorPositions[lineIndex] ?? 0;
-  }
-  horizontalPositions[horizontalPositions.length - 1] = 1;
-  const horizontalAnchorOffsets = new Float64Array(horizontalPositions.length);
-  const mappedPoint = { x: 0, y: 0 };
-  let currentRow = -1;
-  let currentVAnchor = 0;
+    const finish = (result: Blob | null): void => {
+      if (settled) return;
+      settled = true;
+      if (timeout !== undefined) clearTimeout(timeout);
+      worker.terminate();
+      resolve(result);
+    };
+    timeout = setTimeout(() => finish(null), RECTIFIED_WORKER_TIMEOUT_MS);
+    worker.onmessage = (event: MessageEvent<RectifyWorkerResponse>) => {
+      const response = event.data;
+      if (!response || response.id !== id) return;
+      finish(response.ok ? response.blob : null);
+    };
+    worker.onerror = () => finish(null);
+    worker.onmessageerror = () => finish(null);
+    try {
+      const request: RectifyWorkerRequest = { id, blob: source, grid, rotation };
+      worker.postMessage(request);
+    } catch {
+      finish(null);
+    }
+  });
+}
 
-  return {
-    width,
-    height,
-    mapPixelToSource(x: number, y: number, target: NormalizedPoint): void {
-      if (y !== currentRow) {
-        currentRow = y;
-        currentVAnchor = vByRow[y] ?? 0;
-        horizontalAnchorOffsets[0] = getBoundaryDisplacement(grid, 'left', currentVAnchor);
-        for (let lineIndex = 0; lineIndex < horizontalMajorCount; lineIndex += 1) {
-          horizontalAnchorOffsets[lineIndex + 1] = getMajorLineDisplacement(
-            grid,
-            'vertical',
-            lineIndex,
-            currentVAnchor,
-          );
-        }
-        horizontalAnchorOffsets[horizontalPositions.length - 1] = getBoundaryDisplacement(
-          grid,
-          'right',
-          currentVAnchor,
-        );
-      }
-
-      const uAnchor = uByColumn[x] ?? 0;
-      const u =
-        uAnchor + interpolateAxisOffsets(horizontalPositions, horizontalAnchorOffsets, 0, uAnchor);
-      const v =
-        currentVAnchor +
-        interpolateAxisOffsets(
-          verticalPositions,
-          verticalAnchorOffsets,
-          x * verticalPositions.length,
-          currentVAnchor,
-        );
-      mapGridPointInto(corners, u, v, mappedPoint, grid.warpPoints);
-      inverseRotateNormalizedPoint(mappedPoint.x, mappedPoint.y, rotation, target);
-    },
+function createMainThreadYieldTask(): () => Promise<void> {
+  let lastYield = performance.now();
+  return async () => {
+    const now = performance.now();
+    if (now - lastYield < RECTIFIED_FRAME_BUDGET_MS) return;
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    lastYield = performance.now();
   };
 }
 
-export async function renderRectifiedImage(
+async function renderRectifiedImageOnMainThread(
   source: Blob,
   grid: ImageGrid,
-  rotation: ImageRotation = 0,
+  corners: CompleteGridCorners,
+  rotation: ImageRotation,
 ): Promise<Blob> {
-  if (!isGridComplete(grid.corners)) {
-    throw new Error('Chart image or grid is incomplete.');
-  }
   const image = await loadImage(source);
   const sourceWidth = image.naturalWidth || image.width;
   const sourceHeight = image.naturalHeight || image.height;
@@ -384,66 +255,68 @@ export async function renderRectifiedImage(
     throw new Error('Chart image dimensions exceed limits.');
   }
   const orientedSize = getOrientedImageSize(sourceWidth, sourceHeight, rotation);
-  const sourceCanvas = document.createElement('canvas');
-  sourceCanvas.width = sourceWidth;
-  sourceCanvas.height = sourceHeight;
-  const sourceContext = sourceCanvas.getContext('2d', { willReadFrequently: true });
-  if (!sourceContext) throw new Error('Canvas is not available.');
-  sourceContext.drawImage(image, 0, 0, sourceWidth, sourceHeight);
-  const sourceData = sourceContext.getImageData(0, 0, sourceWidth, sourceHeight).data;
-  sourceCanvas.width = 0;
-  sourceCanvas.height = 0;
-
-  const corners = grid.corners as CompleteGridCorners;
   const { width, height } = computeRectifiedSize(corners, orientedSize.width, orientedSize.height);
+  const mapper = createRectifiedPixelMapper(grid, corners, width, height, rotation);
+
+  const scratchCanvas = document.createElement('canvas');
+  scratchCanvas.width = 1;
+  scratchCanvas.height = 1;
+  const scratchContext = scratchCanvas.getContext('2d', { willReadFrequently: true });
+  if (!scratchContext) throw new Error('Canvas is not available.');
   const outputCanvas = document.createElement('canvas');
   outputCanvas.width = width;
   outputCanvas.height = height;
   const outputContext = outputCanvas.getContext('2d');
   if (!outputContext) throw new Error('Canvas is not available.');
-  const outputImageData = outputContext.createImageData(width, height);
-  const outputData = outputImageData.data;
-  const mapper = createRectifiedPixelMapper(grid, corners, width, height, rotation);
-  const sourcePoint = { x: 0, y: 0 };
 
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      mapper.mapPixelToSource(x, y, sourcePoint);
-      const originalX = sourcePoint.x;
-      const originalY = sourcePoint.y;
-
-      const targetOffset = (y * width + x) * 4;
-      const sourceX = Math.min(sourceWidth - 1, Math.max(0, originalX * sourceWidth - 0.5));
-      const sourceY = Math.min(sourceHeight - 1, Math.max(0, originalY * sourceHeight - 0.5));
-      const x0 = Math.floor(sourceX);
-      const y0 = Math.floor(sourceY);
-      const x1 = Math.min(sourceWidth - 1, x0 + 1);
-      const y1 = Math.min(sourceHeight - 1, y0 + 1);
-      const fx = sourceX - x0;
-      const fy = sourceY - y0;
-      const topLeft = (y0 * sourceWidth + x0) * 4;
-      const topRight = (y0 * sourceWidth + x1) * 4;
-      const bottomLeft = (y1 * sourceWidth + x0) * 4;
-      const bottomRight = (y1 * sourceWidth + x1) * 4;
-      const inverseX = 1 - fx;
-      const inverseY = 1 - fy;
-      for (let channel = 0; channel < 4; channel += 1) {
-        const top =
-          (sourceData[topLeft + channel] ?? 0) * inverseX +
-          (sourceData[topRight + channel] ?? 0) * fx;
-        const bottom =
-          (sourceData[bottomLeft + channel] ?? 0) * inverseX +
-          (sourceData[bottomRight + channel] ?? 0) * fx;
-        outputData[targetOffset + channel] = Math.round(top * inverseY + bottom * fy);
-      }
-    }
+  try {
+    await renderRectifiedTiles(
+      mapper,
+      {
+        width: sourceWidth,
+        height: sourceHeight,
+        read(x, y, cropWidth, cropHeight) {
+          if (scratchCanvas.width < cropWidth || scratchCanvas.height < cropHeight) {
+            scratchCanvas.width = Math.max(scratchCanvas.width, cropWidth);
+            scratchCanvas.height = Math.max(scratchCanvas.height, cropHeight);
+          }
+          scratchContext.clearRect(0, 0, cropWidth, cropHeight);
+          scratchContext.drawImage(image, x, y, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+          return scratchContext.getImageData(0, 0, cropWidth, cropHeight);
+        },
+      },
+      {
+        write(x, y, tileWidth, tileHeight, data) {
+          const imageData = outputContext.createImageData(tileWidth, tileHeight);
+          imageData.data.set(data);
+          outputContext.putImageData(imageData, x, y);
+        },
+      },
+      { yieldTask: createMainThreadYieldTask() },
+    );
+  } finally {
+    scratchCanvas.width = 0;
+    scratchCanvas.height = 0;
   }
 
-  outputContext.putImageData(outputImageData, 0, 0);
   return new Promise((resolve, reject) => {
     outputCanvas.toBlob((blob) => {
       if (blob) resolve(blob);
       else reject(new Error('Straightened image could not be created.'));
     }, 'image/png');
   });
+}
+
+export async function renderRectifiedImage(
+  source: Blob,
+  grid: ImageGrid,
+  rotation: ImageRotation = 0,
+): Promise<Blob> {
+  if (!isGridComplete(grid.corners)) {
+    throw new Error('Chart image or grid is incomplete.');
+  }
+  const corners = grid.corners as CompleteGridCorners;
+  const workerResult = await renderRectifiedImageInWorker(source, grid, rotation);
+  if (workerResult) return workerResult;
+  return renderRectifiedImageOnMainThread(source, grid, corners, rotation);
 }
