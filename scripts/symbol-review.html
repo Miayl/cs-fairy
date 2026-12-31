@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf-token" content="__CSRF_TOKEN__" />
     <title>Vektor-Symbol Review</title>
     <style>
       :root {
@@ -692,11 +693,16 @@
         return 'Offen';
       }
 
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+
       async function api(path, options = {}) {
-        const response = await fetch(path, {
-          headers: { 'Content-Type': 'application/json' },
-          ...options,
-        });
+        const method = (options.method ?? 'GET').toUpperCase();
+        const headers = new Headers(options.headers);
+        headers.set('Content-Type', 'application/json');
+        if (method !== 'GET' && method !== 'HEAD') {
+          headers.set('X-CSRF-Token', csrfToken);
+        }
+        const response = await fetch(path, { ...options, headers });
         const body = await response.json().catch(() => ({}));
         if (!response.ok) {
           throw new Error(body.error || `Anfrage fehlgeschlagen (${response.status})`);

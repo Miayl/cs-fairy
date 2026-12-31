@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFile } from 'node:child_process';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import os from 'node:os';
@@ -23,7 +24,15 @@ const builtinSymbolsPath = path.join(projectRoot, 'src', 'lib', 'symbols', 'stit
 const htmlPath = path.join(__dirname, 'symbol-review.html');
 const port = Number(process.env.PORT || 4318);
 const host = '127.0.0.1';
+const csrfToken = randomBytes(32).toString('hex');
+const allowedOrigins = new Set([`http://${host}:${port}`, `http://localhost:${port}`]);
 const allowedStatuses = new Set(['pending', 'accepted', 'rejected']);
+const responseSecurityHeaders = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+};
 
 async function loadCandidates() {
   try {
@@ -138,8 +147,29 @@ async function loadCategories(candidates) {
 }
 
 function sendJson(response, statusCode, payload) {
-  response.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
+  response.writeHead(statusCode, {
+    ...responseSecurityHeaders,
+    'Content-Type': 'application/json; charset=utf-8',
+  });
   response.end(JSON.stringify(payload));
+}
+
+function isAuthorizedMutation(request) {
+  const origin = request.headers.origin;
+  if (typeof origin === 'string' && !allowedOrigins.has(origin)) return false;
+  const fetchSite = request.headers['sec-fetch-site'];
+  if (typeof fetchSite === 'string' && fetchSite !== 'same-origin' && fetchSite !== 'none') {
+    return false;
+  }
+  const contentType = String(request.headers['content-type'] ?? '')
+    .toLowerCase()
+    .trim();
+  if (!contentType.startsWith('application/json')) return false;
+  const token = request.headers['x-csrf-token'];
+  if (typeof token !== 'string') return false;
+  const provided = Buffer.from(token);
+  const expected = Buffer.from(csrfToken);
+  return provided.length === expected.length && timingSafeEqual(provided, expected);
 }
 
 async function readJsonBody(request) {
@@ -223,9 +253,17 @@ function isValidCandidate(candidate) {
 const server = createServer(async (request, response) => {
   try {
     const requestUrl = new URL(request.url || '/', `http://${host}:${port}`);
+    if (request.method !== 'GET' && request.method !== 'HEAD' && !isAuthorizedMutation(request)) {
+      sendJson(response, 403, { error: 'Ungültige oder fehlende CSRF-/Origin-Prüfung.' });
+      return;
+    }
     if (request.method === 'GET' && requestUrl.pathname === '/') {
-      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      response.end(await readFile(htmlPath, 'utf8'));
+      const html = (await readFile(htmlPath, 'utf8')).replace('__CSRF_TOKEN__', csrfToken);
+      response.writeHead(200, {
+        ...responseSecurityHeaders,
+        'Content-Type': 'text/html; charset=utf-8',
+      });
+      response.end(html);
       return;
     }
     if (request.method === 'GET' && requestUrl.pathname === '/api/candidates') {
@@ -314,7 +352,10 @@ const server = createServer(async (request, response) => {
       });
       return;
     }
-    response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    response.writeHead(404, {
+      ...responseSecurityHeaders,
+      'Content-Type': 'text/plain; charset=utf-8',
+    });
     response.end('Not found');
   } catch (error) {
     console.error('Symbol review server error', error);

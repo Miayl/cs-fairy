@@ -348,6 +348,15 @@ describe('project archive', () => {
     await expect(decodeProjectArchive(badMime)).rejects.toThrow(
       'Ein Bildeintrag im manifest.json ist ungültig.',
     );
+
+    const unknownImageMime = await rewriteArchive(valid, (entries) => {
+      const manifest = JSON.parse(strFromU8(entries['manifest.json'] ?? new Uint8Array()));
+      manifest.entries.images[0].mimeType = 'image/unknown';
+      entries['manifest.json'] = strToU8(JSON.stringify(manifest));
+    });
+    await expect(decodeProjectArchive(unknownImageMime)).rejects.toThrow(
+      'Ein Bildeintrag im manifest.json ist ungültig.',
+    );
   });
 
   it('preserves image rotation and rejects invalid rotations in archives', async () => {

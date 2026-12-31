@@ -106,9 +106,10 @@ yarn preview   # serve dist/ locally
    deleted accounts lose their Storage files too.
 
 Connection settings are env-only and not editable in the UI. For public hosts,
-disable new sign-ups after creating your account and keep RLS enabled. Enable
-MFA on the Supabase/GitHub accounts and keep `service_role` keys only in
-Supabase/Vault, never in the app bundle or repository.
+disable new sign-ups after creating your account, keep RLS and schema
+constraints enabled, and keep `service_role` keys only in Supabase/Vault,
+never in the app bundle or repository. Enable MFA on the Supabase/GitHub
+accounts.
 
 Behavior:
 
@@ -128,8 +129,11 @@ Behavior:
 ## Hosting
 
 `dist/` is static; serve it from any HTTPS host (Cloudflare Pages, Netlify,
-Vercel, GitHub Pages, nginx, Caddy, …). No rewrite rules are needed. Web Crypto
-(`crypto.subtle`) and sync asset hashing require HTTPS.
+Vercel, GitHub Pages, nginx, Caddy, …). No rewrite rules are needed. The build
+emits `dist/_headers` with the CSP and HTTP hardening headers for
+Netlify/Cloudflare-style hosts; configure equivalent headers on other hosts
+(including `frame-ancestors 'none'` and HSTS). GitHub Pages can only use the
+meta CSP. Web Crypto (`crypto.subtle`) and sync asset hashing require HTTPS.
 
 The official deployment is <https://miayl.github.io/cs-fairy/>, published from
 `main` by `.github/workflows/deploy-pages.yml` (GitHub Pages source: GitHub

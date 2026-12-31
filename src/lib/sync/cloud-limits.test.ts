@@ -17,6 +17,12 @@ const schemaPath = fileURLToPath(new URL('../../../supabase/schema.sql', import.
 const cleanupFunctionPath = fileURLToPath(
   new URL('../../../supabase/functions/cleanup-expired/index.ts', import.meta.url),
 );
+const denoConfigPath = fileURLToPath(
+  new URL('../../../supabase/functions/deno.json', import.meta.url),
+);
+const denoLockPath = fileURLToPath(
+  new URL('../../../supabase/functions/deno.lock', import.meta.url),
+);
 
 describe('Cloud storage limits', () => {
   it('keeps client and bucket limits within the Supabase Free per-file limit', () => {
@@ -38,6 +44,8 @@ describe('Cloud storage limits', () => {
   it('keeps schema bucket rules, retention cleanup and the Edge Function in sync', () => {
     const schema = readFileSync(schemaPath, 'utf8');
     const cleanupFunction = readFileSync(cleanupFunctionPath, 'utf8');
+    const denoConfig = readFileSync(denoConfigPath, 'utf8');
+    const denoLock = readFileSync(denoLockPath, 'utf8');
 
     expect(schema).toContain('file_size_limit');
     expect(schema).toContain(`${MAX_CLOUD_STORAGE_FILE_BYTES}`);
@@ -53,10 +61,25 @@ describe('Cloud storage limits', () => {
     expect(schema).toContain('on auth.users');
     expect(schema).toContain('enable row level security');
 
+    expect(schema).toContain('projects_project_id_format_check');
+    expect(schema).toContain('projects_project_json_size_check');
+    expect(schema).toContain('project_images_mime_type_check');
+    expect(schema).toContain('project_images_storage_path_check');
+    expect(schema).toContain('storage_cleanup_queue_attempts_check');
+    expect(schema).toContain('split_part(storage_path');
+    expect(schema).toContain('not valid');
+
     expect(cleanupFunction).toContain('SUPABASE_SECRET_KEYS');
     expect(cleanupFunction).toContain('SUPABASE_SERVICE_ROLE_KEY');
     expect(cleanupFunction).toContain('claim_expired_projects');
     expect(cleanupFunction).toContain('storage_cleanup_queue');
     expect(cleanupFunction).toContain('RETENTION_DAYS = 30');
+    expect(cleanupFunction).toContain('MAX_QUEUE_ATTEMPTS = 5');
+    expect(cleanupFunction).toContain('deadLetteredRows');
+    expect(cleanupFunction).toContain('sha256Bytes');
+    expect(cleanupFunction).toContain('npm:@supabase/supabase-js@2.121.0');
+    expect(cleanupFunction).not.toContain("npm:@supabase/supabase-js@2'");
+    expect(denoConfig).toContain('"lock": true');
+    expect(denoLock).toContain('npm:@supabase/supabase-js@2.121.0');
   });
 });

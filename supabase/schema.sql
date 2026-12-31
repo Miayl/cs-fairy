@@ -20,6 +20,23 @@ alter table public.projects drop column if exists history_json;
 
 create index if not exists projects_user_id_idx on public.projects (user_id);
 
+-- Enforce sane metadata shapes for direct REST writes without breaking legacy
+-- rows during schema upgrades (NOT VALID still applies to all new writes).
+alter table public.projects
+  drop constraint if exists projects_project_id_format_check,
+  drop constraint if exists projects_name_length_check,
+  drop constraint if exists projects_revision_check,
+  drop constraint if exists projects_project_json_size_check;
+alter table public.projects
+  add constraint projects_project_id_format_check
+    check (project_id ~ '^[A-Za-z0-9_-]{1,128}$') not valid,
+  add constraint projects_name_length_check
+    check (char_length(btrim(name)) between 1 and 120) not valid,
+  add constraint projects_revision_check
+    check (revision >= 1) not valid,
+  add constraint projects_project_json_size_check
+    check (octet_length(project_json::text) <= 48 * 1024 * 1024) not valid;
+
 alter table public.projects enable row level security;
 
 drop policy if exists "Users manage own projects" on public.projects;
@@ -45,6 +62,46 @@ create table if not exists public.project_images (
 
 create index if not exists project_images_user_project_idx
   on public.project_images (user_id, project_id);
+
+alter table public.project_images
+  drop constraint if exists project_images_project_id_format_check,
+  drop constraint if exists project_images_image_id_format_check,
+  drop constraint if exists project_images_mime_type_check,
+  drop constraint if exists project_images_size_check,
+  drop constraint if exists project_images_sha256_check,
+  drop constraint if exists project_images_storage_path_check;
+alter table public.project_images
+  add constraint project_images_project_id_format_check
+    check (project_id ~ '^[A-Za-z0-9_-]{1,128}$') not valid,
+  add constraint project_images_image_id_format_check
+    check (image_id ~ '^[A-Za-z0-9_-]{1,128}$') not valid,
+  add constraint project_images_mime_type_check
+    check (
+      mime_type in (
+        'image/png',
+        'image/jpeg',
+        'image/jpg',
+        'image/webp',
+        'image/gif',
+        'image/bmp',
+        'image/svg+xml',
+        'image/avif',
+        'image/heic',
+        'image/heif'
+      )
+    ) not valid,
+  add constraint project_images_size_check
+    check (size >= 0 and size <= 52428800) not valid,
+  add constraint project_images_sha256_check
+    check (sha256 is null or sha256 ~ '^[0-9a-f]{64}$') not valid,
+  add constraint project_images_storage_path_check
+    check (
+      char_length(storage_path) between 4 and 512
+      and split_part(storage_path, '/', 1) = user_id::text
+      and storage_path ~ '^[A-Za-z0-9._/-]+$'
+      and storage_path !~ '(^|/)\.\.?(/|$)'
+      and storage_path !~ '//'
+    ) not valid;
 
 alter table public.project_images enable row level security;
 
@@ -167,6 +224,23 @@ create table if not exists public.storage_cleanup_queue (
   created_at timestamptz not null default now()
 );
 
+alter table public.storage_cleanup_queue
+  drop constraint if exists storage_cleanup_queue_attempts_check,
+  drop constraint if exists storage_cleanup_queue_path_check,
+  drop constraint if exists storage_cleanup_queue_last_error_check;
+alter table public.storage_cleanup_queue
+  add constraint storage_cleanup_queue_attempts_check
+    check (attempts between 0 and 100) not valid,
+  add constraint storage_cleanup_queue_path_check
+    check (
+      char_length(path) between 2 and 512
+      and path !~ '(^|/)\.\.?(/|$)'
+      and path ~ '^[A-Za-z0-9._/-]+$'
+      and path !~ '//'
+    ) not valid,
+  add constraint storage_cleanup_queue_last_error_check
+    check (last_error is null or char_length(last_error) <= 500) not valid;
+
 alter table public.storage_cleanup_queue enable row level security;
 revoke all on table public.storage_cleanup_queue from public, anon, authenticated;
 grant select, update, delete on table public.storage_cleanup_queue to service_role;
@@ -209,6 +283,10 @@ begin
     from public.project_images pi
     where pi.user_id = expired.user_id
       and pi.project_id = expired.project_id
+      and char_length(pi.storage_path) between 4 and 512
+      and split_part(pi.storage_path, '/', 1) = expired.user_id::text
+      and pi.storage_path !~ '(^|/)\.\.?(/|$)'
+      and pi.storage_path !~ '//'
     on conflict (path) do nothing;
 
     insert into public.storage_cleanup_queue (user_id, path, kind, reason)

@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.121.0';
 
 const BUCKET = 'project-images';
 const RETENTION_DAYS = 30;
@@ -7,6 +7,8 @@ const QUEUE_BATCH_SIZE = 50;
 const MAX_OBJECTS_PER_RUN = 2000;
 const LIST_PAGE_SIZE = 100;
 const REMOVE_CHUNK_SIZE = 100;
+const MAX_QUEUE_ATTEMPTS = 5;
+const textEncoder = new TextEncoder();
 
 type CleanupQueueKind = 'object' | 'prefix';
 
@@ -25,13 +27,27 @@ function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   });
 }
 
-function constantTimeEqual(left: string, right: string): boolean {
+async function sha256Bytes(value: string): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', textEncoder.encode(value)));
+}
+
+function constantTimeEqual(left: Uint8Array, right: Uint8Array): boolean {
   if (left.length !== right.length) return false;
   let difference = 0;
   for (let index = 0; index < left.length; index += 1) {
-    difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+    difference |= (left[index] ?? 0) ^ (right[index] ?? 0);
   }
   return difference === 0;
+}
+
+async function isAuthorizedToken(authorization: string, acceptedKeys: string[]): Promise<boolean> {
+  const providedHash = await sha256Bytes(authorization);
+  let matched = false;
+  for (const key of acceptedKeys) {
+    const expectedHash = await sha256Bytes(`Bearer ${key}`);
+    if (constantTimeEqual(providedHash, expectedHash)) matched = true;
+  }
+  return matched;
 }
 
 function errorMessage(error: unknown): string {
@@ -151,16 +167,27 @@ async function removeObjects(admin: SupabaseClient, paths: string[]): Promise<vo
   }
 }
 
-async function updateQueueError(
+async function deleteQueueRow(admin: SupabaseClient, rowId: number): Promise<void> {
+  const { error } = await admin.from('storage_cleanup_queue').delete().eq('id', rowId);
+  if (error) throw error;
+}
+
+async function recordQueueFailure(
   admin: SupabaseClient,
   row: CleanupQueueRow,
   message: string,
-): Promise<void> {
+): Promise<'retried' | 'dead-lettered'> {
+  const nextAttempts = row.attempts + 1;
+  if (nextAttempts >= MAX_QUEUE_ATTEMPTS) {
+    await deleteQueueRow(admin, row.id);
+    return 'dead-lettered';
+  }
   const { error } = await admin
     .from('storage_cleanup_queue')
-    .update({ attempts: row.attempts + 1, last_error: message.slice(0, 500) })
+    .update({ attempts: nextAttempts, last_error: message.slice(0, 500) })
     .eq('id', row.id);
   if (error) throw error;
+  return 'retried';
 }
 
 export async function handleCleanupRequest(request: Request): Promise<Response> {
@@ -175,8 +202,7 @@ export async function handleCleanupRequest(request: Request): Promise<Response> 
   }
 
   const authorization = request.headers.get('Authorization') ?? '';
-  const authorized = acceptedKeys.some((key) => constantTimeEqual(authorization, `Bearer ${key}`));
-  if (!authorized) {
+  if (!(await isAuthorizedToken(authorization, acceptedKeys))) {
     return jsonResponse({ error: 'Unauthorized' }, 401);
   }
 
@@ -214,21 +240,34 @@ export async function handleCleanupRequest(request: Request): Promise<Response> 
   let removedObjects = 0;
   let processedRows = 0;
   let deferredRows = 0;
+  let invalidRows = 0;
+  let deadLetteredRows = 0;
   const errors: string[] = [];
 
   for (const row of rows) {
+    if (row.kind !== 'object' && row.kind !== 'prefix') {
+      try {
+        await deleteQueueRow(admin, row.id);
+        invalidRows += 1;
+      } catch (deleteError) {
+        errors.push(`Queue ${row.id} delete: ${errorMessage(deleteError)}`);
+      }
+      continue;
+    }
+    if (!isSafeQueuePath(row.path, row.user_id, row.kind)) {
+      try {
+        await deleteQueueRow(admin, row.id);
+        invalidRows += 1;
+      } catch (deleteError) {
+        errors.push(`Queue ${row.id} delete: ${errorMessage(deleteError)}`);
+      }
+      continue;
+    }
     if (objectBudget <= 0) {
       deferredRows += 1;
       continue;
     }
     try {
-      if (row.kind !== 'object' && row.kind !== 'prefix') {
-        throw new Error('Unsupported cleanup kind');
-      }
-      if (!isSafeQueuePath(row.path, row.user_id, row.kind)) {
-        throw new Error('Unsafe storage path');
-      }
-
       if (row.kind === 'object') {
         await removeObjects(admin, [row.path]);
         removedObjects += 1;
@@ -239,23 +278,19 @@ export async function handleCleanupRequest(request: Request): Promise<Response> 
         removedObjects += listed.paths.length;
         objectBudget -= listed.paths.length;
         if (listed.truncated) {
-          await updateQueueError(admin, row, 'Deferred: run object budget reached.');
           deferredRows += 1;
           continue;
         }
       }
 
-      const { error: deleteError } = await admin
-        .from('storage_cleanup_queue')
-        .delete()
-        .eq('id', row.id);
-      if (deleteError) throw deleteError;
+      await deleteQueueRow(admin, row.id);
       processedRows += 1;
     } catch (error) {
       const message = errorMessage(error);
       errors.push(`Queue ${row.id}: ${message}`);
       try {
-        await updateQueueError(admin, row, message);
+        const outcome = await recordQueueFailure(admin, row, message);
+        if (outcome === 'dead-lettered') deadLetteredRows += 1;
       } catch (updateError) {
         errors.push(`Queue ${row.id} update: ${errorMessage(updateError)}`);
       }
@@ -267,7 +302,9 @@ export async function handleCleanupRequest(request: Request): Promise<Response> 
     processedRows,
     deferredRows,
     removedObjects,
-    remainingQueueBatch: Math.max(0, rows.length - processedRows),
+    invalidRows,
+    deadLetteredRows,
+    remainingQueueBatch: Math.max(0, rows.length - processedRows - invalidRows - deadLetteredRows),
     errors,
   };
   return jsonResponse(summary, errors.length > 0 ? 500 : 200);

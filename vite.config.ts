@@ -6,6 +6,11 @@ import { defineConfig, loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { createPwaManifest, resolvePwaVariant } from './src/lib/pwa/config.ts';
 import { connectSourcesForEnvironment } from './src/lib/security/connect-sources.ts';
+import {
+  buildContentSecurityPolicy,
+  buildHttpSecurityHeaders,
+  formatStaticHostHeaders,
+} from './src/lib/security/http-headers.ts';
 import { assertNoSupabaseSecretsInPublicEnv } from './src/lib/sync/supabase-secret.ts';
 
 function readPackageVersion(): string {
@@ -61,6 +66,10 @@ export default defineConfig(({ command, mode }) => {
   const connectSources = connectSourcesForEnvironment(env);
   const devConnectSources =
     command === 'serve' ? `${connectSources} ws://localhost:* ws://127.0.0.1:*` : connectSources;
+  const htmlCsp = buildContentSecurityPolicy(devConnectSources);
+  const devSecurityHeaders = buildHttpSecurityHeaders(devConnectSources, { hsts: false });
+  const previewSecurityHeaders = buildHttpSecurityHeaders(connectSources, { hsts: false });
+  const productionSecurityHeaders = buildHttpSecurityHeaders(connectSources);
   const buildCommit = resolveBuildCommit();
   const pwaVariant = resolvePwaVariant(env);
   const pwaManifest = createPwaManifest(pwaVariant);
@@ -79,13 +88,36 @@ export default defineConfig(({ command, mode }) => {
         name: 'inject-pwa-html-placeholders',
         transformIndexHtml(html) {
           return html
-            .replace('__CSP_CONNECT_SRC__', devConnectSources)
+            .replace('__CSP_POLICY__', htmlCsp)
             .replaceAll('__PWA_APP_NAME__', pwaVariant.name)
             .replaceAll('__PWA_THEME_COLOR__', pwaVariant.themeColor)
             .replaceAll(
               '__PWA_APPLE_TOUCH_ICON__',
               `${basePrefix}icons/${pwaVariant.id}/apple-touch-icon.png`,
             );
+        },
+        configureServer(server) {
+          server.middlewares.use((_request, response, next) => {
+            for (const [name, value] of Object.entries(devSecurityHeaders)) {
+              response.setHeader(name, value);
+            }
+            next();
+          });
+        },
+        configurePreviewServer(server) {
+          server.middlewares.use((_request, response, next) => {
+            for (const [name, value] of Object.entries(previewSecurityHeaders)) {
+              response.setHeader(name, value);
+            }
+            next();
+          });
+        },
+        generateBundle() {
+          this.emitFile({
+            type: 'asset',
+            fileName: '_headers',
+            source: formatStaticHostHeaders(productionSecurityHeaders),
+          });
         },
       },
       VitePWA({

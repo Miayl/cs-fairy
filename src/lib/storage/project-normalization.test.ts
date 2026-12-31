@@ -225,6 +225,29 @@ describe('project normalization security', () => {
     expect(normalized.flosses[2]?.symbolColor).toBe('#d32f2f');
   });
 
+  it('normalizes image MIME types through the shared allowlist and drops invalid ones', () => {
+    const project = createProject('MIME', { id: 'project-1' });
+    const baseImage = {
+      id: 'image-1',
+      kind: 'chart' as const,
+      fileName: 'chart.jpg',
+      mimeType: 'image/png',
+      size: 1,
+      width: 10,
+      height: 10,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    project.images = [
+      { ...baseImage, mimeType: 'image/jpg' },
+      { ...baseImage, id: 'image-invalid', mimeType: 'text/html' },
+    ];
+
+    const normalized = normalizeProject(project);
+
+    expect(normalized.images).toHaveLength(1);
+    expect(normalized.images[0]?.mimeType).toBe('image/jpeg');
+  });
+
   it('keeps valid image rotations and rejects invalid ones', () => {
     const project = createProject('Rotation', { id: 'project-1' });
     const baseImage = {

@@ -103,7 +103,10 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   policies, `file_size_limit` 50 MB and allowed MIME types, 60 s authenticated
   statement timeout, Realtime publication for `projects`, and a service-only
   `storage_cleanup_queue` with `claim_expired_projects` plus an auth-user
-  deletion trigger for Storage cleanup.
+  deletion trigger for Storage cleanup. Named `CHECK` constraints bound IDs,
+  names, revisions, JSON sizes, MIME types, file sizes, hashes, queue attempts
+  and user-scoped storage paths (`NOT VALID` keeps upgrades migration-safe for
+  legacy rows while enforcing all new writes).
 - **Outbox & repository:** `SyncedProjectRepository` wraps the local repository,
   saves locally first and enqueues `project:<id>`, `image:<id>` or
   `delete:<id>` jobs. Outbox records coalesce work, track attempts/errors, and
@@ -154,8 +157,11 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   conflict choice; open editors never merge remote changes live. Tombstones
   older than 30 days and their Storage files are removed by the scheduled
   `supabase/functions/cleanup-expired` Edge Function (bounded batch, paginated
-  Storage listing); deleted auth users queue their whole folder. Free projects
-  pause after ~7 days of inactivity; `.csfairy` remains the independent backup.
+  Storage listing; invalid queue rows are dropped, failures retry up to 5 times
+  and are then dead-lettered; the exact `@supabase/supabase-js@2.121.0` version
+  is pinned with `supabase/functions/deno.lock`); deleted auth users queue
+  their whole folder. Free projects pause after ~7 days of inactivity;
+  `.csfairy` remains the independent backup.
 - **Trust model:** TLS plus Supabase provider-managed encryption at rest, RLS
   and private buckets; no client-side/E2E encryption. Supabase admins,
   `service_role` and the project owner can technically read synced content.
@@ -266,5 +272,9 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   installations, and persistent storage is best-effort.
 - Open editors show a lock/reload banner instead of live-merging remote changes.
 - GitHub Pages can only set CSP/referrer policies via HTML meta tags, not
-  response headers such as `frame-ancestors`/HSTS; Supabase sessions use
-  `localStorage` (protected by the CSP and strict project/asset validation).
+  response headers such as `frame-ancestors`/HSTS. Dev/preview servers and the
+  generated `dist/_headers` (Netlify/Cloudflare Pages) send the full HTTP
+  security headers including `frame-ancestors 'none'`, HSTS, `nosniff` and
+  `Permissions-Policy`; other hosts should configure equivalent headers.
+  Supabase sessions use `localStorage` (protected by the CSP and strict
+  project/asset validation).

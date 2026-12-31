@@ -3,9 +3,11 @@
 ## 1. Apply the schema
 
 Run [`schema.sql`](./schema.sql) in the Supabase SQL editor (and again after
-updates). It creates the tables, RLS policies, the private `project-images`
-bucket with its 50 MB/MIME rules, the `storage_cleanup_queue`, the
-`claim_expired_projects` RPC and the auth-user deletion trigger.
+updates). It creates the tables, RLS policies, metadata/size/MIME/path
+constraints, the private `project-images` bucket with its 50 MB/MIME rules,
+the `storage_cleanup_queue`, the `claim_expired_projects` RPC and the
+auth-user deletion trigger. Constraints use `NOT VALID` so upgrades remain
+safe if legacy rows exist, while all new writes are enforced.
 
 ## 2. Deploy the cleanup Edge Function
 
@@ -34,8 +36,17 @@ curl -X POST "https://<project-ref>.supabase.co/functions/v1/cleanup-expired" \
 ```
 
 The response reports `claimed`, `processedRows`, `deferredRows`,
-`removedObjects` and any `errors`. A second run continues remaining queued
+`removedObjects`, `invalidRows`, `deadLetteredRows` and any `errors`. Invalid
+queue rows are removed immediately; failed rows retry up to 5 attempts and are
+then removed to avoid poison entries. A second run continues remaining queued
 work.
+
+The function pins `@supabase/supabase-js@2.121.0` and commits
+`supabase/functions/deno.lock`. Verify it locally with:
+
+```bash
+cd supabase/functions && deno check --frozen-lockfile cleanup-expired/index.ts
+```
 
 ## 3. Store the cleanup secret in Vault
 
