@@ -178,7 +178,8 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   full decoding. Straightening maps the current grid geometry bilinearly in
   bounded Canvas 2D tiles (preferring an `OffscreenCanvas` Web Worker with a
   main-thread tiled fallback), so no full-size source/output pixel copy is
-  allocated. Assignment and Marking always display the straightened result.
+  allocated. Results are capped at 3200 px / 4 MP. Assignment and Marking
+  always display the straightened result.
   Results are cached in an in-memory LRU and persisted in `rectifiedImages`
   keyed by image ID + geometry key; Supabase does not sync these derived
   caches.

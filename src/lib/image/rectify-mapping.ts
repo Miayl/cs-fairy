@@ -9,8 +9,10 @@ import {
 } from '../../domain/gridding/model';
 import type { ImageRotation } from '../../domain/project/image-rotation';
 
-const MAX_RECTIFIED_DIMENSION = 1600;
-const MAX_RECTIFIED_PIXELS = 2_000_000;
+// Start with double the previous bounds; tiled rendering keeps memory bounded
+// while high-resolution charts stay sharper in assignment, marking and export.
+const MAX_RECTIFIED_DIMENSION = 3200;
+const MAX_RECTIFIED_PIXELS = 4_000_000;
 
 export interface RectifiedSize {
   width: number;
