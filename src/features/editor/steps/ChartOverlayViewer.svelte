@@ -242,7 +242,7 @@
       sweepKeys.add(key);
       additions.push(normalized);
     }
-    if (additions.length > 0) sweepCells = [...sweepCells, ...additions];
+    for (const cell of additions) sweepCells.push(cell);
   }
 
   function cellsAlongLine(from: GridCellRef, to: GridCellRef): GridCellRef[] {
@@ -756,6 +756,17 @@
 
     .marking-active {
       width: 100%;
+    }
+
+    .toolbar-options summary,
+    .toolbar-help summary {
+      display: flex;
+      align-items: center;
+      min-height: 2.75rem;
+    }
+
+    .parking-advance-toggle {
+      min-height: 2.75rem;
     }
   }
 </style>

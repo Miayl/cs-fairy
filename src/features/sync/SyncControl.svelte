@@ -120,6 +120,16 @@
     }
   }
 
+  function handleAuthSubmit(event: SubmitEvent): void {
+    const submitter = event.submitter as HTMLButtonElement | null;
+    if (submitter?.dataset.action === 'signup') {
+      event.preventDefault();
+      void handleSignUp();
+      return;
+    }
+    void handleSignIn(event);
+  }
+
   async function handleSignIn(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     busy = true;
@@ -372,7 +382,7 @@
         {#if syncService.userEmail}
           <p class="sync-meta">{t('Du bist als')} <strong>{syncService.userEmail}</strong> {t('angemeldet.')}</p>
         {:else}
-          <form class="sync-form" onsubmit={handleSignIn}>
+          <form class="sync-form" onsubmit={handleAuthSubmit}>
             <label class="field-label">
               {t('E-Mail')}
               <input
@@ -396,13 +406,18 @@
               />
             </label>
             <div class="sync-actions">
-              <button class="button button-primary button-small" type="submit" disabled={busy}>
+              <button
+                class="button button-primary button-small"
+                type="submit"
+                data-action="signin"
+                disabled={busy}
+              >
                 {t('Anmelden')}
               </button>
               <button
                 class="button button-small"
-                type="button"
-                onclick={handleSignUp}
+                type="submit"
+                data-action="signup"
                 disabled={busy}
               >
                 {t('Registrieren')}

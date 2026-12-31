@@ -52,7 +52,10 @@ const SYNC_DEBOUNCE_MS = 1000;
 const POLL_INTERVAL_MS = 60000;
 const PAGE_SIZE = 500;
 const UPLOADED_ASSET_KEY_PREFIX = 'cs-fairy.sync-asset:';
+const IMAGE_HASH_KEY_PREFIX = 'cs-fairy.sync-image-sha256:';
 const REALTIME_ENABLED = import.meta.env.VITE_SUPABASE_REALTIME !== 'off';
+
+class LocalImageMissingError extends Error {}
 
 export type SupabaseSyncStatus =
   | 'local-only'
@@ -116,6 +119,7 @@ interface RemoteImageRow {
   image_id: string;
   mime_type: string;
   size: number;
+  sha256: string | null;
   storage_path: string;
 }
 
@@ -266,6 +270,12 @@ function toRemoteProjectRow(raw: unknown): RemoteProjectRow {
   };
 }
 
+function toNullableSha256(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)) return value;
+  throw new Error(t('Ungültige Bilddaten von Cloud erhalten.'));
+}
+
 function toRemoteImageRow(raw: unknown): RemoteImageRow {
   if (!isRecord(raw)) throw new Error(t('Ungültige Bilddaten von Cloud erhalten.'));
   return {
@@ -273,6 +283,7 @@ function toRemoteImageRow(raw: unknown): RemoteImageRow {
     image_id: toStringOrThrow(raw.image_id, t('Ungültige Bilddaten von Cloud erhalten.')),
     mime_type: typeof raw.mime_type === 'string' ? raw.mime_type : 'application/octet-stream',
     size: typeof raw.size === 'number' ? raw.size : 0,
+    sha256: toNullableSha256(raw.sha256),
     storage_path: toStringOrThrow(raw.storage_path, t('Ungültige Bilddaten von Cloud erhalten.')),
   };
 }
@@ -350,6 +361,35 @@ function writeUploadedAssetRef(userId: string, projectId: string, assetRef: stri
     localStorage.setItem(uploadedAssetStorageKey(userId, projectId), assetRef);
   } catch {
     // Local storage may be unavailable; the next push simply uploads again.
+  }
+}
+
+function imageHashStorageKey(userId: string, imageId: string): string {
+  return `${IMAGE_HASH_KEY_PREFIX}${userId}:${imageId}`;
+}
+
+function readKnownImageSha(userId: string, imageId: string): string | null {
+  try {
+    const value = localStorage.getItem(imageHashStorageKey(userId, imageId));
+    return value && /^[0-9a-f]{64}$/.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeKnownImageSha(userId: string, imageId: string, sha256: string): void {
+  try {
+    localStorage.setItem(imageHashStorageKey(userId, imageId), sha256);
+  } catch {
+    // Local storage may be unavailable; unchanged images are verified again next sync.
+  }
+}
+
+function clearKnownImageSha(userId: string, imageId: string): void {
+  try {
+    localStorage.removeItem(imageHashStorageKey(userId, imageId));
+  } catch {
+    // Local storage may be unavailable.
   }
 }
 
@@ -1138,14 +1178,17 @@ export class SupabaseSyncService {
   }
 
   private async drainOutbox(): Promise<void> {
+    if (!this.userId) return;
     const items = await this.outbox.list();
+    let pendingItemError: unknown = null;
     for (const item of items) {
+      if (!this.userId) return;
       try {
         let completed = true;
         if (this.isConflicted(item.projectId)) {
           completed = false;
         } else if (item.kind === 'delete') {
-          await this.pushDelete(item);
+          completed = await this.pushDelete(item);
         } else if (item.kind === 'image') {
           completed = await this.pushImage(item);
         } else {
@@ -1154,12 +1197,19 @@ export class SupabaseSyncService {
         if (completed) await this.outbox.removeIfCurrent(item.id, item.token);
       } catch (error) {
         await this.outbox.markAttempt(item.id, item.token, errorMessage(error));
+        if (error instanceof LocalImageMissingError) {
+          pendingItemError ??= error;
+          continue;
+        }
         throw error;
       }
     }
+    if (pendingItemError) throw pendingItemError;
   }
 
-  private async pushDelete(item: { projectId: string }): Promise<void> {
+  private async pushDelete(item: { projectId: string }): Promise<boolean> {
+    const userId = this.userId;
+    if (!userId) return false;
     const client = this.requireClient();
     const now = new Date().toISOString();
     const { error } = await withTimeout(
@@ -1170,22 +1220,30 @@ export class SupabaseSyncService {
       t('Cloud-Löschung dauert zu lange.'),
     );
     if (error) throw error;
-    if (this.userId) clearSyncBase(this.userId, item.projectId);
+    clearSyncBase(userId, item.projectId);
+    return true;
   }
 
   private async pushImage(item: { projectId: string; imageId?: string }): Promise<boolean> {
     const client = this.requireClient();
     const userId = this.userId;
-    if (!item.imageId || !userId) return true;
+    if (!item.imageId) return true;
+    if (!userId) return false;
     if (!isSafeStorageId(item.imageId)) {
       throw new Error(t('Ungültige Cloud-Speicher-ID.'));
     }
     const project = await this.repository.getProject(item.projectId);
     if (!project) return true;
     const projectImage = project.images.find((image) => image.id === item.imageId);
-    if (!projectImage) return false;
+    if (!projectImage) return true;
     const blob = await this.repository.getImageBlob(item.imageId);
-    if (!blob) return false;
+    if (!blob) {
+      throw new LocalImageMissingError(
+        t('Lokale Bilddatei für „{name}“ wurde nicht gefunden.', {
+          name: getImageDisplayName(projectImage),
+        }),
+      );
+    }
     const transferId = this.beginImageTransfer({
       projectId: item.projectId,
       projectName: project.name,
@@ -1230,6 +1288,7 @@ export class SupabaseSyncService {
         TRANSFER_TIMEOUT_MS,
       );
       if (error) throw error;
+      if (sha256) writeKnownImageSha(userId, item.imageId, sha256);
       this.finishImageTransfer(transferId);
       return true;
     } catch (error) {
@@ -1241,7 +1300,7 @@ export class SupabaseSyncService {
   private async pushProject(item: { projectId: string; restore?: boolean }): Promise<boolean> {
     const client = this.requireClient();
     const userId = this.userId;
-    if (!userId) return true;
+    if (!userId) return false;
     const project = await this.repository.getProject(item.projectId);
     if (!project) return true;
 
@@ -1346,7 +1405,7 @@ export class SupabaseSyncService {
     const result = await withTimeout(
       client
         .from('project_images')
-        .select('project_id,image_id,mime_type,size,storage_path')
+        .select('project_id,image_id,mime_type,size,sha256,storage_path')
         .eq('project_id', projectId),
       t('Cloud-Abfrage dauert zu lange.'),
     );
@@ -1377,7 +1436,7 @@ export class SupabaseSyncService {
       this.downloadProjectAssets(projectId, assetRef),
     );
     const images = await this.fetchRemoteImages(projectId);
-    await this.downloadMissingImages(project, images, client);
+    await this.downloadMissingImages(project, images, client, true);
     return {
       deleted: false,
       project,
@@ -1394,6 +1453,9 @@ export class SupabaseSyncService {
       | { deleted: false; project: Project; updatedAt: string; revision: number },
     options: { archiveDeleted?: boolean } = {},
   ): Promise<void> {
+    const previousProject = outcome.deleted
+      ? undefined
+      : await this.repository.getProject(projectId);
     await this.outbox.clearProject(projectId);
     if (outcome.deleted) {
       await this.repository.deleteProject(projectId, {
@@ -1413,11 +1475,26 @@ export class SupabaseSyncService {
         ? outcome.project
         : { ...outcome.project, name: uniqueName };
     await this.repository.saveEditorState(project, createEmptyHistory(project.id));
+    await this.deleteObsoleteImageBlobs(previousProject, project);
     await this.repository.removeTrashEntry(projectId);
     saveSyncBase(userId, projectId, {
       updatedAt: outcome.updatedAt,
       revision: outcome.revision,
     });
+  }
+
+  private async deleteObsoleteImageBlobs(
+    previous: Project | undefined,
+    next: Project,
+  ): Promise<void> {
+    if (!previous) return;
+    const userId = this.userId;
+    const nextImageIds = new Set(next.images.map((image) => image.id));
+    for (const image of previous.images) {
+      if (nextImageIds.has(image.id)) continue;
+      await this.repository.deleteImageBlob(image.id);
+      if (userId) clearKnownImageSha(userId, image.id);
+    }
   }
 
   private async applyRemoteResolution(
@@ -1521,7 +1598,7 @@ export class SupabaseSyncService {
       const result = await withTimeout(
         client
           .from('project_images')
-          .select('project_id,image_id,mime_type,size,storage_path')
+          .select('project_id,image_id,mime_type,size,sha256,storage_path')
           .order('image_id', { ascending: true })
           .range(from, from + PAGE_SIZE - 1),
         t('Cloud-Abfrage dauert zu lange.'),
@@ -1607,12 +1684,22 @@ export class SupabaseSyncService {
     project: Project,
     remoteImages: Map<string, RemoteImageRow>,
     client: SupabaseClient = this.requireClient(),
+    refreshExisting = false,
   ): Promise<boolean> {
+    const userId = this.userId;
+    if (!userId) return false;
     let changed = false;
     for (const image of project.images) {
-      if (await this.repository.getImageBlob(image.id)) continue;
       const remote = remoteImages.get(image.id);
       if (!remote) continue;
+      const localBlob = await this.repository.getImageBlob(image.id);
+      if (localBlob) {
+        if (!refreshExisting) continue;
+        const unchanged = remote.sha256
+          ? readKnownImageSha(userId, image.id) === remote.sha256
+          : remote.size > 0 && localBlob.size === remote.size;
+        if (unchanged) continue;
+      }
       const transferId = this.beginImageTransfer({
         projectId: project.id,
         projectName: project.name,
@@ -1629,10 +1716,29 @@ export class SupabaseSyncService {
           (loaded, total) => this.updateImageTransfer(transferId, loaded, total),
           client,
         );
+        if (remote.size > 0 && downloaded.size !== remote.size) {
+          throw new Error(
+            t('Die Bilddatei „{name}“ ist unvollständig oder beschädigt.', {
+              name: getImageDisplayName(image),
+            }),
+          );
+        }
+        const needsBytes = Boolean(remote.sha256) || downloaded.type !== image.mimeType;
+        const downloadedBytes = needsBytes ? await downloaded.arrayBuffer() : null;
+        if (remote.sha256 && downloadedBytes) {
+          const digest = await sha256Hex(new Uint8Array(downloadedBytes));
+          if (digest && digest !== remote.sha256) {
+            throw new Error(
+              t('Die Bilddatei „{name}“ stimmt nicht mit der Cloud-Prüfsumme überein.', {
+                name: getImageDisplayName(image),
+              }),
+            );
+          }
+        }
         const blob =
           downloaded.type === image.mimeType
             ? downloaded
-            : new Blob([await downloaded.arrayBuffer()], { type: image.mimeType });
+            : new Blob([downloadedBytes as ArrayBuffer], { type: image.mimeType });
         const headerDimensions = await readImageHeaderDimensions(blob);
         if (
           headerDimensions &&
@@ -1645,6 +1751,7 @@ export class SupabaseSyncService {
           );
         }
         await this.repository.putImageBlob(image.id, project.id, blob);
+        if (remote.sha256) writeKnownImageSha(userId, image.id, remote.sha256);
         this.finishImageTransfer(transferId);
         changed = true;
       } catch (error) {
@@ -1653,6 +1760,36 @@ export class SupabaseSyncService {
       }
     }
     return changed;
+  }
+
+  private async localIsAtLeastRemote(
+    projectId: string,
+    fullRow: RemoteProjectRow,
+    remoteImages: Map<string, RemoteImageRow>,
+  ): Promise<boolean> {
+    const local = await this.repository.getProject(projectId);
+    if (!local) return false;
+    const localTime = Date.parse(local.updatedAt);
+    const remoteTime = Date.parse(fullRow.updated_at);
+    if (!Number.isFinite(localTime) || !Number.isFinite(remoteTime) || localTime < remoteTime) {
+      return false;
+    }
+    if (localTime === remoteTime && local.revision < fullRow.revision) return false;
+    if (localTime === remoteTime && local.revision === fullRow.revision) {
+      const userId = this.userId;
+      if (userId) {
+        saveSyncBase(userId, projectId, {
+          updatedAt: fullRow.updated_at,
+          revision: fullRow.revision,
+        });
+      }
+    }
+    if (localTime > remoteTime || local.revision > fullRow.revision) {
+      await this.outbox.enqueueProject(projectId);
+      this.syncQueued = true;
+    }
+    await this.downloadMissingImages(local, remoteImages);
+    return true;
   }
 
   private async pullRemoteState(remoteState: RemoteState): Promise<void> {
@@ -1674,6 +1811,23 @@ export class SupabaseSyncService {
         if (Number.isFinite(localTime) && Number.isFinite(remoteTime) && localTime > remoteTime) {
           continue;
         }
+        const latestLocal = await this.repository.getProject(remote.project_id);
+        if (!latestLocal) {
+          localById.delete(remote.project_id);
+          continue;
+        }
+        const latestLocalTime = Date.parse(latestLocal.updatedAt);
+        if (
+          Number.isFinite(latestLocalTime) &&
+          Number.isFinite(remoteTime) &&
+          latestLocalTime > remoteTime
+        ) {
+          await this.outbox.enqueueProject(remote.project_id);
+          this.syncQueued = true;
+          localById.set(remote.project_id, latestLocal);
+          continue;
+        }
+        if (await this.outbox.hasPendingDelete(remote.project_id)) continue;
         await this.outbox.clearProject(remote.project_id);
         await this.repository.deleteProject(remote.project_id, {
           archive: true,
@@ -1703,6 +1857,11 @@ export class SupabaseSyncService {
 
       const fullRow = await this.fetchRemoteProjectContent(remote.project_id);
       if (!fullRow || fullRow.deleted_at !== null) continue;
+      if (await this.localIsAtLeastRemote(remote.project_id, fullRow, remoteState.images)) {
+        const currentLocal = await this.repository.getProject(remote.project_id);
+        if (currentLocal) localById.set(remote.project_id, currentLocal);
+        continue;
+      }
       const remoteProject = await parseRemoteProject(fullRow, (assetRef) =>
         this.downloadProjectAssets(remote.project_id, assetRef),
       );
@@ -1713,9 +1872,31 @@ export class SupabaseSyncService {
       const uniqueName = makeUniqueProjectName(remoteProject.name, otherNames);
       const project =
         uniqueName === remoteProject.name ? remoteProject : { ...remoteProject, name: uniqueName };
-      if (await this.downloadMissingImages(project, remoteState.images)) changed = true;
+      if (await this.downloadMissingImages(project, remoteState.images, undefined, true)) {
+        changed = true;
+      }
       if (await this.outbox.hasPendingDelete(remote.project_id)) continue;
+      const latestLocal = await this.repository.getProject(remote.project_id);
+      if (latestLocal) {
+        const latestTime = Date.parse(latestLocal.updatedAt);
+        const remoteTimeFromRow = Date.parse(fullRow.updated_at);
+        if (
+          Number.isFinite(latestTime) &&
+          Number.isFinite(remoteTimeFromRow) &&
+          (latestTime > remoteTimeFromRow ||
+            (latestTime === remoteTimeFromRow && latestLocal.revision >= fullRow.revision))
+        ) {
+          if (latestTime > remoteTimeFromRow || latestLocal.revision > fullRow.revision) {
+            await this.outbox.enqueueProject(remote.project_id);
+            this.syncQueued = true;
+          }
+          await this.deleteObsoleteImageBlobs(project, latestLocal);
+          localById.set(remote.project_id, latestLocal);
+          continue;
+        }
+      }
       await this.repository.saveEditorState(project, createEmptyHistory(project.id));
+      await this.deleteObsoleteImageBlobs(latestLocal, project);
       await this.repository.removeTrashEntry(remote.project_id);
       saveSyncBase(userId, remote.project_id, {
         updatedAt: fullRow.updated_at,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { getImageRotation } from '../../domain/project/image-rotation';
   import type { KeyFlossCandidateChanges } from '../../domain/project/actions';
   import {
@@ -133,6 +133,7 @@
   const compactFlow = $derived(compactFlowQuery.current);
 
   let dialog: HTMLDialogElement | undefined = $state();
+  let discardViewer: HTMLDivElement | undefined = $state();
   let returnFocus: HTMLElement | null = null;
   const initialKeyImageId = untrack(() => pickInitialKeyImageId());
   let selectedKeyImageId = $state(initialKeyImageId);
@@ -416,6 +417,43 @@
     if (candidatePage > candidatePageCount) candidatePage = candidatePageCount;
   });
 
+  $effect(() => {
+    const target = viewingDiscard;
+    if (!target) return;
+    const opener = captureFocus();
+    void tick().then(() => {
+      if (viewingDiscard === target) discardViewer?.focus({ preventScroll: true });
+    });
+    return () => restoreFocus(opener);
+  });
+
+  function handleDiscardViewerKeyDown(event: KeyboardEvent): void {
+    if (event.key !== 'Tab' || !discardViewer) return;
+    const focusable = [
+      ...discardViewer.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ];
+    if (focusable.length === 0) {
+      event.preventDefault();
+      discardViewer.focus();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (!first || !last) return;
+    const active = document.activeElement;
+    if (event.shiftKey) {
+      if (active === first || active === discardViewer || !discardViewer.contains(active)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (active === last || !discardViewer.contains(active)) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
   function resetRegion(): void {
     region = { x: 0, y: 0, width: 1, height: 1 };
     dragStart = null;
@@ -541,6 +579,7 @@
     scanError = null;
     scanProgress = 0;
     candidatePage = 1;
+    includeIconByCandidate = {};
     scanStatus = t('OCR wird vorbereitet');
 
     try {
@@ -691,7 +730,9 @@
   function candidateOcrLabel(candidate: KeyFlossCandidate): string | null {
     if (candidate.ocrConfidence === undefined) return null;
     const percent = Math.round(candidate.ocrConfidence * 100);
-    return candidate.ocrConfidence < 0.6 ? `OCR unsicher (${percent} %)` : `OCR ${percent} %`;
+    return candidate.ocrConfidence < 0.6
+      ? t('OCR unsicher ({percent} %)', { percent })
+      : `OCR ${percent} %`;
   }
 
   function discardReasonLabel(reason: KeyFlossDiscardReason): string {
@@ -1271,10 +1312,13 @@
         aria-label={t('Detailansicht schließen')}
       ></button>
       <div
+        bind:this={discardViewer}
         class="discard-viewer"
         role="dialog"
         aria-modal="true"
         aria-labelledby="discard-viewer-heading"
+        tabindex="-1"
+        onkeydown={handleDiscardViewerKeyDown}
       >
         <div class="discard-viewer-header">
           <div>
@@ -1317,7 +1361,7 @@
                 title={t('Aus der Liste der verworfenen Kandidaten entfernen; bei erneutem Scan wieder berücksichtigen')}
               >
                 <Icon name="trash" />
-                Aus Verworfenen entfernen
+                {t('Aus Verworfenen entfernen')}
               </button>
             {/if}
           </div>

@@ -7,6 +7,36 @@ export interface RectifiedTileSampler {
   read(x: number, y: number, width: number, height: number): ImageData;
 }
 
+type TileCanvas = HTMLCanvasElement | OffscreenCanvas;
+type TileCanvasContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+/**
+ * Creates a sampler backed by a reusable scratch canvas. The canvas grows to
+ * the largest requested crop and is cleared before each draw so transparent
+ * images never blend with stale pixels.
+ */
+export function createCanvasTileSampler(
+  image: CanvasImageSource,
+  width: number,
+  height: number,
+  canvas: TileCanvas,
+  context: TileCanvasContext,
+): RectifiedTileSampler {
+  return {
+    width,
+    height,
+    read(x, y, cropWidth, cropHeight) {
+      if (canvas.width < cropWidth || canvas.height < cropHeight) {
+        canvas.width = Math.max(canvas.width, cropWidth);
+        canvas.height = Math.max(canvas.height, cropHeight);
+      }
+      context.clearRect(0, 0, cropWidth, cropHeight);
+      context.drawImage(image, x, y, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+      return context.getImageData(0, 0, cropWidth, cropHeight);
+    },
+  };
+}
+
 export interface RectifiedTileWriter {
   /** Writes RGBA pixels for an output tile at the given top-left position. */
   write(x: number, y: number, width: number, height: number, data: Uint8ClampedArray): void;

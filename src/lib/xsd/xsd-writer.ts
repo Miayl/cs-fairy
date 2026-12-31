@@ -175,8 +175,12 @@ function validatePattern(pattern: XsdPatternData): void {
       throw new Error('XSD cell references an invalid palette entry.');
     }
     if (cell.parts) {
-      for (const paletteIndex of Object.values(cell.parts)) {
-        if (!isValidPaletteIndex(paletteIndex, pattern.palette.length)) {
+      for (const part of ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'] as const) {
+        const paletteIndex = cell.parts[part];
+        if (
+          paletteIndex !== undefined &&
+          !isValidPaletteIndex(paletteIndex, pattern.palette.length)
+        ) {
           throw new Error('XSD cell references an invalid palette entry.');
         }
       }

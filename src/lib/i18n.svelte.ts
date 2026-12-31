@@ -310,6 +310,8 @@ const EN: Record<string, string> = {
     'Remove from dismissed candidates so it is considered again on the next scan',
   'Detailansicht schließen': 'Close detail view',
   'Keine Bildvorschau vorhanden': 'No image preview available',
+  'Aus Verworfenen entfernen': 'Remove from discarded',
+  'OCR unsicher ({percent} %)': 'OCR uncertain ({percent} %)',
   optional: 'optional',
   'Nummer stimmt überein': 'Number matches',
   'Nummern passen teilweise': 'Numbers partially match',
@@ -535,9 +537,25 @@ const EN: Record<string, string> = {
   'Ecke {index} ({corner}) verschieben': 'Move corner {index} ({corner})',
   'Ecke {index} verschieben': 'Move corner {index}',
   'Horizontale dicke Linie hinzufügen': 'Add horizontal thick line',
+  'Horizontale dicke Linie verschieben': 'Move horizontal bold line',
   Horizontal: 'Horizontal',
   'Vertikale dicke Linie hinzufügen': 'Add vertical thick line',
+  'Vertikale dicke Linie verschieben': 'Move vertical bold line',
   Vertikal: 'Vertical',
+  oben: 'top',
+  unten: 'bottom',
+  links: 'left',
+  rechts: 'right',
+  'Wellenpunkt {axis} {line} Nr. {point}': 'Wave point {axis} {line} no. {point}',
+  'Wellenpunkt Rahmen {edge} Nr. {point}': 'Boundary wave point {edge} no. {point}',
+  'Kreuzung vertikal {vertical} horizontal {horizontal}':
+    'Intersection vertical {vertical} horizontal {horizontal}',
+  'Kreuzung oben vertikal {line}': 'Top intersection vertical {line}',
+  'Kreuzung unten vertikal {line}': 'Bottom intersection vertical {line}',
+  'Kreuzung links horizontal {line}': 'Left intersection horizontal {line}',
+  'Kreuzung rechts horizontal {line}': 'Right intersection horizontal {line}',
+  '{label} verschieben': 'Move {label}',
+  '{label} verschieben (Doppelklick löscht)': 'Move {label} (double-click deletes)',
   'Dicke Linie löschen': 'Delete thick line',
   'Linien wellen': 'Wave lines',
   Wellenmodus: 'Wave mode',
@@ -551,6 +569,14 @@ const EN: Record<string, string> = {
   '1 Bild importiert.': '1 image imported.',
   '{count} Bilder importiert.': '{count} images imported.',
   '{name} konnte nicht importiert werden.': '{name} could not be imported.',
+  '{name} konnte nicht importiert werden: {reason}': 'Could not import {name}: {reason}',
+  'Kein Projekt geladen.': 'No project is loaded.',
+  'Bildlimit erreicht (maximal {count} Bilder pro Projekt).':
+    'Image limit reached (maximum {count} images per project).',
+  'Die Bilddatei ist leer oder zu groß.': 'The image file is empty or too large.',
+  'Die Bilddatei ist zu groß.': 'The image file is too large.',
+  'Dieser Bilddateityp wird nicht unterstützt.': 'This image file type is not supported.',
+  'Unbekannter Fehler.': 'Unknown error.',
   'Bilder konnten nicht importiert werden.': 'Images could not be imported.',
   'Bilder importieren': 'Import images',
   'Stickvorlage auswählen, Kästchen einem Garn zuordnen und Kandidaten prüfen.':
@@ -769,6 +795,10 @@ const EN: Record<string, string> = {
   'Symbol-Assets-Upload zu Cloud dauert zu lange.': 'Symbol assets upload to Cloud takes too long.',
   'Symbol-Assets konnten nicht vorbereitet werden.': 'Symbol assets could not be prepared.',
   'Projekt konnte nicht zu Cloud übertragen werden.': 'Project could not be transferred to Cloud.',
+  'Projekt konnte nicht zur Cloud übertragen werden.': 'Project could not be transferred to Cloud.',
+  'Symbol-Assets-Upload zur Cloud dauert zu lange.':
+    'Uploading symbol assets to the cloud timed out.',
+  'Bild-Download von Cloud dauert zu lange.': 'Downloading the image from the cloud timed out.',
   'Nicht bei Cloud angemeldet.': 'Not signed in to Cloud.',
   'Symbol-Assets von Cloud konnten nicht geladen werden.':
     'Symbol assets could not be loaded from Cloud.',
@@ -785,6 +815,10 @@ const EN: Record<string, string> = {
     'Image file for “{name}” is too large (maximum {max} MB).',
   'Die Bilddatei „{name}“ hat zu große Abmessungen.':
     'Image file “{name}” has dimensions that are too large.',
+  'Die Bilddatei „{name}“ ist unvollständig oder beschädigt.':
+    'Image file “{name}” is incomplete or corrupted.',
+  'Die Bilddatei „{name}“ stimmt nicht mit der Cloud-Prüfsumme überein.':
+    'Image file “{name}” does not match the cloud checksum.',
   'Datei ist zu groß für Cloud-Speicher (maximal {max} MB).':
     'File is too large for Cloud storage (maximum {max} MB).',
   'Symbol-Assets sind zu groß für Cloud-Speicher.':

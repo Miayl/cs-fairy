@@ -1,4 +1,4 @@
-import { loadImageFromUrl } from '../image/image-loading';
+import { loadImageFromBlob } from '../image/image-loading';
 import { readImageHeaderDimensions } from './image-header';
 import type { ImageDimensions } from './image-limits';
 
@@ -32,14 +32,9 @@ export async function readImageDimensions(image: Blob): Promise<ImageDimensions>
 }
 
 async function readDimensionsWithImageElement(image: Blob): Promise<ImageDimensions> {
-  const url = URL.createObjectURL(image);
-  try {
-    const element = await loadImageFromUrl(url, 'Image could not be decoded.');
-    if (element.naturalWidth <= 0 || element.naturalHeight <= 0) {
-      throw new Error('Image has no dimensions.');
-    }
-    return { width: element.naturalWidth, height: element.naturalHeight };
-  } finally {
-    URL.revokeObjectURL(url);
+  const element = await loadImageFromBlob(image, 'Image could not be decoded.');
+  if (element.naturalWidth <= 0 || element.naturalHeight <= 0) {
+    throw new Error('Image has no dimensions.');
   }
+  return { width: element.naturalWidth, height: element.naturalHeight };
 }

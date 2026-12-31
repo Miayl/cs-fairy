@@ -31,7 +31,14 @@ function check(condition, message) {
 }
 
 function noRowsOrError(result) {
-  return Boolean(result.error) || (Array.isArray(result.data) && result.data.length === 0);
+  if (!result.error) return Array.isArray(result.data) && result.data.length === 0;
+  const code = String(result.error.code ?? '');
+  const message = String(result.error.message ?? '');
+  return (
+    code === '42501' ||
+    code === 'PGRST116' ||
+    /row-level security|permission denied|no rows/i.test(message)
+  );
 }
 
 function createUserClient() {

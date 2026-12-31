@@ -103,6 +103,17 @@ function assertArchiveByteLength(byteLength: number): void {
   }
 }
 
+function assertConsistentEntrySizes(file: {
+  name: string;
+  compression: number;
+  size: number;
+  originalSize: number;
+}): void {
+  if (file.compression === 0 && file.originalSize !== file.size) {
+    fail(`Der Eintrag „${file.name}“ im Projektarchiv hat ungültige Größenangaben.`);
+  }
+}
+
 interface ProjectArchiveFileMetadata {
   path: string;
   mimeType: string;
@@ -119,6 +130,7 @@ function isArchiveFileMetadata(value: unknown): value is ProjectArchiveFileMetad
     typeof value.size === 'number' &&
     Number.isInteger(value.size) &&
     value.size >= 0 &&
+    value.size <= MAX_IMAGE_FILE_BYTES &&
     (value.sha256 === undefined || typeof value.sha256 === 'string')
   );
 }
@@ -394,10 +406,14 @@ export async function buildProjectArchive(input: BuildProjectArchiveInput): Prom
   files['manifest.json'] = manifestBytes;
   files['project.json'] = projectBytes;
 
-  return zipSync(files, {
+  const archive = zipSync(files, {
     level: 6,
     mtime: input.now ?? new Date(),
   });
+  if (archive.byteLength > MAX_PROJECT_ARCHIVE_BYTES) {
+    fail(PROJECT_ARCHIVE_TOO_LARGE_MESSAGE);
+  }
+  return archive;
 }
 
 export function buildProjectArchiveFileName(
@@ -424,6 +440,7 @@ export async function decodeProjectArchive(
   }
 
   let manifestBytes: Uint8Array | undefined;
+  let expectedManifestBytes = 0;
   try {
     let manifestCount = 0;
     let entryCount = 0;
@@ -446,10 +463,12 @@ export async function decodeProjectArchive(
           fail(`Das Projektarchiv enthält den Eintrag „${file.name}“ mehrfach.`);
         }
         entryNames.add(file.name);
-        if (file.originalSize > MAX_IMAGE_FILE_BYTES) {
+        assertConsistentEntrySizes(file);
+        const declaredBytes = Math.max(file.originalSize, file.size);
+        if (declaredBytes > MAX_IMAGE_FILE_BYTES) {
           fail(`Der Eintrag „${file.name}“ im Projektarchiv ist zu groß.`);
         }
-        declaredUncompressedBytes += file.originalSize;
+        declaredUncompressedBytes += declaredBytes;
         if (declaredUncompressedBytes > MAX_UNCOMPRESSED_BYTES) {
           fail('Das entpackte Projektarchiv ist zu groß.');
         }
@@ -458,9 +477,10 @@ export async function decodeProjectArchive(
         if (manifestCount > 1) {
           fail('Das Projektarchiv enthält mehrere manifest.json-Dateien.');
         }
-        if (file.originalSize > MAX_MANIFEST_BYTES) {
+        if (declaredBytes > MAX_MANIFEST_BYTES) {
           fail('Das manifest.json im Projektarchiv ist zu groß.');
         }
+        expectedManifestBytes = file.originalSize;
         return true;
       },
     });
@@ -470,6 +490,9 @@ export async function decodeProjectArchive(
     fail('Die Datei konnte nicht als ZIP-Archiv gelesen werden.');
   }
   if (!manifestBytes) fail('Das Projektarchiv enthält kein manifest.json.');
+  if (manifestBytes.byteLength !== expectedManifestBytes) {
+    fail('Das manifest.json im Projektarchiv ist beschädigt.');
+  }
 
   const manifest = parseManifest(parseJson(manifestBytes, 'manifest.json'));
   if (manifest.project.schemaVersion > PROJECT_SCHEMA_VERSION) {
@@ -490,6 +513,7 @@ export async function decodeProjectArchive(
   }
 
   let archiveEntries: Record<string, Uint8Array>;
+  const expectedEntrySizes = new Map<string, number>();
   try {
     let totalBytes = 0;
     const seenPaths = new Set<string>();
@@ -500,20 +524,29 @@ export async function decodeProjectArchive(
           fail(`Das Projektarchiv enthält den Eintrag „${file.name}“ mehrfach.`);
         }
         seenPaths.add(file.name);
+        assertConsistentEntrySizes(file);
+        const declaredBytes = Math.max(file.originalSize, file.size);
         const entryLimit = entryLimits.get(file.name);
-        if (entryLimit !== undefined && file.originalSize > entryLimit) {
+        if (entryLimit !== undefined && declaredBytes > entryLimit) {
           fail(`Der Eintrag „${file.name}“ im Projektarchiv ist zu groß.`);
         }
-        totalBytes += file.originalSize;
+        totalBytes += declaredBytes;
         if (totalBytes > MAX_UNCOMPRESSED_BYTES) {
           fail('Das entpackte Projektarchiv ist zu groß.');
         }
+        expectedEntrySizes.set(file.name, file.originalSize);
         return true;
       },
     });
   } catch (error) {
     if (error instanceof ProjectArchiveError) throw error;
     fail('Die Datei konnte nicht als ZIP-Archiv gelesen werden.');
+  }
+  for (const [path, expectedSize] of expectedEntrySizes) {
+    const entry = archiveEntries[path];
+    if (entry && entry.byteLength !== expectedSize) {
+      fail(`Der Eintrag „${path}“ im Projektarchiv ist beschädigt.`);
+    }
   }
 
   const getEntry = (path: string, label: string): Uint8Array => {
@@ -555,6 +588,9 @@ export async function decodeProjectArchive(
       (image.description !== undefined && typeof image.description !== 'string') ||
       !isSafeImageMimeType(image.mimeType) ||
       typeof image.size !== 'number' ||
+      !Number.isFinite(image.size) ||
+      image.size < 0 ||
+      image.size > MAX_IMAGE_FILE_BYTES ||
       typeof image.width !== 'number' ||
       typeof image.height !== 'number' ||
       exceedsImageLimits(image.width, image.height) ||

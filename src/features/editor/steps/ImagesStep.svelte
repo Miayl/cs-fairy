@@ -107,8 +107,13 @@
             ? t('1 Bild importiert.')
             : t('{count} Bilder importiert.', { count: result.importedCount });
       }
-      importErrors = result.errors.map(
-        (error) => t('{name} konnte nicht importiert werden.', { name: error.fileName }),
+      importErrors = result.errors.map((error) =>
+        error.message
+          ? t('{name} konnte nicht importiert werden: {reason}', {
+              name: error.fileName,
+              reason: error.message,
+            })
+          : t('{name} konnte nicht importiert werden.', { name: error.fileName }),
       );
     } catch (error) {
       console.error('Failed to import images', error);

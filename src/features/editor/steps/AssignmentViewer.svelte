@@ -1351,5 +1351,12 @@
     .assignment-active {
       width: 100%;
     }
+
+    .toolbar-options summary,
+    .toolbar-help summary {
+      display: flex;
+      align-items: center;
+      min-height: 2.75rem;
+    }
   }
 </style>

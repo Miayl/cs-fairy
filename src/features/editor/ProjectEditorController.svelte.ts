@@ -15,6 +15,7 @@ import {
   redoProject,
   undoProject,
 } from '../../lib/history/project-history';
+import { t } from '../../lib/i18n.svelte';
 import { detectChartColorMode } from '../../lib/image/chart-color-mode';
 import { convertHeicToPng, isHeicImage } from '../../lib/images/heic';
 import { readImageHeaderDimensions } from '../../lib/images/image-header';
@@ -128,15 +129,17 @@ export class ProjectEditorController {
       try {
         const project = this.project;
         if (!project) {
-          throw new Error('No project is loaded.');
+          throw new Error(t('Kein Projekt geladen.'));
         }
         if (project.images.length >= MAX_PROJECT_IMAGES) {
           throw new Error(
-            `Image limit reached (maximum ${MAX_PROJECT_IMAGES} images per project).`,
+            t('Bildlimit erreicht (maximal {count} Bilder pro Projekt).', {
+              count: MAX_PROJECT_IMAGES,
+            }),
           );
         }
         if (file.size <= 0 || file.size > MAX_IMAGE_FILE_BYTES) {
-          throw new Error('Image file is empty or too large.');
+          throw new Error(t('Die Bilddatei ist leer oder zu groß.'));
         }
 
         const fileHeaderDimensions = await readImageHeaderDimensions(file);
@@ -144,13 +147,13 @@ export class ProjectEditorController {
           fileHeaderDimensions &&
           exceedsImageLimits(fileHeaderDimensions.width, fileHeaderDimensions.height)
         ) {
-          throw new Error('Image file is too large.');
+          throw new Error(t('Die Bilddatei ist zu groß.'));
         }
 
         const isHeic = await isHeicImage(file, file.name, file.type);
         const sourceBlob = isHeic ? await convertHeicToPng(file) : file;
         if (sourceBlob.size > MAX_IMAGE_FILE_BYTES) {
-          throw new Error('Image file is too large.');
+          throw new Error(t('Die Bilddatei ist zu groß.'));
         }
         const headerDimensions = isHeic
           ? await readImageHeaderDimensions(sourceBlob)
@@ -159,18 +162,18 @@ export class ProjectEditorController {
           headerDimensions &&
           exceedsImageLimits(headerDimensions.width, headerDimensions.height)
         ) {
-          throw new Error('Image file is too large.');
+          throw new Error(t('Die Bilddatei ist zu groß.'));
         }
         const dimensions = headerDimensions ?? (await readImageDimensions(sourceBlob));
         if (exceedsImageLimits(dimensions.width, dimensions.height)) {
-          throw new Error('Image file is too large.');
+          throw new Error(t('Die Bilddatei ist zu groß.'));
         }
         const mimeType = isHeic
           ? (normalizeImageMimeType(sourceBlob.type) ?? 'image/png')
           : (resolveImageMimeType(file.type, file.name) ??
             resolveImageMimeType(sourceBlob.type, file.name));
         if (!mimeType) {
-          throw new Error('Unsupported image file type.');
+          throw new Error(t('Dieser Bilddateityp wird nicht unterstützt.'));
         }
         const storedBlob =
           sourceBlob.type === mimeType ? sourceBlob : new Blob([sourceBlob], { type: mimeType });
@@ -208,7 +211,7 @@ export class ProjectEditorController {
       } catch (error) {
         errors.push({
           fileName: file.name,
-          message: error instanceof Error ? error.message : 'Unknown error',
+          message: error instanceof Error ? error.message : t('Unbekannter Fehler.'),
         });
       }
     }

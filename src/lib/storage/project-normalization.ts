@@ -432,16 +432,19 @@ function normalizeParkedFlosses(
 
 function normalizeKeyFlossCandidates(value: unknown): KeyFlossCandidate[] {
   if (!Array.isArray(value)) return [];
+  const fastIds = new Set<string>();
   const valid = value.every((candidate) => {
     if (typeof candidate !== 'object' || candidate === null) return false;
     const entry = candidate as Partial<KeyFlossCandidate>;
+    if (typeof entry.id !== 'string' || entry.id.length === 0 || fastIds.has(entry.id)) {
+      return false;
+    }
+    fastIds.add(entry.id);
     const normalizedNumber =
       entry.number === undefined ? undefined : normalizeFlossNumber(entry.number);
     const normalizedNumber2 =
       entry.number2 === undefined ? undefined : normalizeFlossNumber(entry.number2);
     return (
-      typeof entry.id === 'string' &&
-      entry.id.length > 0 &&
       typeof entry.keyImageId === 'string' &&
       entry.keyImageId.length > 0 &&
       typeof entry.brand === 'string' &&
@@ -512,12 +515,15 @@ function normalizeKeyFlossCandidates(value: unknown): KeyFlossCandidate[] {
 
 function normalizeKeyFlossDiscards(value: unknown): KeyFlossDiscard[] {
   if (!Array.isArray(value)) return [];
+  const fastIds = new Set<string>();
   const valid = value.every((candidate) => {
     if (typeof candidate !== 'object' || candidate === null) return false;
     const entry = candidate as Partial<KeyFlossDiscard>;
+    if (typeof entry.id !== 'string' || entry.id.length === 0 || fastIds.has(entry.id)) {
+      return false;
+    }
+    fastIds.add(entry.id);
     return (
-      typeof entry.id === 'string' &&
-      entry.id.length > 0 &&
       typeof entry.keyImageId === 'string' &&
       entry.keyImageId.length > 0 &&
       (entry.reason === 'number-area-too-small' ||

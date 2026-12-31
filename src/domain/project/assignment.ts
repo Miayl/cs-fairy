@@ -42,6 +42,8 @@ function scanUnassignedCells(
     if (collect) missing.push(cell);
     else missingCount += 1;
   };
+  const isSplitComplete = (parts: ReadonlySet<CellPart>, split: readonly [CellPart, CellPart]) =>
+    parts.has(split[0]) && parts.has(split[1]);
   for (let row = 0; row < rowCount; row += 1) {
     for (let column = 0; column < columnCount; column += 1) {
       const entry = byBase.get(`${row}:${column}`);
@@ -50,21 +52,19 @@ function scanUnassignedCells(
         continue;
       }
       if (entry.hasFull) continue;
-      const isSplitComplete = (parts: readonly [CellPart, CellPart]): boolean =>
-        parts.every((part) => entry.parts.has(part));
-      if (isSplitComplete(CELL_SPLIT_PARTS.backslash) || isSplitComplete(CELL_SPLIT_PARTS.slash)) {
+      if (
+        isSplitComplete(entry.parts, CELL_SPLIT_PARTS.backslash) ||
+        isSplitComplete(entry.parts, CELL_SPLIT_PARTS.slash)
+      ) {
         continue;
       }
       if (entry.parts.size === 1) {
         const [present] = entry.parts;
         if (present) {
-          const missingPart = CELL_SPLIT_PARTS[getCellPartSplit(present)].find(
-            (part) => part !== present,
-          );
-          if (missingPart) {
-            addMissing({ row, column, part: missingPart });
-            continue;
-          }
+          const split = CELL_SPLIT_PARTS[getCellPartSplit(present)];
+          const missingPart = split[0] === present ? split[1] : split[0];
+          addMissing({ row, column, part: missingPart });
+          continue;
         }
       }
       addMissing({ row, column });

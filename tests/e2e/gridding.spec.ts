@@ -5487,7 +5487,7 @@ test('defaults the blend strand count from the floss count and keeps it optional
   const secondItem = page.locator('.floss-item').nth(1);
   await expect(secondItem).toContainText('311 + 5200');
   await expect(secondItem.locator('.strand-count')).toHaveCount(1);
-  await secondItem.getByRole('button', { name: 'Garn Kreuz bearbeiten', exact: true }).click();
+  await secondItem.getByRole('button', { name: 'Garn Kreuz 311 bearbeiten', exact: true }).click();
   const editForm = secondItem.locator('form');
   await expect(
     editForm.getByRole('spinbutton', { name: 'Anzahl Fäden (Blend-Nummer)', exact: true }),
@@ -5499,7 +5499,7 @@ test('defaults the blend strand count from the floss count and keeps it optional
   await expect(secondItem.locator('.strand-count')).toHaveCount(2);
   await expect(secondItem.getByRole('img', { name: '1 Faden' })).toBeVisible();
 
-  await secondItem.getByRole('button', { name: 'Garn Kreuz bearbeiten', exact: true }).click();
+  await secondItem.getByRole('button', { name: 'Garn Kreuz 311 bearbeiten', exact: true }).click();
   const secondEditForm = secondItem.locator('form');
   await secondEditForm
     .getByRole('spinbutton', { name: 'Anzahl Fäden (Blend-Nummer)', exact: true })
@@ -5560,7 +5560,7 @@ test('confirms before deleting a floss', async ({ page }) => {
   const removeButton = page
     .locator('.floss-item')
     .nth(1)
-    .getByRole('button', { name: 'Garn Kreuz entfernen', exact: true });
+    .getByRole('button', { name: 'Garn Kreuz 310 entfernen', exact: true });
   const deleteDialog = page.locator('dialog.floss-delete-dialog');
   await removeButton.click();
   await expect(deleteDialog).toBeVisible();
@@ -6181,7 +6181,7 @@ test('matches key candidates by symbol icon when an existing floss has no number
   await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
 
   const firstFloss = page.locator('.floss-item').first();
-  await firstFloss.getByRole('button', { name: 'Garn Kreuz bearbeiten', exact: true }).click();
+  await firstFloss.getByRole('button', { name: 'Garn Kreuz 310 bearbeiten', exact: true }).click();
   await firstFloss.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('');
   await firstFloss.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(firstFloss).not.toContainText('310');
@@ -6320,7 +6320,7 @@ test('edits floss display icon to a bundled vector symbol while keeping the extr
 
   await page
     .locator('.floss-item')
-    .getByRole('button', { name: 'Garn Kreuz bearbeiten', exact: true })
+    .getByRole('button', { name: 'Garn Kreuz 310 bearbeiten', exact: true })
     .click();
   const editForm = page.locator('.floss-item form');
   await editForm.getByRole('textbox', { name: 'Nummer (optional)', exact: true }).fill('');

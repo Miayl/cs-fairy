@@ -1420,6 +1420,59 @@ test('shows image download progress while pulling a remote image', async ({ page
   await expect(page.locator('.image-card img')).toBeVisible();
 });
 
+test('rejects remote images whose checksum does not match', async ({ page }) => {
+  const backend = new MockSupabase();
+  const chartBytes = new Uint8Array(readFileSync(chartFixture));
+  const projectId = '00000000-0000-4000-8000-000000000057';
+  const imageId = '00000000-0000-4000-8000-000000000058';
+  const timestamp = '2026-01-02T03:04:05.000Z';
+  const storagePath = `${USER_ID}/${imageId}.svg`;
+  backend.projects.set(projectId, {
+    project_id: projectId,
+    name: 'Prüfsummen-Projekt',
+    revision: 1,
+    updated_at: timestamp,
+    deleted_at: null,
+    project_json: {
+      ...createRemoteProject(projectId, 'Prüfsummen-Projekt', timestamp, 1),
+      images: [
+        {
+          id: imageId,
+          kind: 'chart',
+          fileName: 'chart.svg',
+          mimeType: 'image/svg+xml',
+          size: chartBytes.byteLength,
+          width: 500,
+          height: 400,
+          createdAt: timestamp,
+        },
+      ],
+    },
+  });
+  backend.images.set(imageId, {
+    project_id: projectId,
+    image_id: imageId,
+    mime_type: 'image/svg+xml',
+    size: chartBytes.byteLength,
+    sha256: '0'.repeat(64),
+    storage_path: storagePath,
+  });
+  backend.storage.set(storagePath, chartBytes);
+
+  await prepareSignedInSession(page);
+  await page.route(`${TEST_SUPABASE_URL}/**`, (route) => backend.handle(route));
+  await page.goto('/');
+
+  const syncButton = page.getByRole('button', { name: /^Synchronisation:/ });
+  await expect(syncButton).toContainText('Sync: Fehler');
+  await expect(page.locator('.project-card')).toHaveCount(0);
+  await syncButton.click();
+  const dialog = page.locator('dialog.sync-dialog');
+  await expect(dialog.locator('.sync-message')).toContainText(
+    'stimmt nicht mit der Cloud-Prüfsumme überein',
+  );
+});
+
 test('shows a remote update banner in an open editor and reloads safely', async ({ page }) => {
   const backend = new MockSupabase();
   const projectId = '00000000-0000-4000-8000-000000000051';

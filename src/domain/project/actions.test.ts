@@ -648,6 +648,41 @@ describe('transitionProject', () => {
     ).toHaveLength(0);
   });
 
+  it('drops out-of-bounds markings when the grid shrinks', () => {
+    const project = createProject('Markierungen', { id: 'project-1' });
+    project.images = [chartImage];
+    const grid = createImageGrid(chartImage.id);
+    grid.rows = 10;
+    grid.columns = 10;
+    project.grids = [grid];
+    project.markings = [
+      {
+        imageId: chartImage.id,
+        cells: [
+          { row: 1, column: 1 },
+          { row: 8, column: 8 },
+        ],
+      },
+    ];
+
+    const resized = transitionProject(project, {
+      type: 'setGridSize',
+      imageId: chartImage.id,
+      rows: 5,
+      columns: 5,
+    }).project;
+    expect(resized.markings).toEqual([{ imageId: chartImage.id, cells: [{ row: 1, column: 1 }] }]);
+
+    const emptied = transitionProject(
+      {
+        ...project,
+        markings: [{ imageId: chartImage.id, cells: [{ row: 8, column: 8 }] }],
+      },
+      { type: 'setGridSize', imageId: chartImage.id, rows: 5 },
+    ).project;
+    expect(emptied.markings).toEqual([]);
+  });
+
   it('moves major grid lines continuously within bounds and resets them on size changes', () => {
     const withImage = transitionProject(baseProject, {
       type: 'addImage',
