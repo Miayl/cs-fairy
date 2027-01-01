@@ -27,6 +27,8 @@
       style={`--image-rotation: ${rotation}deg;`}
       src={preview.url}
       alt=""
+      loading="lazy"
+      decoding="async"
     />
   {:else}
     <span class="xsd-layout-thumb-placeholder" aria-hidden="true">

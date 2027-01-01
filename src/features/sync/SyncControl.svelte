@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { formatBytes } from '../../lib/format-bytes';
   import { getErrorMessage } from '../../lib/error-message';
   import type { SupabaseSyncMode } from '../../lib/sync/supabase-config';
@@ -20,6 +21,8 @@
   let returnFocus: HTMLElement | null = null;
   let email = $state('');
   let password = $state('');
+  let showPassword = $state(false);
+  let passwordInput: HTMLInputElement | undefined = $state();
   let busy = $state(false);
   let error = $state<string | null>(null);
   let message = $state<string | null>(null);
@@ -88,6 +91,7 @@
 
   function openDialog(): void {
     password = '';
+    showPassword = false;
     error = null;
     message = null;
     returnFocus = captureFocus();
@@ -96,10 +100,21 @@
   }
 
   function handleDialogClose(): void {
+    showPassword = false;
     error = null;
     message = null;
     restoreFocus(returnFocus);
     returnFocus = null;
+  }
+
+  function togglePasswordVisibility(): void {
+    showPassword = !showPassword;
+    if (!passwordInput) return;
+    const end = passwordInput.value.length;
+    void tick().then(() => {
+      passwordInput?.focus({ preventScroll: true });
+      passwordInput?.setSelectionRange(end, end);
+    });
   }
 
   function closeDialog(): void {
@@ -138,6 +153,7 @@
     try {
       await syncService.signIn(email, password);
       password = '';
+      showPassword = false;
       message = t('Angemeldet und synchronisiert.');
     } catch (cause) {
       error = getErrorMessage(cause, t('Anmeldung fehlgeschlagen.'));
@@ -153,6 +169,7 @@
     try {
       message = await syncService.signUp(email, password);
       password = '';
+      showPassword = false;
     } catch (cause) {
       error = getErrorMessage(cause, t('Registrierung fehlgeschlagen.'));
     } finally {
@@ -394,17 +411,32 @@
                 required
               />
             </label>
-            <label class="field-label">
-              {t('Passwort')}
-              <input
-                class="input"
-                type="password"
-                autocomplete="current-password"
-                bind:value={password}
-                disabled={busy}
-                required
-              />
-            </label>
+            <div class="field-label">
+              <label for="sync-password">{t('Passwort')}</label>
+              <div class="password-input">
+                <input
+                  bind:this={passwordInput}
+                  id="sync-password"
+                  class="input password-input-control"
+                  type={showPassword ? 'text' : 'password'}
+                  autocomplete="current-password"
+                  bind:value={password}
+                  disabled={busy}
+                  required
+                />
+                <button
+                  class="password-toggle"
+                  type="button"
+                  onclick={togglePasswordVisibility}
+                  disabled={busy}
+                  aria-label={showPassword ? t('Passwort verbergen') : t('Passwort anzeigen')}
+                  title={showPassword ? t('Passwort verbergen') : t('Passwort anzeigen')}
+                  aria-controls="sync-password"
+                >
+                  <Icon name={showPassword ? 'eye-off' : 'eye'} />
+                </button>
+              </div>
+            </div>
             <div class="sync-actions">
               <button
                 class="button button-primary button-small"
@@ -616,6 +648,61 @@
   .sync-form {
     display: grid;
     gap: 0.55rem;
+  }
+
+  .password-input {
+    position: relative;
+    display: grid;
+  }
+
+  .password-input-control {
+    padding-right: 3rem;
+  }
+
+  .password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 0.2rem;
+    display: inline-grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    min-width: 2.5rem;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    transform: translateY(-50%);
+  }
+
+  .password-toggle:hover:not(:disabled) {
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+  }
+
+  .password-toggle:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+
+  .password-toggle:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  @media (pointer: coarse) {
+    .password-input-control {
+      padding-right: 3.25rem;
+    }
+
+    .password-toggle {
+      right: 0.1rem;
+      width: 2.75rem;
+      height: 2.75rem;
+      min-width: 2.75rem;
+    }
   }
 
   .sync-actions {

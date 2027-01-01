@@ -112,7 +112,9 @@ export function recordMarkingActivityDelta(
 }
 
 export function countMarkedBaseCells(cells: readonly GridCellRef[]): number {
-  return new Set(cells.map((cell) => gridCellBaseKey(cell))).size;
+  const keys = new Set<string>();
+  for (const cell of cells) keys.add(gridCellBaseKey(cell));
+  return keys.size;
 }
 
 export type ActivityChartScale = 'day' | 'month' | 'year';

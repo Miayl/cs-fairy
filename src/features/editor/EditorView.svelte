@@ -885,7 +885,9 @@
           </button>
           {#if canShowLegendImages && keyImages.length > 0}
             <button
-              class="button legend-toggle"
+              class={legendImagesOpen
+                ? 'button legend-toggle active-toggle'
+                : 'button legend-toggle'}
               type="button"
               aria-pressed={legendImagesOpen}
               onclick={toggleLegendImages}
@@ -1494,12 +1496,6 @@
 
   .step-workspace.legend-open {
     grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
-  }
-
-  .legend-toggle[aria-pressed='true'] {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
-    color: var(--color-accent-contrast);
   }
 
   @media (max-width: 1100px), (pointer: coarse) {

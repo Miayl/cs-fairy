@@ -132,17 +132,18 @@
     column: number,
     localPoint: { x: number; y: number },
   ): GridCellRef | undefined {
-    const inCell = cells.filter(
-      (candidate) => candidate.row === row && candidate.column === column,
-    );
-    return (
-      inCell.find((candidate) => !candidate.part) ??
-      inCell.find(
-        (candidate) =>
-          candidate.part !== undefined &&
-          isPointInCellPart(candidate.part, localPoint.x, localPoint.y),
-      )
-    );
+    let matchingPart: GridCellRef | undefined;
+    for (const candidate of cells) {
+      if (candidate.row !== row || candidate.column !== column) continue;
+      if (!candidate.part) return candidate;
+      if (
+        !matchingPart &&
+        isPointInCellPart(candidate.part, localPoint.x, localPoint.y)
+      ) {
+        matchingPart = candidate;
+      }
+    }
+    return matchingPart;
   }
 
   function addAllCellKeys(excluded: Set<string>, cell: GridCellRef): void {
@@ -160,7 +161,7 @@
     }
   }
 
-  let cellFeatures = $state<CellFeatureSet | null>(null);
+  let cellFeatures = $state.raw<CellFeatureSet | null>(null);
   let analysisLoading = $state(false);
   let analysisError = $state<string | null>(null);
   let analysisCanvas: HTMLCanvasElement | null = null;
@@ -179,7 +180,7 @@
   let candidateDialogOpen = $state(false);
   let candidateReturnFocus: HTMLElement | null = null;
   let acceptCandidatesButton = $state<HTMLButtonElement>();
-  let markedCandidates = $state<Set<string>>(new Set());
+  let markedCandidates = $state.raw<Set<string>>(new Set());
 
   const chartView = createChartImageView(
     () => images,
@@ -267,7 +268,7 @@
     candidateList.map((candidate) => {
       const cell = copyCellRef(candidate);
       const key = gridCellKey(cell);
-      return { ...candidate, cell, key, marked: markedCandidates.has(key) };
+      return { ...candidate, cell, key };
     }),
   );
   const candidateEvaluationReady = $derived(
@@ -862,18 +863,22 @@
         {#each candidateItems as candidate (candidate.key)}
           <li>
             <button
-              class={candidate.marked ? 'candidate-tile marked' : 'candidate-tile'}
+              class={markedCandidates.has(candidate.key)
+                ? 'candidate-tile marked'
+                : 'candidate-tile'}
               type="button"
-              aria-pressed={candidate.marked}
+              aria-pressed={markedCandidates.has(candidate.key)}
               aria-label={t('Kandidat Zeile {row}, Spalte {column}{part}{marked}', {
                 row: candidate.row + 1,
                 column: candidate.column + 1,
                 part: candidate.cell.part
                   ? `, ${t('Dreieck')} ${t(CELL_PART_LABELS[candidate.cell.part])}`
                   : '',
-                marked: candidate.marked ? `, ${t('zum Verwerfen markiert')}` : '',
+                marked: markedCandidates.has(candidate.key)
+                  ? `, ${t('zum Verwerfen markiert')}`
+                  : '',
               })}
-              title={candidate.marked
+              title={markedCandidates.has(candidate.key)
                 ? t('Zum Verwerfen markiert – erneut anklicken zum Aufheben')
                 : t('Zum Verwerfen markieren')}
               onclick={() => toggleCandidateMark(candidate.cell)}
@@ -891,7 +896,7 @@
                 {/if}
                 <span>{Math.round(candidate.similarity * 100)} %</span>
               </span>
-              {#if candidate.marked}
+              {#if markedCandidates.has(candidate.key)}
                 <span class="candidate-tile-badge">{t('Verwerfen')}</span>
               {/if}
             </button>

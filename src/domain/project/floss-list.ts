@@ -44,13 +44,15 @@ function getSearchTokens(search: string): string[] {
 
 function matchesSearch(floss: Floss, tokens: readonly string[]): boolean {
   if (tokens.length === 0) return true;
+  const symbol = getStitchSymbolById(floss.symbolId);
+  const symbolName = symbol?.name ?? '';
   const haystack = [
     getStitchTypeLabel(floss.stitchType),
     getFlossBrandLabel(floss.brand),
     floss.number ?? '',
     floss.number2 ?? '',
-    getStitchSymbolById(floss.symbolId)?.name ?? '',
-    t(getStitchSymbolById(floss.symbolId)?.name ?? ''),
+    symbolName,
+    symbolName ? t(symbolName) : '',
   ]
     .join(' ')
     .toLowerCase();

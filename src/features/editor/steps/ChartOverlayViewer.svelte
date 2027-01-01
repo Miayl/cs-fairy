@@ -98,6 +98,7 @@
   let toolbarHeight = $state(0);
   let sweepCells = $state<GridCellRef[]>([]);
   let sweepKeys = new Set<string>();
+  let sweepBaseKeys = new Set<string>();
   let sweepImageId: string | null = null;
   let sweepMode: 'area' | 'erase' | null = null;
   let lastSweepCell: GridCellRef | null = null;
@@ -118,8 +119,9 @@
     return map;
   });
   const displayedMarkedCells = $derived.by(() => {
+    const sweepLength = sweepCells.length;
+    if (sweepMode === null && sweepLength === 0) return currentMarkingCells;
     const merged = new Map(baseMarkedCellMap);
-    const sweepBaseKeys = new Set(sweepCells.map((cell) => gridCellBaseKey(cell)));
     if (sweepMode === 'erase') {
       for (const [key, cell] of merged) {
         if (sweepBaseKeys.has(gridCellBaseKey(cell))) merged.delete(key);
@@ -162,6 +164,7 @@
   function clearSweep(): void {
     sweepCells = [];
     sweepKeys = new Set();
+    sweepBaseKeys = new Set();
     sweepImageId = null;
     sweepMode = null;
     lastSweepCell = null;
@@ -240,6 +243,7 @@
       const key = gridCellKey(normalized);
       if (sweepKeys.has(key)) continue;
       sweepKeys.add(key);
+      sweepBaseKeys.add(gridCellBaseKey(normalized));
       additions.push(normalized);
     }
     for (const cell of additions) sweepCells.push(cell);
@@ -371,7 +375,7 @@
           aria-pressed={parkMode}
           disabled={!activeFloss}
           title={activeFloss
-            ? t('Parkmodus: ein unmarkiertes Kästchen des aktiven Garns antippen, um es zu parken oder den Parkplatz aufzuheben')
+            ? t('Parkmodus: ein unmarkiertes Kästchen des aktiven Garns oder ein unzugeordnetes Kästchen antippen, um es zu parken oder den Parkplatz aufzuheben')
             : t('Zum Parken zuerst ein Garn auswählen')}
         >
           <Icon name="pin" />
@@ -453,7 +457,7 @@
           <summary>{t('Hinweis')}</summary>
           <p class="marking-hint">
             {#if parkMode}
-              {t('Im Parkmodus ein unmarkiertes Kästchen des aktiven Garns antippen, um es zu parken oder den Parkplatz aufzuheben.')}
+              {t('Im Parkmodus ein unmarkiertes Kästchen des aktiven Garns oder ein unzugeordnetes Kästchen antippen, um es zu parken oder den Parkplatz aufzuheben.')}
             {:else if splitMode}
               {t('In die Ecke des Kästchens klicken (z. B. oben links), um das Dreieck an dieser Ecke als fertig zu markieren oder die Markierung aufzuheben. Rechtsklick entfernt ein markiertes Dreieck.')}
             {:else if toolMode === 'area'}

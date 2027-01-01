@@ -334,7 +334,7 @@ async function parseRemoteProject(
   ) {
     throw new Error(t('Ungültiger Projektzustand von Cloud erhalten.'));
   }
-  return normalizeProject(structuredClone(rawProject) as unknown as Project);
+  return normalizeProject(rawProject as unknown as Project);
 }
 
 function projectAssetsStoragePath(userId: string, projectId: string, assetRef: string): string {

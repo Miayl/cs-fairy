@@ -4,6 +4,7 @@ import './app.css';
 import { requestPersistentStorage } from './lib/pwa/environment';
 import { pwaInstallService } from './lib/pwa/install.svelte';
 import { pwaUpdateService } from './lib/pwa/update.svelte';
+import { createTouchMagnifierGuard } from './lib/touch/magnifier-suppression';
 
 pwaInstallService.initialize();
 void requestPersistentStorage();
@@ -28,6 +29,26 @@ for (const eventName of ['contextmenu', 'dragstart', 'selectstart'] as const) {
     { capture: true },
   );
 }
+
+// Suppress the iOS/iPadOS text magnifier that WebKit still arms on the second
+// touchstart of a fast double tap inside image interactions.
+const touchMagnifierGuard = createTouchMagnifierGuard({ isTarget: isImageAreaTarget });
+document.addEventListener('touchstart', touchMagnifierGuard.handleTouchStart, {
+  capture: true,
+  passive: false,
+});
+document.addEventListener('touchmove', touchMagnifierGuard.handleTouchMove, {
+  capture: true,
+  passive: true,
+});
+document.addEventListener('touchend', touchMagnifierGuard.handleTouchEnd, {
+  capture: true,
+  passive: true,
+});
+document.addEventListener('touchcancel', touchMagnifierGuard.handleTouchCancel, {
+  capture: true,
+  passive: true,
+});
 
 // Block Safari/iPadOS page pinch zoom; ImageViewport implements its own
 // pointer-based zoom inside image areas.

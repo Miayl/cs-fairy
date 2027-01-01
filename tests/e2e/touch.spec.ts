@@ -99,6 +99,14 @@ test('supports touch taps for workflow controls, grid corners, assignment and ma
   }
   await expect(page.locator('.corner-marker')).toHaveCount(4);
 
+  const selectedMarker = page.locator('.corner-marker.interactive').first();
+  await expect(selectedMarker).toBeVisible();
+  await touchTapLocator(page, selectedMarker);
+  await expect(selectedMarker).toHaveClass(/selected/);
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  await page.waitForTimeout(200);
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+
   const zoomValue = page.locator('.zoom-value');
   await expect(zoomValue).toHaveText('100 %');
   await page.evaluate(() => {
@@ -548,6 +556,23 @@ test('guides legend extraction in two touch steps and resets the scan area', asy
     .locator('.key-image-viewport')
     .evaluate((element) => element.getBoundingClientRect().height);
   expect(previewHeight).toBeGreaterThanOrEqual(400);
+  const scanImage = dialog.locator('.scan-panel .image-stage img');
+  const scanWidth = await scanImage.evaluate((element) =>
+    Number.parseFloat((element as HTMLElement).style.width),
+  );
+  await dialog
+    .locator('.scan-panel .zoom-controls')
+    .getByRole('button', { name: 'Vergrößern', exact: true })
+    .click();
+  await expect(dialog.locator('.scan-panel .zoom-value')).toHaveText('150 %');
+  expect(
+    await scanImage.evaluate((element) => Number.parseFloat((element as HTMLElement).style.width)),
+  ).toBeGreaterThan(scanWidth);
+  await dialog
+    .locator('.scan-panel .zoom-controls')
+    .getByRole('button', { name: 'Ansicht', exact: true })
+    .click();
+  await expect(dialog.locator('.scan-panel .zoom-value')).toHaveText('100 %');
 
   await reviewStep.click();
   await expect(dialog.locator('.review-panel')).toBeVisible();
@@ -602,6 +627,54 @@ test('guides legend extraction in two touch steps and resets the scan area', asy
   await expect(reviewStep).toHaveAttribute('aria-current', 'step');
   await expect(dialog.locator('.review-panel')).toBeVisible();
   await expect(dialog.locator('.scan-panel')).toHaveCount(0);
+  await expect(dialog.locator('.review-legend-panel')).toBeVisible();
+  const reviewLegend = dialog.locator('#review-legend-preview');
+  await expect(reviewLegend.locator('.image-stage img')).toBeVisible();
+  await expect(reviewLegend.locator('.key-region-selection')).toHaveCount(1);
+  const hideLegend = dialog.getByRole('button', { name: 'Legende ausblenden', exact: true });
+  await expect(hideLegend).toHaveAttribute('aria-expanded', 'true');
+  await hideLegend.click();
+  await expect(reviewLegend).toHaveCount(0);
+  const showLegend = dialog.getByRole('button', { name: 'Legende einblenden', exact: true });
+  await expect(showLegend).toHaveAttribute('aria-expanded', 'false');
+  await showLegend.click();
+  const reviewImage = dialog.locator('#review-legend-preview .image-stage img');
+  await expect(reviewImage).toBeVisible();
+  const reviewWidth = await reviewImage.evaluate((element) =>
+    Number.parseFloat((element as HTMLElement).style.width),
+  );
+  await dialog
+    .locator('.review-legend-panel .zoom-controls')
+    .getByRole('button', { name: 'Vergrößern', exact: true })
+    .click();
+  await expect(dialog.locator('.review-legend-panel .zoom-value')).toHaveText('150 %');
+  const zoomedReviewImage = await reviewImage.evaluate((element) => ({
+    width: Number.parseFloat((element as HTMLElement).style.width),
+    transform: (element as HTMLElement).style.transform,
+  }));
+  expect(zoomedReviewImage.width).toBeGreaterThan(reviewWidth);
+  expect(zoomedReviewImage.transform).toContain('scale(1)');
+  await expect(reviewLegend.locator('.clip-bottom')).toBeVisible();
+  await dialog
+    .locator('.review-legend-panel .zoom-controls')
+    .getByRole('button', { name: 'Ansicht', exact: true })
+    .click();
+  await expect(dialog.locator('.review-legend-panel .zoom-value')).toHaveText('100 %');
+  await expect(reviewLegend.locator('.clip-bottom')).toBeHidden();
+  const dialogBody = dialog.locator('.dialog-body');
+  await dialogBody.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  expect(await dialogBody.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  const bodyBox = await dialogBody.boundingBox();
+  const legendBox = await dialog.locator('.review-legend-panel').boundingBox();
+  expect(bodyBox).not.toBeNull();
+  expect(legendBox).not.toBeNull();
+  if (bodyBox && legendBox) {
+    expect(legendBox.y).toBeGreaterThanOrEqual(bodyBox.y - 2);
+    expect(legendBox.y).toBeLessThanOrEqual(bodyBox.y + 2);
+    expect(legendBox.height).toBeLessThanOrEqual(300);
+  }
   const footer = dialog.locator('.dialog-footer.compact');
   await expect(footer).toBeVisible();
   await expect(
@@ -1141,6 +1214,65 @@ test('shows guided grid progress and phase tools on touch', async ({ page }) => 
   await expect(intersectionButton.locator('svg[data-icon="pencil"]')).toBeVisible();
   const intersectionBox = await intersectionButton.boundingBox();
   expect(intersectionBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+  const touchIntersection = page.locator('.intersection-handle').first();
+  await expect(touchIntersection).toBeVisible();
+  await touchIntersection.scrollIntoViewIfNeeded();
+  const touchIntersectionBox = await touchIntersection.boundingBox();
+  expect(touchIntersectionBox).not.toBeNull();
+  if (!touchIntersectionBox) return;
+  await page.evaluate(() => {
+    const state = window as typeof window & { __touchStarts?: boolean[] };
+    state.__touchStarts = [];
+    document.addEventListener(
+      'touchstart',
+      (event) => state.__touchStarts?.push(event.defaultPrevented),
+      { capture: true },
+    );
+  });
+  const touchX = touchIntersectionBox.x + touchIntersectionBox.width / 2;
+  const touchY = touchIntersectionBox.y + touchIntersectionBox.height / 2;
+  await touchTap(page, touchX, touchY);
+  await touchTap(page, touchX, touchY);
+  await expect(touchIntersection).toHaveClass(/selected/);
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  await page.waitForTimeout(200);
+  await expect(page.locator('.corner-loupe')).toBeVisible();
+  const touchStarts = await page.evaluate(
+    () => (window as typeof window & { __touchStarts?: boolean[] }).__touchStarts ?? [],
+  );
+  expect(touchStarts).toEqual([false, true]);
+  const movePrevention = await page.evaluate(() => {
+    const handle = document.querySelector('.intersection-handle.selected');
+    if (!handle) return null;
+    const dispatchTouchMove = () => {
+      const event = new Event('touchmove', { bubbles: true, cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const before = dispatchTouchMove();
+    const rect = handle.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const pointerEvent = (type: string) =>
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        pointerId: 31,
+        pointerType: 'touch',
+        isPrimary: true,
+        button: 0,
+        buttons: type === 'pointerup' ? 0 : 1,
+        clientX: x,
+        clientY: y,
+      });
+    handle.dispatchEvent(pointerEvent('pointerdown'));
+    const during = dispatchTouchMove();
+    window.dispatchEvent(pointerEvent('pointerup'));
+    const after = dispatchTouchMove();
+    return { before, during, after };
+  });
+  expect(movePrevention).toEqual({ before: false, during: true, after: false });
   await expect(page.getByRole('button', { name: 'Zurücksetzen', exact: true })).toHaveCount(0);
   await expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),

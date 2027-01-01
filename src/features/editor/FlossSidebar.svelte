@@ -474,7 +474,7 @@
     {#if parkedEntries.length === 0}
       <p class="empty-state">{t('Keine Garne geparkt.')}</p>
       <p class="parking-empty-hint">
-        {t('Im Markieren-Schritt den Parkmodus aktivieren und ein unmarkiertes Kästchen des aktiven Garns antippen.')}
+        {t('Im Markieren-Schritt den Parkmodus aktivieren und ein unmarkiertes Kästchen des aktiven Garns oder ein unzugeordnetes Kästchen antippen.')}
       </p>
     {:else}
       <ul class="parked-list">
@@ -539,7 +539,7 @@
       aria-controls="add-floss-form"
       onclick={() => (addFormOpen = !addFormOpen)}
     >
-      <Icon name={addFormOpen ? 'minus' : 'plus'} />
+      <Icon name={addFormOpen ? 'arrow-up' : 'arrow-down'} />
       {t('Garn anlegen')}
     </button>
     {#if addFormOpen}

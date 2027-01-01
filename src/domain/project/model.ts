@@ -214,8 +214,12 @@ export interface MarkingActivityDay {
   unmarked: number;
 }
 
+export function gridCellBaseKeyFromCoordinates(row: number, column: number): string {
+  return `${row}:${column}`;
+}
+
 export function gridCellBaseKey(cell: Pick<GridCellRef, 'row' | 'column'>): string {
-  return `${cell.row}:${cell.column}`;
+  return gridCellBaseKeyFromCoordinates(cell.row, cell.column);
 }
 
 export function gridCellKey(cell: GridCellRef): string {

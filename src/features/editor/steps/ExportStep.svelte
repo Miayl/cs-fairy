@@ -8,8 +8,6 @@
   import { getErrorMessage } from '../../../lib/error-message';
   import { getImageDisplayName, type Project } from '../../../domain/project/model';
   import { getIntlLocale, t } from '../../../lib/i18n.svelte';
-  import { buildProjectPdf, downloadProjectPdf } from '../../../lib/pdf/chart-pdf';
-  import { buildProjectXsd, downloadProjectXsd } from '../../../lib/xsd/chart-xsd';
   import type { ProjectRepository } from '../../../lib/storage/project-repository';
   import Icon from '../../../ui/Icon.svelte';
   import StepHeader from '../../../ui/StepHeader.svelte';
@@ -125,12 +123,13 @@
     return detail ? `${t(messageKey)} ${detail}` : t(messageKey);
   }
 
-  function exportXsd(): void {
+  async function exportXsd(): Promise<void> {
     if (!hasAssignments || exporting || exportingXsd) return;
     exportingXsd = true;
     statusMessage = null;
     errorMessage = null;
     try {
+      const { buildProjectXsd, downloadProjectXsd } = await import('../../../lib/xsd/chart-xsd');
       const xsd = buildProjectXsd({ project });
       downloadProjectXsd(xsd.bytes, xsd.fileName);
       statusMessage = t('XSD „{name}“ wurde exportiert.', {
@@ -150,6 +149,7 @@
     statusMessage = null;
     errorMessage = null;
     try {
+      const { buildProjectPdf, downloadProjectPdf } = await import('../../../lib/pdf/chart-pdf');
       const pdf = await buildProjectPdf({
         project,
         repository,
@@ -427,9 +427,8 @@
     padding: 0.55rem 0.7rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-    background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+    background: var(--color-surface);
     box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
-    backdrop-filter: blur(8px);
   }
 
   .export-action-bar .export-actions {

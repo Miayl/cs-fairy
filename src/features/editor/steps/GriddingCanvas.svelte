@@ -514,9 +514,10 @@
         : { x: fallback.x * stageWidth, y: fallback.y * stageHeight };
       const length = Math.hypot(pixelVector.x, pixelVector.y);
       if (length === 0) return { x: 0, y: 0 };
+      const armScale = CORNER_BRACKET_ARM_PX / length;
       return {
-        x: (pixelVector.x / length) * (CORNER_BRACKET_ARM_PX / stageWidth),
-        y: (pixelVector.y / length) * (CORNER_BRACKET_ARM_PX / stageHeight),
+        x: pixelVector.x * armScale,
+        y: pixelVector.y * armScale,
       };
     };
 
@@ -524,15 +525,17 @@
       const point = points.get(cornerId);
       if (!point) continue;
 
+      const pointX = point.x * stageWidth;
+      const pointY = point.y * stageHeight;
       const adjacent = CORNER_ADJACENTS[cornerId];
       const fallback = CORNER_FALLBACK_DIRECTIONS[cornerId];
       const uVector = armVector(point, points.get(adjacent.u), fallback.u);
       const vVector = armVector(point, points.get(adjacent.v), fallback.v);
-      const uArm = { x: point.x + uVector.x, y: point.y + uVector.y };
-      const vArm = { x: point.x + vVector.x, y: point.y + vVector.y };
+      const uArm = { x: pointX + uVector.x, y: pointY + uVector.y };
+      const vArm = { x: pointX + vVector.x, y: pointY + vVector.y };
       brackets.push({
         cornerId,
-        points: `${uArm.x},${uArm.y} ${point.x},${point.y} ${vArm.x},${vArm.y}`,
+        points: `${uArm.x},${uArm.y} ${pointX},${pointY} ${vArm.x},${vArm.y}`,
       });
     }
 
@@ -1183,6 +1186,9 @@
     }
   });
 
+  const loupeActive = $derived(
+    !readOnly && Boolean(onSetCorner) && Boolean(nextCorner) && showOverlay && !draggingCorner,
+  );
   const canAddLine = $derived(canEditLines && !!onAddMajorLine);
   const canDeleteLine = $derived(
     canEditLines &&
@@ -1286,24 +1292,71 @@
         : `Zeile ${formatted} von ${grid.rows}`;
     return { left, top, label };
   });
+  const selectedPointLoupe = $derived.by((): LoupeState | null => {
+    if (readOnly || !showOverlay || !viewportMetrics) return null;
+    let point: NormalizedPoint | undefined;
+    if (editMode && selectedCornerId) {
+      point = corners[selectedCornerId];
+    } else if (selectedWarpTarget) {
+      const target = selectedWarpTarget;
+      if (target.kind === 'wave') {
+        const handle = waveHandles.find(
+          (candidate) =>
+            candidate.axis === target.axis &&
+            candidate.lineIndex === target.lineIndex &&
+            candidate.waveIndex === target.waveIndex,
+        );
+        if (handle) point = { x: handle.x, y: handle.y };
+      } else if (target.kind === 'boundaryWave') {
+        const handle = boundaryWaveHandles.find(
+          (candidate) => candidate.edge === target.edge && candidate.waveIndex === target.waveIndex,
+        );
+        if (handle) point = { x: handle.x, y: handle.y };
+      } else if (target.kind === 'intersection') {
+        const handle = intersectionHandles.find(
+          (candidate) =>
+            candidate.verticalLineIndex === target.verticalLineIndex &&
+            candidate.horizontalLineIndex === target.horizontalLineIndex,
+        );
+        if (handle) point = { x: handle.x, y: handle.y };
+      } else {
+        const handle = boundaryIntersectionHandles.find(
+          (candidate) => candidate.edge === target.edge && candidate.lineIndex === target.lineIndex,
+        );
+        if (handle) point = { x: handle.x, y: handle.y };
+      }
+    }
+    if (!point) return null;
+    const stage = overlayElement?.parentElement;
+    const rect = getStageRect();
+    if (!stage || !rect) return null;
+    const clientX = rect.left + point.x * rect.width;
+    const clientY = rect.top + point.y * rect.height;
+    const hit = document.elementFromPoint(clientX, clientY);
+    if (!(hit instanceof Element) || !stage.contains(hit)) return null;
+    return createLoupeAt(point, clientX, clientY, rect);
+  });
+  const activeLoupe = $derived(loupe ?? selectedPointLoupe);
   const loupeStyle = $derived.by(() => {
-    if (!loupe) return '';
-    if (rotation !== 0) return `left: ${loupe.left}px; top: ${loupe.top}px;`;
-    const backgroundWidth = Math.max(1, Math.round(loupe.width * LOUPE_MAGNIFICATION));
-    const backgroundHeight = Math.max(1, Math.round(loupe.height * LOUPE_MAGNIFICATION));
-    const positionX = LOUPE_SIZE / 2 - loupe.x * backgroundWidth;
-    const positionY = LOUPE_SIZE / 2 - loupe.y * backgroundHeight;
-    return `left: ${loupe.left}px; top: ${loupe.top}px; background-image: url("${src}"); background-size: ${backgroundWidth}px ${backgroundHeight}px; background-position: ${positionX}px ${positionY}px;`;
+    const current = activeLoupe;
+    if (!current) return '';
+    if (rotation !== 0) return `left: ${current.left}px; top: ${current.top}px;`;
+    const backgroundWidth = Math.max(1, Math.round(current.width * LOUPE_MAGNIFICATION));
+    const backgroundHeight = Math.max(1, Math.round(current.height * LOUPE_MAGNIFICATION));
+    const positionX = LOUPE_SIZE / 2 - current.x * backgroundWidth;
+    const positionY = LOUPE_SIZE / 2 - current.y * backgroundHeight;
+    return `left: ${current.left}px; top: ${current.top}px; background-image: url("${src}"); background-size: ${backgroundWidth}px ${backgroundHeight}px; background-position: ${positionX}px ${positionY}px;`;
   });
   const loupeImageStyle = $derived.by(() => {
-    if (!loupe || rotation === 0) return '';
+    const current = activeLoupe;
+    if (!current || rotation === 0) return '';
     const quarterTurn = isQuarterTurnRotation(rotation);
-    const orientedWidth = Math.max(1, Math.round(loupe.width * LOUPE_MAGNIFICATION));
-    const orientedHeight = Math.max(1, Math.round(loupe.height * LOUPE_MAGNIFICATION));
+    const orientedWidth = Math.max(1, Math.round(current.width * LOUPE_MAGNIFICATION));
+    const orientedHeight = Math.max(1, Math.round(current.height * LOUPE_MAGNIFICATION));
     const rawWidth = quarterTurn ? orientedHeight : orientedWidth;
     const rawHeight = quarterTurn ? orientedWidth : orientedHeight;
-    const centerX = LOUPE_SIZE / 2 - loupe.x * orientedWidth + orientedWidth / 2;
-    const centerY = LOUPE_SIZE / 2 - loupe.y * orientedHeight + orientedHeight / 2;
+    const centerX = LOUPE_SIZE / 2 - current.x * orientedWidth + orientedWidth / 2;
+    const centerY = LOUPE_SIZE / 2 - current.y * orientedHeight + orientedHeight / 2;
     return `left: ${centerX - rawWidth / 2}px; top: ${centerY - rawHeight / 2}px; width: ${rawWidth}px; height: ${rawHeight}px; background-image: url("${src}"); transform: rotate(${rotation}deg);`;
   });
 
@@ -1314,12 +1367,12 @@
     });
   }
 
-  function updateLoupeAt(
+  function createLoupeAt(
     point: NormalizedPoint,
     clientX: number,
     clientY: number,
     rect: DOMRect,
-  ): void {
+  ): LoupeState {
     const gap = 20;
 
     let left = clientX + gap;
@@ -1334,7 +1387,16 @@
     }
     top = Math.max(8, top);
 
-    loupe = { x: point.x, y: point.y, left, top, width: rect.width, height: rect.height };
+    return { x: point.x, y: point.y, left, top, width: rect.width, height: rect.height };
+  }
+
+  function updateLoupeAt(
+    point: NormalizedPoint,
+    clientX: number,
+    clientY: number,
+    rect: DOMRect,
+  ): void {
+    loupe = createLoupeAt(point, clientX, clientY, rect);
   }
 
   function updateLoupe(clientX: number, clientY: number, rect: DOMRect): NormalizedPoint {
@@ -1600,21 +1662,16 @@
     event.preventDefault();
     event.stopPropagation();
 
-    const rect = getStageRect();
     if (selectedCornerId !== cornerId) {
       selectedCornerId = cornerId;
       selectedMajorLine = null;
       hoveredMajorLine = null;
+      loupe = null;
       setStageCursor('');
-      if (rect) {
-        const point = corners[cornerId] ?? toNormalizedPoint(event.clientX, event.clientY, rect);
-        updateLoupeAt(point, event.clientX, event.clientY, rect);
-      } else {
-        loupe = null;
-      }
       return;
     }
 
+    const rect = getStageRect();
     if (!rect) return;
 
     const point = corners[cornerId] ?? toNormalizedPoint(event.clientX, event.clientY, rect);
@@ -1843,9 +1900,17 @@
     return Math.max(BOUNDARY_WAVE_SAMPLES, segmentCount * BOUNDARY_WAVE_SAMPLES_PER_SEGMENT);
   }
 
+  let stageCursorImage: HTMLImageElement | null = null;
+  let appliedStageCursor = '';
+
   function setStageCursor(cursor: string): void {
-    const image = overlayElement?.parentElement?.querySelector('img');
-    if (image) image.style.cursor = cursor;
+    if (!stageCursorImage || !stageCursorImage.isConnected) {
+      stageCursorImage = overlayElement?.parentElement?.querySelector('img') ?? null;
+      appliedStageCursor = '';
+    }
+    if (!stageCursorImage || cursor === appliedStageCursor) return;
+    appliedStageCursor = cursor;
+    stageCursorImage.style.cursor = cursor;
   }
 
   function selectPhase(next: GridPhase): void {
@@ -1946,14 +2011,15 @@
     setStageCursor(deleteLineMode ? 'pointer' : '');
   }
 
-  function toggleLineAdjustMode(mode: LineAdjustmentMode): void {
+  function activateLineAdjustMode(mode: LineAdjustmentMode): void {
     const allowed = mode === 'waves' ? canWaveMode : canIntersectionMode;
-    if (!allowed && lineAdjustMode !== mode) return;
-    lineAdjustMode = lineAdjustMode === mode ? null : mode;
-    if (lineAdjustMode) {
-      editMode = false;
-      clearSelection();
+    if (!allowed) return;
+    if (lineAdjustMode === mode && phase === (mode === 'waves' ? 'waves' : 'intersections')) {
+      return;
     }
+    lineAdjustMode = mode;
+    editMode = false;
+    clearSelection();
     clearWarpSelection();
     addLineMode = null;
     deleteLineMode = false;
@@ -1961,11 +2027,7 @@
     hoveredMajorLine = null;
     loupe = null;
     clearDragState();
-    if (lineAdjustMode) {
-      phase = mode === 'waves' ? 'waves' : 'intersections';
-    } else {
-      phase = untrack(() => nextCorner) ? 'corners' : 'lines';
-    }
+    phase = mode === 'waves' ? 'waves' : 'intersections';
     setStageCursor('');
   }
 
@@ -2014,7 +2076,7 @@
     if (!isWavePointSelected(axis, lineIndex, waveIndex)) {
       selectedWarpTarget = { kind: 'wave', axis, lineIndex, waveIndex };
       hoveredMajorLine = null;
-      updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
+      loupe = null;
       return;
     }
     const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
@@ -2090,7 +2152,7 @@
     if (!isIntersectionSelected(verticalLineIndex, horizontalLineIndex)) {
       selectedWarpTarget = { kind: 'intersection', verticalLineIndex, horizontalLineIndex };
       hoveredMajorLine = null;
-      updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
+      loupe = null;
       return;
     }
     const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
@@ -2163,7 +2225,7 @@
     if (!isBoundaryIntersectionSelected(edge, lineIndex)) {
       selectedWarpTarget = { kind: 'boundaryIntersection', edge, lineIndex };
       hoveredMajorLine = null;
-      updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
+      loupe = null;
       return;
     }
     const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
@@ -2218,7 +2280,7 @@
     if (!isBoundaryWaveSelected(edge, waveIndex)) {
       selectedWarpTarget = { kind: 'boundaryWave', edge, waveIndex };
       hoveredMajorLine = null;
-      updateLoupeAt(nodePoint, event.clientX, event.clientY, rect);
+      loupe = null;
       return;
     }
     const pointer = toNormalizedPoint(event.clientX, event.clientY, rect);
@@ -2406,7 +2468,8 @@
       draggingCorner ||
       draggingWavePoint ||
       draggingIntersection ||
-      draggingBoundaryPoint
+      draggingBoundaryPoint ||
+      draggingBoundaryWavePoint
     ) {
       return;
     }
@@ -2527,12 +2590,14 @@
 
     updateLayout();
     viewportElement.addEventListener('scroll', scheduleViewportMetrics, { passive: true });
+    window.addEventListener('scroll', scheduleViewportMetrics, { passive: true });
     const resizeObserver = new ResizeObserver(updateLayout);
     resizeObserver.observe(viewportElement);
     resizeObserver.observe(stage);
     return () => {
       if (frame !== null) cancelAnimationFrame(frame);
       viewportElement.removeEventListener('scroll', scheduleViewportMetrics);
+      window.removeEventListener('scroll', scheduleViewportMetrics);
       resizeObserver.disconnect();
     };
   });
@@ -2543,12 +2608,28 @@
 
     const pointerDownListener = (event: PointerEvent) => handleStagePointerDown(event);
     const pointerMoveListener = (event: PointerEvent) => handleStagePointerHover(event);
+    // Keep iOS from taking over an active drag as a native touch gesture,
+    // which can delay or cancel pointer events mid-drag.
+    const touchMoveListener = (event: TouchEvent) => {
+      if (
+        draggingCorner ||
+        draggingMajorLine ||
+        draggingWavePoint ||
+        draggingIntersection ||
+        draggingBoundaryPoint ||
+        draggingBoundaryWavePoint ||
+        sweepPointerId !== null
+      ) {
+        event.preventDefault();
+      }
+    };
     const pointerLeaveListener = () => {
       if (
         draggingMajorLine ||
         draggingWavePoint ||
         draggingIntersection ||
-        draggingBoundaryPoint
+        draggingBoundaryPoint ||
+        draggingBoundaryWavePoint
       ) {
         return;
       }
@@ -2566,10 +2647,12 @@
     stage.addEventListener('pointerdown', pointerDownListener);
     stage.addEventListener('pointermove', pointerMoveListener);
     stage.addEventListener('pointerleave', pointerLeaveListener);
+    window.addEventListener('touchmove', touchMoveListener, { capture: true, passive: false });
     return () => {
       stage.removeEventListener('pointerdown', pointerDownListener);
       stage.removeEventListener('pointermove', pointerMoveListener);
       stage.removeEventListener('pointerleave', pointerLeaveListener);
+      window.removeEventListener('touchmove', touchMoveListener, { capture: true });
       setStageCursor('');
     };
   });
@@ -2914,24 +2997,28 @@
 {/snippet}
 
 {#snippet cellOverlay(cells: GridCellRef[], className: string, fill?: string)}
-  {#each cells as cell (gridCellKey(cell))}
-    {#if cell.part}
-      <polygon
-        class={className}
-        fill={fill}
-        points={cellPartPolygonPoints(cell, cellPixelWidth, cellPixelHeight)}
-      />
-    {:else}
-      <rect
-        class={className}
-        fill={fill}
-        x={cell.column * cellPixelWidth}
-        y={cell.row * cellPixelHeight}
-        width={cellPixelWidth}
-        height={cellPixelHeight}
-      />
-    {/if}
-  {/each}
+  {#if cells.length > 0}
+    <g class={`cell-layer ${className}-layer`}>
+      {#each cells as cell (gridCellKey(cell))}
+        {#if cell.part}
+          <polygon
+            class={className}
+            fill={fill}
+            points={cellPartPolygonPoints(cell, cellPixelWidth, cellPixelHeight)}
+          />
+        {:else}
+          <rect
+            class={className}
+            fill={fill}
+            x={cell.column * cellPixelWidth}
+            y={cell.row * cellPixelHeight}
+            width={cellPixelWidth}
+            height={cellPixelHeight}
+          />
+        {/if}
+      {/each}
+    </g>
+  {/if}
 {/snippet}
 
 {#snippet overlay()}
@@ -3017,18 +3104,14 @@
       </svg>
     {/if}
     {#if cornerBrackets.length > 0}
-      <svg class="corner-brackets" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+      <svg
+        class="corner-brackets"
+        viewBox={`0 0 ${stageViewWidth} ${stageViewHeight}`}
+        aria-hidden="true"
+      >
         {#each cornerBrackets as bracket (bracket.cornerId)}
-          <polyline
-            class="corner-bracket-halo"
-            points={bracket.points}
-            vector-effect="non-scaling-stroke"
-          />
-          <polyline
-            class="corner-bracket"
-            points={bracket.points}
-            vector-effect="non-scaling-stroke"
-          />
+          <polyline class="corner-bracket-halo" points={bracket.points} />
+          <polyline class="corner-bracket" points={bracket.points} />
         {/each}
       </svg>
     {/if}
@@ -3354,7 +3437,7 @@
               ? 'button button-small active-toggle'
               : 'button button-small'}
             type="button"
-            onclick={() => toggleLineAdjustMode('intersections')}
+            onclick={() => activateLineAdjustMode('intersections')}
             disabled={!canIntersectionMode && !intersectionMode}
             aria-pressed={intersectionMode}
             title={t('Kreuzungen verschieben')}
@@ -3366,7 +3449,7 @@
           <button
             class={warpMode ? 'button button-small active-toggle' : 'button button-small'}
             type="button"
-            onclick={() => toggleLineAdjustMode('waves')}
+            onclick={() => activateLineAdjustMode('waves')}
             disabled={!canWaveMode && !warpMode}
             aria-pressed={warpMode}
             title={t('Linien wellen')}
@@ -3456,8 +3539,8 @@
       onstagerightclick={handleStageRightClick}
       onstagepointerdown={handleStageTouchCellPointerDown}
       disableTouchPan={Boolean(onCellSweepStart)}
-      onstagepointermove={handleStagePointerMove}
-      onstagepointerleave={handleStagePointerLeave}
+      onstagepointermove={loupeActive ? handleStagePointerMove : undefined}
+      onstagepointerleave={loupeActive ? handleStagePointerLeave : undefined}
     />
     {#if stickyLineLabels.length > 0}
       <div class="viewport-overlay" aria-hidden="true">
@@ -3475,7 +3558,7 @@
   </div>
 </div>
 
-{#if !readOnly && showOverlay && loupe}
+{#if !readOnly && showOverlay && activeLoupe}
   <div class="corner-loupe" style={loupeStyle} aria-hidden="true">
     {#if rotation !== 0}
       <div class="corner-loupe-image" style={loupeImageStyle}></div>
@@ -3760,38 +3843,37 @@
   }
 
   /* Colored chart cells need stronger tint, thicker strokes and a light/dark
-     halo around every overlay so they remain readable on saturated paper. */
+     halo so they remain readable on saturated paper. Applying the halo once
+     per overlay group avoids running an SVG filter for every single cell. */
+  .cell-assignment-layer.colored-charts .cell-layer {
+    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
+  }
+
   .cell-assignment-layer.colored-charts .cell-assigned {
     fill: rgb(0 114 178 / 46%);
     stroke-width: 2.4px;
-    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
   }
 
   .cell-assignment-layer.colored-charts .cell-assigned-other {
     fill: rgb(204 121 167 / 44%);
     stroke-width: 2.2px;
-    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
   }
 
   .cell-assignment-layer.colored-charts .cell-unassigned {
     stroke-width: 2.2px;
-    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
   }
 
   .cell-assignment-layer.colored-charts .cell-candidate {
     fill: rgb(213 94 0 / 30%);
     stroke-width: 2.4px;
-    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
   }
 
   .cell-assignment-layer.colored-charts .cell-marked {
     stroke-width: 2.2px;
-    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
   }
 
   .cell-assignment-layer.colored-charts .cell-marking-highlight-outline {
     stroke-width: 3.2px;
-    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #111111);
   }
 
   .cell-assignment-layer.colored-charts .cell-parked-shape {

@@ -1066,9 +1066,8 @@
       padding: 0.45rem 0.3rem;
       border: 1px solid var(--color-border);
       border-radius: var(--radius-sm);
-      background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+      background: var(--color-surface);
       box-shadow: var(--shadow-sm);
-      backdrop-filter: blur(6px);
     }
 
     .range-quick-actions {

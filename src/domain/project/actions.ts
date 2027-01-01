@@ -140,11 +140,32 @@ function removeInvalidParkedFlosses(draft: Draft<Project>): void {
     draft.parkedFlosses = [];
     return;
   }
+  if (draft.parkedFlosses.length === 0) return;
+  const imagesById = new Map(draft.images.map((image) => [image.id, image]));
+  const flossIds = new Set(draft.flosses.map((floss) => floss.id));
+  const gridsByImage = new Map(draft.grids.map((grid) => [grid.imageId, grid]));
+  const assignmentOwnersByImageCell = new Map<string, Map<string, Set<string>>>();
+  for (const assignment of draft.assignments) {
+    let ownersByCell = assignmentOwnersByImageCell.get(assignment.imageId);
+    if (!ownersByCell) {
+      ownersByCell = new Map();
+      assignmentOwnersByImageCell.set(assignment.imageId, ownersByCell);
+    }
+    for (const cell of assignment.cells) {
+      const cellKey = gridCellBaseKey(cell);
+      let owners = ownersByCell.get(cellKey);
+      if (!owners) {
+        owners = new Set();
+        ownersByCell.set(cellKey, owners);
+      }
+      owners.add(assignment.flossId);
+    }
+  }
   draft.parkedFlosses = draft.parkedFlosses.filter((parked) => {
-    const image = draft.images.find((candidate) => candidate.id === parked.imageId);
+    const image = imagesById.get(parked.imageId);
     if (image?.kind !== 'chart') return false;
-    if (!draft.flosses.some((floss) => floss.id === parked.flossId)) return false;
-    const grid = draft.grids.find((candidate) => candidate.imageId === parked.imageId);
+    if (!flossIds.has(parked.flossId)) return false;
+    const grid = gridsByImage.get(parked.imageId);
     if (
       grid &&
       (parked.cell.row < 0 ||
@@ -154,53 +175,46 @@ function removeInvalidParkedFlosses(draft: Draft<Project>): void {
     ) {
       return false;
     }
-    const assignment = draft.assignments.find(
-      (candidate) => candidate.imageId === parked.imageId && candidate.flossId === parked.flossId,
-    );
-    if (!assignment) return false;
-    const parkedKey = gridCellBaseKey(parked.cell);
-    return assignment.cells.some((cell) => gridCellBaseKey(cell) === parkedKey);
+    const owners = assignmentOwnersByImageCell
+      .get(parked.imageId)
+      ?.get(gridCellBaseKey(parked.cell));
+    return !owners || owners.has(parked.flossId);
   });
 }
 
 function findNextParkingCell(
-  draft: Draft<Project>,
-  imageId: string,
-  flossId: string,
+  assignment: Pick<FlossAssignment, 'cells'> | undefined,
   current: GridCellRef,
+  markedBaseKeys: ReadonlySet<string>,
 ): GridCellRef | null {
-  const assignment = draft.assignments.find(
-    (candidate) => candidate.imageId === imageId && candidate.flossId === flossId,
-  );
   if (!assignment) return null;
-  const marking = draft.markings.find((candidate) => candidate.imageId === imageId);
-  const markedBaseKeys = new Set((marking?.cells ?? []).map(gridCellBaseKey));
-  const assignedBaseCells = new Map<string, GridCellRef>();
+  const currentKey = gridCellBaseKey(current);
+  const seenBaseKeys = new Set<string>();
+  let best: GridCellRef | null = null;
   for (const cell of assignment.cells) {
     const key = gridCellBaseKey(cell);
-    if (!assignedBaseCells.has(key)) {
-      assignedBaseCells.set(key, { row: cell.row, column: cell.column });
+    if (seenBaseKeys.has(key)) continue;
+    seenBaseKeys.add(key);
+    if (key === currentKey || markedBaseKeys.has(key)) continue;
+    if (cell.row > current.row || (cell.row === current.row && cell.column > current.column)) {
+      if (!best || cell.row < best.row || (cell.row === best.row && cell.column < best.column)) {
+        best = { row: cell.row, column: cell.column };
+      }
     }
   }
-  const currentKey = gridCellBaseKey(current);
-  return (
-    [...assignedBaseCells.values()]
-      .filter((cell) => {
-        const key = gridCellBaseKey(cell);
-        return key !== currentKey && !markedBaseKeys.has(key);
-      })
-      .sort((left, right) => left.row - right.row || left.column - right.column)
-      .find(
-        (cell) =>
-          cell.row > current.row || (cell.row === current.row && cell.column > current.column),
-      ) ?? null
-  );
+  return best;
 }
 
 function advanceParkedFlosses(draft: Draft<Project>, imageId: string): void {
   if (!draft.parkingAutoAdvance || !draft.parkedFlosses?.length) return;
   const marking = draft.markings.find((candidate) => candidate.imageId === imageId);
   const markedBaseKeys = new Set((marking?.cells ?? []).map(gridCellBaseKey));
+  const assignmentsByFloss = new Map<string, Draft<FlossAssignment>>();
+  for (const assignment of draft.assignments) {
+    if (assignment.imageId === imageId && !assignmentsByFloss.has(assignment.flossId)) {
+      assignmentsByFloss.set(assignment.flossId, assignment);
+    }
+  }
   let changed = false;
   const next: ParkedFloss[] = [];
   for (const parked of draft.parkedFlosses) {
@@ -209,35 +223,98 @@ function advanceParkedFlosses(draft: Draft<Project>, imageId: string): void {
       continue;
     }
     changed = true;
-    const nextCell = findNextParkingCell(draft, imageId, parked.flossId, parked.cell);
+    const nextCell = findNextParkingCell(
+      assignmentsByFloss.get(parked.flossId),
+      parked.cell,
+      markedBaseKeys,
+    );
     if (nextCell) next.push({ ...parked, cell: nextCell });
   }
   if (changed) draft.parkedFlosses = next;
 }
 
-function removeConflictingCellRefs(
-  assignments: Draft<FlossAssignment>[],
-  imageId: string,
-  incoming: GridCellRef,
-  keepExactForFlossId?: string,
-): void {
-  const incomingKey = gridCellKey(incoming);
-  for (const assignment of assignments) {
-    if (assignment.imageId !== imageId) continue;
-    const keepExact =
-      keepExactForFlossId !== undefined && assignment.flossId === keepExactForFlossId;
-    const conflicts = (candidate: GridCellRef): boolean => {
-      if (!gridCellRefsConflict(candidate, incoming)) return false;
-      return !(keepExact && gridCellKey(candidate) === incomingKey);
-    };
-    assignment.cells = assignment.cells.filter((candidate) => !conflicts(candidate));
-    assignment.referenceCells = assignment.referenceCells.filter(
-      (candidate) => !conflicts(candidate),
-    );
-    assignment.dismissedCandidates = assignment.dismissedCandidates.filter(
-      (candidate) => !gridCellRefsConflict(candidate, incoming),
-    );
+function indexIncomingCells(cells: readonly GridCellRef[]): Map<string, GridCellRef[]> {
+  const byBase = new Map<string, GridCellRef[]>();
+  for (const cell of cells) {
+    const base = gridCellBaseKey(cell);
+    const group = byBase.get(base);
+    if (group) group.push(cell);
+    else byBase.set(base, [cell]);
   }
+  return byBase;
+}
+
+function filterCellsAgainstIncoming(
+  cells: readonly GridCellRef[],
+  incomingByBase: ReadonlyMap<string, readonly GridCellRef[]>,
+  preserveExact: boolean,
+): GridCellRef[] {
+  let changed = false;
+  const result: GridCellRef[] = [];
+  for (const candidate of cells) {
+    const incoming = incomingByBase.get(gridCellBaseKey(candidate));
+    let remove = false;
+    if (incoming) {
+      const candidateKey = preserveExact ? gridCellKey(candidate) : '';
+      for (const next of incoming) {
+        if (!gridCellRefsConflict(candidate, next)) continue;
+        if (preserveExact && candidateKey === gridCellKey(next)) continue;
+        remove = true;
+        break;
+      }
+    }
+    if (remove) changed = true;
+    else result.push(candidate);
+  }
+  return changed ? result : (cells as GridCellRef[]);
+}
+
+function applyIncomingCellsToTarget(
+  existing: readonly GridCellRef[],
+  incomingByBase: ReadonlyMap<string, readonly GridCellRef[]>,
+  incoming: readonly GridCellRef[],
+  preserveExact: boolean,
+): GridCellRef[] {
+  // Existing cells were filtered against the whole batch above; only the
+  // conflict order inside the incoming batch still has to be resolved.
+  const survivors = filterCellsAgainstIncoming(existing, incomingByBase, preserveExact);
+  const survivorKeys = new Set<string>();
+  for (const cell of survivors) survivorKeys.add(gridCellKey(cell));
+  const activeByBase = new Map<string, GridCellRef[]>();
+  const activeKeys = new Set<string>();
+  const appendedKeys: string[] = [];
+  const appendedByKey = new Map<string, GridCellRef>();
+  for (const cell of incoming) {
+    const key = gridCellKey(cell);
+    if (survivorKeys.has(key) || activeKeys.has(key)) continue;
+    const base = gridCellBaseKey(cell);
+    const current = activeByBase.get(base);
+    if (current) {
+      const kept: GridCellRef[] = [];
+      for (const candidate of current) {
+        if (gridCellRefsConflict(candidate, cell)) {
+          activeKeys.delete(gridCellKey(candidate));
+        } else {
+          kept.push(candidate);
+        }
+      }
+      kept.push(cell);
+      activeByBase.set(base, kept);
+    } else {
+      activeByBase.set(base, [cell]);
+    }
+    activeKeys.add(key);
+    appendedKeys.push(key);
+    appendedByKey.set(key, cell);
+  }
+  if (appendedKeys.length === 0) return survivors;
+  const result = survivors.slice();
+  for (const key of appendedKeys) {
+    if (!activeKeys.has(key)) continue;
+    const cell = appendedByKey.get(key);
+    if (cell) result.push(cell);
+  }
+  return result;
 }
 
 function ensureAssignment(
@@ -739,16 +816,33 @@ export function applyProjectAction(
         floss.symbolIcon = action.symbolIcon;
       }
 
-      for (const cell of validCells) {
-        const key = gridCellKey(cell);
-        removeConflictingCellRefs(draft.assignments, action.imageId, cell, flossId);
-        if (!target.cells.some((candidate) => gridCellKey(candidate) === key)) {
-          target.cells.push(cell);
-        }
-        if (!target.referenceCells.some((candidate) => gridCellKey(candidate) === key)) {
-          target.referenceCells.push(cell);
-        }
+      const incomingByBase = indexIncomingCells(validCells);
+      for (const assignment of draft.assignments) {
+        if (assignment.imageId !== action.imageId) continue;
+        const preserveExact = assignment.flossId === flossId;
+        assignment.cells = filterCellsAgainstIncoming(
+          assignment.cells,
+          incomingByBase,
+          preserveExact,
+        );
+        assignment.referenceCells = filterCellsAgainstIncoming(
+          assignment.referenceCells,
+          incomingByBase,
+          preserveExact,
+        );
+        assignment.dismissedCandidates = filterCellsAgainstIncoming(
+          assignment.dismissedCandidates,
+          incomingByBase,
+          false,
+        );
       }
+      target.cells = applyIncomingCellsToTarget(target.cells, incomingByBase, validCells, true);
+      target.referenceCells = applyIncomingCellsToTarget(
+        target.referenceCells,
+        incomingByBase,
+        validCells,
+        true,
+      );
       removeInvalidParkedFlosses(draft);
       break;
     }
@@ -784,12 +878,15 @@ export function applyProjectAction(
       }
       assignment.cells = nextCells;
       assignment.referenceCells = nextReferenceCells;
+      const dismissedKeys = new Set<string>();
+      for (const candidate of assignment.dismissedCandidates) {
+        dismissedKeys.add(gridCellKey(candidate));
+      }
       for (const cell of validCells) {
         const key = gridCellKey(cell);
-        if (!removedKeys.has(key)) continue;
-        if (!assignment.dismissedCandidates.some((candidate) => gridCellKey(candidate) === key)) {
-          assignment.dismissedCandidates.push(cell);
-        }
+        if (!removedKeys.has(key) || dismissedKeys.has(key)) continue;
+        assignment.dismissedCandidates.push(cell);
+        dismissedKeys.add(key);
       }
       if (
         assignment.cells.length === 0 &&
@@ -810,12 +907,24 @@ export function applyProjectAction(
       if (validCells.length === 0) return;
       const assignment = ensureAssignment(draft, action.imageId, action.flossId);
       if (!assignment) return;
+      const cellsByBase = new Map<string, GridCellRef[]>();
+      for (const candidate of assignment.cells) {
+        const base = gridCellBaseKey(candidate);
+        const group = cellsByBase.get(base);
+        if (group) group.push(candidate);
+        else cellsByBase.set(base, [candidate]);
+      }
+      const dismissedKeys = new Set<string>();
+      for (const candidate of assignment.dismissedCandidates) {
+        dismissedKeys.add(gridCellKey(candidate));
+      }
       for (const cell of validCells) {
         const key = gridCellKey(cell);
-        if (assignment.cells.some((candidate) => gridCellRefsConflict(candidate, cell))) continue;
-        if (!assignment.dismissedCandidates.some((candidate) => gridCellKey(candidate) === key)) {
-          assignment.dismissedCandidates.push(cell);
-        }
+        const atBase = cellsByBase.get(gridCellBaseKey(cell));
+        if (atBase?.some((candidate) => gridCellRefsConflict(candidate, cell))) continue;
+        if (dismissedKeys.has(key)) continue;
+        assignment.dismissedCandidates.push(cell);
+        dismissedKeys.add(key);
       }
       break;
     }
@@ -832,18 +941,48 @@ export function applyProjectAction(
       const target = ensureAssignment(draft, action.imageId, action.flossId);
       if (!target) return;
 
-      for (const cell of acceptedCells) {
-        const key = gridCellKey(cell);
-        removeConflictingCellRefs(draft.assignments, action.imageId, cell);
-        if (!target.cells.some((candidate) => gridCellKey(candidate) === key)) {
-          target.cells.push(cell);
+      if (acceptedCells.length > 0) {
+        const incomingByBase = indexIncomingCells(acceptedCells);
+        for (const assignment of draft.assignments) {
+          if (assignment.imageId !== action.imageId) continue;
+          assignment.cells = filterCellsAgainstIncoming(assignment.cells, incomingByBase, false);
+          assignment.referenceCells = filterCellsAgainstIncoming(
+            assignment.referenceCells,
+            incomingByBase,
+            false,
+          );
+          assignment.dismissedCandidates = filterCellsAgainstIncoming(
+            assignment.dismissedCandidates,
+            incomingByBase,
+            false,
+          );
         }
+        target.cells = applyIncomingCellsToTarget(
+          target.cells,
+          incomingByBase,
+          acceptedCells,
+          false,
+        );
       }
-      for (const cell of dismissedCells) {
-        const key = gridCellKey(cell);
-        if (target.cells.some((candidate) => gridCellRefsConflict(candidate, cell))) continue;
-        if (!target.dismissedCandidates.some((candidate) => gridCellKey(candidate) === key)) {
+      if (dismissedCells.length > 0) {
+        const targetCellsByBase = new Map<string, GridCellRef[]>();
+        for (const candidate of target.cells) {
+          const base = gridCellBaseKey(candidate);
+          const group = targetCellsByBase.get(base);
+          if (group) group.push(candidate);
+          else targetCellsByBase.set(base, [candidate]);
+        }
+        const dismissedKeys = new Set<string>();
+        for (const candidate of target.dismissedCandidates) {
+          dismissedKeys.add(gridCellKey(candidate));
+        }
+        for (const cell of dismissedCells) {
+          const key = gridCellKey(cell);
+          const atBase = targetCellsByBase.get(gridCellBaseKey(cell));
+          if (atBase?.some((candidate) => gridCellRefsConflict(candidate, cell))) continue;
+          if (dismissedKeys.has(key)) continue;
           target.dismissedCandidates.push(cell);
+          dismissedKeys.add(key);
         }
       }
       removeInvalidParkedFlosses(draft);
@@ -856,24 +995,34 @@ export function applyProjectAction(
       if (!cell) return;
       const marking = ensureMarking(draft, action.imageId);
       if (!marking) return;
-      const beforeCount = countMarkedBaseCells(marking.cells);
       const key = gridCellKey(cell);
+      const baseKey = gridCellBaseKey(cell);
       const index = marking.cells.findIndex((candidate) => gridCellKey(candidate) === key);
+      let delta = 0;
       let markedAdded = false;
       if (index >= 0) {
         marking.cells.splice(index, 1);
+        if (!marking.cells.some((candidate) => gridCellBaseKey(candidate) === baseKey)) {
+          delta = -1;
+        }
       } else {
-        marking.cells = marking.cells.filter(
-          (candidate) => gridCellKey(candidate) === key || !gridCellRefsConflict(candidate, cell),
-        );
-        marking.cells.push(cell);
+        let hadBase = false;
+        const nextCells: GridCellRef[] = [];
+        for (const candidate of marking.cells) {
+          if (gridCellBaseKey(candidate) === baseKey) hadBase = true;
+          if (gridCellKey(candidate) === key || !gridCellRefsConflict(candidate, cell)) {
+            nextCells.push(candidate);
+          }
+        }
+        nextCells.push(cell);
+        marking.cells = nextCells;
+        delta = hadBase ? 0 : 1;
         markedAdded = true;
       }
-      const afterCount = countMarkedBaseCells(marking.cells);
       if (marking.cells.length === 0) {
         draft.markings = draft.markings.filter((candidate) => candidate.imageId !== action.imageId);
       }
-      recordMarkingActivity(draft, dateKey, afterCount - beforeCount);
+      recordMarkingActivity(draft, dateKey, delta);
       if (markedAdded) advanceParkedFlosses(draft, action.imageId);
       break;
     }
@@ -886,7 +1035,8 @@ export function applyProjectAction(
       let marking = draft.markings.find((candidate) => candidate.imageId === action.imageId);
       const existing = marking?.cells ?? [];
       const beforeCount = countMarkedBaseCells(existing);
-      const existingKeys = new Set(existing.map((cell) => gridCellKey(cell)));
+      const existingKeys = new Set<string>();
+      for (const cell of existing) existingKeys.add(gridCellKey(cell));
       const incoming = cells.map((cell) => ({
         cell,
         key: gridCellKey(cell),
@@ -950,13 +1100,14 @@ export function applyProjectAction(
       const grid = draft.grids.find((candidate) => candidate.imageId === action.imageId);
       const cell = normalizeCellRef({ row: action.cell.row, column: action.cell.column }, grid);
       if (!cell) return;
-      const assignment = draft.assignments.find(
-        (candidate) => candidate.imageId === action.imageId && candidate.flossId === action.flossId,
-      );
       const cellKey = gridCellBaseKey(cell);
-      if (!assignment?.cells.some((candidate) => gridCellBaseKey(candidate) === cellKey)) {
-        return;
-      }
+      const assignedToOtherFloss = draft.assignments.some(
+        (assignment) =>
+          assignment.imageId === action.imageId &&
+          assignment.flossId !== action.flossId &&
+          assignment.cells.some((candidate) => gridCellBaseKey(candidate) === cellKey),
+      );
+      if (assignedToOtherFloss) return;
       const marking = draft.markings.find((candidate) => candidate.imageId === action.imageId);
       if (marking?.cells.some((candidate) => gridCellBaseKey(candidate) === cellKey)) {
         return;
