@@ -240,6 +240,8 @@ const EN: Record<string, string> = {
   'Garn „{summary}“ wirklich löschen?': 'Really delete floss “{summary}”?',
   'Garn löschen?': 'Delete floss?',
   'Garn „{summary}“ wurde gelöscht.': 'Floss “{summary}” was deleted.',
+  'Passwort anzeigen': 'Show password',
+  'Passwort verbergen': 'Hide password',
   'Weitere Aktionen für {name}': 'More actions for {name}',
   'Weitere Aktionen': 'More actions',
   Garne: 'Flosses',
@@ -293,6 +295,8 @@ const EN: Record<string, string> = {
   'Ziehe mit der Maus ein Rechteck um die Legendenzeilen. Die Marke gilt für den gesamten Scan; Stichart, Anzahl Fäden, Nummern und Blend-Nummern lassen sich anschließend pro Kandidat vor der Übernahme anpassen. Bei übereinanderliegenden Legenden (A Symbol, B Sticktechnik, C Farbnummer, D Anzahl Fäden) „Oben (Nummern darunter)“ wählen.':
     'Drag a rectangle around the legend rows with the mouse. The brand applies to the whole scan; stitch type, strand count, numbers and blend numbers can be adjusted per candidate before accepting. For vertically stacked legends (A symbol, B stitch technique, C color number, D strand count), choose “Above (numbers below)”.',
   'Legenden-Vorschau': 'Legend preview',
+  'Legende einblenden': 'Show legend',
+  'Legende ausblenden': 'Hide legend',
   'Legende wird geladen …': 'Loading legend …',
   'Legendenbereich in der Legende markieren': 'Mark legend region in the legend',
   'Erkannte Garne': 'Detected flosses',
@@ -682,18 +686,18 @@ const EN: Record<string, string> = {
   Geparkt: 'Parked',
   'Geparkte Garne': 'Parked flosses',
   'Garne und geparkte Garne': 'Flosses and parked flosses',
-  'Parkmodus: ein unmarkiertes Kästchen des aktiven Garns antippen, um es zu parken oder den Parkplatz aufzuheben':
-    'Park mode: tap an unmarked cell of the active floss to park it or remove the parking spot',
+  'Parkmodus: ein unmarkiertes Kästchen des aktiven Garns oder ein unzugeordnetes Kästchen antippen, um es zu parken oder den Parkplatz aufzuheben':
+    'Park mode: tap an unmarked cell of the active floss or an unassigned cell to park it or remove the parking spot',
   'Zum Parken zuerst ein Garn auswählen': 'Select a floss first to park it',
   'Geparktes Garn automatisch weiterrücken': 'Advance parked floss automatically',
   'Geparktes Garn nach dem Markieren automatisch zur nächsten freien Zelle desselben Garns weiterrücken':
     'After marking, automatically advance the parked floss to the next free cell of the same floss',
-  'Im Parkmodus ein unmarkiertes Kästchen des aktiven Garns antippen, um es zu parken oder den Parkplatz aufzuheben.':
-    'In park mode, tap an unmarked cell of the active floss to park it or remove the parking spot.',
+  'Im Parkmodus ein unmarkiertes Kästchen des aktiven Garns oder ein unzugeordnetes Kästchen antippen, um es zu parken oder den Parkplatz aufzuheben.':
+    'In park mode, tap an unmarked cell of the active floss or an unassigned cell to park it or remove the parking spot.',
   'geparktes Garn': 'parked floss',
   'Keine Garne geparkt.': 'No flosses parked.',
-  'Im Markieren-Schritt den Parkmodus aktivieren und ein unmarkiertes Kästchen des aktiven Garns antippen.':
-    'Activate park mode in the Marking step and tap an unmarked cell of the active floss.',
+  'Im Markieren-Schritt den Parkmodus aktivieren und ein unmarkiertes Kästchen des aktiven Garns oder ein unzugeordnetes Kästchen antippen.':
+    'Activate park mode in the Marking step and tap an unmarked cell of the active floss or an unassigned cell.',
   'Zeile {row} · Spalte {column}': 'Row {row} · column {column}',
   'Parken für {floss} aufheben': 'Unpark {floss}',
   'Parken aufheben': 'Unpark',

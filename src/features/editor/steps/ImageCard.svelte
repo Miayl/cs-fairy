@@ -145,6 +145,8 @@
         style={`--image-rotation: ${rotation}deg;`}
         src={preview.url}
         alt=""
+        loading="lazy"
+        decoding="async"
       />
     {:else if preview.error !== null}
       <span class="preview-state">{t('Vorschau nicht verfügbar')}</span>

@@ -307,27 +307,40 @@ function normalizeAssignments(value: unknown): FlossAssignment[] {
 function normalizeMarkedCellList(value: unknown): GridCellRef[] | null {
   if (!Array.isArray(value)) return null;
   const result: GridCellRef[] = [];
-  const byBase = new Map<string, GridCellRef[]>();
+  const byBase = new Map<string, GridCellRef | GridCellRef[]>();
   let changed = false;
   for (const candidate of value) {
     if (!isValidGridCell(candidate)) {
       changed = true;
       continue;
     }
-    const cell: GridCellRef = candidate.part
-      ? { row: candidate.row, column: candidate.column, part: candidate.part }
-      : { row: candidate.row, column: candidate.column };
-    const baseKey = gridCellBaseKey(cell);
-    const sameBase = byBase.get(baseKey);
-    if (sameBase?.some((existing) => gridCellRefsConflict(existing, cell))) {
-      changed = true;
-      continue;
+    const baseKey = gridCellBaseKey(candidate);
+    const existing = byBase.get(baseKey);
+    if (existing) {
+      if (Array.isArray(existing)) {
+        if (existing.some((cell) => gridCellRefsConflict(cell, candidate))) {
+          changed = true;
+          continue;
+        }
+        existing.push(candidate);
+      } else {
+        if (gridCellRefsConflict(existing, candidate)) {
+          changed = true;
+          continue;
+        }
+        byBase.set(baseKey, [existing, candidate]);
+      }
+    } else {
+      byBase.set(baseKey, candidate);
     }
-    result.push(cell);
-    if (sameBase) sameBase.push(cell);
-    else byBase.set(baseKey, [cell]);
+    result.push(candidate);
   }
-  return changed ? result : (value as GridCellRef[]);
+  if (!changed) return value as GridCellRef[];
+  return result.map((cell) =>
+    cell.part
+      ? { row: cell.row, column: cell.column, part: cell.part }
+      : { row: cell.row, column: cell.column },
+  );
 }
 
 function normalizeMarkings(value: unknown): ImageMarking[] {

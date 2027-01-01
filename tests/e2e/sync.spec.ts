@@ -642,7 +642,20 @@ test('uses env-configured Supabase and signs in through the sync settings dialog
   await expect(dialog.getByRole('button', { name: /URL und Key/ })).toHaveCount(0);
 
   await dialog.getByLabel('E-Mail').fill('sync-test@example.com');
-  await dialog.getByLabel('Passwort').fill('secret123');
+  const passwordInput = dialog.getByLabel('Passwort', { exact: true });
+  await passwordInput.fill('secret123');
+  await expect(passwordInput).toHaveAttribute('type', 'password');
+  await dialog.getByRole('button', { name: 'Passwort anzeigen', exact: true }).click();
+  await expect(passwordInput).toHaveAttribute('type', 'text');
+  await expect(passwordInput).toBeFocused();
+  await expect(passwordInput).toHaveValue('secret123');
+  await expect(
+    dialog.getByRole('button', { name: 'Passwort verbergen', exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Passwort verbergen', exact: true }).click();
+  await expect(passwordInput).toHaveAttribute('type', 'password');
+  await expect(passwordInput).toBeFocused();
+  await expect(passwordInput).toHaveValue('secret123');
   await dialog.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await expect(dialog).toContainText('Angemeldet als');
   await expect(dialog).toContainText('sync-test@example.com');

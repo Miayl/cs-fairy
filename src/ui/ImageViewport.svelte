@@ -21,6 +21,7 @@
     onstagepointermove?: (event: PointerEvent, imageRect: DOMRect) => void;
     onstagepointerleave?: () => void;
     disableTouchPan?: boolean;
+    rerasterizeZoom?: boolean;
   }
 
   let {
@@ -36,11 +37,14 @@
     onstagepointermove,
     onstagepointerleave,
     disableTouchPan = false,
+    rerasterizeZoom = false,
   }: Props = $props();
 
   const VIEWPORT_GAP = 16;
   const WHEEL_ZOOM_FACTOR = 1.2;
   const CLICK_MOVE_TOLERANCE = 6;
+  // Re-rasterizing small previews keeps text sharp while capping layer memory.
+  const MAX_RASTERIZE_ZOOM = 3;
 
   let bodyElement: HTMLDivElement | undefined = $state();
   let imageElement: HTMLImageElement | undefined = $state();
@@ -95,6 +99,12 @@
   // transform; resizing the element would re-rasterize large bitmaps per frame.
   const rawBaseWidth = $derived(Math.max(1, quarterTurn ? baseDisplayHeight : baseDisplayWidth));
   const rawBaseHeight = $derived(Math.max(1, quarterTurn ? baseDisplayWidth : baseDisplayHeight));
+  const rasterizeScale = $derived(
+    rerasterizeZoom ? Math.min(zoom, MAX_RASTERIZE_ZOOM) : 1,
+  );
+  const imageLayoutWidth = $derived(rawBaseWidth * rasterizeScale);
+  const imageLayoutHeight = $derived(rawBaseHeight * rasterizeScale);
+  const imageZoomScale = $derived(zoom / rasterizeScale);
 
   $effect(() => {
     const body = bodyElement;
@@ -157,7 +167,13 @@
     return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100));
   }
 
-  function measureImage(): { left: number; top: number; width: number; height: number } | null {
+  function measureImage(): {
+    bodyRect: DOMRect;
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null {
     const body = bodyElement;
     const image = imageElement;
     if (!body || !image) return null;
@@ -165,6 +181,7 @@
     const bodyRect = body.getBoundingClientRect();
     const imageRect = image.getBoundingClientRect();
     return {
+      bodyRect,
       left: imageRect.left - bodyRect.left + body.scrollLeft,
       top: imageRect.top - bodyRect.top + body.scrollTop,
       width: imageRect.width,
@@ -188,7 +205,7 @@
       return;
     }
 
-    const bodyRect = body.getBoundingClientRect();
+    const bodyRect = before.bodyRect;
     const anchorX = pointer ? pointer.clientX : bodyRect.left + body.clientWidth / 2;
     const anchorY = pointer ? pointer.clientY : bodyRect.top + body.clientHeight / 2;
     const relativeX = (anchorX - bodyRect.left + body.scrollLeft - before.left) / before.width;
@@ -200,9 +217,8 @@
     const after = measureImage();
     if (!after) return;
 
-    const nextBodyRect = body.getBoundingClientRect();
-    const offsetX = pointer ? pointer.clientX - nextBodyRect.left : body.clientWidth / 2;
-    const offsetY = pointer ? pointer.clientY - nextBodyRect.top : body.clientHeight / 2;
+    const offsetX = pointer ? pointer.clientX - after.bodyRect.left : body.clientWidth / 2;
+    const offsetY = pointer ? pointer.clientY - after.bodyRect.top : body.clientHeight / 2;
     body.scrollLeft = after.left + relativeX * after.width - offsetX;
     body.scrollTop = after.top + relativeY * after.height - offsetY;
   }
@@ -534,8 +550,8 @@
   <div class="image-stage" style={`width: ${displayWidth}px; height: ${displayHeight}px;`}>
     <img
       bind:this={imageElement}
-      class={zoom > MIN_ZOOM ? 'zoomed' : ''}
-      style={`width: ${rawBaseWidth}px; height: ${rawBaseHeight}px; transform: rotate(${rotation}deg) scale(${zoom});`}
+      class={`${zoom > MIN_ZOOM ? 'zoomed' : ''}${rerasterizeZoom ? ' rerasterize' : ''}`.trim()}
+      style={`width: ${imageLayoutWidth}px; height: ${imageLayoutHeight}px; transform: rotate(${rotation}deg) scale(${imageZoomScale});`}
       {src}
       {alt}
       {title}
@@ -589,6 +605,10 @@
 
   .image-stage img.zoomed {
     cursor: zoom-out;
+  }
+
+  .image-stage img.rerasterize {
+    will-change: auto;
   }
 
   .image-viewport.panning,

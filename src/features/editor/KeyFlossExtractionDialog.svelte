@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
+  import { fromAction } from 'svelte/attachments';
   import { getImageRotation } from '../../domain/project/image-rotation';
   import type { KeyFlossCandidateChanges } from '../../domain/project/actions';
   import {
@@ -33,10 +34,9 @@
     type StitchTypeId,
   } from '../../domain/project/model';
   import { compareIconDataUrls } from '../../lib/image/icon-matching';
-  import {
-    scanKeyLegendDetailed,
-    type KeyLegendSymbolSide,
-    type NormalizedRegion,
+  import type {
+    KeyLegendSymbolSide,
+    NormalizedRegion,
   } from '../../lib/image/key-legend-recognition';
   import type { ProjectRepository } from '../../lib/storage/project-repository';
   import { t } from '../../lib/i18n.svelte';
@@ -157,6 +157,7 @@
   let scanStatus = $state('');
   let scanError = $state<string | null>(null);
   let keyPreviewZoom = $state(MIN_ZOOM);
+  let reviewLegendOpen = $state(true);
   let iconSimilarities = $state<Record<string, IconSimilarityEntry>>({});
   let includeIconByCandidate = $state<Record<string, boolean>>({});
 
@@ -583,6 +584,7 @@
     scanStatus = t('OCR wird vorbereitet');
 
     try {
+      const { scanKeyLegendDetailed } = await import('../../lib/image/key-legend-recognition');
       const result = await scanKeyLegendDetailed(keyImage.url, region, {
         symbolSide,
         rotation: getImageRotation(selectedKeyImage),
@@ -789,6 +791,127 @@
     handleRemoveDismissedCandidate(target.id);
   }
 
+  function regionClipIndicator(node: HTMLElement, initialRegion: NormalizedRegion) {
+    const host = node.parentElement;
+    const viewport = host?.querySelector<HTMLElement>('.image-viewport') ?? null;
+    const stage = host?.querySelector<HTMLElement>('.image-stage') ?? null;
+    const topLine = node.querySelector<HTMLElement>('.clip-top');
+    const rightLine = node.querySelector<HTMLElement>('.clip-right');
+    const bottomLine = node.querySelector<HTMLElement>('.clip-bottom');
+    const leftLine = node.querySelector<HTMLElement>('.clip-left');
+    let currentRegion = initialRegion;
+    let frame: number | null = null;
+
+    const setLine = (
+      line: HTMLElement | null,
+      visible: boolean,
+      left: number,
+      top: number,
+      width: number,
+      height: number,
+    ) => {
+      if (!line) return;
+      line.style.display = visible ? 'block' : 'none';
+      if (!visible) return;
+      line.style.left = `${left}px`;
+      line.style.top = `${top}px`;
+      line.style.width = `${width}px`;
+      line.style.height = `${height}px`;
+    };
+
+    const update = () => {
+      if (!host || !viewport || !stage) return;
+      const hostRect = host.getBoundingClientRect();
+      const viewportRect = viewport.getBoundingClientRect();
+      const stageRect = stage.getBoundingClientRect();
+      const visibleLeft = viewportRect.left;
+      const visibleTop = viewportRect.top;
+      const visibleRight = viewportRect.left + viewport.clientWidth;
+      const visibleBottom = viewportRect.top + viewport.clientHeight;
+      const regionLeft = stageRect.left + currentRegion.x * stageRect.width;
+      const regionTop = stageRect.top + currentRegion.y * stageRect.height;
+      const regionRight = regionLeft + currentRegion.width * stageRect.width;
+      const regionBottom = regionTop + currentRegion.height * stageRect.height;
+      const clipLeft = Math.max(regionLeft, visibleLeft);
+      const clipTop = Math.max(regionTop, visibleTop);
+      const clipRight = Math.min(regionRight, visibleRight);
+      const clipBottom = Math.min(regionBottom, visibleBottom);
+      const hasVisibleArea =
+        clipRight > clipLeft &&
+        clipBottom > clipTop &&
+        viewport.clientWidth > 0 &&
+        viewport.clientHeight > 0;
+      const originX = hostRect.left + host.clientLeft;
+      const originY = hostRect.top + host.clientTop;
+      const left = clipLeft - originX;
+      const top = clipTop - originY;
+      const width = clipRight - clipLeft;
+      const height = clipBottom - clipTop;
+      const tolerance = 0.5;
+
+      setLine(
+        topLine,
+        hasVisibleArea && regionTop < visibleTop - tolerance,
+        left,
+        top,
+        width,
+        2,
+      );
+      setLine(
+        rightLine,
+        hasVisibleArea && regionRight > visibleRight + tolerance,
+        left + width - 2,
+        top,
+        2,
+        height,
+      );
+      setLine(
+        bottomLine,
+        hasVisibleArea && regionBottom > visibleBottom + tolerance,
+        left,
+        top + height - 2,
+        width,
+        2,
+      );
+      setLine(
+        leftLine,
+        hasVisibleArea && regionLeft < visibleLeft - tolerance,
+        left,
+        top,
+        2,
+        height,
+      );
+    };
+
+    const schedule = () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        update();
+      });
+    };
+
+    const resizeObserver = new ResizeObserver(schedule);
+    if (viewport) {
+      viewport.addEventListener('scroll', schedule, { passive: true });
+      resizeObserver.observe(viewport);
+    }
+    if (stage) resizeObserver.observe(stage);
+    update();
+
+    return {
+      update(nextRegion: NormalizedRegion) {
+        currentRegion = nextRegion;
+        update();
+      },
+      destroy() {
+        if (frame !== null) cancelAnimationFrame(frame);
+        viewport?.removeEventListener('scroll', schedule);
+        resizeObserver.disconnect();
+      },
+    };
+  }
+
   function closeDialog(): void {
     viewingDiscard = null;
     dialog?.close();
@@ -944,7 +1067,9 @@
                   rotation={getImageRotation(selectedKeyImage)}
                   bind:zoom={keyPreviewZoom}
                   overlay={regionOverlay}
+                  rerasterizeZoom
                 />
+                {@render regionClipIndicatorMarkup()}
               {/if}
             </div>
           </div>
@@ -1000,6 +1125,57 @@
         <section class="review-panel" aria-labelledby="key-review-heading">
           {#if compactFlow && scanError}
             <p class="error" role="alert" aria-live="assertive">{scanError}</p>
+          {/if}
+          {#if compactFlow}
+            <section class="review-legend-panel" aria-labelledby="review-legend-heading">
+              <div class="review-legend-toolbar">
+                <span id="review-legend-heading" class="key-image-label">
+                  {t('Legenden-Vorschau')}
+                </span>
+                <div class="key-image-tools">
+                  {#if reviewLegendOpen}
+                    <ZoomControls
+                      zoom={keyPreviewZoom}
+                      onZoomIn={zoomInKeyPreview}
+                      onZoomOut={zoomOutKeyPreview}
+                      onReset={resetKeyPreviewZoom}
+                    />
+                  {/if}
+                  <button
+                    class={reviewLegendOpen
+                      ? 'button button-small active-toggle'
+                      : 'button button-small'}
+                    type="button"
+                    aria-expanded={reviewLegendOpen}
+                    aria-controls="review-legend-preview"
+                    onclick={() => (reviewLegendOpen = !reviewLegendOpen)}
+                  >
+                    <Icon name={reviewLegendOpen ? 'arrow-up' : 'arrow-down'} />
+                    {reviewLegendOpen ? t('Legende ausblenden') : t('Legende einblenden')}
+                  </button>
+                </div>
+              </div>
+              {#if reviewLegendOpen}
+                <div id="review-legend-preview" class="key-image-viewport review-legend-viewport">
+                  {#if keyImage.loading}
+                    <p class="status-text">{t('Legende wird geladen …')}</p>
+                  {:else if keyImage.error}
+                    <p class="error" role="alert" aria-live="assertive">{keyImage.error}</p>
+                  {:else if keyImage.url && selectedKeyImage}
+                    <ImageViewport
+                      src={keyImage.url}
+                      alt={getImageDisplayName(selectedKeyImage)}
+                      title={t('Legenden-Vorschau')}
+                      rotation={getImageRotation(selectedKeyImage)}
+                      bind:zoom={keyPreviewZoom}
+                      overlay={staticRegionOverlay}
+                      rerasterizeZoom
+                    />
+                    {@render regionClipIndicatorMarkup()}
+                  {/if}
+                </div>
+              {/if}
+            </section>
           {/if}
         <div class="review-heading-row">
           <h3 id="key-review-heading">{t('Erkannte Garne')}</h3>
@@ -1387,6 +1563,28 @@
       style={`left: ${region.x * 100}%; top: ${region.y * 100}%; width: ${region.width * 100}%; height: ${region.height * 100}%;`}
       aria-hidden="true"
     ></div>
+  </div>
+{/snippet}
+
+{#snippet staticRegionOverlay()}
+  <div class="key-region-layer static" aria-hidden="true">
+    <div
+      class="key-region-selection"
+      style={`left: ${region.x * 100}%; top: ${region.y * 100}%; width: ${region.width * 100}%; height: ${region.height * 100}%;`}
+    ></div>
+  </div>
+{/snippet}
+
+{#snippet regionClipIndicatorMarkup()}
+  <div
+    class="key-region-clip-indicator"
+    {@attach fromAction(regionClipIndicator, () => region)}
+    aria-hidden="true"
+  >
+    <span class="clip-top"></span>
+    <span class="clip-right"></span>
+    <span class="clip-bottom"></span>
+    <span class="clip-left"></span>
   </div>
 {/snippet}
 
@@ -1792,12 +1990,24 @@
 
   .scan-panel,
   .review-panel {
-    display: grid;
-    gap: 0.7rem;
     padding: 0.9rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-bg);
+  }
+
+  .scan-panel {
+    display: grid;
+    gap: 0.7rem;
+  }
+
+  /* Block layout lets the sticky legend reference span the full review panel. */
+  .review-panel {
+    display: block;
+  }
+
+  .review-panel > * + * {
+    margin-top: 0.7rem;
   }
 
   .scan-panel h3,
@@ -1857,6 +2067,7 @@
   }
 
   .key-image-viewport {
+    position: relative;
     height: 18rem;
     overflow: hidden;
     border: 1px solid var(--color-border);
@@ -1869,12 +2080,76 @@
     border-radius: 0;
   }
 
+  .key-region-clip-indicator {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .key-region-clip-indicator span {
+    position: absolute;
+    display: none;
+    pointer-events: none;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 55%);
+  }
+
+  /* Dashed edges show where the selected region continues off-screen. */
+  .key-region-clip-indicator .clip-top,
+  .key-region-clip-indicator .clip-bottom {
+    background: repeating-linear-gradient(
+      to right,
+      var(--color-accent) 0 8px,
+      transparent 8px 14px
+    );
+  }
+
+  .key-region-clip-indicator .clip-left,
+  .key-region-clip-indicator .clip-right {
+    background: repeating-linear-gradient(
+      to bottom,
+      var(--color-accent) 0 8px,
+      transparent 8px 14px
+    );
+  }
+
+  .review-legend-panel {
+    position: sticky;
+    /* Compensate the scroll-container padding so no cells peek above it. */
+    top: calc(-1 * var(--space-4));
+    z-index: 2;
+    display: grid;
+    gap: 0.4rem;
+    padding-bottom: 0.55rem;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg);
+  }
+
+  .review-legend-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .review-legend-panel .review-legend-viewport {
+    height: clamp(8rem, 22dvh, 13rem);
+  }
+
   .key-region-layer {
     position: absolute;
     inset: 0;
     cursor: crosshair;
     touch-action: none;
     user-select: none;
+  }
+
+  .key-region-layer.static {
+    cursor: default;
+    pointer-events: none;
+    touch-action: auto;
   }
 
   .key-region-layer.dragging {

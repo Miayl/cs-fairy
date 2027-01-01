@@ -3,7 +3,7 @@ import {
   CELL_PARTS,
   type CellPart,
   type GridCellRef,
-  gridCellBaseKey,
+  gridCellBaseKeyFromCoordinates,
   gridCellKey,
   isCellPart,
 } from '../../domain/project/model';
@@ -124,31 +124,59 @@ function isInsidePartWithMargin(part: CellPart, u: number, v: number): boolean {
   }
 }
 
-function normalizeFeature(raw: Float32Array, mask: Uint8Array | null): Float32Array {
+const COLOR_SAMPLE_OFFSETS = Array.from(
+  { length: COLOR_SAMPLE_SIZE },
+  (_unused, index) => (index + 0.5) / COLOR_SAMPLE_SIZE,
+);
+
+function normalizeFeatureAtIndices(
+  raw: Float32Array,
+  indices: readonly number[] | null,
+): Float32Array {
   const feature = new Float32Array(raw.length);
   let sum = 0;
   let count = 0;
-  for (let index = 0; index < raw.length; index += 1) {
-    if (mask && !mask[index]) continue;
-    const value = raw[index] ?? 0;
-    feature[index] = value;
-    sum += value;
-    count += 1;
+  if (indices === null) {
+    for (let index = 0; index < raw.length; index += 1) {
+      const value = raw[index] ?? 0;
+      feature[index] = value;
+      sum += value;
+      count += 1;
+    }
+  } else {
+    for (const index of indices) {
+      const value = raw[index] ?? 0;
+      feature[index] = value;
+      sum += value;
+      count += 1;
+    }
   }
   if (count === 0) return feature;
   const mean = sum / count;
   let normSquared = 0;
-  for (let index = 0; index < raw.length; index += 1) {
-    if (mask && !mask[index]) continue;
-    const centered = (feature[index] ?? 0) - mean;
-    feature[index] = centered;
-    normSquared += centered * centered;
+  if (indices === null) {
+    for (let index = 0; index < raw.length; index += 1) {
+      const centered = (feature[index] ?? 0) - mean;
+      feature[index] = centered;
+      normSquared += centered * centered;
+    }
+  } else {
+    for (const index of indices) {
+      const centered = (feature[index] ?? 0) - mean;
+      feature[index] = centered;
+      normSquared += centered * centered;
+    }
   }
   const norm = Math.sqrt(normSquared);
   if (norm > 1e-9) {
-    for (let index = 0; index < raw.length; index += 1) {
-      if (mask && !mask[index]) continue;
-      feature[index] = (feature[index] ?? 0) / norm;
+    if (indices === null) {
+      for (let index = 0; index < raw.length; index += 1) {
+        feature[index] = (feature[index] ?? 0) / norm;
+      }
+    } else {
+      for (const index of indices) {
+        feature[index] = (feature[index] ?? 0) / norm;
+      }
     }
   }
   return feature;
@@ -162,21 +190,23 @@ function extractCellColor(
   right: number,
   top: number,
   bottom: number,
+  reds: Uint8Array,
+  greens: Uint8Array,
+  blues: Uint8Array,
 ): Float32Array {
   const sampleCount = COLOR_SAMPLE_SIZE * COLOR_SAMPLE_SIZE;
-  const reds = new Uint8Array(sampleCount);
-  const greens = new Uint8Array(sampleCount);
-  const blues = new Uint8Array(sampleCount);
+  const widthSpan = right - left;
+  const heightSpan = bottom - top;
   let sampleIndex = 0;
   for (let sampleY = 0; sampleY < COLOR_SAMPLE_SIZE; sampleY += 1) {
     const y = Math.min(
       height - 1,
-      Math.max(0, Math.round(top + ((sampleY + 0.5) / COLOR_SAMPLE_SIZE) * (bottom - top))),
+      Math.max(0, Math.round(top + (COLOR_SAMPLE_OFFSETS[sampleY] ?? 0) * heightSpan)),
     );
     for (let sampleX = 0; sampleX < COLOR_SAMPLE_SIZE; sampleX += 1) {
       const x = Math.min(
         width - 1,
-        Math.max(0, Math.round(left + ((sampleX + 0.5) / COLOR_SAMPLE_SIZE) * (right - left))),
+        Math.max(0, Math.round(left + (COLOR_SAMPLE_OFFSETS[sampleX] ?? 0) * widthSpan)),
       );
       const offset = (y * width + x) * 4;
       reds[sampleIndex] = data[offset] ?? 0;
@@ -219,42 +249,52 @@ export function extractCellFeatures(
   const featureLength = size * size;
   const sampleU = new Float32Array(featureLength);
   const sampleV = new Float32Array(featureLength);
+  const sampleOffsetsX = new Float64Array(featureLength);
+  const sampleOffsetsY = new Float64Array(featureLength);
   const span = 1 - CELL_INNER_MARGIN * 2;
   for (let featureY = 0; featureY < size; featureY += 1) {
     const v = CELL_INNER_MARGIN + ((featureY + 0.5) / size) * span;
+    const offsetY = (featureY + 0.5) / size;
     for (let featureX = 0; featureX < size; featureX += 1) {
       const index = featureY * size + featureX;
-      sampleU[index] = CELL_INNER_MARGIN + ((featureX + 0.5) / size) * span;
+      const offsetX = (featureX + 0.5) / size;
+      sampleU[index] = CELL_INNER_MARGIN + offsetX * span;
       sampleV[index] = v;
+      sampleOffsetsX[index] = offsetX;
+      sampleOffsetsY[index] = offsetY;
     }
   }
-  const partMasks = Object.fromEntries(
+  const partIndices = Object.fromEntries(
     CELL_PARTS.map((part) => {
-      const mask = new Uint8Array(featureLength);
+      const indices: number[] = [];
       for (let index = 0; index < featureLength; index += 1) {
         if (isInsidePartWithMargin(part, sampleU[index] ?? 0, sampleV[index] ?? 0)) {
-          mask[index] = 1;
+          indices.push(index);
         }
       }
-      return [part, mask];
+      return [part, indices];
     }),
-  ) as Record<CellPart, Uint8Array>;
+  ) as Record<CellPart, number[]>;
 
   const features: Float32Array[] = [];
+  const rawFeatures: Float32Array[] = [];
   const colorFeatures: Float32Array[] = [];
-  const partFeatures = Object.fromEntries(
-    CELL_PARTS.map((part) => [part, [] as Float32Array[]]),
-  ) as Record<CellPart, Float32Array[]>;
   const cellWidth = width / columns;
   const cellHeight = height / rows;
+  const colorSampleCount = COLOR_SAMPLE_SIZE * COLOR_SAMPLE_SIZE;
+  const colorReds = new Uint8Array(colorSampleCount);
+  const colorGreens = new Uint8Array(colorSampleCount);
+  const colorBlues = new Uint8Array(colorSampleCount);
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column < columns; column += 1) {
       const left = column * cellWidth + cellWidth * CELL_INNER_MARGIN;
       const right = (column + 1) * cellWidth - cellWidth * CELL_INNER_MARGIN;
       const top = row * cellHeight + cellHeight * CELL_INNER_MARGIN;
       const bottom = (row + 1) * cellHeight - cellHeight * CELL_INNER_MARGIN;
-      const colorInsetX = (right - left) * COLOR_COLOR_INSET;
-      const colorInsetY = (bottom - top) * COLOR_COLOR_INSET;
+      const innerWidth = right - left;
+      const innerHeight = bottom - top;
+      const colorInsetX = innerWidth * COLOR_COLOR_INSET;
+      const colorInsetY = innerHeight * COLOR_COLOR_INSET;
       const cellColor = includeColor
         ? extractCellColor(
             data,
@@ -264,34 +304,65 @@ export function extractCellFeatures(
             right - colorInsetX,
             top + colorInsetY,
             bottom - colorInsetY,
+            colorReds,
+            colorGreens,
+            colorBlues,
           )
         : null;
       const raw = new Float32Array(featureLength);
-      for (let featureY = 0; featureY < size; featureY += 1) {
-        const sampleY = top + ((featureY + 0.5) / size) * (bottom - top);
-        for (let featureX = 0; featureX < size; featureX += 1) {
-          const index = featureY * size + featureX;
-          if (
-            cellColor &&
-            (featureX === 0 || featureX === size - 1 || featureY === 0 || featureY === size - 1)
-          ) {
-            raw[index] = 0;
-            continue;
+      if (cellColor) {
+        for (let featureY = 1; featureY < size - 1; featureY += 1) {
+          const samplePixelY = Math.round(
+            top + (sampleOffsetsY[featureY * size] ?? 0) * innerHeight - 0.5,
+          );
+          for (let featureX = 1; featureX < size - 1; featureX += 1) {
+            const index = featureY * size + featureX;
+            const samplePixelX = Math.round(left + (sampleOffsetsX[index] ?? 0) * innerWidth - 0.5);
+            raw[index] = sampleColorContrast(
+              data,
+              width,
+              height,
+              samplePixelX,
+              samplePixelY,
+              cellColor,
+            );
           }
-          const sampleX = left + ((featureX + 0.5) / size) * (right - left);
-          const samplePixelX = Math.round(sampleX - 0.5);
-          const samplePixelY = Math.round(sampleY - 0.5);
-          raw[index] = cellColor
-            ? sampleColorContrast(data, width, height, samplePixelX, samplePixelY, cellColor)
-            : sampleDarkness(data, width, height, samplePixelX, samplePixelY);
+        }
+      } else {
+        for (let featureY = 0; featureY < size; featureY += 1) {
+          const samplePixelY = Math.round(
+            top + (sampleOffsetsY[featureY * size] ?? 0) * innerHeight - 0.5,
+          );
+          for (let featureX = 0; featureX < size; featureX += 1) {
+            const index = featureY * size + featureX;
+            const samplePixelX = Math.round(left + (sampleOffsetsX[index] ?? 0) * innerWidth - 0.5);
+            raw[index] = sampleDarkness(data, width, height, samplePixelX, samplePixelY);
+          }
         }
       }
-      features.push(normalizeFeature(raw, null));
       if (cellColor) colorFeatures.push(cellColor);
-      for (const part of CELL_PARTS) {
-        partFeatures[part].push(normalizeFeature(raw, partMasks[part]));
-      }
+      rawFeatures.push(raw);
+      features.push(normalizeFeatureAtIndices(raw, null));
     }
+  }
+  const computedParts: Partial<Record<CellPart, Float32Array[]>> = {};
+  let remainingParts = CELL_PARTS.length;
+  const partFeatures = {} as Record<CellPart, Float32Array[]>;
+  for (const part of CELL_PARTS) {
+    Object.defineProperty(partFeatures, part, {
+      enumerable: true,
+      get() {
+        const cached = computedParts[part];
+        if (cached) return cached;
+        const partFeatureList = rawFeatures.map((raw) =>
+          normalizeFeatureAtIndices(raw, partIndices[part]),
+        );
+        computedParts[part] = partFeatureList;
+        remainingParts -= 1;
+        if (remainingParts === 0) rawFeatures.length = 0;
+        return partFeatureList;
+      },
+    });
   }
   return { rows, columns, size, features, partFeatures, colorFeatures };
 }
@@ -340,13 +411,18 @@ export function findSymbolCandidates(
   const referenceLab = referenceColor ? getColorLab(referenceColor) : null;
   if (enforceColor && !referenceLab) return [];
 
+  const part = reference.part;
+  const partSuffix = part === undefined ? '' : `:${part}`;
   const candidates: SymbolCandidate[] = [];
   for (let row = 0; row < featureSet.rows; row += 1) {
     for (let column = 0; column < featureSet.columns; column += 1) {
-      const cell: GridCellRef =
-        reference.part === undefined ? { row, column } : { row, column, part: reference.part };
-      if (excludedKeys.has(gridCellKey(cell))) continue;
-      if (reference.part !== undefined && excludedKeys.has(gridCellBaseKey(cell))) continue;
+      const baseKey = gridCellBaseKeyFromCoordinates(row, column);
+      if (part !== undefined) {
+        if (excludedKeys.has(`${baseKey}${partSuffix}`)) continue;
+        if (excludedKeys.has(baseKey)) continue;
+      } else if (excludedKeys.has(baseKey)) {
+        continue;
+      }
       const candidateIndex = cellIndex(column, row, featureSet.columns);
       const feature = featureList[candidateIndex];
       if (!feature) continue;
@@ -357,7 +433,9 @@ export function findSymbolCandidates(
       }
       const similarity = cosineSimilarity(referenceFeature, feature);
       if (similarity >= threshold) {
-        candidates.push({ ...cell, similarity });
+        candidates.push(
+          part === undefined ? { row, column, similarity } : { row, column, part, similarity },
+        );
       }
     }
   }
