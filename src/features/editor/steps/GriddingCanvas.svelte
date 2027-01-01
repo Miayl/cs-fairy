@@ -3679,6 +3679,8 @@
 
   .canvas-viewport {
     position: relative;
+    /* Contain overlay z-indexes below sticky toolbars and page chrome. */
+    isolation: isolate;
     display: flex;
     height: min(70dvh, 44rem);
     min-height: 22rem;

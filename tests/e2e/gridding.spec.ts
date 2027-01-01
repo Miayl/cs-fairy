@@ -2176,6 +2176,38 @@ test('keeps thick line numbers pinned to the viewport while zoomed', async ({ pa
   );
 });
 
+test('keeps assignment line labels inside the chart viewport stacking context', async ({
+  page,
+}) => {
+  await createProjectWithImage(page, 'E2E-AssignmentLabels', gridChartFixture);
+  await expect(page.locator('.image-card')).toHaveCount(1);
+  await page.locator('.import-panel').getByLabel('Bildtyp').selectOption('key');
+  await page.locator('input[type="file"]').setInputFiles(keyLegendFixture);
+  await expect(page.locator('.image-card')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.chart-overlay-viewer .image-stage img')).toBeVisible();
+  await page.locator('.legend-toggle').click();
+  await expect(page.locator('.legend-images-panel')).toBeVisible();
+
+  const zoomIn = page
+    .locator('.chart-overlay-viewer .zoom-controls')
+    .getByRole('button', { name: 'Vergrößern', exact: true });
+  await zoomIn.click();
+  await zoomIn.click();
+  await expect(page.locator('.chart-overlay-viewer .zoom-value')).toHaveText('200 %');
+  await expect(page.locator('.viewport-line-label').first()).toBeVisible();
+  await expect
+    .poll(() =>
+      page
+        .locator('.chart-overlay-viewer .canvas-viewport')
+        .evaluate((element) => getComputedStyle(element).isolation),
+    )
+    .toBe('isolate');
+});
+
 test('moves shared thick line intersections and persists them', async ({ page }) => {
   await createProjectWithChart(page, 'E2E-Intersections');
   await page.getByRole('button', { name: 'Raster', exact: true }).click();
@@ -7028,8 +7060,18 @@ test('shows key legend images as a zoomable side panel in Zuordnung and Markiere
   await expect(panel.locator('.image-stage img')).toBeVisible();
   await expect(panel.locator('.legend-file-name')).toHaveText('key-legend.svg');
   await expect(panel.locator('.zoom-value')).toHaveText('100 %');
+  const legendImage = panel.locator('.image-stage img');
+  const legendWidth = await legendImage.evaluate((element) =>
+    Number.parseFloat((element as HTMLElement).style.width),
+  );
   await panel.getByRole('button', { name: 'Vergrößern' }).click();
   await expect(panel.locator('.zoom-value')).toHaveText('150 %');
+  const zoomedLegend = await legendImage.evaluate((element) => ({
+    width: Number.parseFloat((element as HTMLElement).style.width),
+    transform: (element as HTMLElement).style.transform,
+  }));
+  expect(zoomedLegend.width).toBeGreaterThan(legendWidth);
+  expect(zoomedLegend.transform).toContain('scale(1)');
 
   await page.getByRole('button', { name: 'Markieren', exact: true }).click();
   await expect(page.locator('.step-button.active')).toHaveText('Markieren');
