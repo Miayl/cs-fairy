@@ -51,12 +51,14 @@
   import ImageViewport from '../../../ui/ImageViewport.svelte';
   import ZoomControls from '../../../ui/ZoomControls.svelte';
   import { MIN_ZOOM } from '../../../ui/zoom';
+  import GriddingZoomDetail from './GriddingZoomDetail.svelte';
 
   interface Props {
     src: string;
     fileName: string;
     rotation?: ImageRotation;
     grid: ImageGrid | undefined;
+    detailSource?: { blob: Blob; grid: ImageGrid; rotation: ImageRotation } | null;
     onSetCorner?: (corner: GridCornerId, point: NormalizedPoint) => void;
     onMoveMajorLine?: (axis: GridAxis, lineIndex: number, position: number) => void;
     onAddMajorLine?: (axis: GridAxis, position: number) => void;
@@ -126,6 +128,7 @@
     fileName,
     rotation = 0,
     grid,
+    detailSource = null,
     onSetCorner,
     onMoveMajorLine,
     onAddMajorLine,
@@ -184,6 +187,8 @@
     stageTop: number;
     stageWidth: number;
     stageHeight: number;
+    baseWidth: number;
+    baseHeight: number;
     viewportWidth: number;
     viewportHeight: number;
   }
@@ -2546,12 +2551,32 @@
   $effect(() => {
     const stage = overlayElement?.parentElement;
     const viewportElement = stage?.parentElement;
+    const imageRotation = rotation;
     if (!stage || !viewportElement) return;
 
     let frame: number | null = null;
+    let baseStageWidth = 0;
+    let baseStageHeight = 0;
     const updateStageSize = () => {
       stageWidth = stage.offsetWidth;
       stageHeight = stage.offsetHeight;
+      const image = stage.querySelector('img');
+      const rawWidth = Number.parseFloat(image?.style.width ?? '');
+      const rawHeight = Number.parseFloat(image?.style.height ?? '');
+      const quarterTurn = isQuarterTurnRotation(imageRotation);
+      const currentZoom = Math.max(1, untrack(() => zoom));
+      if (
+        Number.isFinite(rawWidth) &&
+        rawWidth > 0 &&
+        Number.isFinite(rawHeight) &&
+        rawHeight > 0
+      ) {
+        baseStageWidth = quarterTurn ? rawHeight : rawWidth;
+        baseStageHeight = quarterTurn ? rawWidth : rawHeight;
+      } else {
+        baseStageWidth = stageWidth / currentZoom;
+        baseStageHeight = stageHeight / currentZoom;
+      }
     };
     const updateViewportMetrics = () => {
       const stageRect = stage.getBoundingClientRect();
@@ -2572,6 +2597,8 @@
         stageTop: stageRect.top - viewportRect.top,
         stageWidth: stageRect.width,
         stageHeight: stageRect.height,
+        baseWidth: Math.max(1, baseStageWidth),
+        baseHeight: Math.max(1, baseStageHeight),
         viewportWidth,
         viewportHeight,
       };
@@ -3022,6 +3049,15 @@
 {/snippet}
 
 {#snippet overlay()}
+  {#if detailSource}
+    <GriddingZoomDetail
+      sourceBlob={detailSource.blob}
+      grid={detailSource.grid}
+      rotation={detailSource.rotation}
+      {zoom}
+      metrics={viewportMetrics}
+    />
+  {/if}
   {#if showOverlay}
     <div bind:this={overlayElement} class="grid-overlay" aria-hidden="true">
       {@render gridArtwork()}
@@ -3679,6 +3715,8 @@
 
   .canvas-viewport {
     position: relative;
+    /* Contain overlay z-indexes below sticky toolbars and page chrome. */
+    isolation: isolate;
     display: flex;
     height: min(70dvh, 44rem);
     min-height: 22rem;

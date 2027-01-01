@@ -108,6 +108,11 @@
     flosses.find((floss) => floss.id === activeFlossId) ?? null,
   );
   const gridComplete = $derived(!!selectedGrid && isGridComplete(selectedGrid.corners));
+  const detailSource = $derived(
+    view.sourceBlob && selectedGrid && isGridComplete(selectedGrid.corners)
+      ? { blob: view.sourceBlob, grid: selectedGrid, rotation: view.imageRotation }
+      : null,
+  );
   const currentMarkingCells = $derived(
     view.selectedImage
       ? (markings.find((marking) => marking.imageId === view.selectedImage?.id)?.cells ?? [])
@@ -315,6 +320,7 @@
     {src}
     {fileName}
     grid={canvasGrid}
+    {detailSource}
     readOnly
     assignmentRows={rows}
     assignmentColumns={columns}

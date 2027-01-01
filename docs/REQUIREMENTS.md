@@ -637,7 +637,10 @@ step 2).
     straightened
     PNG is stored in IndexedDB (`rectifiedImages`) matching the grid geometry,
     kept in memory (LRU) and reused in Grid,
-    Assignment and Marking without recalculation. Assignment and Marking
+    Assignment and Marking without recalculation. Above 200 % zoom, the visible
+    straightened area is rendered as cached high-resolution tiles from the
+    original source and overlaid, preserving sharpness up to the maximum 800 %
+    zoom without enlarging the stored rectified PNG. Assignment and Marking
     always use the straightened view so cell overlays and clicks match the
     chart grid, even while the grid's straightening toggle stays off.
     Optionally it is exported/imported in the `.csfairy` archive; only changed

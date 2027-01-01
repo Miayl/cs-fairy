@@ -105,6 +105,7 @@
         title={t('Legende als Referenz')}
         rotation={getImageRotation(selectedImage)}
         bind:zoom
+        rerasterizeZoom
       />
     {/if}
   </div>

@@ -18,6 +18,7 @@ import {
   getRectifiedSizeForGrid,
   mapRectifiedPointToSource,
 } from './rectify';
+import { createRectifiedRegionPixelMapper } from './rectify-mapping';
 
 const tiltedCorners: CompleteGridCorners = {
   topLeft: { x: 0.2, y: 0.2 },
@@ -54,6 +55,31 @@ describe('image rectification', () => {
       width: 2000,
       height: 2000,
     });
+  });
+
+  it('maps a zoomed subregion consistently with the full rectified mapper', () => {
+    const grid = createImageGrid('image-region');
+    grid.corners = tiltedCorners;
+    const full = createRectifiedPixelMapper(grid, tiltedCorners, 1000, 400);
+    const region = createRectifiedRegionPixelMapper(
+      grid,
+      tiltedCorners,
+      { x: 0.2, y: 0.3, width: 0.5, height: 0.4 },
+      500,
+      160,
+    );
+    const actual = { x: 0, y: 0 };
+    const expected = { x: 0, y: 0 };
+    for (const [x, y] of [
+      [0, 0],
+      [250, 80],
+      [499, 159],
+    ] as const) {
+      region.mapPixelToSource(x, y, actual);
+      full.mapPixelToSource(200 + x, 120 + y, expected);
+      expect(actual.x).toBeCloseTo(expected.x, 10);
+      expect(actual.y).toBeCloseTo(expected.y, 10);
+    }
   });
 
   it('maps nominal grid cells through corners, moved thick lines and indexes', () => {
