@@ -195,6 +195,11 @@
   const isStraightenedView = $derived(
     chartView.currentRectifyKey !== null && rasterView === 'straightened',
   );
+  const detailSource = $derived(
+    chartView.sourceBlob && grid && isGridComplete(grid.corners)
+      ? { blob: chartView.sourceBlob, grid, rotation: chartView.imageRotation }
+      : null,
+  );
   $effect(() => {
     const imageId = selectedImage?.id ?? null;
     if (!imageId) return;
@@ -668,6 +673,7 @@
             src={chartView.displayedRectifiedUrl}
             fileName={getImageDisplayName(selectedImage)}
             grid={grid ? createStraightenedGrid(grid) : undefined}
+            {detailSource}
             readOnly
             showPhases
             bind:phase={gridPhase}

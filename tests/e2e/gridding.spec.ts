@@ -2176,6 +2176,80 @@ test('keeps thick line numbers pinned to the viewport while zoomed', async ({ pa
   );
 });
 
+test('renders sharp detail crops for rectified charts above 200 percent zoom', async ({ page }) => {
+  await createProjectWithImage(page, 'E2E-HighZoomDetail', gridChartFixture);
+  await page.getByRole('button', { name: 'Raster', exact: true }).click();
+  await placeGridChartCorners(page);
+  await page.getByRole('button', { name: 'Zuordnung', exact: true }).click();
+  await expect(page.locator('.chart-overlay-viewer .image-stage img')).toBeVisible();
+  const zoomIn = page
+    .locator('.chart-overlay-viewer .zoom-controls')
+    .getByRole('button', { name: 'Vergrößern', exact: true });
+  await zoomIn.click();
+  await zoomIn.click();
+  await expect(page.locator('.chart-overlay-viewer .zoom-value')).toHaveText('200 %');
+  await page.waitForTimeout(150);
+  await expect(page.locator('.chart-overlay-viewer .grid-detail-layer.visible')).toHaveCount(0);
+
+  await zoomIn.click();
+  await expect(page.locator('.chart-overlay-viewer .zoom-value')).toHaveText('250 %');
+  const detail = page.locator('.chart-overlay-viewer .grid-detail-layer.visible');
+  await expect(detail).toBeVisible();
+  await expect
+    .poll(() => detail.evaluate((element) => (element as HTMLCanvasElement).width))
+    .toBeGreaterThan(100);
+  const detailState = await page.evaluate(() => {
+    const canvas = document.querySelector(
+      '.chart-overlay-viewer .grid-detail-layer.visible',
+    ) as HTMLCanvasElement | null;
+    const viewport = document
+      .querySelector('.chart-overlay-viewer .image-viewport')
+      ?.getBoundingClientRect();
+    if (!canvas || !viewport) return null;
+    const rect = canvas.getBoundingClientRect();
+    const pixel = canvas
+      .getContext('2d')
+      ?.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data;
+    return {
+      width: canvas.width,
+      height: canvas.height,
+      rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+      viewport: {
+        left: viewport.left,
+        top: viewport.top,
+        right: viewport.right,
+        bottom: viewport.bottom,
+      },
+      alpha: pixel?.[3] ?? 0,
+    };
+  });
+  expect(detailState).not.toBeNull();
+  if (detailState) {
+    expect(detailState.width).toBeGreaterThanOrEqual(
+      Math.floor(detailState.rect.right - detailState.rect.left),
+    );
+    expect(detailState.rect.left).toBeLessThanOrEqual(detailState.viewport.left + 2);
+    expect(detailState.rect.top).toBeLessThanOrEqual(detailState.viewport.top + 2);
+    expect(detailState.rect.right).toBeGreaterThanOrEqual(detailState.viewport.right - 2);
+    expect(detailState.rect.bottom).toBeGreaterThanOrEqual(detailState.viewport.bottom - 2);
+    expect(detailState.alpha).toBeGreaterThan(0);
+  }
+
+  for (let step = 0; step < 11; step += 1) {
+    await zoomIn.click();
+  }
+  await expect(page.locator('.chart-overlay-viewer .zoom-value')).toHaveText('800 %');
+  await expect(detail).toBeVisible();
+  await expect
+    .poll(() =>
+      detail.evaluate((element) => {
+        const canvas = element as HTMLCanvasElement;
+        return canvas.width > 100 && canvas.height > 100;
+      }),
+    )
+    .toBe(true);
+});
+
 test('keeps assignment line labels inside the chart viewport stacking context', async ({
   page,
 }) => {

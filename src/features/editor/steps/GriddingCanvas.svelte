@@ -51,12 +51,14 @@
   import ImageViewport from '../../../ui/ImageViewport.svelte';
   import ZoomControls from '../../../ui/ZoomControls.svelte';
   import { MIN_ZOOM } from '../../../ui/zoom';
+  import GriddingZoomDetail from './GriddingZoomDetail.svelte';
 
   interface Props {
     src: string;
     fileName: string;
     rotation?: ImageRotation;
     grid: ImageGrid | undefined;
+    detailSource?: { blob: Blob; grid: ImageGrid; rotation: ImageRotation } | null;
     onSetCorner?: (corner: GridCornerId, point: NormalizedPoint) => void;
     onMoveMajorLine?: (axis: GridAxis, lineIndex: number, position: number) => void;
     onAddMajorLine?: (axis: GridAxis, position: number) => void;
@@ -126,6 +128,7 @@
     fileName,
     rotation = 0,
     grid,
+    detailSource = null,
     onSetCorner,
     onMoveMajorLine,
     onAddMajorLine,
@@ -3022,6 +3025,15 @@
 {/snippet}
 
 {#snippet overlay()}
+  {#if detailSource}
+    <GriddingZoomDetail
+      sourceBlob={detailSource.blob}
+      grid={detailSource.grid}
+      rotation={detailSource.rotation}
+      {zoom}
+      metrics={viewportMetrics}
+    />
+  {/if}
   {#if showOverlay}
     <div bind:this={overlayElement} class="grid-overlay" aria-hidden="true">
       {@render gridArtwork()}

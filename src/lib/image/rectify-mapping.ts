@@ -100,9 +100,35 @@ export interface RectifiedPixelMapper {
   mapPixelToSource(x: number, y: number, target: NormalizedPoint): void;
 }
 
+/** Normalized sub-rectangle of the full rectified image. */
+export interface RectifiedRegion {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export function createRectifiedPixelMapper(
   grid: ImageGrid,
   corners: CompleteGridCorners,
+  width: number,
+  height: number,
+  rotation: ImageRotation = 0,
+): RectifiedPixelMapper {
+  return createRectifiedRegionPixelMapper(
+    grid,
+    corners,
+    { x: 0, y: 0, width: 1, height: 1 },
+    width,
+    height,
+    rotation,
+  );
+}
+
+export function createRectifiedRegionPixelMapper(
+  grid: ImageGrid,
+  corners: CompleteGridCorners,
+  region: RectifiedRegion,
   width: number,
   height: number,
   rotation: ImageRotation = 0,
@@ -111,8 +137,9 @@ export function createRectifiedPixelMapper(
   // output row and column instead of repeating the full grid mapping per pixel.
   const uByColumn = new Float64Array(width);
   for (let x = 0; x < width; x += 1) {
+    const normalizedX = region.x + ((x + 0.5) / width) * region.width;
     uByColumn[x] = mapGridCellBoundaryToPosition(
-      ((x + 0.5) / width) * grid.columns,
+      normalizedX * grid.columns,
       grid.columns,
       grid.verticalMajorPositions,
       grid.verticalMajorIndexes,
@@ -120,8 +147,9 @@ export function createRectifiedPixelMapper(
   }
   const vByRow = new Float64Array(height);
   for (let y = 0; y < height; y += 1) {
+    const normalizedY = region.y + ((y + 0.5) / height) * region.height;
     vByRow[y] = mapGridCellBoundaryToPosition(
-      ((y + 0.5) / height) * grid.rows,
+      normalizedY * grid.rows,
       grid.rows,
       grid.horizontalMajorPositions,
       grid.horizontalMajorIndexes,

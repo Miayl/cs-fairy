@@ -196,6 +196,11 @@
   const chartImages = $derived(chartView.chartImages);
   const selectedImage = $derived(chartView.selectedImage);
   const grid = $derived(chartView.grid);
+  const detailSource = $derived(
+    chartView.sourceBlob && grid && isGridComplete(grid.corners)
+      ? { blob: chartView.sourceBlob, grid, rotation: chartView.imageRotation }
+      : null,
+  );
   const activeFloss = $derived(flosses.find((floss) => floss.id === activeFlossId) ?? null);
   const imageAssignments = $derived(
     selectedImage ? assignments.filter((assignment) => assignment.imageId === selectedImage.id) : [],
@@ -789,6 +794,7 @@
             src={chartView.displayedRectifiedUrl}
             fileName={getImageDisplayName(selectedImage)}
             grid={createStraightenedGrid(grid)}
+            {detailSource}
             readOnly
             assignmentRows={grid.rows}
             assignmentColumns={grid.columns}
