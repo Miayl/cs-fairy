@@ -1,6 +1,7 @@
 import { type CompleteGridCorners, isGridComplete } from '../../domain/gridding/model';
 import { getErrorMessage } from '../error-message';
 import type {
+  RectifyDetailRenderRequest,
   RectifyDetailWorkerRequest,
   RectifyDetailWorkerResponse,
 } from './rectify-detail-protocol';
@@ -14,19 +15,38 @@ const workerScope = self as unknown as {
 
 let currentSourceKey: number | null = null;
 let currentSourceBitmap: ImageBitmap | null = null;
+let currentSourcePromise: Promise<ImageBitmap> | null = null;
 
-async function getSourceBitmap(key: number, blob: Blob): Promise<ImageBitmap> {
-  if (currentSourceKey === key && currentSourceBitmap) return currentSourceBitmap;
+function getSourceBitmap(key: number, blob: Blob): Promise<ImageBitmap> {
+  if (currentSourceKey === key) {
+    if (currentSourceBitmap) return Promise.resolve(currentSourceBitmap);
+    if (currentSourcePromise) return currentSourcePromise;
+  }
   currentSourceBitmap?.close();
   currentSourceBitmap = null;
-  currentSourceKey = null;
-  const bitmap = await createImageBitmap(blob);
   currentSourceKey = key;
-  currentSourceBitmap = bitmap;
-  return bitmap;
+  const promise = createImageBitmap(blob).then(
+    (bitmap) => {
+      if (currentSourceKey !== key || currentSourcePromise !== promise) {
+        bitmap.close();
+        throw new Error('Source image changed.');
+      }
+      currentSourceBitmap = bitmap;
+      return bitmap;
+    },
+    (error) => {
+      if (currentSourcePromise === promise) {
+        currentSourcePromise = null;
+        currentSourceKey = null;
+      }
+      throw error;
+    },
+  );
+  currentSourcePromise = promise;
+  return promise;
 }
 
-async function renderDetailRegion(request: RectifyDetailWorkerRequest): Promise<ImageBitmap> {
+async function renderDetailRegion(request: RectifyDetailRenderRequest): Promise<ImageBitmap> {
   const sourceBitmap = await getSourceBitmap(request.sourceKey, request.blob);
   if (!isGridComplete(request.grid.corners)) {
     throw new Error('Chart image or grid is incomplete.');
@@ -87,6 +107,12 @@ async function renderDetailRegion(request: RectifyDetailWorkerRequest): Promise<
 
 workerScope.onmessage = (event) => {
   const request = event.data;
+  if (request.kind === 'warm') {
+    void getSourceBitmap(request.sourceKey, request.blob).catch(() => {
+      // A later render request will retry and fall back if needed.
+    });
+    return;
+  }
   void renderDetailRegion(request).then(
     (bitmap) => {
       workerScope.postMessage({ id: request.id, ok: true, bitmap }, [bitmap]);

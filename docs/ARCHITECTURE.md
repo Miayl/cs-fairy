@@ -189,10 +189,10 @@ feature specs live in [`REQUIREMENTS.md`](./REQUIREMENTS.md) and code.
   main-thread tiled fallback), so no full-size source/output pixel copy is
   allocated. Results are capped at 3200 px / 4 MP. Assignment and Marking
   always display the straightened result. Above 200 % zoom a detail layer
-  renders a bounded crop of the visible straightened area directly from the
-  original source in zoom resolution, keeping high zoom levels (up to 800 %)
-  sharp without storing larger rectified images; SVG sources fall back to
-  tiled main-thread crops.
+  renders the visible straightened area directly from the original source in
+  cached, bounded tiles at zoom resolution, keeping high zoom levels (up to
+  800 %) sharp without storing larger rectified images; SVG sources fall back
+  to tiled main-thread crops.
   Results are cached in an in-memory LRU and persisted in `rectifiedImages`
   keyed by image ID + geometry key; Supabase does not sync these derived
   caches.

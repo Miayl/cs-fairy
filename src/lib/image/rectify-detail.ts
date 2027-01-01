@@ -3,6 +3,7 @@ import { type CompleteGridCorners, isGridComplete } from '../../domain/gridding/
 import type { ImageRotation } from '../../domain/project/image-rotation';
 import { loadImageFromBlob } from './image-loading';
 import type {
+  RectifyDetailRenderRequest,
   RectifyDetailWorkerRequest,
   RectifyDetailWorkerResponse,
 } from './rectify-detail-protocol';
@@ -25,9 +26,12 @@ let worker: Worker | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let nextRequestId = 1;
 let nextSourceKey = 1;
+let activeSessions = 0;
 const sourceKeys = new WeakMap<Blob, number>();
 const workerUnsupportedBlobs = new WeakSet<Blob>();
 let queue: Promise<void> = Promise.resolve();
+let mainThreadSourceBlob: Blob | null = null;
+let mainThreadSource: Promise<HTMLImageElement> | null = null;
 
 function clearIdleTimer(): void {
   if (idleTimer !== undefined) {
@@ -38,11 +42,41 @@ function clearIdleTimer(): void {
 
 function scheduleIdleCleanup(): void {
   clearIdleTimer();
+  if (activeSessions > 0) return;
   idleTimer = setTimeout(() => {
     idleTimer = undefined;
     worker?.terminate();
     worker = null;
+    clearMainThreadSource();
   }, WORKER_IDLE_TIMEOUT_MS);
+}
+
+export function retainRectifiedDetailWorker(): () => void {
+  if (!supportsRectifiedDetailRendering()) return () => {};
+  activeSessions += 1;
+  clearIdleTimer();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    activeSessions = Math.max(0, activeSessions - 1);
+    if (activeSessions === 0) scheduleIdleCleanup();
+  };
+}
+
+export function prewarmRectifiedDetail(blob: Blob): void {
+  if (!supportsRectifiedDetailRendering() || blob.type === 'image/svg+xml') return;
+  try {
+    const message: RectifyDetailWorkerRequest = {
+      kind: 'warm',
+      sourceKey: getSourceKey(blob),
+      blob,
+    };
+    getWorker().postMessage(message);
+    scheduleIdleCleanup();
+  } catch {
+    // Rendering falls back to the main thread if the worker cannot start.
+  }
 }
 
 export function supportsRectifiedDetailRendering(): boolean {
@@ -51,6 +85,35 @@ export function supportsRectifiedDetailRendering(): boolean {
     typeof OffscreenCanvas !== 'undefined' &&
     typeof createImageBitmap === 'function'
   );
+}
+
+function clearMainThreadSource(): void {
+  const source = mainThreadSource;
+  mainThreadSource = null;
+  mainThreadSourceBlob = null;
+  if (source) {
+    void source.then(
+      (image) => {
+        image.src = '';
+      },
+      () => undefined,
+    );
+  }
+}
+
+function getMainThreadSource(blob: Blob): Promise<HTMLImageElement> {
+  if (mainThreadSourceBlob === blob && mainThreadSource) return mainThreadSource;
+  clearMainThreadSource();
+  mainThreadSourceBlob = blob;
+  const promise = loadImageFromBlob(blob, 'The source image could not be decoded.');
+  mainThreadSource = promise;
+  void promise.catch(() => {
+    if (mainThreadSource === promise) {
+      mainThreadSource = null;
+      mainThreadSourceBlob = null;
+    }
+  });
+  return promise;
 }
 
 function getSourceKey(blob: Blob): number {
@@ -101,7 +164,8 @@ function renderDetailInWorker(request: RectifiedDetailRequest): Promise<ImageBit
     currentWorker.addEventListener('message', onMessage);
     currentWorker.addEventListener('error', onError);
     try {
-      const message: RectifyDetailWorkerRequest = {
+      const message: RectifyDetailRenderRequest = {
+        kind: 'render',
         id,
         sourceKey: getSourceKey(request.blob),
         blob: request.blob,
@@ -130,7 +194,7 @@ function createYieldTask(): () => Promise<void> {
 }
 
 async function renderDetailOnMainThread(request: RectifiedDetailRequest): Promise<ImageBitmap> {
-  const image = await loadImageFromBlob(request.blob, 'The source image could not be decoded.');
+  const image = await getMainThreadSource(request.blob);
   const sourceWidth = image.naturalWidth || image.width;
   const sourceHeight = image.naturalHeight || image.height;
   if (sourceWidth <= 0 || sourceHeight <= 0) {
