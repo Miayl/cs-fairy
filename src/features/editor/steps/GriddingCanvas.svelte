@@ -2565,7 +2565,12 @@
       const rawHeight = Number.parseFloat(image?.style.height ?? '');
       const quarterTurn = isQuarterTurnRotation(imageRotation);
       const currentZoom = Math.max(1, untrack(() => zoom));
-      if (Number.isFinite(rawWidth) && rawWidth > 0 && Number.isFinite(rawHeight) && rawHeight > 0) {
+      if (
+        Number.isFinite(rawWidth) &&
+        rawWidth > 0 &&
+        Number.isFinite(rawHeight) &&
+        rawHeight > 0
+      ) {
         baseStageWidth = quarterTurn ? rawHeight : rawWidth;
         baseStageHeight = quarterTurn ? rawWidth : rawHeight;
       } else {

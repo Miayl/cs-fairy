@@ -30,21 +30,36 @@
     metrics: ViewportMetrics | null;
   }
 
+  interface TileCoord {
+    col: number;
+    row: number;
+  }
+
+  interface TileBounds {
+    minCol: number;
+    maxCol: number;
+    minRow: number;
+    maxRow: number;
+  }
+
   interface DetailLayout {
     blob: Blob;
     grid: ImageGrid;
     rotation: ImageRotation;
-    qualityZoom: number;
     virtualWidth: number;
     virtualHeight: number;
     visible: RectifiedRegion;
+    bounds: TileBounds;
     tileColumns: number;
     tileRows: number;
   }
 
-  interface TileCoord {
-    col: number;
-    row: number;
+  interface DetailSession {
+    blob: Blob;
+    grid: ImageGrid;
+    rotation: ImageRotation;
+    virtualWidth: number;
+    virtualHeight: number;
   }
 
   interface TileEntry extends TileCoord {
@@ -55,15 +70,11 @@
     lastUsed: number;
   }
 
-  interface CanvasRegion {
+  interface CanvasRegion extends TileBounds {
     originX: number;
     originY: number;
     width: number;
     height: number;
-    minCol: number;
-    maxCol: number;
-    minRow: number;
-    maxRow: number;
   }
 
   let { sourceBlob = null, grid = null, rotation = 0, zoom, metrics }: Props = $props();
@@ -74,6 +85,7 @@
   const MAX_VISIBLE_PIXELS = 2_500_000;
   const QUALITY_ZOOM_STEP = 0.25;
   const TILE_SIZE = 384;
+  // Keep the visible crop bounded while retaining enough nearby tiles for panning.
   const MAX_CACHED_TILES = 36;
   const MAX_PREFETCH_TILES = 14;
 
@@ -83,13 +95,7 @@
   let prewarmedBlob: Blob | null = null;
 
   let latestLayout: DetailLayout | null = null;
-  let activeSession: {
-    blob: Blob;
-    grid: ImageGrid;
-    rotation: ImageRotation;
-    virtualWidth: number;
-    virtualHeight: number;
-  } | null = null;
+  let activeSession: DetailSession | null = null;
   let sessionToken = 0;
   let sessionReady = false;
   let inFlight: { token: number; key: string } | null = null;
@@ -160,16 +166,27 @@
       1,
       Math.round(metrics.baseHeight * qualityZoom * pixelRatio),
     );
+    const tileColumns = Math.ceil(virtualWidth / TILE_SIZE);
+    const tileRows = Math.ceil(virtualHeight / TILE_SIZE);
+    const left = (visible.x * virtualWidth) / TILE_SIZE;
+    const top = (visible.y * virtualHeight) / TILE_SIZE;
+    const right = ((visible.x + visible.width) * virtualWidth) / TILE_SIZE;
+    const bottom = ((visible.y + visible.height) * virtualHeight) / TILE_SIZE;
     return {
       blob: sourceBlob,
       grid,
       rotation,
-      qualityZoom,
       virtualWidth,
       virtualHeight,
       visible,
-      tileColumns: Math.ceil(virtualWidth / TILE_SIZE),
-      tileRows: Math.ceil(virtualHeight / TILE_SIZE),
+      bounds: {
+        minCol: clampTile(Math.floor(left), tileColumns),
+        maxCol: clampTile(Math.ceil(right) - 1, tileColumns),
+        minRow: clampTile(Math.floor(top), tileRows),
+        maxRow: clampTile(Math.ceil(bottom) - 1, tileRows),
+      },
+      tileColumns,
+      tileRows,
     };
   });
 
@@ -183,27 +200,17 @@
     return Math.min(maxExclusive - 1, Math.max(0, value));
   }
 
-  function visibleTileBounds(layout: DetailLayout): {
-    minCol: number;
-    maxCol: number;
-    minRow: number;
-    maxRow: number;
-  } {
-    const left = (layout.visible.x * layout.virtualWidth) / TILE_SIZE;
-    const top = (layout.visible.y * layout.virtualHeight) / TILE_SIZE;
-    const right = ((layout.visible.x + layout.visible.width) * layout.virtualWidth) / TILE_SIZE;
-    const bottom =
-      ((layout.visible.y + layout.visible.height) * layout.virtualHeight) / TILE_SIZE;
-    return {
-      minCol: clampTile(Math.floor(left), layout.tileColumns),
-      maxCol: clampTile(Math.ceil(right) - 1, layout.tileColumns),
-      minRow: clampTile(Math.floor(top), layout.tileRows),
-      maxRow: clampTile(Math.ceil(bottom) - 1, layout.tileRows),
-    };
+  function tileIsInside(tile: TileCoord, bounds: TileBounds): boolean {
+    return (
+      tile.col >= bounds.minCol &&
+      tile.col <= bounds.maxCol &&
+      tile.row >= bounds.minRow &&
+      tile.row <= bounds.maxRow
+    );
   }
 
   function collectMissingTiles(layout: DetailLayout): TileCoord | null {
-    const bounds = visibleTileBounds(layout);
+    const bounds = layout.bounds;
     const centerX = (layout.visible.x + layout.visible.width / 2) * layout.virtualWidth;
     const centerY = (layout.visible.y + layout.visible.height / 2) * layout.virtualHeight;
     const distance = (tile: TileCoord): number => {
@@ -211,18 +218,19 @@
       const dy = (tile.row + 0.5) * TILE_SIZE - centerY;
       return dx * dx + dy * dy;
     };
-    const visibleTiles: TileCoord[] = [];
+    const visibleMissing: TileCoord[] = [];
     for (let row = bounds.minRow; row <= bounds.maxRow; row += 1) {
       for (let col = bounds.minCol; col <= bounds.maxCol; col += 1) {
-        visibleTiles.push({ col, row });
+        const key = tileKey(col, row);
+        if (!tiles.has(key) && !failedTiles.has(key)) {
+          visibleMissing.push({ col, row });
+        }
       }
     }
-    visibleTiles.sort((a, b) => distance(a) - distance(b));
-    const nextVisible = visibleTiles.find((tile) => {
-      const key = tileKey(tile.col, tile.row);
-      return !tiles.has(key) && !failedTiles.has(key);
-    });
-    if (nextVisible) return nextVisible;
+    if (visibleMissing.length > 0) {
+      visibleMissing.sort((a, b) => distance(a) - distance(b));
+      return visibleMissing[0] ?? null;
+    }
 
     const prefetchTiles: TileCoord[] = [];
     const minCol = Math.max(0, bounds.minCol - 1);
@@ -231,15 +239,8 @@
     const maxRow = Math.min(layout.tileRows - 1, bounds.maxRow + 1);
     for (let row = minRow; row <= maxRow; row += 1) {
       for (let col = minCol; col <= maxCol; col += 1) {
-        if (
-          col >= bounds.minCol &&
-          col <= bounds.maxCol &&
-          row >= bounds.minRow &&
-          row <= bounds.maxRow
-        ) {
-          continue;
-        }
-        prefetchTiles.push({ col, row });
+        const tile = { col, row };
+        if (!tileIsInside(tile, bounds)) prefetchTiles.push(tile);
       }
     }
     prefetchTiles.sort((a, b) => distance(a) - distance(b));
@@ -259,7 +260,7 @@
   }
 
   function hasAllVisibleTiles(layout: DetailLayout): boolean {
-    const bounds = visibleTileBounds(layout);
+    const bounds = layout.bounds;
     for (let row = bounds.minRow; row <= bounds.maxRow; row += 1) {
       for (let col = bounds.minCol; col <= bounds.maxCol; col += 1) {
         const key = tileKey(col, row);
@@ -267,6 +268,18 @@
       }
     }
     return true;
+  }
+
+  function hasActiveSession(layout: DetailLayout): boolean {
+    const session = activeSession;
+    return (
+      session !== null &&
+      session.blob === layout.blob &&
+      session.grid === layout.grid &&
+      session.rotation === layout.rotation &&
+      session.virtualWidth === layout.virtualWidth &&
+      session.virtualHeight === layout.virtualHeight
+    );
   }
 
   function startSession(layout: DetailLayout): void {
@@ -287,6 +300,7 @@
     };
     clearTiles();
     canvasRegion = null;
+    // Resolution changes keep the old canvas visible until the new tiles cover the view.
     if (!sameContent) {
       drawnTileKeys.clear();
       renderedRegion = null;
@@ -333,7 +347,7 @@
 
   function ensureCanvas(layout: DetailLayout): void {
     if (!canvas) return;
-    const bounds = visibleTileBounds(layout);
+    const bounds = layout.bounds;
     const originX = bounds.minCol * TILE_SIZE;
     const originY = bounds.minRow * TILE_SIZE;
     const width = Math.min(layout.virtualWidth, (bounds.maxCol + 1) * TILE_SIZE) - originX;
@@ -367,28 +381,14 @@
     };
     hasPaintedTile = false;
     for (const entry of tiles.values()) {
-      if (
-        entry.col >= bounds.minCol &&
-        entry.col <= bounds.maxCol &&
-        entry.row >= bounds.minRow &&
-        entry.row <= bounds.maxRow
-      ) {
-        drawTile(entry);
-      }
+      if (tileIsInside(entry, bounds)) drawTile(entry);
     }
   }
 
   function evictTiles(layout: DetailLayout): void {
     if (tiles.size <= MAX_CACHED_TILES) return;
-    const bounds = visibleTileBounds(layout);
-    const visibleKeys = new Set<string>();
-    for (let row = bounds.minRow; row <= bounds.maxRow; row += 1) {
-      for (let col = bounds.minCol; col <= bounds.maxCol; col += 1) {
-        visibleKeys.add(tileKey(col, row));
-      }
-    }
     const candidates = [...tiles.values()]
-      .filter((entry) => !visibleKeys.has(entry.key))
+      .filter((entry) => !tileIsInside(entry, layout.bounds))
       .sort((a, b) => a.lastUsed - b.lastUsed);
     for (const candidate of candidates) {
       if (tiles.size <= MAX_CACHED_TILES) break;
@@ -489,16 +489,7 @@
       return;
     }
     if (!targetCanvas) return;
-    if (
-      !activeSession ||
-      activeSession.blob !== layout.blob ||
-      activeSession.grid !== layout.grid ||
-      activeSession.rotation !== layout.rotation ||
-      activeSession.virtualWidth !== layout.virtualWidth ||
-      activeSession.virtualHeight !== layout.virtualHeight
-    ) {
-      startSession(layout);
-    }
+    if (!hasActiveSession(layout)) startSession(layout);
     if (sessionReady) {
       ensureCanvas(layout);
     } else if (hasAllVisibleTiles(layout)) {

@@ -4,7 +4,7 @@ import type { ImageRotation } from '../../domain/project/image-rotation';
 import { loadImageFromBlob } from './image-loading';
 import type {
   RectifyDetailRenderRequest,
-  RectifyDetailWorkerRequest,
+  RectifyDetailWarmRequest,
   RectifyDetailWorkerResponse,
 } from './rectify-detail-protocol';
 import type { RectifiedRegion } from './rectify-mapping';
@@ -67,7 +67,7 @@ export function retainRectifiedDetailWorker(): () => void {
 export function prewarmRectifiedDetail(blob: Blob): void {
   if (!supportsRectifiedDetailRendering() || blob.type === 'image/svg+xml') return;
   try {
-    const message: RectifyDetailWorkerRequest = {
+    const message: RectifyDetailWarmRequest = {
       kind: 'warm',
       sourceKey: getSourceKey(blob),
       blob,
