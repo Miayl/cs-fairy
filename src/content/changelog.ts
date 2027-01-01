@@ -13,6 +13,46 @@ export const CHANGELOG_CATEGORIES: readonly ChangelogCategoryId[] = ['added', 'i
 /** Newest release first. Keep the current package.json version at the top. */
 export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
   {
+    version: '1.6.0',
+    date: '2027-01-01',
+    changes: {
+      en: {
+        added: [
+          'Legend reference preview while reviewing scanned key-legend candidates, including zoom and visible scan-region boundaries.',
+          'Loupe for selected corner, wave and intersection points, plus a show-password button in cloud sync sign-in.',
+          'Parking flosses on unmarked cells that are not assigned to any floss.',
+        ],
+        improved: [
+          'Grid editing and touch interactions are clearer and smoother, with reliable dragging and iOS gesture handling.',
+          'Rectified chart images are sharper and larger, processed in bounded background tiles.',
+          'The editor starts and renders faster through dynamic loading and leaner overlay, symbol-analysis and sync processing.',
+        ],
+        fixed: [
+          'Legend previews stay sharp when zoomed, keep clipped scan-region boundaries visible and no longer let candidates peek through sticky headers.',
+          'Cloud sync, project archives and image imports are better protected against corrupted data, oversized payloads and secret leakage.',
+          'Copied XSD layouts keep their image references, and grid mode buttons preserve their active state.',
+        ],
+      },
+      de: {
+        added: [
+          'Legenden-Referenz beim Prüfen gescannter Legenden-Kandidaten, inklusive Zoom und sichtbarer Grenzen des Scanbereichs.',
+          'Lupe für ausgewählte Ecken-, Wellen- und Kreuzungspunkte sowie ein Passwort-Augensymbol bei der Cloud-Anmeldung.',
+          'Garne können auch auf unmarkierten Kästchen geparkt werden, die keinem Garn zugeordnet sind.',
+        ],
+        improved: [
+          'Rasterbearbeitung und Touch-Bedienung sind klarer und flüssiger, mit zuverlässigem Ziehen und iOS-Gestenerkennung.',
+          'Begradigte Rasterbilder sind schärfer und höher aufgelöst und werden in begrenzten Kacheln im Hintergrund verarbeitet.',
+          'Der Editor startet und rendert schneller durch dynamisches Laden sowie schlankere Overlay-, Symbolanalyse- und Sync-Verarbeitung.',
+        ],
+        fixed: [
+          'Legendenvorschauen bleiben beim Zoomen scharf, zeigen abgeschnittene Bereichsgrenzen und lassen keine Kandidaten durch fixierte Kopfzeilen scheinen.',
+          'Cloud-Sync, Projektarchive und Bildimporte sind besser gegen beschädigte Daten, übergroße Datenmengen und das Offenlegen von Zugangsdaten geschützt.',
+          'Kopierte XSD-Layouts behalten ihre Bildverweise, und die Modus-Schaltflächen des Rasters behalten ihren aktiven Zustand.',
+        ],
+      },
+    },
+  },
+  {
     version: '1.5.1',
     date: '2026-12-29',
     changes: {
